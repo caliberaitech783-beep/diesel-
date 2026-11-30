@@ -203,7 +203,8 @@ test('the Rate Master works per litre, with a freight rate and a landed cost, an
   assert.deepEqual(master.fields.find(field => field.label === 'Price basis (EXMI / Delivered)').options, ['EXMI', 'Delivered']);
   assert.ok(!labels.includes('Notification copy') && !labels.includes('Approved by'));
   assert.ok(!master.sections.some(section => section.name === 'Notification and approval'));
-  for (const label of ['CST (₹/Ltr)', 'Landed Rate (₹/Ltr)', 'Gross landed cost (₹/Ltr)', 'Net landed cost (₹/Ltr)']) assert.equal(master.fields.find(field => field.label === label).readOnly, true);
+  assert.ok(!master.fields.find(field => field.label === 'CST (₹/Ltr)').readOnly, 'CST is typed by hand');
+  for (const label of ['Landed Rate (₹/Ltr)', 'Gross landed cost (₹/Ltr)', 'Net landed cost (₹/Ltr)']) assert.equal(master.fields.find(field => field.label === label).readOnly, true);
   assert.deepEqual(masterDefinition('transport-freight-master').fields.map(field => field.label).filter(label => /₹/.test(label)), ['Freight (₹/Ltr)', 'Shortage deduction rate (₹/Ltr)']);
 
   // Entry still works per KL: per-litre master rates are multiplied by 1,000, and EXMI is the ex-depot basis.
