@@ -13,12 +13,12 @@ export const discountTypes = ['Post sale', 'Delivered'];
 export function rateSheet({ basic, discount, excise, additionalExcise, specialExcise, aid, cst, discountType, postSaleDiscount, freight }) {
   const decimal = value => typeof value === 'number' ? Number.isFinite(value) && value >= 0 : typeof value === 'string' && /^\d+(?:\.\d+)?$/.test(value.trim());
   const blank = value => value === undefined || value === null || String(value).trim() === '';
-  // Basic rate and excise duty are asked for; an empty box elsewhere counts as nil.
-  if (!decimal(basic) || !decimal(excise)) return null;
-  const optional = [discount, additionalExcise, specialExcise, aid, postSaleDiscount, freight, cst];
+  // Only the basic rate is asked for; any other box left empty counts as nil.
+  if (!decimal(basic)) return null;
+  const optional = [discount, additionalExcise, specialExcise, aid, postSaleDiscount, freight, cst, excise];
   if (optional.some(value => !blank(value) && !decimal(value))) return null;
-  const [less, additional, special, infra, later, carriage, tax] = optional.map(value => blank(value) ? 0 : Number(value));
-  const duties = Number(basic) + Number(excise) + additional + special + infra;
+  const [less, additional, special, infra, later, carriage, tax, duty] = optional.map(value => blank(value) ? 0 : Number(value));
+  const duties = Number(basic) + duty + additional + special + infra;
   // An amount needs its type, so the record says what kind of discount it is.
   if (later > 0 && !discountTypes.includes(discountType)) return null;
   const landed = four(duties - less + tax), gross = four(landed - later), net = four(gross + carriage);

@@ -20,7 +20,9 @@ test('the Rate Master follows the rate sheet: typed CST, Landed Rate, then gross
   assert.equal(rateSheet({ ...sheet, postSaleDiscount: '2' }), null, 'an amount needs its type');
   assert.deepEqual(rateSheet({ ...sheet, discountType: 'Delivered' }), rateSheet(sheet), 'a type with no amount changes nothing');
   assert.deepEqual(rateSheet({ basic: 100, excise: 0 }), { landed: 100, gross: 100, net: 100 });
-  for (const invalid of [{ ...sheet, basic: '0' }, { ...sheet, basic: '' }, { ...sheet, excise: '' }, { ...sheet, excise: '-1' }, { ...sheet, aid: 'x' }, { ...sheet, cst: '-1' }, { ...sheet, cst: 'x' },
+  assert.deepEqual(rateSheet({ basic: 100 }), { landed: 100, gross: 100, net: 100 }, 'every box but the basic rate may be left blank');
+  assert.deepEqual(rateSheet({ ...sheet, excise: '' }), { landed: 141.85, gross: 141.85, net: 147.75 });
+  for (const invalid of [{ ...sheet, basic: '0' }, { ...sheet, basic: '' }, { ...sheet, excise: '-1' }, { ...sheet, aid: 'x' }, { ...sheet, cst: '-1' }, { ...sheet, cst: 'x' },
     { ...sheet, discount: '500' }, { ...sheet, discountType: 'Post sale', postSaleDiscount: '500' }, { ...sheet, freight: '-1' }]) {
     assert.equal(rateSheet(invalid), null);
   }

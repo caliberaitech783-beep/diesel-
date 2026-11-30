@@ -16,7 +16,7 @@ export const dieselRateMaster = [
     fields: [
       { label: 'Basic rate (₹/Ltr)', required: true, type: 'number', key: 'basic-rate' },
       { label: 'Discount (₹/Ltr) on Basic price', required: false, type: 'number', key: 'rate-discount', aliases: ['Discount (₹/Ltr) on Basisc price'] },
-      { label: 'Excise duty (₹/Ltr)', required: true, type: 'number', key: 'excise-duty' },
+      { label: 'Excise duty (₹/Ltr)', required: false, type: 'number', key: 'excise-duty' },
       { label: 'Additional Excise duty (₹/Ltr)', required: false, type: 'number', key: 'additional-excise' },
       { label: 'Special Additional Excise duty (₹/Ltr)', required: false, type: 'number', key: 'special-excise' },
       { label: 'AID (₹/Ltr)', required: false, type: 'number', key: 'aid' },
