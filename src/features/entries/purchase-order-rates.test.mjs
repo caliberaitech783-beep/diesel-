@@ -32,10 +32,8 @@ test('a purchase order takes its rates from the Rate Master record for the vendo
   assert.equal(unsure.rate, null);
   assert.match(unsure.reason, /HAJIRA and JAMNAGAR.*Lifting Location/);
   const hajira = ask({ depot: 'hajira' }).rate;
-  assert.deepEqual(ratesFor(hajira), { netRate: 111.43412, freightRate: 2.5, freightDeductionRate: 137, landedRate: 139.5 });
-  assert.equal(ratesFor(hajira, { gross: false }).landedRate, 115.1);
-  // No net landed cost on the record: the gross one stands in.
-  assert.equal(ratesFor(ask({ depot: 'Reliance Jamnagar terminal' }).rate, { gross: false }).landedRate, 140.2);
+  assert.deepEqual(ratesFor(hajira), { netRate: 137, freightRate: 2.5, freightDeductionRate: 137, landedRate: 137 }, 'the order takes the master’s Landed Rate');
+  assert.equal(ratesFor(ask({ depot: 'Reliance Jamnagar terminal' }).rate).landedRate, 137.2);
 
   assert.match(ask({ depot: 'HAJIRA', day: '2026-11-20' }).reason, /valid on the PO date/);
   assert.match(pickRate(master, { supplier: 'ANGEL LOGISTICS', location: 'CMPL Nagpur', day: '2026-11-27' }).reason, /valid on the PO date/);
@@ -62,17 +60,18 @@ test('the order form has one Net Rate, saves without a rate before discount and 
   assert.equal(order.result.value, 137000);
   assert.equal(order.result.landedRate, 139.5);
   assert.equal(order.result.invoiceDiscount, 0);
-  assert.throws(() => store.write(randomUUID(), buyer, { type: 'E2', rev: 0, day, action: 'Submit', data: { ...data, rateAfter: undefined } }), /Enter the Net Rate/);
+  assert.throws(() => store.write(randomUUID(), buyer, { type: 'E2', rev: 0, day, action: 'Submit', data: { ...data, rateAfter: undefined } }), /Enter the Landed Rate/);
 
   const form = detailPage(buyer, store.fresh('E2', buyer), store.list('Jayant'), [], null);
-  assert.match(form, /<th>Net Rate<b class="req" aria-hidden="true">\*<\/b><\/th><th>Amount<\/th><th>Landed Rate<\/th><th>GRN No\.<\/th>/);
-  assert.match(form, /name="rateAfter"[^>]*aria-label="Net Rate"/);
+  assert.match(form, /<th>Landed Rate<b class="req" aria-hidden="true">\*<\/b><\/th><th>P\.O\. Amount<\/th><th>GRN No\.<\/th>/);
+  assert.match(form, /name="rateAfter"[^>]*aria-label="Landed Rate"/);
+  assert.match(form, /<output class="po-amount" data-order="amount">/);
+  assert.ok(form.indexOf('Tax &amp; Supply') < form.indexOf('Material Details'), 'Tax and Supply comes before the material');
   assert.match(form, /<input type="hidden" name="landedRate" value="">/);
   assert.match(form, /data-rate-note data-rates="\[\{[^"]*HAJIRA[^"]*" data-location="CMPL Madhya Pradesh" hidden>/);
-  for (const gone of ['rateBefore', 'Rate Before Disc.', 'Rate After Disc.', 'Material In No.']) assert.ok(!form.includes(gone), gone + ' is off the form');
+  for (const gone of ['rateBefore', 'Rate Before Disc.', 'Rate After Disc.', 'Material In No.', 'Net Rate', 'Final Calculation', 'data-foot=']) assert.ok(!form.includes(gone), gone + ' is off the form');
 
   const sheet = purchaseOrderExportRows([order], store.list('Jayant'));
-  assert.ok(sheet[0].includes('Net Rate') && !sheet[0].includes('Rate Before Disc.') && !sheet[0].includes('Rate After Disc.'));
-  assert.equal(sheet[1][sheet[0].indexOf('Net Rate')], 137);
-  assert.equal(sheet[1][sheet[0].indexOf('Landed Rate (per Litre)')], 139.5);
+  assert.ok(sheet[0].includes('Landed Rate') && !sheet[0].includes('Net Rate') && !sheet[0].includes('Landed Rate (per Litre)') && !sheet[0].includes('Rate Before Disc.') && !sheet[0].includes('Rate After Disc.'));
+  assert.equal(sheet[1][sheet[0].indexOf('Landed Rate')], 137);
 });

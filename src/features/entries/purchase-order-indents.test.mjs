@@ -44,8 +44,8 @@ test('PO section order matches the cursor flow, with the employee display outsid
   const db = openDieselDatabase(':memory:'); t.after(() => db.close());
   const store = createEntryStore(db), draft = store.fresh('E2', actor);
   const html = detailPage(actor, draft, [], [], null, store.definition('E2', actor.site));
-  const sections = ['Purchase Order Details', '>Indent</span>', 'Vendor Details', 'Material Details', 'Final Calculation – Footer / Tax',
-    'Tax &amp; Supply', 'Freight &amp; Logistics', 'Tolerance &amp; Shortage', '>Payment</span>', 'value="Submit">Save PO'];
+  const sections = ['Purchase Order Details', '>Indent</span>', 'Vendor Details', 'Tax &amp; Supply', 'Material Details', 'P.O. Amount',
+    'Freight &amp; Logistics', 'Tolerance &amp; Shortage', '>Payment</span>', 'value="Submit">Save PO'];
   let previous = html.indexOf('<form id="entry-form"');
   for (const section of sections) {
     const at = html.indexOf(section, previous); assert.ok(at > previous, section); previous = at;

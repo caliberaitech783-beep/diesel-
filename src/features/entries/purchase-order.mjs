@@ -36,7 +36,7 @@ export function singlePageOrder(d,c,indent,allocated) {
   check(d.undersigned,'Enter the undersigned employee.');
   check(d.transactionType && d.supplyNature,'Select the transaction type and supply nature.');
   // The net rate comes from the Rate Master, or is typed when the master has no rate. Earlier orders also carry a rate before discount.
-  check(d.rateAfter>0,'Enter the Net Rate.');
+  check(d.rateAfter>0,'Enter the Landed Rate.');
   check(d.rateBefore===undefined || d.rateAfter<=d.rateBefore,'The rate after discount cannot be higher than the rate before discount.');
   check((d.vatPercent??0)<=100,'VAT cannot be more than 100%.');
   for (const [index,row] of (d.footerRows??[]).entries()) {

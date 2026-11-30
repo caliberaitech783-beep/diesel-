@@ -1,5 +1,5 @@
-// The Diesel Purchase Order form (E2): one page with order details, vendor, tax, freight, material and
-// footer calculation, tolerance and shortage, payment and, last, the record information.
+// The Diesel Purchase Order form (E2): one page with order details, vendor, tax, material, freight,
+// tolerance and shortage, payment and, last, the record information.
 import { entryDayMin } from './entry-rules.mjs';
 import { esc } from './entry-shell.mjs';
 import { purchaseOrderIndents } from './purchase-order-indents.mjs';
@@ -8,7 +8,7 @@ import { review } from './review-masters.mjs';
 import { accountVendors } from './account-vendors.mjs';
 import { entrySiteDirectory } from './entry-sites.mjs';
 import { locations, locationOf, locationName } from './site-locations.mjs';
-import { footerHeads, footerLegends, footerRowsOf, purchaseOrderTotals, rupeesInWords } from './assets/purchase-order-totals.js';
+import { footerRowsOf, purchaseOrderTotals, rupeesInWords } from './assets/purchase-order-totals.js';
 
 const star = '<b class="req" aria-hidden="true">*</b>';
 const icon = path => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`;
@@ -70,16 +70,9 @@ export function purchaseOrderFields(actor, doc, meta, rows) {
   const stamp = options => new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', ...options }).format(created);
   const totals = purchaseOrderTotals(d);
   const deliveries = d.deliveries ?? [];
-  // A new order shows one footer row, with its head and legend chosen from a list; more are added one at a time, up to five.
-  // An order saved earlier shows the rows it was saved with.
+  // Footer heads are no longer entered: the Landed Rate already carries duties and tax. An order saved earlier with
+  // footer heads keeps them, so its amount does not change when it is reopened.
   const saved = d.footerRows?.length || d.exciseRate !== undefined || d.vatPercent !== undefined ? footerRowsOf(d) : [];
-  const shown = Math.max(1, saved.length);
-  const pickFrom = (kind, list, value, label) => `<select data-foot="${kind}" aria-label="${label}"><option value="">Select…</option>${list.map(item => `<option${item === value ? ' selected' : ''}>${esc(item)}</option>`).join('')}</select>`;
-  const footerRows = Array.from({ length: Math.max(5, saved.length) }, (_, index) => saved[index] ?? {}).map((row, index) => `      <tr${index < shown ? '' : ' hidden'}><td>${index + 1}</td>
-        <td>${pickFrom('head', footerHeads, row.head, 'Footer head ' + (index + 1))}</td><td>${pickFrom('legend', footerLegends, row.legend, 'Legend ' + (index + 1))}</td>
-        <td><input data-foot="rate" type="number" step="any" min="0" inputmode="decimal" aria-label="Rate or percent ${index + 1}" value="${esc(row.head === 'Round Off' ? '' : row.rate ?? '')}"></td>
-        <td><output data-foot="on"></output></td><td><output data-foot="value"></output><input data-foot="round" type="number" step="0.01" min="0" inputmode="decimal" hidden aria-label="Round off value ${index + 1}" placeholder="Auto" value="${esc(row.head === 'Round Off' ? row.rate ?? '' : '')}"></td></tr>`).join('\n')
-    + `\n<input type="hidden" name="footerRows" value="${esc(JSON.stringify(saved.filter(row => row.head)))}">`;
   const advance = (d.terms ?? 'Advance') === 'Advance';
   // A purchase order belongs to a location, the office that buys, and is raised for one site under it.
   // A new order chooses both; choosing the site opens that site's indents. A saved order keeps its site.
@@ -112,27 +105,21 @@ export function purchaseOrderFields(actor, doc, meta, rows) {
       <div class="vendor-contact" data-accounts="${esc(JSON.stringify(vendorDetails))}">${icon('<path d="M12 21s7-6.2 7-11a7 7 0 0 0-14 0c0 4.800 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/>')}
         <div><strong>Vendor's Address &amp; Contact</strong><p data-vendor-address>Select a vendor to see its address.</p><p data-vendor-contact></p></div></div>`)}
     </div>
+    ${card('tax', 'Tax &amp; Supply', `<div class="order-grid three">${select('transactionType', 'Transaction Type', { required: true })}${select('supplyNature', 'Supply Nature', { required: true, offer: ['Non-GST Supplies', 'Taxable Supplies'] })}${select('type', 'PO Type', { required: true })}</div>`)}
     ${card('material', 'Material Details', `<div class="order-table"><table><thead><tr><th>#</th><th>Particular (Material Name)</th><th>HSN Code</th><th>Diesel Qty (L)${star}</th>
-      <th>Net Rate${star}</th><th>Amount</th><th>Landed Rate</th><th>GRN No.</th></tr></thead>
+      <th>Landed Rate${star}</th><th>P.O. Amount</th><th>GRN No.</th></tr></thead>
       <tbody><tr><td>1</td><td><input type="text" readonly tabindex="-1" aria-label="Particular" value="${esc(itemName)}"></td>
       <td><input type="text" readonly tabindex="-1" aria-label="HSN Code" value="${esc(item?.hsn ?? '—')}"></td>
       <td><input name="litres" type="number" step="any" min="0" inputmode="decimal" data-required="true" aria-label="Diesel Qty (L)" value="${esc(d.litres ?? '')}"></td>
-      <td><input name="rateAfter" type="number" step="any" min="0" inputmode="decimal" data-required="true" aria-label="Net Rate" value="${esc(d.rateAfter ?? '')}"></td>
-      <td><output data-order="amount">${esc(totals.amount ? rupee(totals.amount).slice(2) : '')}</output></td>
-      <td><output data-order="landedRate">${esc(totals.landedRate || '')}</output><input type="hidden" name="landedRate" value="${esc(d.landedRate ?? '')}"></td><td>—</td></tr></tbody></table></div>
+      <td><input name="rateAfter" type="number" step="any" min="0" inputmode="decimal" data-required="true" aria-label="Landed Rate" value="${esc(d.rateAfter ?? '')}"><input type="hidden" name="landedRate" value="${esc(d.landedRate ?? '')}"></td>
+      <td><output class="po-amount" data-order="amount">${esc(totals.total ? rupee(totals.total) : '')}</output></td><td>—</td></tr></tbody></table></div>
       <p class="order-hint" data-rate-note data-rates="${esc(JSON.stringify(actor.dieselRates ?? []))}" data-location="${esc(locationName(doc.site) ?? '')}" hidden></p>`, 'layers')}
     <div class="order-calc">
-    ${card('footer', 'Final Calculation – Footer / Tax', `<div class="order-table"><table><thead><tr><th>Seq</th><th>Footer Head</th><th>Legend</th><th>Rate / %</th><th>Calculated On</th><th>Value (₹)</th></tr></thead><tbody data-footer-rows>
-${footerRows}
-      </tbody></table></div><div class="order-schedule-foot"><button type="button" data-add-footer-row>+ Add footer row</button></div>`, 'sum')}
-    <div class="order-totals"><div><span>Total (Before Footer Heads)</span><output data-order="amountTotal">${rupee(totals.amount)}</output></div>
-      <div><span>Total Footer Heads</span><output data-order="footer">${rupee(totals.footer)}</output></div>
-      <div class="grand"><span>P.O. Amount</span><output data-order="total">${rupee(totals.total)}</output></div>
-      <div><span>Landed Rate (per Litre)</span><output data-order="landed">₹ ${esc(totals.landedRate.toFixed(4))}</output></div>
+    <input type="hidden" name="footerRows" value="${esc(JSON.stringify(saved.filter(row => row.head)))}">
+    <div class="order-totals po-total"><div class="grand"><span>P.O. Amount</span><output data-order="total">${rupee(totals.total)}</output></div>
       <div class="words"><span>PO Amount in Words</span><output data-order="words">${esc(rupeesInWords(totals.total))}</output></div></div>
     </div>
     <div class="po-commercial">
-    ${card('tax', 'Tax &amp; Supply', `<div class="order-grid three">${select('transactionType', 'Transaction Type', { required: true })}${select('supplyNature', 'Supply Nature', { required: true, offer: ['Non-GST Supplies', 'Taxable Supplies'] })}${select('type', 'PO Type', { required: true })}</div>`)}
     ${card('freight', 'Freight &amp; Logistics', `<div class="order-grid two">${field('depot').options ? select('depot', 'Lifting Location', { required: !field('depot').optional }) : input('depot', 'Lifting Location', { required: true, type: 'text', attrs: 'maxlength="200" autocomplete="off" placeholder="Enter lifting location"', value: d.depot === review.depot ? '' : d.depot })}
       ${select('basis', 'Freight Type', { required: true, labels: { Delivered: 'FOR', 'Ex-depot': 'To Pay' } })}
       ${input('freightContract', 'Freight Contract No.', { attrs: 'maxlength="100" autocomplete="off"' })}${input('freightRate', 'Freight Rate (₹/L)')}
