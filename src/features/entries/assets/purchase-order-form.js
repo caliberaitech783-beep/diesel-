@@ -10,35 +10,15 @@ if (form?.querySelector('[name="litres"]')) {
   const plain = value => Number(value || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const systemFill = (control, value) => { control.value = value; control.dispatchEvent(new Event('change', { bubbles: true })); };
 
-  // Footer rows are kept as JSON in one hidden field: the head, the legend and the rate of each row in use.
-  const footRows = [...form.querySelectorAll('[data-footer-rows] tr')], footStore = el('footerRows');
-  const part = (row, kind) => row.querySelector('[data-foot="' + kind + '"]');
-  function readFooter() {
-    // A Round Off row takes its amount in the Value column; every other row takes a rate or percent.
-    return footRows.map(row => { const head = part(row, 'head').value; return { head, legend: part(row, 'legend').value, rate: part(row, head === 'Round Off' ? 'round' : 'rate').value }; });
-  }
+  // Footer heads are no longer entered. An order saved earlier with footer heads keeps them in its hidden field.
+  const footStore = el('footerRows');
   function calculate() {
-    const entered = readFooter();
-    footStore.value = JSON.stringify(entered.filter(row => row.head).map(({ head, legend, rate }) => ({ head, legend, ...(rate === '' ? {} : { rate }) })));
-    // Blank rows still take a place, so each result lines up with its row on the page.
-    const t = purchaseOrderTotals({ litres: el('litres').value, rateAfter: el('rateAfter').value, footerRows: entered, basis: el('basis').value, freightRate: el('freightRate').value, landedRate: el('landedRate').value });
-    out('amount').textContent = t.amount ? plain(t.amount) : '';
-    out('landedRate').textContent = t.landedRate ? t.landedRate.toFixed(4) : '';
-    footRows.forEach((row, index) => {
-      const result = t.rows[index], used = Boolean(result?.head && result.legend);
-      part(row, 'rate').disabled = result?.head === 'Round Off';
-      if (result?.head === 'Round Off') part(row, 'rate').value = '';
-      part(row, 'on').textContent = !used || result.on === null ? '—' : plain(result.on) + (result.quantity ? ' L' : '');
-      const round = result?.head === 'Round Off';
-      part(row, 'round').hidden = !round;
-      part(row, 'round').placeholder = round && used && !result.typed ? 'Auto ' + plain(result.value) : 'Auto';
-      part(row, 'value').hidden = round;
-      part(row, 'value').textContent = used ? plain(result.value) : '—';
-    });
-    out('amountTotal').textContent = rupee(t.amount);
-    out('footer').textContent = rupee(t.footer);
+    // The Landed Rate is the order's rate: the amount is quantity × Landed Rate.
+    el('landedRate').value = el('rateAfter').value;
+    let kept = []; try { kept = JSON.parse(footStore.value || '[]'); } catch { kept = []; }
+    const t = purchaseOrderTotals({ litres: el('litres').value, rateAfter: el('rateAfter').value, footerRows: kept, basis: el('basis').value, freightRate: el('freightRate').value, landedRate: el('landedRate').value });
+    out('amount').textContent = t.total ? rupee(t.total) : '';
     out('total').textContent = rupee(t.total);
-    out('landed').textContent = '₹ ' + t.landedRate.toFixed(4);
     out('words').textContent = rupeesInWords(t.total);
   }
 
@@ -103,7 +83,7 @@ if (form?.querySelector('[name="litres"]')) {
   payment();
 
   const gross = form.querySelector('[data-loading-gross]');
-  gross.addEventListener('change', () => { el('loadingOnGross').value = gross.checked ? 'Yes' : 'No'; rates(true); });
+  gross.addEventListener('change', () => { el('loadingOnGross').value = gross.checked ? 'Yes' : 'No'; });
 
   // Rates come from the Rate Master for the vendor, the order's location and the PO date. A box that took its
   // rate from the master is locked; with no rate in the master the boxes stay open to type in.
@@ -113,7 +93,7 @@ if (form?.querySelector('[name="litres"]')) {
   function rates(replace) {
     const place = form.querySelector('[data-order-location]')?.value || rateNote.dataset.location;
     const found = pickRate(masterRates, { supplier: el('supplier').value, location: place, depot: el('depot').value, day: el('day').value });
-    fetched = ratesFor(found.rate, { gross: gross.checked });
+    fetched = ratesFor(found.rate);
     rateNote.textContent = found.reason || (fetched ? 'Rates are from the Rate Master' + (found.rate.depot ? ' · ' + found.rate.depot : '') + '.' : '');
     rateNote.hidden = !rateNote.textContent;
     rateNote.classList.toggle('plain', !found.reason);
@@ -126,8 +106,6 @@ if (form?.querySelector('[name="litres"]')) {
     };
     fill(el('rateAfter'), fetched?.netRate);
     fill(el('freightRate'), fetched?.freightRate);
-    if (fetched?.landedRate !== undefined) el('landedRate').value = fetched.landedRate;
-    else if (replace) el('landedRate').value = '';
     shortage(replace);
     calculate();
   }
@@ -158,26 +136,11 @@ if (form?.querySelector('[name="litres"]')) {
   }
 
   for (const name of ['litres', 'rateAfter']) el(name).addEventListener('input', calculate);
-  for (const row of footRows) { row.addEventListener('input', calculate); row.addEventListener('change', calculate); }
-  // Footer rows are shown one at a time as they are needed.
-  const addFooterRow = form.querySelector('[data-add-footer-row]');
-  const moreRows = () => { addFooterRow.hidden = !footRows.some(row => row.hidden); };
-  addFooterRow.addEventListener('click', () => {
-    const next = footRows.find(row => row.hidden);
-    if (next) { next.hidden = false; part(next, 'head').focus(); }
-    moreRows();
-  });
-  moreRows();
-  // The hidden footer field must be current before the shared form script reads it on submit.
-  form.addEventListener('submit', calculate, true);
   el('supplier').addEventListener('change', showVendor);
   el('shortageMethod').addEventListener('change', () => shortage(true));
   for (const name of ['supplier', 'depot', 'day']) el(name).addEventListener('change', () => rates(true));
   el('depot').addEventListener('input', () => rates(true));
   el('basis').addEventListener('change', freight);
-  // The landed rate takes in the freight rate on To Pay and To Bill orders.
-  el('basis').addEventListener('change', calculate);
-  el('freightRate').addEventListener('input', calculate);
   el('indent').addEventListener('change', indent);
   el('day').addEventListener('change', dates);
   showVendor(); rates(false); freight(); indent(); calculate();

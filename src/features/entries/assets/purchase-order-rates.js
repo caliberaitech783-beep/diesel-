@@ -22,11 +22,9 @@ export function pickRate(rates, { supplier, location, depot, day }) {
   return { rate: [...chosen].sort((first, second) => String(second.from ?? '').localeCompare(String(first.from ?? '')))[0], reason: '' };
 }
 
-// What the order takes from the record. Landed rate is the gross landed cost, or the net one when Landing on Gross is off.
-export function ratesFor(rate, { gross = true } = {}) {
+// What the order takes from the record: its Landed Rate (also the rate a Fixed shortage is deducted at) and its freight rate.
+export function ratesFor(rate) {
   if (!rate) return null;
   const number = value => value === undefined || value === null || value === '' || !Number.isFinite(Number(value)) ? undefined : Number(value);
-  // Net Rate is the basic rate: excise and VAT are added on the order as footer heads. A shortage is deducted at the full diesel rate.
-  return { netRate: number(rate.basic) ?? number(rate.diesel), freightRate: number(rate.freight), freightDeductionRate: number(rate.diesel),
-    landedRate: gross ? number(rate.gross) : number(rate.net) ?? number(rate.gross) };
+  return { netRate: number(rate.diesel), freightRate: number(rate.freight), freightDeductionRate: number(rate.diesel), landedRate: number(rate.diesel) };
 }

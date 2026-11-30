@@ -91,7 +91,7 @@ test('New entry on Purchase order opens the one-page form', t => {
   const draft=store.fresh('E2',buyer);
   const html=detailPage(buyer,draft,[indent],[],null,store.definition('E2','Jayant'));
   for (const text of ['Diesel Purchase Order','Purchase Order Details','Vendor Details','Tax &amp; Supply','Freight &amp; Logistics','Record Information',
-    'Material Details','Final Calculation – Footer / Tax','P.O. Amount','Tolerance &amp; Shortage','Is Full Payment as Advance?','Landing on Gross',
+    'Material Details','<th>Landed Rate','P.O. Amount','Tolerance &amp; Shortage','Is Full Payment as Advance?','Landing on Gross',
     'value="Save draft">Save as Draft<','value="Submit">Save PO<','purchase-order-form.js']) assert.ok(html.includes(text),text);
   assert.match(html,/data-search-for="indent"[^>]*value=""/,'the indent starts blank and is searched');
   assert.ok(html.includes('&quot;value&quot;:&quot;'+indent.id+'&quot;') && html.includes('&quot;remaining&quot;:40000'));
@@ -99,6 +99,7 @@ test('New entry on Purchase order opens the one-page form', t => {
   assert.match(html,/data-search-for="supplier"/);
   assert.match(html,/<option value="SANDEEP GASOLENES" data-value="SANDEEP GASOLENES">/);
   assert.match(html,/SANDEEP GASOLENES&quot;:\{&quot;address&quot;:&quot;2, AT-GHUGGUS PHATA, GHUGGUS ROAD, CHANDRAPUR, MAHARASHTRA, 442401&quot;/);
+  for (const gone of ['Final Calculation','Add footer row','data-foot=','Net Rate','Landed Rate (per Litre)','Total Footer Heads']) assert.ok(!html.includes(gone),gone);
   for (const gone of ['data-deliveries','Add delivery row','name="transporter"','>Paid<','GST Supplies<','Loading on Gross']) assert.ok(!html.includes(gone)||gone==='GST Supplies<'&&!html.includes('>GST Supplies<'),gone);
   assert.match(html,/<option value="Taxable Supplies">Taxable Supplies<\/option>/);
   assert.match(html,/<option value="Delivered">FOR<\/option><option value="Ex-depot">To Pay<\/option><option value="To Bill">To Bill<\/option>/);
@@ -164,11 +165,10 @@ test('footer heads and legends chosen on the order decide how each amount is wor
   const buyer={...actor('Procurement Executive'),businessDay:day};
   const html=detailPage(buyer,store.fresh('E2',buyer),[],[],null,store.definition('E2','Jayant'));
   assert.match(html,/name="depot" type="text" data-required="true"[^>]*placeholder="Enter lifting location" value="">/);
-  assert.equal(html.match(/data-foot="head"/g).length,5);
-  assert.match(html,/<tr><td>1<\/td>\s*<td><select data-foot="head" aria-label="Footer head 1"><option value="">Select…<\/option><option>Basic Excise Duty<\/option><option>VAT<\/option><option>Cess<\/option><option>Discount<\/option><option>Round Off<\/option>/);
-  assert.match(html,/<select data-foot="legend" aria-label="Legend 1"><option value="">Select…<\/option><option>LSA<\/option><option>LSD<\/option><option>OQA<\/option><option>OQD<\/option><option>PRA<\/option><option>PRD<\/option><option>PAA<\/option><option>PAD<\/option>/);
-  assert.equal(html.match(/<tr hidden><td>\d<\/td>/g).length,4,'a new order shows one footer row; the rest wait behind Add footer row');
-  assert.match(html,/data-add-footer-row>\+ Add footer row</);
+  // Footer heads are no longer entered on the form; an order saved earlier with them keeps them.
+  assert.doesNotMatch(html,/data-foot=|Add footer row|Final Calculation/);
+  assert.match(html,/<input type="hidden" name="footerRows" value="\[\]">/);
+  assert.match(detailPage(buyer,{...po,status:'Draft'},store.list('Jayant'),[],null,store.definition('E2','Jayant')),/name="footerRows" value="\[\{&quot;head&quot;:&quot;Basic Excise Duty&quot;/);
   assert.doesNotMatch(html,/name="exciseRate"|name="vatPercent"/);
 });
 
@@ -192,9 +192,9 @@ test('a purchase order download has a column for every field, its totals, and wh
   assert.equal(head.length,row.length);
   assert.equal(new Set(head).size,head.length);
   assert.deepEqual(['PO No.','Indent No.','Party / Vendor Name','Lifting Location','Freight Type','Freight Rate (₹/L)','Diesel Qty (L)','Footer Head 1','Legend 1','Rate / % 1','Calculated On 1','Value (₹) 1',
-    'Footer Head 2','Value (₹) 2','Footer Head 3','Value (₹) 3','Footer Head 4','Total Footer Heads','P.O. Amount','Landed Rate (per Litre)','Is Full Payment as Advance?','Created By'].map(cell),
+    'Footer Head 2','Value (₹) 2','Footer Head 3','Value (₹) 3','Footer Head 4','Total Footer Heads','P.O. Amount','Is Full Payment as Advance?','Created By'].map(cell),
     [po.number,indent.number.replace(/^(?!CMLL)/,''),order.supplier,'IOCL Tadali','To Pay',1.5,40000,'Basic Excise Duty','OQA',7.8,40000,312000,
-    'VAT',689886.33,'Round Off',0.07,'',1001886.4,5319996,134.4999,'Yes','SIDDHARTH HOONKA'].map((value,index)=>index===1?cell('Indent No.'):value));
+    'VAT',689886.33,'Round Off',0.07,'',1001886.4,5319996,'Yes','SIDDHARTH HOONKA'].map((value,index)=>index===1?cell('Indent No.'):value));
   assert.match(cell('Indent No.'),/IND|E1-/);
   assert.match(cell('PO Amount in Words'),/^Rupees Fifty Three Lakh/);
   assert.match(cell('Creation Date'),/^\d{2}-[A-Z][a-z]{2}-\d{4}$/);
@@ -446,7 +446,7 @@ test('landed rate is the order amount per litre plus the freight rate on To Pay 
   const po=submit('E2',{...order,basis:'To Bill',freightRate:2});
   assert.equal(po.result.landedRate,Math.round((5319996/40000+2)*10000)/10000);
   const sheet=purchaseOrderSheet(po,store.list('Jayant'));
-  assert.deepEqual(sheet.totals[3],['Landed Rate (per Litre)',po.result.landedRate.toFixed(4)]);
+  assert.deepEqual(sheet.totals.map(([label])=>label),['Total (Before Footer Heads)','Total Footer Heads','P.O. Amount'],'the landed rate is the order’s own rate now, not a separate total');
 });
 
 test('a round off can be typed in, and payment advice details stay blank when payment is not an advance', t => {
@@ -465,7 +465,7 @@ test('a round off can be typed in, and payment advice details stay blank when pa
   assert.deepEqual([po.result.value,po.result.roundOff],[4318109,0]);
   const buyer={...actor('Procurement Executive'),businessDay:day};
   const form=detailPage(buyer,{...po,status:'Draft'},store.list('Jayant'),[],null,store.definition('E2','Jayant'));
-  assert.match(form,/<option selected>Round Off<\/option>[^]*?data-foot="rate"[^>]*value=""[^]*?data-foot="round"[^>]*placeholder="Auto" value="0.6">/);
+  assert.match(form,/name="footerRows" value="\[\{&quot;head&quot;:&quot;Round Off&quot;,&quot;legend&quot;:&quot;LSD&quot;,&quot;rate&quot;:0\.6\}\]"/,'an earlier order keeps its round off');
 });
 
 test('a purchase order is approved or declined by its listed approvers, and an approved one is final', t => {

@@ -201,3 +201,8 @@
   .po-layout .po-detail-grid,.po-layout .order-grid.three,.po-commercial .order-freight .order-grid,.po-layout .order-tolerance .order-grid { grid-template-columns:minmax(0,1fr); }
   .po-layout .order-totals .words { display:grid; gap:4px; }
 }
+
+/* The order's amount, on the material row and under it, in the blue of the P.O. Amount. */
+.order-table .po-amount { display:inline-block; min-width:9em; padding:7px 12px; border-radius:7px; background:var(--order-accent); color:#fff; font-size:14px; font-weight:700; text-align:right; }
+.order-table .po-amount:empty { background:none; padding:0; }
+.po-layout .order-totals.po-total { grid-template-columns:minmax(0,1fr); }

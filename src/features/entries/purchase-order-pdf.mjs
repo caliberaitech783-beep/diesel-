@@ -32,11 +32,11 @@ export function purchaseOrderSheet(doc, sources = []) {
       ['Freight & Logistics', [['Lifting Location', d.depot], ['Freight Type', freightTypes[d.basis] ?? d.basis], ['Freight Contract No.', d.freightContract],
         ['Freight Rate (Rs./L)', d.freightRate], ['Landing on Gross', d.loadingOnGross]]],
       ['Material Details', [['Particular', review.item], ['Diesel Qty (L)', d.litres ?? (d.kl ? d.kl * 1000 : '')], 
-        ['Net Rate', totals.netRate || ''], ['Amount', money(totals.amount)]]],
+        ['Landed Rate', totals.netRate || ''], ['Amount', money(totals.amount)]]],
     ],
     footer,
-    totals: [['Total (Before Footer Heads)', money(totals.amount)], ['Total Footer Heads', money(totals.footer)], ['P.O. Amount', money(totals.total)],
-      ['Landed Rate (per Litre)', totals.landedRate.toFixed(4)]],
+    // An order with no footer heads has one figure: its amount. An earlier order shows how its heads built it up.
+    totals: [...(footer.length ? [['Total (Before Footer Heads)', money(totals.amount)], ['Total Footer Heads', money(totals.footer)]] : []), ['P.O. Amount', money(totals.total)]],
     words: rupeesInWords(totals.total),
     closing: [
       ['Tolerance & Shortage', [['Tolerance (%)', d.tolerance], ['Shortage Deduction From', d.shortageFrom], ['Shortage Deduction Method', d.shortageMethod], ['Freight Deduction Rate', d.freightDeductionRate]]],
@@ -115,19 +115,21 @@ export async function purchaseOrdersPdf(docs, sources) {
   y -= 20;
   sheet.sections.forEach(section);
 
-  heading('Final Calculation - Footer / Tax');
-  const columns = [['Seq', 30], ['Footer Head', 150], ['Legend', 60], ['Rate / %', 80], ['Calculated On', 100], ['Value (Rs.)', 95]];
-  const tableRow = (cells, font, color) => {
-    room(16);
-    let x = left + 6;
-    cells.forEach((cell, index) => { page.drawText(fit(cell, font, 9.5, columns[index][1] - 6), { x, y, size: 9.5, font, color }); x += columns[index][1]; });
-    y -= 6;
-    page.drawLine({ start: { x: left, y }, end: { x: right, y }, thickness: 0.5, color: line });
-    y -= 12;
-  };
-  tableRow(columns.map(([label]) => label), bold, muted);
-  if (sheet.footer.length) sheet.footer.forEach((row, index) => tableRow([String(index + 1), ...row], regular, ink));
-  else tableRow(['', 'No footer heads', '', '', '', ''], regular, muted);
+  if (sheet.footer.length) {
+    heading('Final Calculation - Footer / Tax');
+    const columns = [['Seq', 30], ['Footer Head', 150], ['Legend', 60], ['Rate / %', 80], ['Calculated On', 100], ['Value (Rs.)', 95]];
+    const tableRow = (cells, font, color) => {
+      room(16);
+      let x = left + 6;
+      cells.forEach((cell, index) => { page.drawText(fit(cell, font, 9.5, columns[index][1] - 6), { x, y, size: 9.5, font, color }); x += columns[index][1]; });
+      y -= 6;
+      page.drawLine({ start: { x: left, y }, end: { x: right, y }, thickness: 0.5, color: line });
+      y -= 12;
+    };
+    tableRow(columns.map(([label]) => label), bold, muted);
+    if (sheet.footer.length) sheet.footer.forEach((row, index) => tableRow([String(index + 1), ...row], regular, ink));
+    else tableRow(['', 'No footer heads', '', '', '', ''], regular, muted);
+  }
   y -= 4;
   for (const [label, value] of sheet.totals) {
     room(16);
