@@ -1,9 +1,9 @@
 // The Rate Master follows the owner's rate sheet, all in ₹ per litre:
 //   CST               = (basic + excise + additional excise + special additional excise + AID) × 14.9%
-//   Landed Rate       = basic − discount + excise + additional excise + special additional excise + AID + CST
-//                       − the discount amount when its type is Delivered (given at delivery)
-//   Gross landed cost = Landed Rate + freight rate
-//   Net landed cost   = Gross landed cost − the discount amount when its type is Post sale (a later credit note)
+//   Landed Rate       = basic − discount on basic price + excise + additional excise + special additional excise + AID + CST
+//   Gross landed cost = Landed Rate − discount amount
+//   Net landed cost   = Gross landed cost + freight rate
+// The discount type (Post sale or Delivered) is kept on the record; it does not change the figures.
 export const cstPercent = 14.9;
 const four = value => Math.round((value + Number.EPSILON) * 10000) / 10000;
 
@@ -18,10 +18,9 @@ export function rateSheet({ basic, discount, excise, additionalExcise, specialEx
   if (optional.some(value => !blank(value) && !decimal(value))) return null;
   const [less, additional, special, infra, later, carriage] = optional.map(value => blank(value) ? 0 : Number(value));
   const duties = Number(basic) + Number(excise) + additional + special + infra;
-  // An amount needs its type, since the type decides where it comes off.
+  // An amount needs its type, so the record says what kind of discount it is.
   if (later > 0 && !discountTypes.includes(discountType)) return null;
-  const atDelivery = discountType === 'Delivered' ? later : 0, byCreditNote = discountType === 'Post sale' ? later : 0;
-  const cst = four(duties * cstPercent / 100), landed = four(duties - less - atDelivery + cst), gross = four(landed + carriage), net = four(gross - byCreditNote);
-  if (!(Number(basic) > 0 && landed > 0 && net >= 0)) return null;
+  const cst = four(duties * cstPercent / 100), landed = four(duties - less + cst), gross = four(landed - later), net = four(gross + carriage);
+  if (!(Number(basic) > 0 && landed > 0 && gross > 0)) return null;
   return { cst, landed, gross, net };
 }

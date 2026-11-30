@@ -86,6 +86,19 @@ if (form) {
   setupAttributeInputs(form);
   restoreImportedRecord(form);
   form.addEventListener('submit', event => { event.preventDefault(); save(); });
+  // Enter moves to the next box that can be typed in, passing over locked (grey) boxes, and ends on Save.
+  // It never saves from inside a box; Enter on the Save button itself still saves.
+  form.addEventListener('keydown', event => {
+    const field = event.target;
+    if (event.key !== 'Enter' || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey || event.isComposing || event.defaultPrevented) return;
+    if (!field.matches('input:not([type=file]):not([type=checkbox]):not([type=submit]):not([type=button]), select')) return;
+    // A suggestion list being picked from keeps its own Enter.
+    if (field.getAttribute('aria-expanded') === 'true') return;
+    event.preventDefault();
+    const stops = [...form.querySelectorAll('input:not([type=hidden]):not([type=file]), select, textarea, button[type=submit], button[data-save-for-review]')]
+      .filter(stop => !stop.disabled && !stop.readOnly && stop.offsetParent !== null);
+    stops[stops.indexOf(field) + 1]?.focus();
+  });
   for (const button of form.querySelectorAll('[data-action]')) {
     button.addEventListener('click', () => save(button.dataset.action));
   }

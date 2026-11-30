@@ -33,7 +33,7 @@ export function commercialMastersFor(data) {
       // The Rate Master's Landed Rate; a record saved before the rate sheet carries the earlier names.
       rate:perKl(v,'Landed Rate (₹/KL)')??perKl(v,'Diesel rate (₹/KL), worked out'),vat:amount(v['VAT (%) by state'])??cstPercent,
       invoiceDiscount:perKl(v,'Discount (₹/KL) on Basic price')??(v['Discount type (invoice discount / post-sale discount)']==='Invoice discount'?perKl(v,'Discount (₹/KL)')??0:0),
-      postSaleDiscount:(v['Discount type']==='Delivered'?0:perKl(v,'Discount amount (₹/KL)')??perKl(v,'Post-sale discount (₹/KL)'))??(v['Discount type (invoice discount / post-sale discount)']==='Post-sale discount'?perKl(v,'Discount (₹/KL)')??0:0),
+      postSaleDiscount:perKl(v,'Discount amount (₹/KL)')??perKl(v,'Post-sale discount (₹/KL)')??(v['Discount type (invoice discount / post-sale discount)']==='Post-sale discount'?perKl(v,'Discount (₹/KL)')??0:0),
       ...effective(v),
     })),
     freightRates:data['transport-freight-master'].map(({values:v})=>({

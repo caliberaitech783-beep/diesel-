@@ -10,6 +10,7 @@
   --control-bg: #fff;
   --control-border: #cfc8d5;
   --readonly-bg: #f6f5f8;
+  --locked-bg: #e2e5eb;
   --primary-bg: #613784;
   --danger: #933953;
 }
@@ -26,6 +27,7 @@
   --control-bg: #0d1829;
   --control-border: #526682;
   --readonly-bg: #17243a;
+  --locked-bg: #2c3546;
   --primary-bg: #3156a3;
   --danger: #ff9ca7;
 }

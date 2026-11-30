@@ -13,7 +13,7 @@
 .master-field textarea { height: auto; min-height: 54px; resize: vertical; }
 .master-field input[type="file"] { height: auto; min-height: 34px; padding: 4px; font-size: 12px; }
 .master-field input[type="file"]::file-selector-button { border: 1px solid var(--control-border); border-radius: 3px; padding: 3px 8px; margin-right: 8px; color: var(--link); background: var(--surface); cursor: pointer; }
-.master-field :is(input[readonly],input:disabled,select:disabled,textarea:disabled) { background: var(--readonly-bg); opacity: 1; color: var(--muted); }
+.master-field :is(input[readonly],input:disabled,select:disabled,textarea:disabled) { background: var(--locked-bg); opacity: 1; color: var(--muted); cursor: not-allowed; }
 .master-field [aria-invalid="true"] { border-color: var(--danger); }
 .master-field :is(input,select,textarea):focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .field-grid > .master-field:is(:has(textarea), .field-wide) { grid-column: span 2; }

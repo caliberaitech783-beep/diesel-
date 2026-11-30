@@ -73,7 +73,7 @@
   cursor: pointer;
 }
 .master-field input[type="checkbox"] { width: auto; height: auto; }
-.master-field input[readonly] { background: var(--readonly-bg); }
+.master-field :is(input[readonly], input:disabled, select:disabled, textarea:disabled) { background: var(--locked-bg); color: var(--muted); opacity: 1; cursor: not-allowed; }
 .master-field [aria-invalid="true"] { border-color: var(--danger); }
 .master-field :is(input, select, textarea):focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
