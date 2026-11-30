@@ -167,8 +167,6 @@ section.dash-shortcuts { display: grid; grid-template-columns: 1fr; gap: 24px; }
 #page-help p, #page-help ol, #page-help ul { margin: 0; font-size: 14.5px; line-height: 1.5; } #page-help ol, #page-help ul { padding-left: 20px; } #page-help li { margin: 5px 0; }
 #page-help button { justify-self: end; }
 /* Fixed to the foot of the window, so showing or hiding it never moves the field being clicked. */
-.field-hint { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 6; width: max-content; max-width: min(720px, 92vw); margin: 0; padding: 10px 16px; border: 1px solid var(--blue); border-radius: 10px; background: var(--surface); color: var(--ink); font-size: 13.5px; box-shadow: 0 10px 28px #0b1f3a33; pointer-events: none; }
-.field-hint[hidden] { display: none; }
 #entry-form [aria-invalid="true"] { border-color: var(--danger) !important; outline: 2px solid var(--danger); outline-offset: 1px; }
 .field-error { display: block; margin-top: 4px; color: var(--danger); font-size: 12.5px; font-weight: 700; }
 .save-and-new { display: inline-flex; grid-auto-flow: column; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; color: var(--muted); }
@@ -233,7 +231,7 @@ a.kpi:hover, .ws-category:hover, .ws-module:hover, .master-card:hover, .work-lin
 #global-search[open]::backdrop, #page-help[open]::backdrop { animation: veil .2s ease-out; }
 .column-menu[open] > div, .context[open] .switch { animation: pop .16s ease-out; }
 .chart-bar { transform-box: fill-box; transform-origin: bottom; animation: grow .55s cubic-bezier(.2, .8, .2, 1) backwards; animation-delay: .15s; }
-.field-hint { animation: veil .18s ease-out; } .field-error { animation: rise .2s ease-out; }
+.field-error { animation: rise .2s ease-out; }
 .register-table tbody tr { transition: background-color .12s; } .register-table tbody tr:hover > td { background: var(--blue-wash); }
 .stock-bars progress { transition: none; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
