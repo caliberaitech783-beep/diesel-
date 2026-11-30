@@ -191,6 +191,7 @@ export function registerSignIn(app, { env, fetcher, itemSubmissions, entryReview
       siteMasterDb:siteStock ? siteMasterDb : undefined,startSignIn,
       readDieselRates:itemSubmissions?profile=>itemSubmissions.list({id:profile.login.trim().toLowerCase()},'diesel-rate-master',{search:'',offset:0}):undefined,
       readSupplierDepots:itemSubmissions?profile=>itemSubmissions.list({id:profile.login.trim().toLowerCase()},'supplier-depot-master',{search:'',offset:0}):undefined,
+      readTaxRules:itemSubmissions?profile=>itemSubmissions.list({id:profile.login.trim().toLowerCase()},'tax-master-tds',{search:'',offset:0}):undefined,
       readEmployees:pulseMasterCopies?async request=>(await pulseMasterCopies.read('employee',{
         grant:readCookie(request,sessionCookie),sites:[],
       })).records:undefined,

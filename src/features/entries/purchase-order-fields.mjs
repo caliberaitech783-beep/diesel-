@@ -67,7 +67,7 @@ export function purchaseOrderFields(actor, doc, meta, rows) {
   // Vendors come from the Account Master: the approved accounts of a live site, otherwise the company's own list.
   const supplierField = field('supplier');
   const vendorChoices = supplierField.options.map(value => ({ value, label: supplierField.optionLabels?.get(value) ?? value }));
-  const vendorDetails = meta.accountDetails ?? Object.fromEntries(accountVendors.map(vendor => [vendor.name, { address: vendor.address, contact: vendor.contact }]));
+  const vendorDetails = meta.accountDetails ?? Object.fromEntries(accountVendors.map(vendor => [vendor.name, { address: vendor.address, contact: vendor.contact, tdsNature: vendor.tdsNature, tdsPayee: vendor.tdsPayee }]));
 
   // The undersigned is the signed-in person: their Employee Master name and ID, or their Pulse name when no employee record matches.
   const employee = undersigned(doc, actor);
@@ -147,8 +147,24 @@ export function purchaseOrderFields(actor, doc, meta, rows) {
     ${card('payment', 'Payment', `<div class="order-toggle" role="group" aria-label="Is full payment as advance?"><span>Is Full Payment as Advance?${star}</span>
       <input type="hidden" name="terms" data-required="true" value="${esc(terms)}">
       <button type="button" data-terms="Advance" aria-pressed="${advance}">Yes</button><button type="button" data-terms="Credit" aria-pressed="${terms === 'Credit'}">No</button><strong class="order-answer" data-terms-error role="alert" hidden>Choose Yes or No.</strong></div>
-      <div class="order-grid three">${input('advanceAmount', 'Advance Amount (₹)')}${input('paymentAdviceLocation', 'Payment Advice Location', { attrs: 'maxlength="100" autocomplete="off"' })}
-      ${input('paymentAdviceNo', 'Payment Advice No.', { attrs: 'maxlength="100" autocomplete="off" placeholder="Enter advice number"' })}</div>`, 'pay')}
+      <div class="po-pay" data-pay data-tds-rates="${esc(JSON.stringify(actor.tdsRates ?? []))}" data-number="${esc(formatIndentNumber(doc.number) || '')}">
+      <dl class="po-pay-facts">
+        <div><dt>Party Name</dt><dd><a data-pay="party" target="_blank" rel="noopener" href="/master-data?master=account-master">${esc(d.supplier ?? '—')}</a></dd></div>
+        <div><dt>Location</dt><dd data-pay="location">${esc(locationName(doc.site) || '—')}</dd></div>
+        <div><dt>Reference</dt><dd>Purchase Order · ${esc(formatIndentNumber(doc.number) || 'numbered on save')}</dd></div>
+        <div><dt>Amount to Be Paid</dt><dd data-pay="amount">${rupee(totals.total)}</dd></div>
+        <div><dt>TDS Payee Cat.</dt><dd data-pay="payee">${esc(d.tdsPayee ?? '—')}</dd></div>
+        <div><dt>TDS Nature</dt><dd><a data-pay="nature" target="_blank" rel="noopener" href="/master-data?master=tax-master-tds">${esc(d.tdsNature ?? '—')}</a></dd></div>
+      </dl>
+      <input type="hidden" name="tdsNature" value="${esc(d.tdsNature ?? '')}"><input type="hidden" name="tdsPayee" value="${esc(d.tdsPayee ?? '')}">
+      <div class="order-grid four">${input('advanceAmount', 'Amount to Pay (₹)', { attrs: 'placeholder="Full P.O. Amount"' })}${input('tdsBase', 'TDS Deductible Amount (₹)', { attrs: 'placeholder="Same as amount to pay"' })}
+        ${input('tdsPercent', 'TDS (%)')}<label>TDS Amount (₹)<input type="text" readonly tabindex="-1" data-pay="tds" value=""></label>
+        <label class="po-net">Net Amount (₹)<input type="text" readonly tabindex="-1" data-pay="net" value=""></label>
+        ${select('paymentMode', 'Mode')}${input('paymentBank', 'Cash / Bank', { attrs: 'maxlength="100"' })}
+        ${input('paymentRef', 'Ch / Ref No.', { attrs: 'maxlength="100"' })}${input('paymentRefDate', 'Ch / Ref Date')}
+        ${input('paymentAdviceLocation', 'Payment Advice Location', { attrs: 'maxlength="100"' })}${input('paymentAdviceNo', 'Payment Advice No.', { attrs: 'maxlength="100" placeholder="Enter advice number"' })}
+        <label class="order-check"><input type="checkbox" data-pay-urgent${d.paymentUrgent === 'Yes' ? ' checked' : ''}><input type="hidden" name="paymentUrgent" value="${d.paymentUrgent === 'Yes' ? 'Yes' : ''}">Is Urgent</label></div>
+      <label class="po-narration">Narration<textarea name="paymentNarration" readonly tabindex="-1" rows="2">${esc(d.paymentNarration ?? '')}</textarea></label></div>`, 'pay')}
     </div>
 <input type="hidden" name="deliveries" value="${esc(JSON.stringify(deliveries))}">
     <div class="order-record">${icons.layers}<strong>Record Information</strong>

@@ -1,4 +1,5 @@
 import { review, storageLabels } from './review-masters.mjs';
+import { paymentModes } from './assets/purchase-order-rates.js';
 import { breakupColumns, deliveryColumns, footerColumns } from './purchase-order.mjs';
 import { accountVendors } from './account-vendors.mjs';
 import { entrySites } from './entry-sites.mjs';
@@ -39,6 +40,9 @@ export const entries = [
     pick('shortageFrom','Shortage deduction from',['Transporter','Vendor'],true),pick('shortageMethod','Shortage deduction method',['None','Percent','Fixed'],true),
     number('freightDeductionRate','Freight deduction rate',true),number('advanceAmount','Advance amount (₹)',true),
     text('paymentAdviceLocation','Payment advice location',true),text('paymentAdviceNo','Payment advice No.',true),
+    pick('paymentMode','Payment mode',paymentModes,true),text('paymentBank','Cash / Bank',true),text('paymentRef','Cheque / Reference No.',true),{...date('paymentRefDate','Cheque / Reference date'),optional:true},
+    pick('paymentUrgent','Is urgent',['Yes','No'],true),text('tdsNature','TDS nature',true),text('tdsPayee','TDS payee category',true),number('tdsPercent','TDS (%)',true),number('tdsBase','TDS deductible amount (₹)',true),
+    text('paymentNarration','Narration',true),
     {key:'footerRows',label:'Footer heads',type:'rows',columns:footerColumns,optional:true},
     {key:'rateBreakup',label:'Rate breakup',type:'rows',columns:breakupColumns,optional:true},
     {key:'deliveries',label:'Delivery schedule',type:'rows',columns:deliveryColumns,optional:true}]],

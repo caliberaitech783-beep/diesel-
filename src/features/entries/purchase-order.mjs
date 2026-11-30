@@ -1,5 +1,6 @@
 // Rules for the single-page Diesel Purchase Order (E2): entered rates, footer heads, delivery schedule,
 // tolerance, shortage and payment. Older orders entered in KL keep the earlier rules in purchasing.mjs.
+import { paymentAmounts } from './assets/purchase-order-rates.js';
 import { requireValue as check, round, money } from './entry-rules.mjs';
 import { effectiveRecord } from './site-commercial.mjs';
 import { review } from './review-masters.mjs';
@@ -72,6 +73,8 @@ export function singlePageOrder(d,c,indent,allocated) {
   check(totals.total>0,'The PO amount must be more than zero.');
   if (d.terms==='Advance' && d.advanceAmount!==undefined) check(d.advanceAmount>0 && d.advanceAmount<=totals.total,'The advance amount cannot be more than the PO amount.');
   if (d.terms==='Credit') check(d.advanceAmount===undefined && !d.paymentAdviceLocation && !d.paymentAdviceNo,'Leave the advance amount and the payment advice details blank when full payment is not an advance.');
+  check(d.tdsPercent===undefined || d.tdsPercent<=100,'TDS cannot be more than 100%.');
+  check(d.tdsBase===undefined || d.tdsBase<=totals.total,'The TDS deductible amount cannot be more than the PO amount.');
 
   let parties={ depot:d.depot }, flags={};
   if (c.siteConfig) {
@@ -92,5 +95,8 @@ export function singlePageOrder(d,c,indent,allocated) {
     freight, shortageRate, depot:parties.depot, landed:rate+freight, value:totals.total,
     amount:totals.amount, excise:totals.excise, vatAmount:totals.vat, roundOff:totals.roundOff, footerHeads:totals.footer,
     landedRate:totals.landedRate, amountInWords:rupeesInWords(totals.total), scheduledLitres:scheduled,
-    shortageParty:d.shortageFrom==='Transporter'?d.transporter??'Transporter':d.supplier, transitTolerance:d.tolerance, ...flags, approvals };
+    shortageParty:d.shortageFrom==='Transporter'?d.transporter??'Transporter':d.supplier, transitTolerance:d.tolerance,
+    // What the payment section works out: the amount to pay, the TDS on it and the net amount.
+    ...(d.terms==='Advance'?(pay=>({payAmount:pay.amount,tdsAmount:pay.tds,netPayable:pay.net}))(paymentAmounts({amount:d.advanceAmount??totals.total,tdsBase:d.tdsBase,tdsPercent:d.tdsPercent})):{}),
+    ...flags, approvals };
 }

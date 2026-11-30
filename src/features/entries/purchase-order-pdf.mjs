@@ -1,5 +1,5 @@
 // A purchase order as a PDF, section by section in the order of the form.
-import { breakupAmounts } from './assets/purchase-order-rates.js';
+import { breakupAmounts, paymentAmounts } from './assets/purchase-order-rates.js';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import { footerRowsOf, purchaseOrderTotals, rupeesInWords } from './assets/purchase-order-totals.js';
 import { accountVendor } from './account-vendors.mjs';
@@ -43,7 +43,11 @@ export function purchaseOrderSheet(doc, sources = []) {
     breakup: breakupAmounts(d.rateBreakup, d.litres ?? (d.kl ? d.kl * 1000 : 0), totals.total).map(row => [row.total ? 'Landed Rate / P.O. Amount' : row.label, Number(row.rate).toFixed(4), money(row.amount)]),
     closing: [
       ['Tolerance & Shortage', [['Tolerance (%)', d.tolerance], ['Shortage Deduction From', d.shortageFrom], ['Shortage Deduction Method', d.shortageMethod], ['Freight Deduction Rate', d.freightDeductionRate]]],
-      ['Payment', [['Is Full Payment as Advance?', d.terms === 'Advance' ? 'Yes' : d.terms === 'Credit' ? 'No' : ''], ['Advance Amount (Rs.)', d.advanceAmount == null ? '' : money(d.advanceAmount)],
+      ['Payment', [['Is Full Payment as Advance?', d.terms === 'Advance' ? 'Yes' : d.terms === 'Credit' ? 'No' : ''],
+        ...(d.terms === 'Advance' ? (pay => [['Amount to Pay (Rs.)', money(pay.amount)], ['TDS Nature', d.tdsNature], ['TDS Payee Cat.', d.tdsPayee], ['TDS (%)', d.tdsPercent],
+          ['TDS Deductible Amount (Rs.)', d.tdsPercent == null ? '' : money(pay.tdsBase)], ['TDS Amount (Rs.)', d.tdsPercent == null ? '' : money(pay.tds)], ['Net Amount (Rs.)', money(pay.net)],
+          ['Mode', d.paymentMode], ['Cash / Bank', d.paymentBank], ['Ch / Ref No.', d.paymentRef], ['Ch / Ref Date', d.paymentRefDate], ['Is Urgent', d.paymentUrgent],
+          ['Narration', d.paymentNarration]])(paymentAmounts({ amount: d.advanceAmount ?? totals.total, tdsBase: d.tdsBase, tdsPercent: d.tdsPercent })) : []),
         ['Payment Advice Location', d.paymentAdviceLocation], ['Payment Advice No.', d.paymentAdviceNo]]],
       ['Record Information', [['Creation Date', ist(doc.created, { day: '2-digit', month: 'short', year: 'numeric' }).replace(/ /g, '-')],
         ['Creation Time', ist(doc.created, { hour: '2-digit', minute: '2-digit', hour12: true }).toUpperCase()], ['Created By', doc.createdBy]]],
