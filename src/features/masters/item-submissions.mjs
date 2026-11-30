@@ -14,7 +14,8 @@ const recordId = /^[0-9a-f]{64}$/;
 const attachmentId = /^[0-9a-f-]{36}$/;
 
 // A field renamed after records were saved: the value is read under its new label.
-const renamed = { 'diesel-rate-master': { 'Transportation rate (₹/Ltr)': 'Freight rate (₹/Ltr)', 'Diesel rate (₹/Ltr), worked out': 'Landed Rate (₹/Ltr)' } };
+const renamed = { 'diesel-rate-master': { 'Transportation rate (₹/Ltr)': 'Freight rate (₹/Ltr)', 'Diesel rate (₹/Ltr), worked out': 'Landed Rate (₹/Ltr)',
+  'Post-sale discount (₹/Ltr)': 'Discount amount (₹/Ltr)' } };
 function current(record) {
   const names = renamed[record?.master] ?? renamed['diesel-rate-master'];
   for (const [before, after] of Object.entries(names)) {

@@ -199,7 +199,7 @@ test('the Rate Master works per litre, with a freight rate and a landed cost, an
   const master = masterDefinition('diesel-rate-master');
   const labels = master.fields.map(field => field.label);
   assert.deepEqual(labels.filter(label => /₹/.test(label)), ['Basic rate (₹/Ltr)', 'Discount (₹/Ltr) on Basic price', 'Excise duty (₹/Ltr)', 'Additional Excise duty (₹/Ltr)',
-    'Special Additional Excise duty (₹/Ltr)', 'AID (₹/Ltr)', 'CST (₹/Ltr)', 'Landed Rate (₹/Ltr)', 'Post-sale discount (₹/Ltr)', 'Freight rate (₹/Ltr)', 'Gross landed cost (₹/Ltr)', 'Net landed cost (₹/Ltr)']);
+    'Special Additional Excise duty (₹/Ltr)', 'AID (₹/Ltr)', 'CST (₹/Ltr)', 'Landed Rate (₹/Ltr)', 'Discount amount (₹/Ltr)', 'Freight rate (₹/Ltr)', 'Gross landed cost (₹/Ltr)', 'Net landed cost (₹/Ltr)']);
   assert.deepEqual(master.fields.find(field => field.label === 'Price basis (EXMI / Delivered)').options, ['EXMI', 'Delivered']);
   assert.ok(!labels.includes('Notification copy') && !labels.includes('Approved by'));
   assert.ok(!master.sections.some(section => section.name === 'Notification and approval'));
