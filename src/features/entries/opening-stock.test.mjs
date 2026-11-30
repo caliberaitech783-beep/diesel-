@@ -154,8 +154,8 @@ test('site Entry reconciles approved opening stock, purchasing and receipts thro
   const order=await approve(await submit('E2','Procurement Executive',{indent:approvedIndent.id,type:'Bulk',supplier:'SUP-10',
     depot:'DEP-1',basis:'Ex-depot',transporter:'LORRY-1',terms:'Advance',kl:0.2}));
   assert.match(order.number,/^CMLL\/JOC\/PO\/\d{2}-\d{2}\/001$/,'site-stock POs use the same site-based pattern as the shared workspace');
-  assert.equal(order.result.value,22692.76);
-  assert.equal(order.result.landed,114963.8);
+  assert.equal(order.result.value,19750);
+  assert.equal(order.result.landed,100250);
   const scheduleInput={po:order.id,deliveryDate:last,deliveryLocation:'Jayant OC',deliveryAddress:'Jayant storage',item:review.item,
     litres:100,vehicleNo:'MH34BZ4428',transporter:'LORRY-1'};
   const firstSchedule=await submit('E4','Procurement Executive',scheduleInput);
@@ -163,7 +163,7 @@ test('site Entry reconciles approved opening stock, purchasing and receipts thro
   const schedulePrefix=order.number.replace('/PO/','/DS/').replace(/001$/,'');
   assert.deepEqual([firstSchedule.number,secondSchedule.number],[schedulePrefix+'001',schedulePrefix+'002'],
     'site-stock Delivery Schedules use their own site and financial-year sequence');
-  const advice=await approve(await submit('E3','Accounts Executive',{po:order.id,amount:22692.76}));
+  const advice=await approve(await submit('E3','Accounts Executive',{po:order.id,amount:19750}));
   assert.equal(advice.status,'Awaiting Treasury');
   await action(advice,'Treasury','Confirm UTR',{utr:'TEST-UTR-001',paymentDate:last});
   const gate=await submit('E5','Site Store',{po:order.id,scenario:'UG tank',transporter:'LORRY-1',truck:'TEST201',driver:'Test tanker driver',
@@ -174,7 +174,7 @@ test('site Entry reconciles approved opening stock, purchasing and receipts thro
   const grn=store.list('Jayant').find(item=>item.type==='E7');
   assert.equal(grn.result.accepted,200);
   assert.equal(grn.result.stockBookedTo,'T-1');
-  const match=await approve(await submit('E8','Accounts Executive',{grn:grn.id,bill:'SUP201',billDate:last,litres:200,rate:113463.8,vat:14.9}));
+  const match=await approve(await submit('E8','Accounts Executive',{grn:grn.id,bill:'SUP201',billDate:last,litres:200,rate:98750,vat:14.9}));
   assert.equal(match.result.match,'Matched');
   const freight=await approve(await submit('E9','Accounts Executive',{grn:grn.id,bill:'FR201',billDate:last,gst:'FREIGHT'}));
   assert.equal(freight.result.net,354);
@@ -190,7 +190,7 @@ test('site Entry reconciles approved opening stock, purchasing and receipts thro
   const directGrn=store.list('Jayant').find(item=>item.type==='E7'&&item.data.gate===directGate.id);
   assert.equal(directGrn.result.accepted,120);
   assert.deepEqual(directGrn.result.stockBookedTo,['B-2']);
-  await approve(await submit('E8','Accounts Executive',{grn:directGrn.id,bill:'SUP202',billDate:last,litres:120,rate:113463.8,vat:14.9}));
+  await approve(await submit('E8','Accounts Executive',{grn:directGrn.id,bill:'SUP202',billDate:last,litres:120,rate:98750,vat:14.9}));
   await approve(await submit('E9','Accounts Executive',{grn:directGrn.id,bill:'FR202',billDate:last,gst:'FREIGHT'}));
   const operator=await signIn('Bowser operator');
   const issueForm=await (await request('/entries/new/E11',operator)).text();
@@ -250,7 +250,7 @@ test('site Entry reconciles approved opening stock, purchasing and receipts thro
   assert.ok(store.read(count,'Jayant').result.measurements.every(row=>row.variance===0));
   const close=await approve(await submit('E17','Head – Accounts',{month:last.slice(0,7),clearingAccount:'CLR',consumptionAccount:'EXP'},day));
   assert.equal(close.result.litres,1610);
-  assert.equal(close.result.closingValue,152377.53);
+  assert.equal(close.result.closingValue,147970.23);
   assert.equal(close.result.journal[0].account,'EXP');
   assert.equal(close.result.journal[0].debit+close.result.journal[1].debit,close.result.journal[2].credit);
   // Include the optional Delivery Schedule so its live numbering is covered too.

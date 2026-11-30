@@ -48,7 +48,8 @@ test('the owner’s rate sheet imports under its own headings, and the worked-ou
     ['CMPL Madhya Pradesh', 'RELIANCE INDUSTRIES LTD(BG)', 'HAJIRA', 'EXMI', '2026-11-25', '', '117.22176', '1.65', '1.8', '2', '0', '4', '18.62', '143.65', '0.5', '5.90', '149.55', '149.55'],
   ];
   const { records, unused } = readRecordRows(rows, importable('diesel-rate-master'));
-  assert.deepEqual(unused, ['CST', 'Landed Rate', 'Gross landed cost (₹/Ltr)', 'Net landed cost (₹/Ltr)']);
+  assert.deepEqual(unused, ['Landed Rate', 'Gross landed cost (₹/Ltr)', 'Net landed cost (₹/Ltr)']);
+  assert.equal(Object.fromEntries(records[0].values)['CST (₹/Ltr)'], '18.62', 'the sheet’s CST is read as typed');
   const values = Object.fromEntries(records[0].values);
   assert.equal(values['Discount (₹/Ltr) on Basic price'], '1.65');
   assert.equal(values['Discount amount (₹/Ltr)'], '0.5');
