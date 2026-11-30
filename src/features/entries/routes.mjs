@@ -349,11 +349,13 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     }
     try {
       let writer=actor;
+      // A Delivery Schedule is never made without a purchase order, not even as a draft.
+      if(req.body.type==='E4' && ['Submit','Save draft'].includes(req.body.action) && !req.body.data?.po) throw Error('Choose a purchase order. A Delivery Schedule cannot be saved without one.');
       if(req.body.type==='E4' && ['Submit','Save draft'].includes(req.body.action) && req.body.data?.po) {
         const rows=scheduleRecords(actor), existing=rows.find(row=>row.id===req.params.id);
         if(existing&&existing.type!=='E4') throw Error('Choose a Delivery Schedule entry.');
         writer=deliveryScheduleSelection(actor,rows,{po:req.body.data.po,location:req.body.data.location,day:req.body.day,
-          recordId:existing?.id,savedSite:existing?.site,requireSelectable:req.body.action==='Submit'});
+          recordId:existing?.id,savedSite:existing?.site,requireSelectable:true});
         if((writer.site!==actor.site||writer.profile!==actor.profile)&&!req.activateEntryContext) throw Error('Open the Delivery Schedule from its permitted site.');
       }
       const doc=store.write(req.params.id,writer,req.body);

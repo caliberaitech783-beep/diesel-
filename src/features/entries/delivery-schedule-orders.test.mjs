@@ -50,8 +50,8 @@ test('the location picker API and save support a PO at another site under that l
   const cookie=signIn.headers.get('set-cookie').split(';')[0];
   const get=path=>fetch(origin+path,{headers:{Cookie:cookie}});
   const form=await (await get('/entries/new/E4')).text();
-  assert.match(form,/List of Purchase Orders/);
-  assert.match(form,/<th>PO No\.<\/th><th>PO Date<\/th><th>Diesel Qty<\/th>/);
+  assert.match(form,/data-dispatch-po-open aria-controls="dispatch-po-list"/);
+  assert.match(form,/<ul id="dispatch-po-list" class="ds-po-menu" role="listbox"/);
   assert.doesNotMatch(form,/Delivery Address|name="deliveryAddress"/);
   const choices=await (await get('/entries/delivery-schedule/orders.json?'+new URLSearchParams({location,day}))).json();
   assert.deepEqual(new Set(choices.map(row=>row.id)),new Set([jay.id,dudh.id,pending.id]));
@@ -62,6 +62,13 @@ test('the location picker API and save support a PO at another site under that l
       deliveryDate:day,deliveryLocation:'Dudhichua OC',item:review.item,vehicleNo:'MH34BZ4428',transporter:'SANDEEP GASOLENES'}})});
   assert.equal((await write(randomUUID(),sasti.id,300)).status,422,'a PO from another location is rejected');
   assert.equal((await write(randomUUID(),pending.id,100)).status,422,'unapproved POs cannot be scheduled');
+  // No schedule without a purchase order, not even as a draft; each choice carries its vendor for the picker.
+  const without=await write(randomUUID(),'',100);
+  assert.equal(without.status,422); assert.match((await without.json()).error??'',/cannot be saved without one/);
+  const draft=await fetch(origin+'/entries/record/'+randomUUID(),{method:'POST',headers:{Origin:origin,Cookie:cookie,'Content-Type':'application/json'},
+    body:JSON.stringify({actor:'Jayant-'+buyer,type:'E4',action:'Save draft',day,rev:0,data:{location,litres:10}})});
+  assert.equal(draft.status,422,'a draft without a PO is refused too');
+  assert.ok(choices.every(row=>typeof row.vendor==='string'));
   assert.equal((await write(randomUUID(),dudh.id,751)).status,422,'existing PO balance validation still applies');
   const id=randomUUID(), saved=await write(id,dudh.id,750);
   assert.equal(saved.status,200,await saved.clone().text());

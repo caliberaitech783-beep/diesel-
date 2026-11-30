@@ -28,7 +28,7 @@ export function deliveryScheduleOrders(actor, rows, {location,day,recordId,saved
     const remaining=Math.max(0,Math.round((litres-allocated)*100)/100);
     const reason=po.status!=='Posted'?'This PO is '+po.status.toLowerCase()+'.':po.day>day?'This PO is dated after the schedule date.'
       :savedSite&&po.site!==savedSite?'A saved schedule must use a PO from its own site.':remaining<=0?'This PO is fully scheduled.':'';
-    return {id:po.id,site:po.site,number:po.number||'Draft',day:po.day,litres,remaining,selectable:!reason,reason};
+    return {id:po.id,site:po.site,number:po.number||'Draft',day:po.day,vendor:po.data?.supplier??'',litres,remaining,selectable:!reason,reason};
   }).sort((a,b)=>b.day.localeCompare(a.day)||a.number.localeCompare(b.number));
 }
 

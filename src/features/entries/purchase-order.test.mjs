@@ -256,18 +256,24 @@ test('E4 Delivery Schedule dispatches an approved purchase order within its quan
 
   const buyer={...actor('Procurement Executive'),businessDay:day};
   const form=detailPage(buyer,store.fresh('E4',buyer),store.list('Jayant'),[],null,store.definition('E4','Jayant'));
-  for (const label of ['<h1>Delivery Schedule</h1>','Create a new Diesel Delivery Schedule','Dispatch Details','Location','Date','Purchase Order No.','Delivery Schedule No.','Delivery Date','Delivery Location',
-    'List of Purchase Orders','Item Name','DSL Qty (L)','Vehicle No.','Transporter','Save as Draft','Save Dispatch','✕ Cancel']) assert.ok(form.includes(label),label);
+  for (const label of ['<h1>Delivery Schedule</h1>','Create a new Diesel Delivery Schedule','New Delivery Schedule','Schedule Information','Delivery Details','Location','Entry Date','Purchase Order No.','Delivery Schedule No.',
+    'Delivery Date','Delivery Location','☷&nbsp; List','Item Name','DSL Quantity (L)','Vehicle No.','Transporter','value="Submit">Save<','>Cancel</a>']) assert.ok(form.includes(label),label);
   assert.doesNotMatch(form,/Delivery Address|name="deliveryAddress"/);
-  assert.match(form,/placeholder="Generated on save" value="">/);
+  // A schedule is saved against a purchase order, never kept as a draft; its number shows as text beside the date.
+  assert.doesNotMatch(form,/Save as Draft|Dispatch Details|List of Purchase Orders/);
+  assert.match(form,/<p class="ds-number"><span>Delivery Schedule No\.<\/span><strong>Generated on save<\/strong><\/p>/);
+  assert.ok(form.indexOf('name="day"')<form.indexOf('ds-number')&&form.indexOf('ds-number')<form.indexOf('dispatch-po-search'),'the number sits beside the entry date');
+  // With no location chosen the purchase order cannot be picked.
+  assert.match(form,/data-dispatch-po-number[^>]*placeholder="Select a location first" value="" disabled>/);
+  assert.match(form,/<input type="hidden" name="po" value="">/);
   assert.match(form,/name="vehicleNo"[^>]*list="dispatch-vehicles"/);
   assert.match(form,/<datalist id="dispatch-vehicles">(<option value="[A-Z]{2}\d{1,2}[A-Z]{1,3}\d{4}">)+<\/datalist>/);
   assert.match(form,/<option value="CMPL Nagpur">CMPL Nagpur<\/option>/);
-  assert.match(form,/href="\/entries\/type\/E4">✕ Cancel<\/a>/);
-  // A saved schedule reads like its form: one Dispatch Details card with the same fields, not a plain two-column list.
+  assert.match(form,/href="\/entries\/type\/E4">Cancel<\/a>/);
+  // A saved schedule reads like its form: the same two sections with the same fields.
   const saved=detailPage(buyer,first,store.list('Jayant'),[],null,store.definition('E4','Jayant'));
-  assert.match(saved,/<section class="order-card order-view-card order-view-record order-dispatch"><h2>.*<span>Dispatch Details<\/span><\/h2><dl class="order-view-list">/s);
-  for (const label of ['Location','Date','Purchase Order No.','Delivery Schedule No.','Delivery Date','Delivery Location','Item Name','DSL Qty (L)','Vehicle No.','Transporter','Supplier'])
+  assert.match(saved,/<div class="ds-shell order-dispatch order-view-record">.*<h2 class="ds-head">Schedule Information<\/h2><dl class="order-view-list">.*<h2 class="ds-head">Delivery Details<\/h2><dl class="order-view-list">/s);
+  for (const label of ['Location','Entry Date','Purchase Order No.','Delivery Schedule No.','Delivery Date','Delivery Location','Item Name','DSL Quantity (L)','Vehicle No.','Transporter','Supplier'])
     assert.ok(saved.includes('<dt>'+label+'</dt>'),label);
   assert.ok(!saved.includes('Calculated and carried forward')&&!saved.includes('<h2>Entry details</h2>'));
   assert.doesNotMatch(form,new RegExp('value="'+po.id+'"'),'a fully scheduled order is no longer offered');
