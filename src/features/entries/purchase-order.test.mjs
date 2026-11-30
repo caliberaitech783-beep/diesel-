@@ -99,6 +99,10 @@ test('New entry on Purchase order opens the one-page form', t => {
   assert.match(html,/data-search-for="supplier"/);
   assert.match(html,/<option value="SANDEEP GASOLENES" data-value="SANDEEP GASOLENES">/);
   assert.match(html,/SANDEEP GASOLENES&quot;:\{&quot;address&quot;:&quot;2, AT-GHUGGUS PHATA, GHUGGUS ROAD, CHANDRAPUR, MAHARASHTRA, 442401&quot;/);
+  // A new order starts blank: the browser is told not to bring back earlier text, and nothing is preselected.
+  assert.match(html,/<form id="entry-form"[^>]*autocomplete="off">/);
+  assert.match(html,/<select name="type" data-required="true" ><option value="" selected>Select…<\/option><option value="Bulk">Bulk<\/option>/);
+  assert.match(html,/<input type="hidden" name="terms" data-required="true" value="">\s*<button type="button" data-terms="Advance" aria-pressed="false">Yes<\/button><button type="button" data-terms="Credit" aria-pressed="false">No<\/button>/);
   // A new order offers no Percent shortage deduction; an order saved with one keeps it.
   assert.match(html,/<select name="shortageMethod"[^>]*><option value="" selected>Select…<\/option><option value="None">None<\/option><option value="Fixed">Fixed<\/option><\/select>/);
   assert.match(detailPage(buyer,{...draft,data:{...draft.data,shortageMethod:'Percent'}},[indent],[],null,store.definition('E2','Jayant')),/<option value="Percent" selected>Percent<\/option>/);

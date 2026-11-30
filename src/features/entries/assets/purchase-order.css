@@ -215,3 +215,6 @@
 .po-breakup td { text-align:right; font-variant-numeric:tabular-nums; }
 .po-breakup thead th:not(:first-child) { text-align:right; }
 .po-breakup tr.total :is(th,td) { background:var(--order-accent); color:#fff; font-weight:700; }
+
+.order-toggle .order-answer { margin-left:10px; color:var(--danger); font-size:12.5px; }
+.order-toggle .order-answer[hidden] { display:none; }

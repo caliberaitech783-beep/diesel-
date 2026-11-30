@@ -18,7 +18,7 @@ export function indentLitres(data) {
 }
 
 export function indentFormData(doc) {
-  const data={priority:'Normal',...doc.data,unit:'Litre',requiredBy:requiredDays(doc.data.requiredBy,doc.day)};
+  const data={...(doc.rev?{priority:'Normal'}:{}),...doc.data,unit:'Litre',requiredBy:requiredDays(doc.data.requiredBy,doc.day)};
   // Preserve the requested volume when reopening an indent saved using the earlier KL option.
   if(doc.data.unit==='KL' && doc.data.litres!==undefined && doc.data.litres!=='') data.litres=Number(doc.data.litres)*1000;
   return data;
