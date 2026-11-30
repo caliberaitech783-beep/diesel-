@@ -148,7 +148,10 @@ export function registerSignIn(app, { env, fetcher, itemSubmissions, entryReview
   if (itemSubmissions) {
     let insights;
     const submissions = registerItemSubmissions(app, {
-      store: itemSubmissions, publicOrigin: publicUrl.origin, itemDirectory, costCentres, homeOverview: request => insights?.homeOverview(request),
+      store: itemSubmissions, publicOrigin: publicUrl.origin, itemDirectory, costCentres,
+      // With Diesel open to every Pulse user, the listed logins are its administrators: they manage the approver
+      // lists and may edit or delete any master record. With access limited to the list, the list only lets people in.
+      isAdmin: profile => everyPulseUser && typeof profile?.login === 'string' && allowedLogins.has(profile.login.trim().toLowerCase()), homeOverview: request => insights?.homeOverview(request),
       // Location Master names, for fields that search it.
       locationNames: () => [...new Set(pulseMasterCopies?.stored('site').map(record => record.name).filter(Boolean) ?? [])].sort((first, second) => first.localeCompare(second)),
       async getProfile(request) {

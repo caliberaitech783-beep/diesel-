@@ -9,10 +9,10 @@ const defaultMaster = 'item-master';
 const api = '/api/masters/:master/records';
 const requiredOrigin = 'Open Diesel to make changes.';
 
-export function registerItemSubmissions(app, { store, getProfile, publicOrigin, itemDirectory, homeOverview, costCentres, locationNames }) {
+export function registerItemSubmissions(app, { store, getProfile, isAdmin, publicOrigin, itemDirectory, homeOverview, costCentres, locationNames }) {
   async function signedInActor(request) {
     const profile = await getProfile(request);
-    return profile ? { id: profile.login.trim().toLowerCase(), name: profile.name || profile.login } : null;
+    return profile ? { id: profile.login.trim().toLowerCase(), name: profile.name || profile.login, admin: isAdmin?.(profile) === true } : null;
   }
   registerMasterDataRoutes(app, {
     enabledMasters: recordMasters, getActor: signedInActor, homeOverview,

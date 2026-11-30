@@ -32,6 +32,9 @@ export async function openItemSubmissions(directory) {
     return slug === legacyMaster ? owner : join(owner, slug);
   }
 
+  // A Diesel administrator may edit or delete any record; everyone else, only the records they saved.
+  const mayChange = (actor, slug, folder) => actor.admin === true || folder === ownerDirectory(actor, slug);
+
   // Every signed-in Diesel user sees every submission. Each stays in the folder of the person who saved it.
   async function slugDirectories(actor, slug) {
     const own = ownerDirectory(actor, slug);
@@ -60,7 +63,7 @@ export async function openItemSubmissions(directory) {
 
   async function get(actor, slug, id) {
     const {folder,record} = await locate(actor,slug,id);
-    return {...record,canEdit:folder === ownerDirectory(actor,slug)};
+    return {...record,canEdit:mayChange(actor,slug,folder)};
   }
 
   async function list(actor, slug, { search, limit, offset, includeDeleted = false }) {
@@ -86,7 +89,7 @@ export async function openItemSubmissions(directory) {
         }
         seen.add(entry.name);
         if (!includeDeleted && record.status === 'deleted') continue;
-        if (normalize(record.code).includes(query) || normalize(record.name).includes(query)) records.push({...record,canEdit:folder === ownerDirectory(actor,slug)});
+        if (normalize(record.code).includes(query) || normalize(record.name).includes(query)) records.push({...record,canEdit:mayChange(actor,slug,folder)});
       }
     }
     return records.sort((a, b) => a.code.localeCompare(b.code)).slice(offset, limit === undefined ? undefined : offset + limit);
@@ -168,11 +171,12 @@ export async function openItemSubmissions(directory) {
 
   async function change(actor, slug, id, payload, deleting = false, companySource) {
     return locked(actor,slug,async () => {
-      let current;
+      let current, home = ownerDirectory(actor,slug);
       try {
         const saved = await locate(actor,slug,id);
-        if (saved.folder !== ownerDirectory(actor,slug)) throw new MasterRecordError('Only the person who saved this record can edit or delete it.',403);
-        current = saved.record;
+        if (!mayChange(actor,slug,saved.folder)) throw new MasterRecordError('Only the person who saved this record, or a Diesel administrator, can edit or delete it.',403);
+        // The record stays in the folder of the person who first saved it, whoever changes it.
+        current = saved.record; home = saved.folder;
       } catch (error) {
         if (error.status !== 404 || !companySource) throw error;
         current = companySource;
@@ -215,7 +219,7 @@ export async function openItemSubmissions(directory) {
       delete nextSnapshot.changes;
       const next = {...nextSnapshot, changes:[...(previousChanges ?? [{revision:current.revision,action:'created',actorName:actor.name ?? actor.id,at:current.updatedAt,snapshot:previousSnapshot}]),
         {revision,action:deleting ? 'deleted' : 'edited',actorName:actor.name ?? actor.id,at:updatedAt,reason:payload.reason.trim(),snapshot:nextSnapshot}]};
-      const folder = join(ownerDirectory(actor,slug),id);
+      const folder = join(home,id);
       await mkdir(folder,{recursive:true,mode:0o700});
       // Files are immutable. Publish the new metadata only after all files exist.
       for (const [fileId,bytes] of files) await writeFile(join(folder,fileId),bytes,{mode:0o600,flush:true});
