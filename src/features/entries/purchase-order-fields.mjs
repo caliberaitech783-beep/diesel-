@@ -139,9 +139,9 @@ export function purchaseOrderFields(actor, doc, meta, rows) {
     </div>
     <div class="order-terms">
     ${card('tolerance', 'Tolerance &amp; Shortage', `<div class="order-grid two">${input('tolerance', 'Tolerance (%)', { required: true })}
-      ${select('shortageFrom', 'Shortage Deduction From', { required: true })}${select('shortageMethod', 'Shortage Deduction Method', { required: true })}
+      ${select('shortageFrom', 'Shortage Deduction From', { required: true })}${select('shortageMethod', 'Shortage Deduction Method', { required: true, offer: ['None', 'Fixed'] })}
       ${input('freightDeductionRate', 'Freight Deduction Rate', { attrs: 'placeholder="Not required"' })}</div>
-      <p class="order-hint">Rate is required only for Percent or Fixed deduction. A Fixed rate comes from the Rate Master.</p>`, 'truck')}
+      <p class="order-hint">Rate is required only for a Fixed deduction, and comes from the Rate Master.</p>`, 'truck')}
     ${card('payment', 'Payment', `<div class="order-toggle" role="group" aria-label="Is full payment as advance?"><span>Is Full Payment as Advance?${star}</span>
       <input type="hidden" name="terms" value="${advance ? 'Advance' : 'Credit'}">
       <button type="button" data-terms="Advance" aria-pressed="${advance}">Yes</button><button type="button" data-terms="Credit" aria-pressed="${!advance}">No</button></div>

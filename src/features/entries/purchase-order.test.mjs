@@ -99,6 +99,9 @@ test('New entry on Purchase order opens the one-page form', t => {
   assert.match(html,/data-search-for="supplier"/);
   assert.match(html,/<option value="SANDEEP GASOLENES" data-value="SANDEEP GASOLENES">/);
   assert.match(html,/SANDEEP GASOLENES&quot;:\{&quot;address&quot;:&quot;2, AT-GHUGGUS PHATA, GHUGGUS ROAD, CHANDRAPUR, MAHARASHTRA, 442401&quot;/);
+  // A new order offers no Percent shortage deduction; an order saved with one keeps it.
+  assert.match(html,/<select name="shortageMethod"[^>]*><option value="" selected>Select…<\/option><option value="None">None<\/option><option value="Fixed">Fixed<\/option><\/select>/);
+  assert.match(detailPage(buyer,{...draft,data:{...draft.data,shortageMethod:'Percent'}},[indent],[],null,store.definition('E2','Jayant')),/<option value="Percent" selected>Percent<\/option>/);
   for (const gone of ['Final Calculation','Add footer row','data-foot=','Net Rate','Landed Rate (per Litre)','Total Footer Heads']) assert.ok(!html.includes(gone),gone);
   for (const gone of ['data-deliveries','Add delivery row','name="transporter"','>Paid<','GST Supplies<','Loading on Gross']) assert.ok(!html.includes(gone)||gone==='GST Supplies<'&&!html.includes('>GST Supplies<'),gone);
   assert.match(html,/<option value="Taxable Supplies">Taxable Supplies<\/option>/);
