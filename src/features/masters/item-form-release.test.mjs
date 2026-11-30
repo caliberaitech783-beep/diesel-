@@ -47,6 +47,15 @@ test('the selected Item Master site survives saving, editing, history and reopen
   const newItem = await store.create(actor, 'item-master', { ...values, 'Item Code': 'NO-SITE-INPUT' });
   assert.equal(newItem.site, '', 'new items can be saved without choosing a site');
   await assert.rejects(store.update({ ...actor, id: 'other-login' }, 'item-master', created.id, { revision: 2, values, site: 'Sasti OC', reason: 'Not the owner' }), /Only the person who saved/);
+  // A Diesel administrator may change or delete a record someone else saved; it stays with its first owner.
+  const administrator = { id: 'admin-login', name: 'Administrator', admin: true };
+  assert.equal((await store.get({ id: 'other-login' }, 'item-master', created.id)).canEdit, false);
+  assert.equal((await store.get(administrator, 'item-master', created.id)).canEdit, true);
+  const removed = await store.delete(administrator, 'item-master', created.id, { revision: 3, reason: 'Entered in the old format' });
+  assert.equal(removed.status, 'deleted');
+  assert.equal(removed.changes.at(-1).actorName, 'Administrator');
+  assert.ok(!(await store.list(actor, 'item-master', { search: '', offset: 0 })).some(record => record.id === created.id), 'gone from the owner’s list too');
+  assert.equal((await store.list(actor, 'item-master', { search: '', offset: 0, includeDeleted: true })).filter(record => record.id === created.id).length, 1, 'one copy, in the owner’s folder');
 });
 
 test('local drafts are isolated by account and chosen site and cannot replace a newer revision', () => {
