@@ -16,12 +16,27 @@ if(form) {
     po.value=''; number.value=''; quantity.value=''; quantity.removeAttribute('max'); balance.textContent='';
     po.dispatchEvent(new Event('input',{bubbles:true}));
   }
-  function choose(order) {
+  // While an order is being taken, the events sent for the rest of the form must not be read as fresh typing.
+  let choosing=false;
+  function choose(order,move=true) {
+    choosing=true;
     po.value=order.id; number.value=order.number; quantity.value=String(order.remaining); quantity.max=String(order.remaining);
     balance.textContent='Available to schedule: '+figure(order.remaining)+' L';
     say((order.vendor?order.vendor+' · ':'')+'Available balance: '+figure(order.remaining)+' L',true);
     for(const field of [po,number,quantity]) { field.dispatchEvent(new Event('input',{bubbles:true})); field.dispatchEvent(new Event('change',{bubbles:true})); }
-    close(); quantity.focus();
+    choosing=false;
+    close(); if(move) quantity.focus();
+  }
+  // A number typed in full is taken as that order, without needing a click on the list.
+  const typedOrder=()=>{ const text=number.value.trim().toLowerCase(); return text?orders.find(order=>order.number.toLowerCase()===text):undefined; };
+  // The delivery location is one of the chosen location's own sites, or the location itself.
+  const delivery=form.querySelector('[data-dispatch-delivery]');
+  function narrowDelivery() {
+    if(!delivery) return;
+    for(const option of delivery.options) if(option.value) option.hidden=option.disabled=Boolean(location.value)&&option.dataset.location!==location.value;
+    if(delivery.selectedOptions[0]?.disabled) { delivery.value=''; delivery.dispatchEvent(new Event('change',{bubbles:true})); }
+    delivery.disabled=!location.value;
+    delivery.options[0].textContent=location.value?'Select delivery location':'Select a location first';
   }
   function draw() {
     const text=po.value?'':number.value.trim().toLowerCase();
@@ -59,19 +74,27 @@ if(form) {
     if(!chosen) say('Choose a location to see its purchase orders.');
   }
   if(menu&&location) {
-    place();
-    location.addEventListener('change',()=>{ clear(); loadedFor=''; orders=[]; close(); place(); if(location.value) show(); });
+    place(); narrowDelivery();
+    location.addEventListener('change',()=>{ clear(); loadedFor=''; orders=[]; close(); place(); narrowDelivery(); if(location.value) show(); });
     open.addEventListener('click',()=>{ show(); number.focus(); });
     toggle.addEventListener('click',()=>{ if(menu.hidden) { show(); number.focus(); } else close(); });
     number.addEventListener('focus',()=>{ if(!po.value) show(); });
     // Typing searches; text that is not a picked order is never saved as one.
-    number.addEventListener('input',()=>{ if(po.value) { po.value=''; quantity.removeAttribute('max'); balance.textContent=''; say(hint); } show(); });
+    number.addEventListener('input',async()=>{
+      if(choosing) return;
+      if(po.value) { po.value=''; quantity.removeAttribute('max'); balance.textContent=''; say(hint); }
+      await show();
+      const exact=typedOrder(); if(exact) choose(exact,false);
+    });
     number.addEventListener('keydown',event=>{
       if(event.key==='Escape') close();
       if(event.key==='ArrowDown') { event.preventDefault(); show().then(()=>menu.querySelector('button')?.focus()); }
       if(event.key==='Enter'&&!menu.hidden&&!po.value) { const first=menu.querySelector('button'); if(first) { event.preventDefault(); event.stopPropagation(); first.click(); } }
     });
-    number.addEventListener('blur',()=>{ if(!po.value&&number.value&&!picker.matches(':focus-within')) setTimeout(()=>{ if(!po.value&&!picker.matches(':focus-within')) number.value=''; },150); });
+    number.addEventListener('blur',()=>{ if(!po.value&&number.value&&!picker.matches(':focus-within')) setTimeout(()=>{
+      if(po.value||picker.matches(':focus-within')) return;
+      const exact=typedOrder(); if(exact) choose(exact,false); else { number.value=''; say('Pick a purchase order from the list.'); }
+    },150); });
     menu.addEventListener('keydown',event=>{
       const buttons=[...menu.querySelectorAll('button')], at=buttons.indexOf(document.activeElement);
       if(event.key==='ArrowDown') { event.preventDefault(); buttons[(at+1)%buttons.length]?.focus(); }
