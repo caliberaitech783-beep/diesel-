@@ -190,7 +190,7 @@ test('shared Master Data uses verified Pulse roles and feeds approved Item, Loca
   assert.equal(unknownSupplier.status,422);
   assert.match((await unknownSupplier.json()).error,/approved Account Master record for Supplier/);
   const wrongDepot = await save('diesel-rate-master',{Depot:'Elsewhere','Effective from':'2031-01-01'});
-  assert.match((await wrongDepot.json()).error,/approved Supplier Depot Master record for Depot/);
+  assert.match((await wrongDepot.json()).error,/approved Depot Master record for Depot/);
   const freightForm = await (await req(root+'/records?master=transport-freight-master&new=1','m')).text();
   assert.match(freightForm,/<select[^>]*name="Transporter"[^>]*>.*?<option value="Test">Test · Test<\/option>/s);
   assert.match(freightForm,/<select[^>]*name="To site"[^>]*>.*?<option value="SH-01">Pulse Silver Hill · SH-01<\/option>/s);

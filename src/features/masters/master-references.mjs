@@ -1,7 +1,7 @@
 // Fields that must name an approved record of another master, so Entry can follow the link without spelling differences.
 const account = { master:'account-master', title:'Account Master', choice:record=>[record.code,record.name+' · '+record.code] };
 const carrier = { ...account, accept:record=>record.values['Is Market Petrol Pump']!=='Yes' };
-const depot = { master:'supplier-depot-master', title:'Supplier Depot Master',
+const depot = { master:'supplier-depot-master', title:'Depot Master',
   choice:record=>[record.values['Depot name'],record.values['Depot name']+' · '+record.values['Supplier (A/C Code)']] };
 const location = { master:'location-master', title:'Location Master', choice:record=>[record.code,record.name+' · '+record.code] };
 const storage = { master:'storage-location-master', title:'Storage Location Master', choice:record=>[record.code,record.name+' · '+record.code],
@@ -34,6 +34,6 @@ export function referenceProblem(slug, approved, values, saved = {}) {
   }
   if (slug==='diesel-rate-master' && values.Depot && (values.Depot!==saved.Depot || values.Supplier!==saved.Supplier)
     && !approved['supplier-depot-master'].some(record=>record.values['Depot name']===values.Depot && record.values['Supplier (A/C Code)']===values.Supplier)) {
-    return 'Choose a depot approved for this supplier in the Supplier Depot Master.';
+    return 'Choose a depot approved for this supplier in the Depot Master.';
   }
 }

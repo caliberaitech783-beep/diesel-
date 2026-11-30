@@ -111,3 +111,32 @@ test('an order chooses its lifting location from the vendor’s depots and saves
   assert.ok(!sheet.sections.flatMap(([, pairs]) => pairs.map(([label]) => label)).includes('Freight Contract No.'));
   assert.match(detailPage(actor(byId.E2.maker), store.fresh('E2', actor(byId.E2.maker)), store.list('Jayant'), [], null), /data-breakup hidden>/);
 });
+
+test('lifting locations and the rate master’s depots come from the Depot Master, by supplier', async () => {
+  const { supplierDepotRows } = await import('../masters/supplier-depots.mjs');
+  const { liftingLocations } = await import('./assets/purchase-order-rates.js');
+  const depots = supplierDepotRows([
+    { status: 'saved', values: { 'Supplier (A/C Code)': 'RELIANCE INDUSTRIES LTD(BG)', 'Depot name': 'HAZIRA', Status: 'Active' } },
+    { status: 'saved', values: { 'Supplier (A/C Code)': 'RELIANCE INDUSTRIES LTD(BG)', 'Depot name': 'JAMNAGAR', Status: 'Active' } },
+    { status: 'saved', values: { 'Supplier (A/C Code)': 'RELIANCE INDUSTRIES LTD(BG)', 'Depot name': 'OLD YARD', Status: 'Inactive' } },
+    { status: 'saved', values: { 'Supplier (A/C Code)': 'NAYARA ENERGY LIMITED', 'Depot name': 'JAMNAGAR', Status: 'Active' } },
+    { status: 'deleted', values: { 'Supplier (A/C Code)': 'NAYARA ENERGY LIMITED', 'Depot name': 'GONE', Status: 'Active' } },
+  ]);
+  assert.deepEqual(depots.map(row => row.depot), ['HAZIRA', 'JAMNAGAR', 'JAMNAGAR'], 'inactive and deleted depots are left out');
+  const order = { supplier: 'reliance industries ltd(bg)', location: 'CMPL Madhya Pradesh', day: '2026-11-27' };
+  assert.deepEqual(liftingLocations(depots, master, order), ['HAZIRA', 'JAMNAGAR'], 'the Depot Master’s names, not the Rate Master’s');
+  assert.deepEqual(liftingLocations(depots, master, { ...order, supplier: 'NAYARA ENERGY LIMITED' }), ['JAMNAGAR']);
+  // A vendor with no depot on file falls back to the depots its rates name, then to typing.
+  assert.deepEqual(liftingLocations([], master, order), ['HAJIRA', 'JAMNAGAR']);
+  assert.deepEqual(liftingLocations(depots, master, { ...order, supplier: 'SOMEONE ELSE' }), []);
+
+  const { recordsPage } = await import('../masters/records-page.mjs');
+  const { masterDefinition } = await import('../masters/records-fields.mjs');
+  const { masters } = await import('../masters/catalog.mjs');
+  assert.equal(masters.find(entry => entry.slug === 'supplier-depot-master').name, 'Depot Master');
+  const form = recordsPage({ master: masterDefinition('diesel-rate-master'), actor: { id: 'm', name: 'Maker' }, rows: [], creating: true, editingAllowed: true, submissionsOnly: true, supplierDepots: depots });
+  assert.match(form, /name="Depot"[^>]*data-field-key="rate-depot"[^>]*list="field-\d+-options"/);
+  assert.match(form, /<datalist id="field-\d+-options"><option value="HAZIRA"><\/option><option value="JAMNAGAR"><\/option><\/datalist>/);
+  assert.match(form, /data-depot-map value="\[\{&quot;supplier&quot;:&quot;RELIANCE INDUSTRIES LTD\(BG\)&quot;,&quot;depot&quot;:&quot;HAZIRA&quot;\}/);
+  assert.match(form, /data-field-key="rate-supplier"/);
+});

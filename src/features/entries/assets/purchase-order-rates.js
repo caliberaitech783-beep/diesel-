@@ -29,6 +29,13 @@ export function ratesFor(rate) {
   return { netRate: number(rate.diesel), freightRate: number(rate.freight), freightDeductionRate: number(rate.diesel), landedRate: number(rate.diesel) };
 }
 
+// A vendor's lifting locations: its active depots in the Depot Master. A vendor with none there falls back to the
+// depots its Rate Master records name, so an order can still be raised while the Depot Master is being filled.
+export function liftingLocations(depots, rates, order) {
+  const listed = [...new Set((depots ?? []).filter(row => same(row.supplier, order.supplier)).map(row => String(row.depot ?? '').trim()).filter(Boolean))];
+  return listed.length ? listed : depotsFor(rates, order);
+}
+
 // The depots the Rate Master holds for a vendor at a location on a date: the lifting locations an order may choose.
 export function depotsFor(rates, { supplier, location, day }) {
   if (!supplier) return [];
