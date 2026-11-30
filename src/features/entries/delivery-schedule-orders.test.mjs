@@ -62,6 +62,13 @@ test('the location picker API and save support a PO at another site under that l
       deliveryDate:day,deliveryLocation:'Dudhichua OC',item:review.item,vehicleNo:'MH34BZ4428',transporter:'SANDEEP GASOLENES'}})});
   assert.equal((await write(randomUUID(),sasti.id,300)).status,422,'a PO from another location is rejected');
   assert.equal((await write(randomUUID(),pending.id,100)).status,422,'unapproved POs cannot be scheduled');
+  // The delivery location is one under the schedule's own location.
+  assert.match(form,/<select name="deliveryLocation" data-required="true" data-dispatch-delivery>/);
+  assert.match(form,/<option value="Sasti OC" data-location="CMPL Nagpur">/);
+  assert.match(form,/<option value="Dudhichua OC" data-location="CMPL Madhya Pradesh">/);
+  const elsewhere=await fetch(origin+'/entries/record/'+randomUUID(),{method:'POST',headers:{Origin:origin,Cookie:cookie,'Content-Type':'application/json'},
+    body:JSON.stringify({actor:'Jayant-'+buyer,type:'E4',action:'Submit',day,rev:0,data:{po:dudh.id,location,litres:10,deliveryDate:day,deliveryLocation:'Sasti OC',item:review.item,vehicleNo:'MH34BZ4428',transporter:'SANDEEP GASOLENES'}})});
+  assert.equal(elsewhere.status,422); assert.match((await elsewhere.json()).error??'',/Choose a delivery location under CMPL Madhya Pradesh/);
   // No schedule without a purchase order, not even as a draft; each choice carries its vendor for the picker.
   const without=await write(randomUUID(),'',100);
   assert.equal(without.status,422); assert.match((await without.json()).error??'',/cannot be saved without one/);

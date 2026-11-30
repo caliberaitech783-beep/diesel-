@@ -3,7 +3,7 @@ import { entrySiteDirectory } from './entry-sites.mjs';
 import { workspacePage } from './workspace-page.mjs';
 import { allEntriesPage } from './all-entries-page.mjs';
 import { entryCreationContext, mayStartEntry } from './entry-creation.mjs';
-import { deliveryScheduleSites, deliveryScheduleOrders, deliveryScheduleSelection } from './delivery-schedule-orders.mjs';
+import { deliveryScheduleSites, deliveryScheduleOrders, deliveryScheduleSelection, scheduleLocation } from './delivery-schedule-orders.mjs';
 import { shellParts } from './entry-shell.mjs';
 import { pendingWork, searchRecords } from './record-search.mjs';
 import { dashboardPage } from './dashboard-page.mjs';
@@ -351,6 +351,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
       let writer=actor;
       // A Delivery Schedule is never made without a purchase order, not even as a draft.
       if(req.body.type==='E4' && ['Submit','Save draft'].includes(req.body.action) && !req.body.data?.po) throw Error('Choose a purchase order. A Delivery Schedule cannot be saved without one.');
+      if(req.body.type==='E4' && req.body.data?.location && req.body.data?.deliveryLocation && scheduleLocation(req.body.data.deliveryLocation)!==req.body.data.location) throw Error('Choose a delivery location under '+req.body.data.location+'.');
       if(req.body.type==='E4' && ['Submit','Save draft'].includes(req.body.action) && req.body.data?.po) {
         const rows=scheduleRecords(actor), existing=rows.find(row=>row.id===req.params.id);
         if(existing&&existing.type!=='E4') throw Error('Choose a Delivery Schedule entry.');

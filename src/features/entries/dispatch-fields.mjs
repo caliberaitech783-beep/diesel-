@@ -23,8 +23,8 @@ export function dispatchFields(actor, doc, meta, rows) {
   const d = doc.data, field = key => meta.fields.find(f => f.key === key);
   const select = (key, label, choices, placeholder) => {
     const value = d[key] ?? field(key).default ?? '', only = !value && choices.length === 1 && key === 'item';
-    return `<label><span>${esc(label)}${star}</span><select name="${key}" data-required="true"><option value=""${value || only ? '' : ' selected'}>${esc(placeholder)}</option>${
-      choices.map(([v, n]) => `<option value="${esc(v)}"${v === value || only ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`;
+    return `<label><span>${esc(label)}${star}</span><select name="${key}" data-required="true"${key === 'deliveryLocation' ? ' data-dispatch-delivery' : ''}><option value=""${value || only ? '' : ' selected'}>${esc(placeholder)}</option>${
+      choices.map(([v, n]) => `<option value="${esc(v)}"${key === 'deliveryLocation' ? ` data-location="${esc(scheduleLocation(v))}"` : ''}${v === value || only ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`;
   };
   const places=[...new Set(deliveryScheduleSites(actor).map(scheduleLocation))];
   const selectedLocation=d.location??(doc.rev||actor.selectedSite?scheduleLocation(doc.site):'');
