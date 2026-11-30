@@ -17,3 +17,11 @@ export function dieselRateRows(records) {
     gross: amount(v['Gross landed cost (₹/Ltr)']), net: amount(v['Net landed cost (₹/Ltr)']),
   })).filter(row => row.supplier && row.diesel > 0);
 }
+
+// The Tax Master (TDS) as the purchase order's payment section reads it: the rate for a nature of payment and payee category.
+export function tdsRateRows(records) {
+  return (records ?? []).filter(record => record?.values && record.status !== 'deleted').map(({ values: v }) => ({
+    names: [v['Tax Section Code'], v['Tax Section Name'], v['Section of Income-tax Act'], v['Nature of payment']].map(text).filter(Boolean),
+    payee: text(v['Payee category']), rate: amount(v['Rate with PAN (%)']),
+  })).filter(row => row.names.length && row.rate >= 0);
+}

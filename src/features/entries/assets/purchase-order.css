@@ -218,3 +218,12 @@
 
 .order-toggle .order-answer { margin-left:10px; color:var(--danger); font-size:12.5px; }
 .order-toggle .order-answer[hidden] { display:none; }
+
+/* Payment: what is fetched reads as facts; what is typed sits in a grid under them. */
+.po-pay-facts { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:8px 14px; margin:0 0 12px; padding:10px 12px; border-radius:8px; background:var(--order-soft); }
+.po-pay-facts div { min-width:0; } .po-pay-facts dt { font-size:10.5px; color:var(--muted); } .po-pay-facts dd { margin:2px 0 0; font-size:12.5px; font-weight:700; overflow-wrap:anywhere; }
+.po-layout .order-grid.four, .order-grid.four { grid-template-columns:repeat(4,minmax(0,1fr)); }
+.po-net input { background:var(--order-accent)!important; color:#fff!important; font-weight:700; }
+.po-narration { display:grid; gap:4px; margin-top:12px; font-size:12.5px; font-weight:600; }
+.po-narration textarea { min-height:44px; resize:none; background:var(--order-readonly); color:var(--muted); }
+@media (max-width:900px) { .po-pay-facts { grid-template-columns:repeat(2,minmax(0,1fr)); } .po-layout .order-grid.four, .order-grid.four { grid-template-columns:repeat(2,minmax(0,1fr)); } }

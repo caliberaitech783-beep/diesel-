@@ -64,3 +64,24 @@ export function breakupAmounts(rows, litres, total) {
   return breakupOf(rows).map((row, index, all) => ({ ...row, total: index === all.length - 1,
     amount: index === all.length - 1 && Number(total) > 0 ? Number(total) : paise(quantity * Number(row.rate || 0)) }));
 }
+
+// The Tax Master (TDS) rate for a vendor's nature of payment and payee category, or undefined when it holds none.
+export function tdsRateFor(rows, { nature, payee }) {
+  if (!nature) return undefined;
+  const named = (rows ?? []).filter(row => row.names.some(name => same(name, nature)));
+  return (named.find(row => same(row.payee, payee)) ?? named.find(row => !row.payee) ?? (named.length === 1 ? named[0] : undefined))?.rate;
+}
+// Payment: TDS is the percent of the deductible amount, to the whole rupee; the net amount is what is paid less the TDS.
+export function paymentAmounts({ amount, tdsBase, tdsPercent }) {
+  const number = value => Number.isFinite(Number(value)) && value !== '' && value !== null && value !== undefined ? Number(value) : 0;
+  const pay = number(amount), base = tdsBase === '' || tdsBase === undefined || tdsBase === null ? pay : number(tdsBase);
+  const tds = Math.round(base * number(tdsPercent) / 100);
+  return { amount: pay, tdsBase: base, tds, net: Math.round((pay - tds + Number.EPSILON) * 100) / 100 };
+}
+export const paymentModes = ['RTGS', 'NEFT', 'IMPS', 'Cheque', 'Cash'];
+// The narration is written from the order, so nobody types it.
+export function paymentNarration({ party, number, amount, mode, reference, date }) {
+  if (!party || !(Number(amount) > 0)) return '';
+  return 'Being amount paid against ' + party + ' Purchase Order No. : ' + (number || 'to be numbered on save') + ' Amt : ' + Number(amount)
+    + (mode ? ', vide ' + mode + (reference ? ' No. : ' + reference : '') + (date ? ', Dated : ' + date.split('-').reverse().join('-') : '') : '');
+}

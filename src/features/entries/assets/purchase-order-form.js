@@ -1,6 +1,6 @@
 // Live behaviour for the Diesel Purchase Order form: totals, searchable indent and vendor, and the payment toggle.
 import { purchaseOrderTotals, rupeesInWords } from './purchase-order-totals.js';
-import { breakupAmounts, liftingLocations, pickRate, rateBreakup, ratesFor } from './purchase-order-rates.js';
+import { breakupAmounts, liftingLocations, paymentAmounts, paymentNarration, pickRate, rateBreakup, ratesFor, tdsRateFor } from './purchase-order-rates.js';
 
 const form = document.querySelector('#entry-form[data-type="E2"]');
 if (form?.querySelector('[name="litres"]')) {
@@ -21,6 +21,7 @@ if (form?.querySelector('[name="litres"]')) {
     out('total').textContent = rupee(t.total);
     out('words').textContent = rupeesInWords(t.total);
     breakup(t.total);
+    payment(t.total);
   }
   // The breakup under the P.O. Amount: the Rate Master's components per litre and for this quantity. It is saved with the order.
   const breakupBox = form.querySelector('[data-breakup]'), fourDp = value => Number(value).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
@@ -92,13 +93,34 @@ if (form?.querySelector('[name="litres"]')) {
     payment();
   });
   // When the full payment is not an advance, the advance amount and the payment advice details are locked and cleared.
-  function payment() {
-    for (const name of ['advanceAmount', 'paymentAdviceLocation', 'paymentAdviceNo']) {
-      el(name).disabled = terms.value !== 'Advance';
-      if (terms.value !== 'Advance') el(name).value = '';
-    }
+  // The payment details apply to an advance. Party, location, reference, amount and the TDS nature, payee and rate are
+  // fetched; the mode, bank and reference are typed. When the full payment is not an advance they are locked and cleared.
+  const payBox = form.querySelector('[data-pay]'), pay = key => payBox.querySelector('[data-pay="' + key + '"]');
+  const payTyped = ['advanceAmount', 'tdsBase', 'tdsPercent', 'paymentMode', 'paymentBank', 'paymentRef', 'paymentRefDate', 'paymentAdviceLocation', 'paymentAdviceNo'];
+  const tdsRates = JSON.parse(payBox.dataset.tdsRates || '[]'), urgent = payBox.querySelector('[data-pay-urgent]');
+  let poTotal = 0;
+  function payment(total = poTotal) {
+    poTotal = total;
+    const paying = terms.value === 'Advance', account = accounts[el('supplier').value] ?? {};
+    for (const name of payTyped) { el(name).disabled = !paying; if (!paying) el(name).value = ''; }
+    urgent.disabled = !paying; if (!paying) urgent.checked = false;
+    el('paymentUrgent').value = urgent.checked ? 'Yes' : '';
+    // From the Account Master and the Tax Master (TDS).
+    el('tdsNature').value = paying ? account.tdsNature ?? '' : ''; el('tdsPayee').value = paying ? account.tdsPayee ?? '' : '';
+    const rate = paying ? tdsRateFor(tdsRates, { nature: account.tdsNature, payee: account.tdsPayee }) : undefined, percent = el('tdsPercent');
+    percent.readOnly = rate !== undefined; percent.classList.toggle('from-master', rate !== undefined);
+    if (rate !== undefined) percent.value = rate; else if (!paying || !account.tdsNature) percent.value = paying ? percent.value : '';
+    pay('party').textContent = el('supplier').value || '—';
+    pay('party').href = '/master-data?master=account-master' + (el('supplier').value ? '&q=' + encodeURIComponent(el('supplier').value) : '');
+    pay('location').textContent = form.querySelector('[data-order-location]')?.value || pay('location').textContent;
+    pay('payee').textContent = account.tdsPayee || '—'; pay('nature').textContent = account.tdsNature || '—';
+    pay('amount').textContent = rupee(total);
+    const worked = paymentAmounts({ amount: el('advanceAmount').value === '' ? total : el('advanceAmount').value, tdsBase: el('tdsBase').value, tdsPercent: percent.value });
+    pay('tds').value = paying && total > 0 ? plain(worked.tds) : ''; pay('net').value = paying && total > 0 ? plain(worked.net) : '';
+    el('paymentNarration').value = paying ? paymentNarration({ party: el('supplier').value, number: payBox.dataset.number, amount: worked.amount, mode: el('paymentMode').value, reference: el('paymentRef').value, date: el('paymentRefDate').value }) : '';
   }
-  payment();
+  for (const name of payTyped) for (const type of ['input', 'change']) el(name).addEventListener(type, () => payment());
+  urgent.addEventListener('change', () => payment());
   // A new order has neither Yes nor No pressed; Save PO asks for the answer instead of sending the order without it.
   form.addEventListener('submit', event => {
     if (terms.value || event.submitter?.value !== 'Submit') return;

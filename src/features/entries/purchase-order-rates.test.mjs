@@ -140,3 +140,45 @@ test('lifting locations and the rate master’s depots come from the Depot Maste
   assert.match(form, /data-depot-map value="\[\{&quot;supplier&quot;:&quot;RELIANCE INDUSTRIES LTD\(BG\)&quot;,&quot;depot&quot;:&quot;HAZIRA&quot;\}/);
   assert.match(form, /data-field-key="rate-supplier"/);
 });
+
+test('the payment section fetches TDS from the masters, works out the net amount and writes the narration', async t => {
+  const { tdsRateFor, paymentAmounts, paymentNarration } = await import('./assets/purchase-order-rates.js');
+  const { tdsRateRows } = await import('./diesel-rates.mjs');
+  const { accountVendor } = await import('./account-vendors.mjs');
+  const rates = tdsRateRows([{ status: 'saved', values: { 'Tax Section Code': '194Q', 'Tax Section Name': 'TDS ON PURCHASE', 'Payee category': 'Company', 'Rate with PAN (%)': '0.1' } },
+    { status: 'saved', values: { 'Tax Section Name': 'TDS ON FREIGHT', 'Payee category': 'Company', 'Rate with PAN (%)': '2' } }, { status: 'deleted', values: { 'Tax Section Name': 'GONE', 'Rate with PAN (%)': '9' } }]);
+  assert.equal(rates.length, 2);
+  assert.equal(tdsRateFor(rates, { nature: 'tds on purchase', payee: 'Company' }), 0.1);
+  assert.equal(tdsRateFor(rates, { nature: 'TDS ON SOMETHING ELSE', payee: 'Company' }), undefined, 'no rule: the percent is typed');
+  assert.equal(tdsRateFor(rates, { nature: '', payee: 'Company' }), undefined);
+  assert.deepEqual([accountVendor('NAYARA ENERGY LIMITED').tdsNature, accountVendor('NAYARA ENERGY LIMITED').tdsPayee], ['TDS ON PURCHASE', 'Company']);
+
+  // The figures on the owner's payment template: 40,43,917 paid, 0.1% on 32,46,510.05, net 40,40,670.
+  assert.deepEqual(paymentAmounts({ amount: 4043917, tdsBase: 3246510.05, tdsPercent: 0.1 }), { amount: 4043917, tdsBase: 3246510.05, tds: 3247, net: 4040670 });
+  assert.deepEqual(paymentAmounts({ amount: 142650, tdsBase: '', tdsPercent: '0.1' }), { amount: 142650, tdsBase: 142650, tds: 143, net: 142507 }, 'the whole amount is deductible unless another is typed');
+  assert.equal(paymentAmounts({ amount: 1000 }).net, 1000);
+  assert.equal(paymentNarration({ party: 'NAYARA ENERGY LIMITED', number: 'CMLL/JOC/PO/26-27/001', amount: 4043917, mode: 'RTGS', reference: 'UTR1', date: '2026-04-10' }),
+    'Being amount paid against NAYARA ENERGY LIMITED Purchase Order No. : CMLL/JOC/PO/26-27/001 Amt : 4043917, vide RTGS No. : UTR1, Dated : 10-04-2026');
+  assert.equal(paymentNarration({ party: '', amount: 5 }), '');
+
+  const db = openDieselDatabase(':memory:'); t.after(() => db.close());
+  const store = createEntryStore(db), day = businessDay();
+  const actor = role => ({ site: 'Jayant', profile: roleKey(role), id: 'Jayant-' + roleKey(role), name: role });
+  let indent = store.write(randomUUID(), actor(byId.E1.maker), { type: 'E1', rev: 0, day, action: 'Submit', data: { litres: 5000, requiredBy: 0, reason: review.reasons[0] } });
+  while (indent.status === 'Awaiting approval') indent = store.write(indent.id, actor(indent.result.approvals[indent.stage]), { action: 'Approve', rev: indent.rev });
+  const buyer = { ...actor(byId.E2.maker), tdsRates: rates };
+  const order = store.write(randomUUID(), buyer, { type: 'E2', rev: 0, day, action: 'Submit', data: { indent: indent.id, supplier: review.supplier, depot: 'HAZIRA', basis: 'Delivered', terms: 'Advance',
+    undersigned: 'Buyer', transactionType: 'Inter State', supplyNature: 'Non-GST Supplies', loadingOnGross: 'Yes', litres: 1000, rateAfter: 142.65, tolerance: 0, shortageFrom: 'Vendor', shortageMethod: 'None',
+    tdsNature: 'TDS ON PURCHASE', tdsPayee: 'Company', tdsPercent: 0.1, paymentMode: 'RTGS', paymentRef: 'UTR1', paymentRefDate: day, paymentUrgent: 'Yes', paymentNarration: 'Being amount paid' } });
+  assert.deepEqual([order.result.payAmount, order.result.tdsAmount, order.result.netPayable], [142650, 143, 142507]);
+  assert.throws(() => store.write(randomUUID(), buyer, { type: 'E2', rev: 0, day, action: 'Submit', data: { ...order.data, tdsPercent: 101 } }), /TDS cannot be more than 100%/);
+
+  const form = detailPage(buyer, store.fresh('E2', buyer), store.list('Jayant'), [], null);
+  for (const part of ['<dt>Party Name</dt>', '<dt>Amount to Be Paid</dt>', '<dt>TDS Payee Cat.</dt>', 'href="/master-data?master=tax-master-tds"', 'name="tdsBase"', 'name="tdsPercent"', 'data-pay="net"',
+    '<select name="paymentMode"', '<option value="RTGS">RTGS</option>', 'name="paymentBank"', 'name="paymentRef"', 'name="paymentRefDate" type="date"', 'data-pay-urgent', 'name="paymentNarration" readonly',
+    'data-tds-rates="[{&quot;names&quot;:[&quot;194Q&quot;,&quot;TDS ON PURCHASE&quot;]']) assert.ok(form.includes(part), part);
+  for (const gone of ['EMI', 'WCT', 'Sur Charge', 'Manual Rounding', 'Print Cheque']) assert.ok(!form.includes(gone), gone);
+  const { purchaseOrderSheet } = await import('./purchase-order-pdf.mjs');
+  const payment = Object.fromEntries(purchaseOrderSheet(order, store.list('Jayant')).closing[1][1]);
+  assert.deepEqual([payment['TDS (%)'], payment['TDS Amount (Rs.)'], payment['Net Amount (Rs.)'], payment.Mode, payment['Is Urgent']], [0.1, '143.00', '1,42,507.00', 'RTGS', 'Yes']);
+});
