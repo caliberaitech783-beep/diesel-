@@ -9,6 +9,11 @@ import { accountVendors } from './account-vendors.mjs';
 import { entrySiteDirectory } from './entry-sites.mjs';
 import { locations, locationOf, locationName } from './site-locations.mjs';
 import { footerRowsOf, purchaseOrderTotals, rupeesInWords } from './assets/purchase-order-totals.js';
+import { breakupAmounts, breakupOf } from './assets/purchase-order-rates.js';
+
+// The breakup of the P.O. Amount: each rate component per litre and for the order's quantity.
+export const breakupRows = (rows, litres, total) => breakupAmounts(rows, litres, total).map(row =>
+  `<tr${row.total ? ' class="total"' : ''}><th scope="row">${esc(row.total ? 'Landed Rate / P.O. Amount' : row.label)}</th><td>${esc(Number(row.rate).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 4 }))}</td><td>${esc(Number(row.amount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))}</td></tr>`).join('');
 
 const star = '<b class="req" aria-hidden="true">*</b>';
 const icon = path => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`;
@@ -100,7 +105,10 @@ export function purchaseOrderFields(actor, doc, meta, rows) {
         <button type="button" data-indent-toggle tabindex="-1" aria-label="Show approved indents" aria-controls="order-indent-options"${selectedSite ? '' : ' disabled'}>${icon('<path d="m6 9 6 6 6-6"/>')}</button></div>
       <input type="hidden" name="indent" value="${esc(selectedIndent?.value ?? '')}" data-remaining="${esc(selectedIndent?.remaining ?? '')}">
       <ul id="order-indent-options" role="listbox" aria-label="Approved indents" hidden></ul>
-      <p class="po-indent-status" data-indent-status role="status">${selectedSite ? 'Approved indents for ' + esc(directory.find(row => row.site === selectedSite)?.name ?? selectedSite) + ' only' : 'Choose a site in Purchase Order Details to see its approved indents.'}</p></div>`, 'layers')}
+      <p class="po-indent-status" data-indent-status role="status">${selectedSite ? 'Approved indents for ' + esc(directory.find(row => row.site === selectedSite)?.name ?? selectedSite) + ' only' : 'Choose a site in Purchase Order Details to see its approved indents.'}</p>
+      ${field('depot').options ? '' : `<label class="po-lifting"><span>Lifting Location${star}</span>
+        <select data-lifting-pick data-required="true" aria-label="Lifting Location"><option value="">Select a vendor first</option></select>
+        <input type="text" data-lifting-type maxlength="200" autocomplete="off" aria-label="Lifting Location" placeholder="Enter lifting location" hidden></label>`}</div>`, 'layers')}
     ${card('vendor', 'Vendor Details', `${search('supplier', 'Party / Vendor Name', vendorChoices, d.supplier, 'Search the Account Master')}
       <div class="vendor-contact" data-accounts="${esc(JSON.stringify(vendorDetails))}">${icon('<path d="M12 21s7-6.2 7-11a7 7 0 0 0-14 0c0 4.800 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/>')}
         <div><strong>Vendor's Address &amp; Contact</strong><p data-vendor-address>Select a vendor to see its address.</p><p data-vendor-contact></p></div></div>`)}
@@ -118,11 +126,15 @@ export function purchaseOrderFields(actor, doc, meta, rows) {
     <input type="hidden" name="footerRows" value="${esc(JSON.stringify(saved.filter(row => row.head)))}">
     <div class="order-totals po-total"><div class="grand"><span>P.O. Amount</span><output data-order="total">${rupee(totals.total)}</output></div>
       <div class="words"><span>PO Amount in Words</span><output data-order="words">${esc(rupeesInWords(totals.total))}</output></div></div>
+    <div class="order-table po-breakup" data-breakup${breakupOf(d.rateBreakup).length ? '' : ' hidden'}><table><caption>Breakup of the P.O. Amount</caption>
+      <thead><tr><th scope="col">Component</th><th scope="col">₹ per litre</th><th scope="col">Amount (₹)</th></tr></thead>
+      <tbody>${breakupRows(d.rateBreakup, d.litres, totals.total)}</tbody></table>
+      <input type="hidden" name="rateBreakup" value="${esc(JSON.stringify(breakupOf(d.rateBreakup)))}"></div>
     </div>
     <div class="po-commercial">
-    ${card('freight', 'Freight &amp; Logistics', `<div class="order-grid two">${field('depot').options ? select('depot', 'Lifting Location', { required: !field('depot').optional }) : input('depot', 'Lifting Location', { required: true, type: 'text', attrs: 'maxlength="200" autocomplete="off" placeholder="Enter lifting location"', value: d.depot === review.depot ? '' : d.depot })}
+    ${card('freight', 'Freight &amp; Logistics', `<div class="order-grid two">${field('depot').options ? select('depot', 'Lifting Location', { required: !field('depot').optional }) : input('depot', 'Lifting Location', { required: true, type: 'text', attrs: 'maxlength="200" readonly tabindex="-1" placeholder="Chosen under the indent"', value: d.depot === review.depot ? '' : d.depot })}
       ${select('basis', 'Freight Type', { required: true, labels: { Delivered: 'FOR', 'Ex-depot': 'To Pay' } })}
-      ${input('freightContract', 'Freight Contract No.', { attrs: 'maxlength="100" autocomplete="off"' })}${input('freightRate', 'Freight Rate (₹/L)')}
+      ${input('freightRate', 'Freight Rate (₹/L)')}
       <label class="order-check"><input type="checkbox" data-loading-gross${d.loadingOnGross === 'No' ? '' : ' checked'}><input type="hidden" name="loadingOnGross" value="${d.loadingOnGross === 'No' ? 'No' : 'Yes'}">Landing on Gross</label></div>`)}
     </div>
     <div class="order-terms">

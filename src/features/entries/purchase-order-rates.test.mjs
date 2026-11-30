@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
-import { pickRate, ratesFor } from './assets/purchase-order-rates.js';
+import { breakupAmounts, depotsFor, pickRate, rateBreakup, ratesFor } from './assets/purchase-order-rates.js';
 import { dieselRateRows } from './diesel-rates.mjs';
 import { purchaseOrderTotals } from './assets/purchase-order-totals.js';
 import { purchaseOrderExportRows } from './entry-register.mjs';
@@ -74,4 +74,40 @@ test('the order form has one Net Rate, saves without a rate before discount and 
   const sheet = purchaseOrderExportRows([order], store.list('Jayant'));
   assert.ok(sheet[0].includes('Landed Rate') && !sheet[0].includes('Net Rate') && !sheet[0].includes('Landed Rate (per Litre)') && !sheet[0].includes('Rate Before Disc.') && !sheet[0].includes('Rate After Disc.'));
   assert.equal(sheet[1][sheet[0].indexOf('Landed Rate')], 137);
+});
+
+test('an order chooses its lifting location from the vendor’s depots and saves the breakup of its amount', async t => {
+  const rates = dieselRateRows([record({ Location: 'CMPL Madhya Pradesh', Supplier: 'RELIANCE INDUSTRIES LTD(BG)', Depot: 'HAJIRA', 'Effective from': '2026-11-25', 'Basic rate (₹/Ltr)': '117.22176',
+    'Discount (₹/Ltr) on Basic price': '1', 'Excise duty (₹/Ltr)': '1.8', 'Additional Excise duty (₹/Ltr)': '2', 'AID (₹/Ltr)': '4', 'CST (₹/Ltr)': '18.62824', 'Landed Rate (₹/Ltr)': '142.65' }), ...[]]);
+  assert.deepEqual(depotsFor(master, { supplier: 'RELIANCE INDUSTRIES LTD(BG)', location: 'CMPL Madhya Pradesh', day: '2026-11-27' }), ['HAJIRA', 'JAMNAGAR']);
+  assert.deepEqual(depotsFor(master, { supplier: 'ANGEL LOGISTICS', location: 'CMPL Nagpur', day: '2026-11-27' }), [], 'an expired rate offers no depot');
+  assert.deepEqual(depotsFor(master, {}), []);
+
+  const rows = rateBreakup(rates[0]);
+  assert.deepEqual(rows.map(row => [row.label, row.rate]), [['Basic rate', 117.22176], ['Less: Discount on Basic price', 1], ['Excise duty', 1.8], ['Additional Excise duty', 2],
+    ['Special Additional Excise duty', 0], ['AID', 4], ['CST', 18.62824], ['Landed Rate', 142.65]]);
+  const worked = breakupAmounts(rows, 1000, 142650);
+  assert.deepEqual([worked[0].amount, worked[1].amount, worked.at(-1).amount, worked.at(-1).total], [117221.76, 1000, 142650, true]);
+  assert.deepEqual(rateBreakup(null, 95), [{ label: 'Landed Rate', rate: 95 }], 'a typed rate has no components');
+  assert.deepEqual(rateBreakup(null, ''), []);
+
+  // Saved with the order, shown on its form, its saved view and its PDF sheet.
+  const db = openDieselDatabase(':memory:'); t.after(() => db.close());
+  const store = createEntryStore(db), day = businessDay();
+  const actor = role => ({ site: 'Jayant', profile: roleKey(role), id: 'Jayant-' + roleKey(role), name: role });
+  let indent = store.write(randomUUID(), actor(byId.E1.maker), { type: 'E1', rev: 0, day, action: 'Submit', data: { litres: 5000, requiredBy: 0, reason: review.reasons[0] } });
+  while (indent.status === 'Awaiting approval') indent = store.write(indent.id, actor(indent.result.approvals[indent.stage]), { action: 'Approve', rev: indent.rev });
+  const order = store.write(randomUUID(), actor(byId.E2.maker), { type: 'E2', rev: 0, day, action: 'Save draft', data: { indent: indent.id, supplier: review.supplier, depot: 'HAJIRA', basis: 'Delivered',
+    terms: 'Credit', undersigned: 'Buyer', transactionType: 'Inter State', supplyNature: 'Non-GST Supplies', loadingOnGross: 'Yes', litres: 1000, rateAfter: 142.65, landedRate: 142.65, tolerance: 0,
+    shortageFrom: 'Vendor', shortageMethod: 'None', rateBreakup: JSON.stringify(rows) } });
+  assert.equal(JSON.parse(order.data.rateBreakup).length, 8, 'a draft keeps the rows as sent');
+  const form = detailPage(actor(byId.E2.maker), order, store.list('Jayant'), [], null);
+  assert.match(form, /data-breakup><table><caption>Breakup of the P\.O\. Amount<\/caption>/);
+  assert.match(form, /<th scope="row">Basic rate<\/th><td>117\.2218<\/td><td>1,17,221\.76<\/td>/);
+  assert.match(form, /<tr class="total"><th scope="row">Landed Rate \/ P\.O\. Amount<\/th><td>142\.65<\/td><td>1,42,650\.00<\/td>/);
+  const { purchaseOrderSheet } = await import('./purchase-order-pdf.mjs');
+  const sheet = purchaseOrderSheet(order, store.list('Jayant'));
+  assert.deepEqual(sheet.breakup.at(-1), ['Landed Rate / P.O. Amount', '142.6500', '1,42,650.00']);
+  assert.ok(!sheet.sections.flatMap(([, pairs]) => pairs.map(([label]) => label)).includes('Freight Contract No.'));
+  assert.match(detailPage(actor(byId.E2.maker), store.fresh('E2', actor(byId.E2.maker)), store.list('Jayant'), [], null), /data-breakup hidden>/);
 });

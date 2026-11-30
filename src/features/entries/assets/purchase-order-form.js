@@ -1,6 +1,6 @@
 // Live behaviour for the Diesel Purchase Order form: totals, searchable indent and vendor, and the payment toggle.
 import { purchaseOrderTotals, rupeesInWords } from './purchase-order-totals.js';
-import { pickRate, ratesFor } from './purchase-order-rates.js';
+import { breakupAmounts, depotsFor, pickRate, rateBreakup, ratesFor } from './purchase-order-rates.js';
 
 const form = document.querySelector('#entry-form[data-type="E2"]');
 if (form?.querySelector('[name="litres"]')) {
@@ -20,6 +20,23 @@ if (form?.querySelector('[name="litres"]')) {
     out('amount').textContent = t.total ? rupee(t.total) : '';
     out('total').textContent = rupee(t.total);
     out('words').textContent = rupeesInWords(t.total);
+    breakup(t.total);
+  }
+  // The breakup under the P.O. Amount: the Rate Master's components per litre and for this quantity. It is saved with the order.
+  const breakupBox = form.querySelector('[data-breakup]'), fourDp = value => Number(value).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+  let masterRate = null, opened = true;
+  function breakup(total) {
+    // An order reopened keeps the breakup it was saved with until its rate is looked up again.
+    const rows = opened && !masterRate && el('rateBreakup').value !== '[]' ? JSON.parse(el('rateBreakup').value) : rateBreakup(masterRate, el('rateAfter').value);
+    el('rateBreakup').value = JSON.stringify(rows.map(({ label, rate }) => ({ label, rate })));
+    breakupBox.hidden = !rows.length;
+    breakupBox.querySelector('tbody').replaceChildren(...breakupAmounts(rows, el('litres').value, total).map(row => {
+      const line = document.createElement('tr');
+      if (row.total) line.className = 'total';
+      const head = Object.assign(document.createElement('th'), { scope: 'row', textContent: row.total ? 'Landed Rate / P.O. Amount' : row.label });
+      line.append(head, Object.assign(document.createElement('td'), { textContent: fourDp(row.rate) }), Object.assign(document.createElement('td'), { textContent: plain(row.amount) }));
+      return line;
+    }));
   }
 
   // Location, then site. The site list shows the sites under the chosen location; choosing a site reopens the form
@@ -94,6 +111,7 @@ if (form?.querySelector('[name="litres"]')) {
     const place = form.querySelector('[data-order-location]')?.value || rateNote.dataset.location;
     const found = pickRate(masterRates, { supplier: el('supplier').value, location: place, depot: el('depot').value, day: el('day').value });
     fetched = ratesFor(found.rate);
+    masterRate = found.rate; if (replace) opened = false;
     rateNote.textContent = found.reason || (fetched ? 'Rates are from the Rate Master' + (found.rate.depot ? ' · ' + found.rate.depot : '') + '.' : '');
     rateNote.hidden = !rateNote.textContent;
     rateNote.classList.toggle('plain', !found.reason);
@@ -121,6 +139,28 @@ if (form?.querySelector('[name="litres"]')) {
     if (fromMaster && (replace === true || rate.value === '')) rate.value = fetched.freightDeductionRate;
     else if (!fromMaster && replace === true && given) rate.value = '';
   }
+  // Lifting Location is chosen under the indent: from the depots the Rate Master holds for the vendor, or typed when it
+  // holds none. The box in Freight & Logistics shows the choice and cannot be typed in.
+  const liftPick = form.querySelector('[data-lifting-pick]'), liftType = form.querySelector('[data-lifting-type]');
+  function lifting(reset) {
+    if (!liftPick) return;
+    const place = form.querySelector('[data-order-location]')?.value || rateNote.dataset.location;
+    const depots = depotsFor(masterRates, { supplier: el('supplier').value, location: place, day: el('day').value });
+    const vendor = Boolean(el('supplier').value), listed = depots.length > 0;
+    if (reset) el('depot').value = '';
+    const kept = depots.find(depot => depot.toLowerCase() === el('depot').value.trim().toLowerCase());
+    liftPick.replaceChildren(new Option(vendor ? 'Select lifting location' : 'Select a vendor first', ''), ...depots.map(depot => new Option(depot, depot)));
+    liftPick.hidden = vendor && !listed; liftPick.disabled = !vendor;
+    liftType.hidden = !(vendor && !listed);
+    if (liftType.hidden) delete liftType.dataset.required; else liftType.dataset.required = 'true';
+    if (liftPick.hidden) delete liftPick.dataset.required; else liftPick.dataset.required = 'true';
+    if (listed) { liftPick.value = kept ?? (depots.length === 1 ? depots[0] : ''); el('depot').value = liftPick.value || (kept ? el('depot').value : ''); }
+    else liftType.value = el('depot').value;
+  }
+  const lifted = control => { el('depot').value = control.value.trim(); rates(true); };
+  liftPick?.addEventListener('change', () => lifted(liftPick));
+  liftType?.addEventListener('input', () => lifted(liftType));
+
   function freight() {
     const toPay = el('basis').value === 'Ex-depot';
     if (toPay) el('freightRate').dataset.required = 'true'; else delete el('freightRate').dataset.required;
@@ -138,10 +178,11 @@ if (form?.querySelector('[name="litres"]')) {
   for (const name of ['litres', 'rateAfter']) el(name).addEventListener('input', calculate);
   el('supplier').addEventListener('change', showVendor);
   el('shortageMethod').addEventListener('change', () => shortage(true));
-  for (const name of ['supplier', 'depot', 'day']) el(name).addEventListener('change', () => rates(true));
-  el('depot').addEventListener('input', () => rates(true));
+  el('supplier').addEventListener('change', () => { lifting(true); rates(true); });
+  el('day').addEventListener('change', () => { lifting(false); rates(true); });
+  for (const type of ['change', 'input']) el('depot').addEventListener(type, () => rates(true));
   el('basis').addEventListener('change', freight);
   el('indent').addEventListener('change', indent);
   el('day').addEventListener('change', dates);
-  showVendor(); rates(false); freight(); indent(); calculate();
+  showVendor(); lifting(false); rates(false); freight(); indent(); calculate();
 }
