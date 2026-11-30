@@ -107,7 +107,7 @@ export function purchaseOrderFields(actor, doc, meta, rows) {
       <ul id="order-indent-options" role="listbox" aria-label="Approved indents" hidden></ul>
       <p class="po-indent-status" data-indent-status role="status">${selectedSite ? 'Approved indents for ' + esc(directory.find(row => row.site === selectedSite)?.name ?? selectedSite) + ' only' : 'Choose a site in Purchase Order Details to see its approved indents.'}</p>
       ${field('depot').options ? '' : `<label class="po-lifting"><span>Lifting Location${star}</span>
-        <select data-lifting-pick data-required="true" aria-label="Lifting Location"><option value="">Select a vendor first</option></select>
+        <select data-lifting-pick data-required="true" aria-label="Lifting Location" data-depots="${esc(JSON.stringify(actor.supplierDepots ?? []))}"><option value="">Select a vendor first</option></select>
         <input type="text" data-lifting-type maxlength="200" autocomplete="off" aria-label="Lifting Location" placeholder="Enter lifting location" hidden></label>`}</div>`, 'layers')}
     ${card('vendor', 'Vendor Details', `${search('supplier', 'Party / Vendor Name', vendorChoices, d.supplier, 'Search the Account Master')}
       <div class="vendor-contact" data-accounts="${esc(JSON.stringify(vendorDetails))}">${icon('<path d="M12 21s7-6.2 7-11a7 7 0 0 0-14 0c0 4.800 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/>')}

@@ -1,6 +1,6 @@
 // Live behaviour for the Diesel Purchase Order form: totals, searchable indent and vendor, and the payment toggle.
 import { purchaseOrderTotals, rupeesInWords } from './purchase-order-totals.js';
-import { breakupAmounts, depotsFor, pickRate, rateBreakup, ratesFor } from './purchase-order-rates.js';
+import { breakupAmounts, liftingLocations, pickRate, rateBreakup, ratesFor } from './purchase-order-rates.js';
 
 const form = document.querySelector('#entry-form[data-type="E2"]');
 if (form?.querySelector('[name="litres"]')) {
@@ -139,13 +139,13 @@ if (form?.querySelector('[name="litres"]')) {
     if (fromMaster && (replace === true || rate.value === '')) rate.value = fetched.freightDeductionRate;
     else if (!fromMaster && replace === true && given) rate.value = '';
   }
-  // Lifting Location is chosen under the indent: from the depots the Rate Master holds for the vendor, or typed when it
-  // holds none. The box in Freight & Logistics shows the choice and cannot be typed in.
+  // Lifting Location is chosen under the indent: from the vendor's depots in the Depot Master, or typed when it
+  // has none. The box in Freight & Logistics shows the choice and cannot be typed in.
   const liftPick = form.querySelector('[data-lifting-pick]'), liftType = form.querySelector('[data-lifting-type]');
   function lifting(reset) {
     if (!liftPick) return;
     const place = form.querySelector('[data-order-location]')?.value || rateNote.dataset.location;
-    const depots = depotsFor(masterRates, { supplier: el('supplier').value, location: place, day: el('day').value });
+    const depots = liftingLocations(JSON.parse(liftPick.dataset.depots || '[]'), masterRates, { supplier: el('supplier').value, location: place, day: el('day').value });
     const vendor = Boolean(el('supplier').value), listed = depots.length > 0;
     if (reset) el('depot').value = '';
     const kept = depots.find(depot => depot.toLowerCase() === el('depot').value.trim().toLowerCase());

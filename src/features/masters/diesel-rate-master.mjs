@@ -3,8 +3,8 @@ export const dieselRateMaster = [
     name: 'Supplier and validity',
     fields: [
       { label: 'Location', required: false },
-      { label: 'Supplier', required: true },
-      { label: 'Depot', required: true },
+      { label: 'Supplier', required: true, key: 'rate-supplier' },
+      { label: 'Depot', required: true, key: 'rate-depot' },
       { label: 'Price basis (EXMI / Delivered)', required: true, options: ['EXMI', 'Delivered'] },
       { label: 'Effective from', required: true, type: 'date' },
       { label: 'Effective to', required: false, type: 'date' },

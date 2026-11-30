@@ -1,4 +1,5 @@
 import express from 'express';
+import { supplierDepotRows } from './supplier-depots.mjs';
 import { masterDefinition, MasterRecordError, recordMasters, recordDraftScope } from './records-fields.mjs';
 import { recordsPage } from './records-page.mjs';
 import { registerMasterDataRoutes } from '../master-data/routes.mjs';
@@ -77,6 +78,7 @@ export function registerItemSubmissions(app, { store, getProfile, isAdmin, publi
     res.set('Content-Security-Policy', `default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self'${slug === 'item-master' ? ' blob:' : ''}; frame-src 'self'; frame-ancestors 'self' https://pulse.cmll.in; form-action 'self'; base-uri 'none'`);
     res.type('html').send(recordsPage({
       master, rows, actor, record, creating, search, status: '', offset, limit, locationNames: slug === 'diesel-rate-master' ? locationNames?.() : undefined,
+      supplierDepots: slug === 'diesel-rate-master' ? supplierDepotRows(await store.list(actor,'supplier-depot-master',{search:'',offset:0})) : undefined,
       comparison: slug === 'item-master' ? (current?.changes ?? []).findLast(event => event.revision < record?.revision)?.snapshot ?? (record?.revision === 1 ? null : record) : undefined,
       dialog: req.query.dialog === '1', historical, revisions: [...(current?.changes ?? [])].filter(event => !historical || event.revision <= record.revision).reverse(),
       editingAllowed: !historical && record?.status !== 'deleted' && current?.canEdit !== false, masterSelected: true, submissionsOnly: true,

@@ -3,6 +3,7 @@ import { mkdirSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import express from 'express';
+import { supplierDepotRows } from '../masters/supplier-depots.mjs';
 import { dieselRateRows } from './diesel-rates.mjs';
 import { createEntriesRouter } from './routes.mjs';
 import { createEntryStore } from './entry-store.mjs';
@@ -82,7 +83,7 @@ function gatherPrivateTrials(db, directory) {
   }
 }
 
-export function registerHostedReview(app, { directory, publicOrigin, getProfile, startSignIn, assigned = false, siteMasterDb, approvalOptions, readEmployees, readDieselRates, indentApproval, orderApproval }) {
+export function registerHostedReview(app, { directory, publicOrigin, getProfile, startSignIn, assigned = false, siteMasterDb, approvalOptions, readEmployees, readDieselRates, readSupplierDepots, indentApproval, orderApproval }) {
   const routers = new Map();
   const secure = new URL(publicOrigin).protocol === 'https:';
   const siteStock = Boolean(siteMasterDb);
@@ -164,6 +165,8 @@ export function registerHostedReview(app, { directory, publicOrigin, getProfile,
       // A purchase order takes its rates from the Rate Master.
       if (readDieselRates && (req.path==='/new/E2' || req.path.startsWith('/record/'))) {
         try { req.dieselActor.dieselRates=dieselRateRows(await readDieselRates(profile)); } catch { req.dieselActor.dieselRates=[]; }
+        // Its lifting locations are the vendor's depots in the Depot Master.
+        try { req.dieselActor.supplierDepots=readSupplierDepots ? supplierDepotRows(await readSupplierDepots(profile)) : []; } catch { req.dieselActor.supplierDepots=[]; }
       }
       req.dieselActor.entrySites=directory;
       if (trial) { req.dieselActor.trial = locations.length ? 'role' : 'location'; req.dieselActor.trialReason = trialReason(pulseOutcome,profile,locations); }

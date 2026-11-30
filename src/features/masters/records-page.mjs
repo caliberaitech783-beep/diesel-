@@ -52,7 +52,7 @@ function recordField(field, value, index, base, editable, enhanced = false, prev
   return `<div class="master-field"><label for="${id}">${escape(field.label)}${field.required ? ' <span class="required-mark" aria-hidden="true">*</span>' : ''}</label>${control}${hint}</div>`;
 }
 
-export function recordsPage({ prefix = '', master, rows, actor, record, project, locations = [], hasLocation, references, comparison, locationNames, revisions = [], creating, historical, editingAllowed, approvingAllowed, search, status, offset = 0, limit, masterSelected, submissionsOnly, dialog = false }) {
+export function recordsPage({ prefix = '', master, rows, actor, record, project, locations = [], hasLocation, references, comparison, locationNames, supplierDepots, revisions = [], creating, historical, editingAllowed, approvingAllowed, search, status, offset = 0, limit, masterSelected, submissionsOnly, dialog = false }) {
   if (legacyTaxSections(master.slug, record?.values)) master = masterDefinition(master.slug, record.values);
   const base = prefix + '/api/masters/' + master.slug + '/records';
   const endpoint = base + (record ? '/' + record.id : '');
@@ -95,6 +95,13 @@ export function recordsPage({ prefix = '', master, rows, actor, record, project,
     if (master.slug === 'diesel-rate-master' && field.key === 'Location' && locationNames?.length) {
       return recordField({ ...field, suggestions: locationNames, hint: field.hint ?? 'Type to search the Location Master.' },
         value, index, endpoint, allowEdit, itemEditing, comparison?.values[field.key]);
+    }
+    // The rate master's depot is one of the supplier's depots in the Depot Master. The page script narrows the list
+    // to the chosen supplier; a supplier with no depot there can still have one typed.
+    if (master.slug === 'diesel-rate-master' && field.key === 'Depot' && supplierDepots) {
+      return recordField({ ...field, suggestions: [...new Set(supplierDepots.map(row => row.depot))], hint: field.hint ?? 'Choose the supplier first, then one of its depots in the Depot Master.' },
+        value, index, endpoint, allowEdit, itemEditing, comparison?.values[field.key])
+        + `<input type="hidden" data-depot-map value="${escape(JSON.stringify(supplierDepots))}">`;
     }
     const choices = !submissionsOnly && references?.get(field.key);
     if (choices) {

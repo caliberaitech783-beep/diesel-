@@ -30,7 +30,7 @@ const catalog = [
   ['Tax Master (TDS)', taxMasterTds],
   ['Location Master', locationMaster],
   ['GST Master', gstMaster],
-  ['Supplier Depot Master', supplierDepotMaster],
+  ['Depot Master', supplierDepotMaster, 'supplier-depot-master'],
   ['Rate Master', dieselRateMaster, 'diesel-rate-master'],
   ['Transport Freight Master', transportFreightMaster],
   ['Measuring Instrument Master', measuringInstrumentMaster],
