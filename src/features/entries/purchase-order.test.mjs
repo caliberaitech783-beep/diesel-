@@ -79,7 +79,7 @@ test('a single-page purchase order is checked before it is saved', t => {
   assert.equal(fixed.result.shortageRate,95000);
   // The delivery date, the transporter and the delivery schedule are no longer needed, and a vendor comes from the Account Master.
   const {submit:again,order:plain}=setup(t);
-  const lean=again('E2',{...plain,deliveryDate:undefined,transporter:undefined,deliveries:'',basis:'To Bill',supplyNature:'Taxable Supplies',supplier:'SANDEEP GASOLENES'});
+  const lean=again('E2',{...plain,deliveryDate:undefined,transporter:undefined,deliveries:'',basis:'To Bill',freightRate:0,supplyNature:'Taxable Supplies',supplier:'SANDEEP GASOLENES'});
   assert.deepEqual([lean.status,lean.data.supplier,lean.data.basis,lean.result.freight,lean.result.shortageParty],['Awaiting approval','SANDEEP GASOLENES','To Bill',0,'Transporter']);
   // A draft can be kept half-filled.
   assert.equal(submit('E2',{indent:order.indent,litres:100},'Save draft').status,'Draft');
@@ -454,8 +454,11 @@ test('landed rate is the order amount per litre plus the freight rate on To Pay 
   assert.equal(purchaseOrderTotals({...base,basis:'To Bill',freightRate:''}).landedRate,115.244);
 
   const {submit,order,store}=setup(t);
-  const po=submit('E2',{...order,basis:'To Bill',freightRate:2});
-  assert.equal(po.result.landedRate,Math.round((5319996/40000+2)*10000)/10000);
+  // FOR and To Bill carry no freight on the order: a rate above 0 is refused, and 0 is saved.
+  assert.throws(()=>submit('E2',{...order,basis:'To Bill',freightRate:2}),/freight rate is 0 for a FOR or To Bill purchase/);
+  assert.throws(()=>submit('E2',{...order,basis:'Delivered',freightRate:2}),/freight rate is 0 for a FOR or To Bill purchase/);
+  const po=submit('E2',{...order,basis:'To Bill',freightRate:0});
+  assert.equal(po.result.landedRate,Math.round((5319996/40000)*10000)/10000);
   const sheet=purchaseOrderSheet(po,store.list('Jayant'));
   assert.deepEqual(sheet.totals.map(([label])=>label),['Total (Before Footer Heads)','Total Footer Heads','P.O. Amount'],'the landed rate is the order’s own rate now, not a separate total');
 });

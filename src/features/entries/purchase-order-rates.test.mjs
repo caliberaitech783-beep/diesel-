@@ -54,7 +54,7 @@ test('the order form has one Net Rate, saves without a rate before discount and 
   let indent = store.write(randomUUID(), actor(byId.E1.maker), { type: 'E1', rev: 0, day, action: 'Submit', data: { litres: 5000, requiredBy: 0, reason: review.reasons[0] } });
   while (indent.status === 'Awaiting approval') indent = store.write(indent.id, actor(indent.result.approvals[indent.stage]), { action: 'Approve', rev: indent.rev });
   const data = { indent: indent.id, supplier: review.supplier, depot: review.depot, basis: 'Delivered', terms: 'Credit', undersigned: 'Buyer', transactionType: 'Inter State',
-    supplyNature: 'Non-GST Supplies', loadingOnGross: 'Yes', litres: 1000, rateAfter: 137, landedRate: 139.5, freightRate: 2.5, tolerance: 0, shortageFrom: 'Vendor', shortageMethod: 'Fixed', freightDeductionRate: 137 };
+    supplyNature: 'Non-GST Supplies', loadingOnGross: 'Yes', litres: 1000, rateAfter: 137, landedRate: 139.5, freightRate: 0, tolerance: 0, shortageFrom: 'Vendor', shortageMethod: 'Fixed', freightDeductionRate: 137 };
   const buyer = { ...actor(byId.E2.maker), dieselRates: master };
   const order = store.write(randomUUID(), buyer, { type: 'E2', rev: 0, day, action: 'Submit', data });
   assert.equal(order.result.value, 137000);

@@ -153,7 +153,7 @@ if (form?.querySelector('[name="litres"]')) {
       else if (value === undefined && replace && given) control.value = '';
     };
     fill(el('rateAfter'), fetched?.netRate);
-    fill(el('freightRate'), fetched?.freightRate);
+    freight(replace);
     shortage(replace);
     calculate();
   }
@@ -191,9 +191,21 @@ if (form?.querySelector('[name="litres"]')) {
   liftPick?.addEventListener('change', () => lifted(liftPick));
   liftType?.addEventListener('input', () => lifted(liftType));
 
-  function freight() {
-    const toPay = el('basis').value === 'Ex-depot';
-    if (toPay) el('freightRate').dataset.required = 'true'; else delete el('freightRate').dataset.required;
+  // Freight Rate follows the Freight Type. To Pay: the Rate Master's freight rate, locked, or typed when it has none.
+  // FOR and To Bill: no freight is paid on this order, so the box is locked at 0. No type chosen yet: locked and empty.
+  function freight(replace) {
+    const basis = el('basis').value, box = el('freightRate'), given = box.classList.contains('from-master');
+    if (basis === 'Ex-depot') {
+      box.dataset.required = 'true';
+      const value = fetched?.freightRate;
+      lock(box, value !== undefined);
+      if (value !== undefined && (replace || given || box.value === '')) box.value = value;
+      else if (value === undefined && given) box.value = '';
+    } else {
+      delete box.dataset.required;
+      lock(box, true);
+      box.value = basis ? '0' : '';
+    }
   }
   // Choosing an indent suggests its remaining quantity.
   function indent() {
@@ -211,7 +223,7 @@ if (form?.querySelector('[name="litres"]')) {
   el('supplier').addEventListener('change', () => { lifting(true); rates(true); });
   el('day').addEventListener('change', () => { lifting(false); rates(true); });
   for (const type of ['change', 'input']) el('depot').addEventListener(type, () => rates(true));
-  el('basis').addEventListener('change', freight);
+  el('basis').addEventListener('change', () => freight(true));
   el('indent').addEventListener('change', indent);
   el('day').addEventListener('change', dates);
   showVendor(); lifting(false); rates(false); freight(); indent(); calculate();

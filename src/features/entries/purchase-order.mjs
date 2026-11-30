@@ -52,6 +52,7 @@ export function singlePageOrder(d,c,indent,allocated) {
   const vatRow=footerRowsOf(d).find(row=>row.head==='VAT'&&String(row.legend).startsWith('P'));
   const exDepot=d.basis==='Ex-depot';
   check(!exDepot || d.freightRate!==undefined,'Enter the freight rate for a To Pay purchase.');
+  check(exDepot || !(d.freightRate>0),'The freight rate is 0 for a FOR or To Bill purchase.');
   check(d.tolerance!==undefined,'Enter the tolerance (%).');
   check(d.tolerance<=c.limits.tolerance,'Transit tolerance can only be lowered. The approved limit is '+c.limits.tolerance+'%.');
   check(d.shortageFrom && d.shortageMethod,'Select who the shortage is deducted from and the deduction method.');
