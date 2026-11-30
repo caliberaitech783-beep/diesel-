@@ -10,7 +10,9 @@ export function dieselRateRows(records) {
   return (records ?? []).filter(record => record?.values && record.status !== 'deleted').map(({ values: v }) => ({
     supplier: byCode.get(text(v.Supplier).toLowerCase()) ?? text(v.Supplier), location: text(v.Location), depot: text(v.Depot),
     from: text(v['Effective from']), to: text(v['Effective to']),
-    basic: amount(v['Basic rate (₹/Ltr)']), diesel: amount(v['Landed Rate (₹/Ltr)'] ?? v['Diesel rate (₹/Ltr), worked out']),
+    basic: amount(v['Basic rate (₹/Ltr)']), discount: amount(v['Discount (₹/Ltr) on Basic price']), excise: amount(v['Excise duty (₹/Ltr)']),
+    additionalExcise: amount(v['Additional Excise duty (₹/Ltr)']), specialExcise: amount(v['Special Additional Excise duty (₹/Ltr)']),
+    aid: amount(v['AID (₹/Ltr)']), cst: amount(v['CST (₹/Ltr)']), diesel: amount(v['Landed Rate (₹/Ltr)'] ?? v['Diesel rate (₹/Ltr), worked out']),
     freight: amount(v['Freight rate (₹/Ltr)'] ?? v['Transportation rate (₹/Ltr)']),
     gross: amount(v['Gross landed cost (₹/Ltr)']), net: amount(v['Net landed cost (₹/Ltr)']),
   })).filter(row => row.supplier && row.diesel > 0);

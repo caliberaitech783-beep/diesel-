@@ -206,3 +206,12 @@
 .order-table .po-amount { display:inline-block; min-width:9em; padding:7px 12px; border-radius:7px; background:var(--order-accent); color:#fff; font-size:14px; font-weight:700; text-align:right; }
 .order-table .po-amount:empty { background:none; padding:0; }
 .po-layout .order-totals.po-total { grid-template-columns:minmax(0,1fr); }
+
+/* Lifting Location under the indent, and the breakup of the P.O. Amount. */
+.po-lifting { display:grid; gap:4px; margin-top:10px; }
+.po-breakup { margin-top:10px; }
+.po-breakup caption { padding:0 0 6px; text-align:left; font-size:12.5px; font-weight:700; color:var(--ink); }
+.po-breakup th[scope=row] { text-align:left; font-weight:500; }
+.po-breakup td { text-align:right; font-variant-numeric:tabular-nums; }
+.po-breakup thead th:not(:first-child) { text-align:right; }
+.po-breakup tr.total :is(th,td) { background:var(--order-accent); color:#fff; font-weight:700; }

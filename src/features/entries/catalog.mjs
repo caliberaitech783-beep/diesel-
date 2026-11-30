@@ -1,5 +1,5 @@
 import { review, storageLabels } from './review-masters.mjs';
-import { deliveryColumns, footerColumns } from './purchase-order.mjs';
+import { breakupColumns, deliveryColumns, footerColumns } from './purchase-order.mjs';
 import { accountVendors } from './account-vendors.mjs';
 import { entrySites } from './entry-sites.mjs';
 
@@ -40,6 +40,7 @@ export const entries = [
     number('freightDeductionRate','Freight deduction rate',true),number('advanceAmount','Advance amount (₹)',true),
     text('paymentAdviceLocation','Payment advice location',true),text('paymentAdviceNo','Payment advice No.',true),
     {key:'footerRows',label:'Footer heads',type:'rows',columns:footerColumns,optional:true},
+    {key:'rateBreakup',label:'Rate breakup',type:'rows',columns:breakupColumns,optional:true},
     {key:'deliveries',label:'Delivery schedule',type:'rows',columns:deliveryColumns,optional:true}]],
   ['E3','Payment advice and UTR','Buy','Accounts Executive',[po,number('amount','Amount to pay (₹)')]],
   // One dispatch against an approved purchase order: where, when, how much, on which vehicle and by which transporter.

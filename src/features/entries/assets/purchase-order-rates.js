@@ -28,3 +28,32 @@ export function ratesFor(rate) {
   const number = value => value === undefined || value === null || value === '' || !Number.isFinite(Number(value)) ? undefined : Number(value);
   return { netRate: number(rate.diesel), freightRate: number(rate.freight), freightDeductionRate: number(rate.diesel), landedRate: number(rate.diesel) };
 }
+
+// The depots the Rate Master holds for a vendor at a location on a date: the lifting locations an order may choose.
+export function depotsFor(rates, { supplier, location, day }) {
+  if (!supplier) return [];
+  return [...new Set((rates ?? []).filter(rate => same(rate.supplier, supplier) && (!rate.location || !location || same(rate.location, location))
+    && (!rate.from || !day || rate.from <= day) && (!rate.to || !day || day <= rate.to)).map(rate => String(rate.depot ?? '').trim()).filter(Boolean))];
+}
+
+// How the Landed Rate is built up, as rows of a label and a rate per litre. A row marked `less` is taken off.
+// With no Rate Master record there are no components, only the rate that was typed.
+export function rateBreakup(rate, landedRate) {
+  const number = value => value === undefined || value === null || value === '' || !Number.isFinite(Number(value)) ? 0 : Number(value);
+  if (!rate) return number(landedRate) > 0 ? [{ label: 'Landed Rate', rate: number(landedRate) }] : [];
+  return [{ label: 'Basic rate', rate: number(rate.basic) }, { label: 'Less: Discount on Basic price', rate: number(rate.discount) },
+    { label: 'Excise duty', rate: number(rate.excise) }, { label: 'Additional Excise duty', rate: number(rate.additionalExcise) },
+    { label: 'Special Additional Excise duty', rate: number(rate.specialExcise) }, { label: 'AID', rate: number(rate.aid) },
+    { label: 'CST', rate: number(rate.cst) }, { label: 'Landed Rate', rate: number(rate.diesel) }];
+}
+// Each row with its amount for the order's quantity. The last row is the Landed Rate and the P.O. Amount.
+// A draft keeps its rows as the text the form sent; a saved order keeps them as a list.
+export function breakupOf(saved) {
+  if (Array.isArray(saved)) return saved;
+  try { const rows = JSON.parse(saved || '[]'); return Array.isArray(rows) ? rows : []; } catch { return []; }
+}
+export function breakupAmounts(rows, litres, total) {
+  const paise = value => Math.round((value + Number.EPSILON) * 100) / 100, quantity = Number(litres) || 0;
+  return breakupOf(rows).map((row, index, all) => ({ ...row, total: index === all.length - 1,
+    amount: index === all.length - 1 && Number(total) > 0 ? Number(total) : paise(quantity * Number(row.rate || 0)) }));
+}

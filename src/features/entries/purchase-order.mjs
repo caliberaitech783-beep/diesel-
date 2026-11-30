@@ -11,6 +11,8 @@ export const deliveryColumns = [
   { key:'address', label:'Delivery address', type:'text', optional:true }, { key:'litres', label:'DSL Qty (L)', type:'number' },
   { key:'vehicle', label:'Vehicle No.', type:'text', optional:true }, { key:'transporter', label:'Transporter name', type:'text', optional:true },
 ];
+// The rate components saved with an order, so a later change in the Rate Master does not alter it.
+export const breakupColumns = [{ key:'label', label:'Component', type:'text' }, { key:'rate', label:'Rate (₹/L)', type:'number', optional:true }];
 export const footerColumns = [{ key:'head', label:'Footer head', type:'text' }, { key:'legend', label:'Legend', type:'text' }, { key:'rate', label:'Rate / %', type:'number', optional:true }];
 export const vehicleNumber = value => String(value ?? '').toUpperCase().replace(/[\s-]/g,'');
 const vehiclePattern = /^[A-Z]{2}\d{1,2}[A-Z]{0,3}\d{4}$/;

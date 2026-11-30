@@ -164,7 +164,11 @@ test('footer heads and legends chosen on the order decide how each amount is wor
   assert.deepEqual([po.status,po.data.depot,po.result.vat,po.result.excise,po.result.vatAmount,po.data.footerRows.length],['Awaiting approval','IOCL Tadali depot',10,80000,396629.86,5]);
   const buyer={...actor('Procurement Executive'),businessDay:day};
   const html=detailPage(buyer,store.fresh('E2',buyer),[],[],null,store.definition('E2','Jayant'));
-  assert.match(html,/name="depot" type="text" data-required="true"[^>]*placeholder="Enter lifting location" value="">/);
+  // Lifting Location is chosen under the indent; the box in Freight & Logistics shows the choice and is locked.
+  assert.match(html,/name="depot" type="text" data-required="true"[^>]*readonly tabindex="-1"[^>]*value="">/);
+  assert.match(html,/<label class="po-lifting"><span>Lifting Location<b class="req" aria-hidden="true">\*<\/b><\/span>\s*<select data-lifting-pick data-required="true"/);
+  assert.ok(html.indexOf('data-lifting-pick')<html.indexOf('Vendor Details'),'the choice sits in the Indent card');
+  assert.doesNotMatch(html,/Freight Contract No\.|name="freightContract"/);
   // Footer heads are no longer entered on the form; an order saved earlier with them keeps them.
   assert.doesNotMatch(html,/data-foot=|Add footer row|Final Calculation/);
   assert.match(html,/<input type="hidden" name="footerRows" value="\[\]">/);

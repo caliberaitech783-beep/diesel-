@@ -1,4 +1,5 @@
 // A purchase order as a PDF, section by section in the order of the form.
+import { breakupAmounts } from './assets/purchase-order-rates.js';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import { footerRowsOf, purchaseOrderTotals, rupeesInWords } from './assets/purchase-order-totals.js';
 import { accountVendor } from './account-vendors.mjs';
@@ -29,7 +30,7 @@ export function purchaseOrderSheet(doc, sources = []) {
         ['Indent No.', formatIndentNumber(indent?.number ?? '')], ['Undersigned (Employee)', d.undersigned]]],
       ['Vendor Details', [['Party / Vendor Name', d.supplier], ['Address', vendor?.address], ['Contact', vendor?.contact]]],
       ['Tax & Supply', [['Transaction Type', d.transactionType], ['Supply Nature', d.supplyNature], ['PO Type', d.type]]],
-      ['Freight & Logistics', [['Lifting Location', d.depot], ['Freight Type', freightTypes[d.basis] ?? d.basis], ['Freight Contract No.', d.freightContract],
+      ['Freight & Logistics', [['Lifting Location', d.depot], ['Freight Type', freightTypes[d.basis] ?? d.basis],
         ['Freight Rate (Rs./L)', d.freightRate], ['Landing on Gross', d.loadingOnGross]]],
       ['Material Details', [['Particular', review.item], ['Diesel Qty (L)', d.litres ?? (d.kl ? d.kl * 1000 : '')], 
         ['Landed Rate', totals.netRate || ''], ['Amount', money(totals.amount)]]],
@@ -38,6 +39,8 @@ export function purchaseOrderSheet(doc, sources = []) {
     // An order with no footer heads has one figure: its amount. An earlier order shows how its heads built it up.
     totals: [...(footer.length ? [['Total (Before Footer Heads)', money(totals.amount)], ['Total Footer Heads', money(totals.footer)]] : []), ['P.O. Amount', money(totals.total)]],
     words: rupeesInWords(totals.total),
+    // The rate components the order was saved with: label, rate per litre and amount for its quantity.
+    breakup: breakupAmounts(d.rateBreakup, d.litres ?? (d.kl ? d.kl * 1000 : 0), totals.total).map(row => [row.total ? 'Landed Rate / P.O. Amount' : row.label, Number(row.rate).toFixed(4), money(row.amount)]),
     closing: [
       ['Tolerance & Shortage', [['Tolerance (%)', d.tolerance], ['Shortage Deduction From', d.shortageFrom], ['Shortage Deduction Method', d.shortageMethod], ['Freight Deduction Rate', d.freightDeductionRate]]],
       ['Payment', [['Is Full Payment as Advance?', d.terms === 'Advance' ? 'Yes' : d.terms === 'Credit' ? 'No' : ''], ['Advance Amount (Rs.)', d.advanceAmount == null ? '' : money(d.advanceAmount)],
@@ -140,6 +143,17 @@ export async function purchaseOrdersPdf(docs, sources) {
     y -= grand ? 18 : 15;
   }
   if (sheet.words) { room(30); text('PO Amount in Words', left + 6, 8.5, bold, muted); y -= 13; for (const row of wrap(sheet.words, right - left - 12)) { text(row, left + 6); y -= 13; } }
+  if (sheet.breakup.length) {
+    y -= 6; heading('Breakup of the P.O. Amount');
+    const widths = [250, 120, 145], line3 = (cells, font, color) => {
+      room(16);
+      let x = left + 6;
+      cells.forEach((cell, index) => { const shown = fit(latin(cell), font, 9.5, widths[index] - 6); page.drawText(shown, { x: index ? x + widths[index] - 12 - font.widthOfTextAtSize(shown, 9.5) : x, y, size: 9.5, font, color }); x += widths[index]; });
+      y -= 6; page.drawLine({ start: { x: left, y }, end: { x: right, y }, thickness: 0.5, color: line }); y -= 12;
+    };
+    line3(['Component', 'Rs. per litre', 'Amount (Rs.)'], bold, muted);
+    sheet.breakup.forEach((row, index) => line3(row, index === sheet.breakup.length - 1 ? bold : regular, ink));
+  }
   y -= 8;
   sheet.closing.forEach(section);
 
