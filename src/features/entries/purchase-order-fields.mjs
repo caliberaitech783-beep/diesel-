@@ -40,10 +40,11 @@ export function purchaseOrderFields(actor, doc, meta, rows) {
   const d = doc.data, field = key => meta.fields.find(f => f.key === key);
   const card = (name, title, body, extra = '') => `<fieldset class="order-card order-${name}"><legend>${icons[extra || name] ?? ''}<span>${title}</span></legend>${body}</fieldset>`;
   function select(key, label, { required = false, labels, attrs = '', offer } = {}) {
-    const f = field(key), value = d[key] ?? f.default ?? '';
+    // A new order starts with nothing chosen; a saved one shows what it holds.
+    const f = field(key), value = d[key] ?? (doc.rev ? f.default : undefined) ?? '';
     // `offer` narrows what a new order offers; a value saved earlier stays selectable on that order.
     const options = f.options.filter(v => !offer || offer.includes(v) || v === value).map(v => [v, labels?.[v] ?? f.optionLabels?.get(v) ?? v]);
-    const only = !value && required && options.length === 1;
+    const only = Boolean(doc.rev) && !value && required && options.length === 1;
     return `<label><span>${esc(label)}${required ? star : ''}</span><select name="${key}"${required ? ' data-required="true"' : ''} ${attrs}><option value=""${value || only ? '' : ' selected'}>Select…</option>${
       options.map(([v, n]) => `<option value="${esc(v)}"${v === value || only ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`;
   }
@@ -78,7 +79,8 @@ export function purchaseOrderFields(actor, doc, meta, rows) {
   // Footer heads are no longer entered: the Landed Rate already carries duties and tax. An order saved earlier with
   // footer heads keeps them, so its amount does not change when it is reopened.
   const saved = d.footerRows?.length || d.exciseRate !== undefined || d.vatPercent !== undefined ? footerRowsOf(d) : [];
-  const advance = (d.terms ?? 'Advance') === 'Advance';
+  // Payment is answered Yes or No by the person; a new order has neither pressed.
+  const terms = d.terms ?? (doc.rev ? 'Advance' : ''), advance = terms === 'Advance';
   // A purchase order belongs to a location, the office that buys, and is raised for one site under it.
   // A new order chooses both; choosing the site opens that site's indents. A saved order keeps its site.
   const directory = entrySiteDirectory(actor).filter(row => row.allowed);
@@ -143,8 +145,8 @@ export function purchaseOrderFields(actor, doc, meta, rows) {
       ${input('freightDeductionRate', 'Freight Deduction Rate', { attrs: 'placeholder="Not required"' })}</div>
       <p class="order-hint">Rate is required only for a Fixed deduction, and comes from the Rate Master.</p>`, 'truck')}
     ${card('payment', 'Payment', `<div class="order-toggle" role="group" aria-label="Is full payment as advance?"><span>Is Full Payment as Advance?${star}</span>
-      <input type="hidden" name="terms" value="${advance ? 'Advance' : 'Credit'}">
-      <button type="button" data-terms="Advance" aria-pressed="${advance}">Yes</button><button type="button" data-terms="Credit" aria-pressed="${!advance}">No</button></div>
+      <input type="hidden" name="terms" data-required="true" value="${esc(terms)}">
+      <button type="button" data-terms="Advance" aria-pressed="${advance}">Yes</button><button type="button" data-terms="Credit" aria-pressed="${terms === 'Credit'}">No</button><strong class="order-answer" data-terms-error role="alert" hidden>Choose Yes or No.</strong></div>
       <div class="order-grid three">${input('advanceAmount', 'Advance Amount (₹)')}${input('paymentAdviceLocation', 'Payment Advice Location', { attrs: 'maxlength="100" autocomplete="off"' })}
       ${input('paymentAdviceNo', 'Payment Advice No.', { attrs: 'maxlength="100" autocomplete="off" placeholder="Enter advice number"' })}</div>`, 'pay')}
     </div>

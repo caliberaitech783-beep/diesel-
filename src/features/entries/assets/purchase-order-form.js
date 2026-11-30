@@ -88,6 +88,7 @@ if (form?.querySelector('[name="litres"]')) {
   for (const button of form.querySelectorAll('[data-terms]')) button.addEventListener('click', () => {
     terms.value = button.dataset.terms;
     for (const other of form.querySelectorAll('[data-terms]')) other.setAttribute('aria-pressed', String(other === button));
+    form.querySelector('[data-terms-error]').hidden = true;
     payment();
   });
   // When the full payment is not an advance, the advance amount and the payment advice details are locked and cleared.
@@ -98,6 +99,13 @@ if (form?.querySelector('[name="litres"]')) {
     }
   }
   payment();
+  // A new order has neither Yes nor No pressed; Save PO asks for the answer instead of sending the order without it.
+  form.addEventListener('submit', event => {
+    if (terms.value || event.submitter?.value !== 'Submit') return;
+    event.preventDefault(); event.stopImmediatePropagation();
+    form.querySelector('[data-terms-error]').hidden = false;
+    form.querySelector('[data-terms="Advance"]').focus();
+  }, true);
 
   const gross = form.querySelector('[data-loading-gross]');
   gross.addEventListener('change', () => { el('loadingOnGross').value = gross.checked ? 'Yes' : 'No'; });

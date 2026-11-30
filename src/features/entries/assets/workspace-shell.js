@@ -225,7 +225,6 @@ if (entryForm) {
     const say = (text, ...buttons) => { note.replaceChildren(make('span', { textContent: text }), ...buttons); note.hidden = false; };
     const button = (label, action) => { const node = make('button', { type: 'button', textContent: label }); node.addEventListener('click', action); return node; };
 
-    // Autosave: what is typed into a new entry is kept on this device until the entry is saved.
     const draftKey = 'diesel-autosave:' + entryForm.dataset.type + ':' + entryForm.dataset.site;
     const snapshot = () => Object.fromEntries(typed().filter(field => field.value).map(field => [field.name, field.value]));
     // Row tables (purchase order footer rows, goods receipt materials and storage) keep their values in unnamed
@@ -255,16 +254,8 @@ if (entryForm) {
         });
       });
     });
-    const kept = read(draftKey)[0];
-    let saving = 0;
-    if (kept?.values && (Object.keys(kept.values).length || kept.rows?.some(table => table.length))) say('You left this entry unsaved on ' + new Date(kept.at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) + '.',
-      button('Restore what I typed', () => { fillIn(kept.values); fillRows(kept.rows); say('Restored. Check the values, then save.'); }),
-      button('Discard', () => { forget(draftKey); note.hidden = true; }));
-    entryForm.addEventListener('input', () => {
-      clearTimeout(saving);
-      saving = setTimeout(() => { const values = snapshot(), rows = rowSnapshot(); if (Object.keys(values).length || rows.some(table => table.length)) write(draftKey, [{ at: Date.now(), values, rows }]); }, 600);
-    });
-    // entry-form.js clears the kept copy once the entry is saved.
+    // A new entry always starts blank: nothing typed earlier is kept or offered back.
+    forget(draftKey);
   }
 }
 
