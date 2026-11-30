@@ -27,12 +27,15 @@ export const dieselRateMaster = [
         type: 'number',
         readOnly: true,
         key: 'worked-out-rate',
-        hint: 'Basic rate less the discount, plus excise, additional excise, special additional excise, AID and CST.',
+        hint: 'Basic rate less the discount, plus excise, additional excise, special additional excise, AID and CST, less a Delivered discount.',
       },
-      { label: 'Post-sale discount (₹/Ltr)', required: false, type: 'number', key: 'post-sale-discount', aliases: ['Discount type (invoice discount / post-sale discount)'] },
+      // Post sale: the amount comes back later by credit note, so it lowers only the net landed cost.
+      // Delivered: the amount is given at delivery, so it lowers the Landed Rate and both landed costs.
+      { label: 'Discount type', required: false, options: ['Post sale', 'Delivered'], key: 'rate-discount-type' },
+      { label: 'Discount amount (₹/Ltr)', required: false, type: 'number', key: 'post-sale-discount', aliases: ['Discount type (invoice discount / post-sale discount)', 'Post-sale discount (₹/Ltr)'] },
       { label: 'Freight rate (₹/Ltr)', required: false, type: 'number', key: 'transport-rate' },
       { label: 'Gross landed cost (₹/Ltr)', required: false, type: 'number', readOnly: true, key: 'landed-cost', hint: 'Landed Rate plus the freight rate.' },
-      { label: 'Net landed cost (₹/Ltr)', required: false, type: 'number', readOnly: true, key: 'net-landed-cost', hint: 'Gross landed cost less the post-sale discount.' },
+      { label: 'Net landed cost (₹/Ltr)', required: false, type: 'number', readOnly: true, key: 'net-landed-cost', hint: 'Gross landed cost less a Post sale discount.' },
     ],
   },
 ];

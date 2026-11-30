@@ -175,8 +175,8 @@ export function createMasterStore(db, enabledMasters = ['item-master']) {
     if (master.slug === 'diesel-rate-master') {
       const rate = rateSheet({ basic: values['Basic rate (₹/Ltr)'], discount: values['Discount (₹/Ltr) on Basic price'], excise: values['Excise duty (₹/Ltr)'],
         additionalExcise: values['Additional Excise duty (₹/Ltr)'], specialExcise: values['Special Additional Excise duty (₹/Ltr)'], aid: values['AID (₹/Ltr)'],
-        postSaleDiscount: values['Post-sale discount (₹/Ltr)'], freight: values['Freight rate (₹/Ltr)'] });
-      if (!rate) throw new MasterRecordError('Enter a positive basic rate and the excise duty. Discounts, other duties and the freight rate cannot be negative or more than the rate.');
+        discountType: values['Discount type'], postSaleDiscount: values['Discount amount (₹/Ltr)'], freight: values['Freight rate (₹/Ltr)'] });
+      if (!rate) throw new MasterRecordError('Enter a positive basic rate and the excise duty, and choose the discount type for any discount amount. Discounts, other duties and the freight rate cannot be negative or more than the rate.');
       // The worked-out boxes are always set here, so a typed or stale figure never reaches the record.
       values['CST (₹/Ltr)'] = String(rate.cst);
       values['Landed Rate (₹/Ltr)'] = String(rate.landed);

@@ -10,7 +10,7 @@ test('a templates workbook sheet with title rows imports one record per row', ()
   const rows = [
     ['DIESEL RATE MASTER  —  New for Pulse'], ['Price notification per supplier and depot; rates are per KL.'], [], ['New in Pulse'],
     ['Supplier *', 'Depot *', 'Price basis (EXMI / Delivered) *', 'Effective from *', 'Effective to', 'Basic rate (₹/Ltr) *', 'Excise duty (₹/Ltr) *',
-      'AID (₹/Ltr)', 'Post-sale discount (₹/Ltr)', 'Landed Rate (₹/Ltr) *', 'Old iBoss column'],
+      'AID (₹/Ltr)', 'Discount amount (₹/Ltr)', 'Landed Rate (₹/Ltr) *', 'Old iBoss column'],
     ['SUP-1', 'Jamnagar', 'exmi', '19-11-2026', '', '1,00,000', '20000', '25', '', '150000', 'ignored'],
     [], ['SUP-2', 'Nagpur', 'Delivered', '2026-12-01', '1/3/2027', '90000.50', '0', '0', '', '', ''],
   ];
@@ -51,6 +51,6 @@ test('the owner’s rate sheet imports under its own headings, and the worked-ou
   assert.deepEqual(unused, ['CST', 'Landed Rate', 'Gross landed cost (₹/Ltr)', 'Net landed cost (₹/Ltr)']);
   const values = Object.fromEntries(records[0].values);
   assert.equal(values['Discount (₹/Ltr) on Basic price'], '1.65');
-  assert.equal(values['Post-sale discount (₹/Ltr)'], '0.5');
+  assert.equal(values['Discount amount (₹/Ltr)'], '0.5');
   assert.equal(values['AID (₹/Ltr)'], '4');
 });
