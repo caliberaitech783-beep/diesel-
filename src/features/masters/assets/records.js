@@ -95,6 +95,11 @@ if (form) {
     // A suggestion list being picked from keeps its own Enter.
     if (field.getAttribute('aria-expanded') === 'true') return;
     event.preventDefault();
+    // A number box left blank is taken as zero, and shows it. A required box still needs its own figure.
+    if (field.type === 'number' && !field.required && !field.readOnly && field.value.trim() === '' && field.validity.valid) {
+      field.value = '0';
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+    }
     const stops = [...form.querySelectorAll('input:not([type=hidden]):not([type=file]), select, textarea, button[type=submit], button[data-save-for-review]')]
       .filter(stop => !stop.disabled && !stop.readOnly && stop.offsetParent !== null);
     stops[stops.indexOf(field) + 1]?.focus();
