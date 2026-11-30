@@ -154,8 +154,10 @@ test('the payment section fetches TDS from the masters, works out the net amount
   assert.deepEqual([accountVendor('NAYARA ENERGY LIMITED').tdsNature, accountVendor('NAYARA ENERGY LIMITED').tdsPayee], ['TDS ON PURCHASE', 'Company']);
 
   // The figures on the owner's payment template: 40,43,917 paid, 0.1% on 32,46,510.05, net 40,40,670.
-  assert.deepEqual(paymentAmounts({ amount: 4043917, tdsBase: 3246510.05, tdsPercent: 0.1 }), { amount: 4043917, tdsBase: 3246510.05, tds: 3247, net: 4040670 });
-  assert.deepEqual(paymentAmounts({ amount: 142650, tdsBase: '', tdsPercent: '0.1' }), { amount: 142650, tdsBase: 142650, tds: 143, net: 142507 }, 'the whole amount is deductible unless another is typed');
+  assert.deepEqual(paymentAmounts({ amount: 4043917, tdsBase: 3246510.05, tdsPercent: 0.1 }), { amount: 4043917, tdsBase: 3246510.05, tds: 3247, worked: 3247, net: 4040670 });
+  assert.deepEqual(paymentAmounts({ amount: 142650, tdsBase: '', tdsPercent: '0.1' }), { amount: 142650, tdsBase: 142650, tds: 143, worked: 143, net: 142507 }, 'the whole amount is deductible unless another is typed');
+  // A TDS amount typed by hand stands, and the net amount follows it.
+  assert.deepEqual(paymentAmounts({ amount: 142650, tdsPercent: 0.1, tdsAmount: '150.5' }), { amount: 142650, tdsBase: 142650, tds: 150.5, worked: 143, net: 142499.5 });
   assert.equal(paymentAmounts({ amount: 1000 }).net, 1000);
   assert.equal(paymentNarration({ party: 'NAYARA ENERGY LIMITED', number: 'CMLL/JOC/PO/26-27/001', amount: 4043917, mode: 'RTGS', reference: 'UTR1', date: '2026-04-10' }),
     'Being amount paid against NAYARA ENERGY LIMITED Purchase Order No. : CMLL/JOC/PO/26-27/001 Amt : 4043917, vide RTGS No. : UTR1, Dated : 10-04-2026');
@@ -172,6 +174,12 @@ test('the payment section fetches TDS from the masters, works out the net amount
     tdsNature: 'TDS ON PURCHASE', tdsPayee: 'Company', tdsPercent: 0.1, paymentMode: 'RTGS', paymentRef: 'UTR1', paymentRefDate: day, paymentUrgent: 'Yes', paymentNarration: 'Being amount paid' } });
   assert.deepEqual([order.result.payAmount, order.result.tdsAmount, order.result.netPayable], [142650, 143, 142507]);
   assert.throws(() => store.write(randomUUID(), buyer, { type: 'E2', rev: 0, day, action: 'Submit', data: { ...order.data, tdsPercent: 101 } }), /TDS cannot be more than 100%/);
+  assert.throws(() => store.write(randomUUID(), buyer, { type: 'E2', rev: 0, day, action: 'Submit', data: { ...order.data, tdsAmount: 200000 } }), /TDS amount cannot be more than the amount to pay/);
+  // The same details are accepted when the full payment is not an advance, and a typed TDS amount is kept.
+  const later = store.write(randomUUID(), buyer, { type: 'E2', rev: 0, day, action: 'Submit', data: { ...order.data, terms: 'Credit', litres: 500, advanceAmount: 50000, tdsAmount: 60, paymentAdviceNo: 'PA/9' } });
+  assert.deepEqual([later.data.terms, later.result.payAmount, later.result.tdsAmount, later.result.netPayable, later.data.paymentAdviceNo], ['Credit', 50000, 60, 49940, 'PA/9']);
+  const boxes = [...detailPage(buyer, store.fresh('E2', buyer), store.list('Jayant'), [], null).matchAll(/name="(advanceAmount|tdsPercent|tdsBase|tdsAmount)"/g)].map(match => match[1]);
+  assert.deepEqual(boxes, ['advanceAmount', 'tdsPercent', 'tdsBase', 'tdsAmount'], 'TDS percent comes before the deductible amount, then the TDS amount');
 
   const form = detailPage(buyer, store.fresh('E2', buyer), store.list('Jayant'), [], null);
   for (const part of ['<dt>Party Name</dt>', '<dt>Amount to Be Paid</dt>', '<dt>TDS Payee Cat.</dt>', 'href="/master-data?master=tax-master-tds"', 'name="tdsBase"', 'name="tdsPercent"', 'data-pay="net"',

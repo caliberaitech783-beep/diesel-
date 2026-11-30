@@ -41,7 +41,7 @@ export const entries = [
     number('freightDeductionRate','Freight deduction rate',true),number('advanceAmount','Advance amount (₹)',true),
     text('paymentAdviceLocation','Payment advice location',true),text('paymentAdviceNo','Payment advice No.',true),
     pick('paymentMode','Payment mode',paymentModes,true),text('paymentBank','Cash / Bank',true),text('paymentRef','Cheque / Reference No.',true),{...date('paymentRefDate','Cheque / Reference date'),optional:true},
-    pick('paymentUrgent','Is urgent',['Yes','No'],true),text('tdsNature','TDS nature',true),text('tdsPayee','TDS payee category',true),number('tdsPercent','TDS (%)',true),number('tdsBase','TDS deductible amount (₹)',true),
+    pick('paymentUrgent','Is urgent',['Yes','No'],true),text('tdsNature','TDS nature',true),text('tdsPayee','TDS payee category',true),number('tdsPercent','TDS (%)',true),number('tdsBase','TDS deductible amount (₹)',true),number('tdsAmount','TDS amount (₹)',true),
     text('paymentNarration','Narration',true),
     {key:'footerRows',label:'Footer heads',type:'rows',columns:footerColumns,optional:true},
     {key:'rateBreakup',label:'Rate breakup',type:'rows',columns:breakupColumns,optional:true},

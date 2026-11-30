@@ -72,11 +72,13 @@ export function tdsRateFor(rows, { nature, payee }) {
   return (named.find(row => same(row.payee, payee)) ?? named.find(row => !row.payee) ?? (named.length === 1 ? named[0] : undefined))?.rate;
 }
 // Payment: TDS is the percent of the deductible amount, to the whole rupee; the net amount is what is paid less the TDS.
-export function paymentAmounts({ amount, tdsBase, tdsPercent }) {
+export function paymentAmounts({ amount, tdsBase, tdsPercent, tdsAmount }) {
   const number = value => Number.isFinite(Number(value)) && value !== '' && value !== null && value !== undefined ? Number(value) : 0;
   const pay = number(amount), base = tdsBase === '' || tdsBase === undefined || tdsBase === null ? pay : number(tdsBase);
-  const tds = Math.round(base * number(tdsPercent) / 100);
-  return { amount: pay, tdsBase: base, tds, net: Math.round((pay - tds + Number.EPSILON) * 100) / 100 };
+  // A TDS amount typed by hand stands; otherwise it is the percent of the deductible amount, to the whole rupee.
+  const worked = Math.round(base * number(tdsPercent) / 100);
+  const tds = tdsAmount === '' || tdsAmount === undefined || tdsAmount === null ? worked : number(tdsAmount);
+  return { amount: pay, tdsBase: base, tds, worked, net: Math.round((pay - tds + Number.EPSILON) * 100) / 100 };
 }
 export const paymentModes = ['RTGS', 'NEFT', 'IMPS', 'Cheque', 'Cash'];
 // The narration is written from the order, so nobody types it.

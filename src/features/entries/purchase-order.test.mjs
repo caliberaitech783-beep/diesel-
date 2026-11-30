@@ -73,8 +73,7 @@ test('a single-page purchase order is checked before it is saved', t => {
   assert.throws(()=>submit('E2',{...order,undersigned:''}),/undersigned/);
   assert.throws(()=>submit('E2',{...order,tolerance:2}),/can only be lowered/);
   assert.throws(()=>submit('E2',{...order,shortageMethod:'Fixed'}),/freight deduction rate/);
-  assert.throws(()=>submit('E2',{...order,advanceAmount:6000000}),/advance amount/);
-  assert.throws(()=>submit('E2',{...order,terms:'Credit'}),/Leave the advance amount and the payment advice details blank/);
+  assert.throws(()=>submit('E2',{...order,advanceAmount:6000000}),/amount to pay cannot be more than the PO amount/);
   const fixed=submit('E2',{...order,shortageMethod:'Fixed',freightDeductionRate:95});
   assert.equal(fixed.result.shortageRate,95000);
   // The delivery date, the transporter and the delivery schedule are no longer needed, and a vendor comes from the Account Master.
@@ -463,7 +462,7 @@ test('landed rate is the order amount per litre plus the freight rate on To Pay 
   assert.deepEqual(sheet.totals.map(([label])=>label),['Total (Before Footer Heads)','Total Footer Heads','P.O. Amount'],'the landed rate is the order’s own rate now, not a separate total');
 });
 
-test('a round off can be typed in, and payment advice details stay blank when payment is not an advance', t => {
+test('a round off can be typed in, and an order saved earlier keeps it', t => {
   const rows=head=>[{head:'Basic Excise Duty',legend:'OQA',rate:7.8},head];
   const total=round=>purchaseOrderTotals({litres:500,rateAfter:92.555,footerRows:rows(round)});
   assert.deepEqual([total({head:'Round Off',legend:'LSA'}).total,total({head:'Round Off',legend:'LSA'}).roundOff],[50178,0.5],'blank still rounds to a whole rupee');
@@ -474,7 +473,7 @@ test('a round off can be typed in, and payment advice details stay blank when pa
   const {submit,order,store}=setup(t);
   const {exciseRate,vatPercent,advanceAmount,...base}=order;
   const footerRows=JSON.stringify([{head:'Round Off',legend:'LSD',rate:0.6}]);
-  assert.throws(()=>submit('E2',{...base,footerRows,terms:'Credit',paymentAdviceNo:'PA/1'}),/payment advice details blank/);
+  // Payment advice details may be filled whether or not the full payment is an advance.
   const po=submit('E2',{...base,footerRows,terms:'Credit'});
   assert.deepEqual([po.result.value,po.result.roundOff],[4318109,0]);
   const buyer={...actor('Procurement Executive'),businessDay:day};
