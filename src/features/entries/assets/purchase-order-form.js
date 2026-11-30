@@ -105,7 +105,7 @@ if (form?.querySelector('[name="litres"]')) {
   const gross = form.querySelector('[data-loading-gross]');
   gross.addEventListener('change', () => { el('loadingOnGross').value = gross.checked ? 'Yes' : 'No'; rates(true); });
 
-  // Rates come from the Diesel Rate Master for the vendor, the order's location and the PO date. A box that took its
+  // Rates come from the Rate Master for the vendor, the order's location and the PO date. A box that took its
   // rate from the master is locked; with no rate in the master the boxes stay open to type in.
   const rateNote = form.querySelector('[data-rate-note]'), masterRates = JSON.parse(rateNote.dataset.rates || '[]');
   const lock = (control, on) => { control.readOnly = on; control.classList.toggle('from-master', on); if (on) control.tabIndex = -1; else control.removeAttribute('tabindex'); };
@@ -114,7 +114,7 @@ if (form?.querySelector('[name="litres"]')) {
     const place = form.querySelector('[data-order-location]')?.value || rateNote.dataset.location;
     const found = pickRate(masterRates, { supplier: el('supplier').value, location: place, depot: el('depot').value, day: el('day').value });
     fetched = ratesFor(found.rate, { gross: gross.checked });
-    rateNote.textContent = found.reason || (fetched ? 'Rates are from the Diesel Rate Master' + (found.rate.depot ? ' · ' + found.rate.depot : '') + '.' : '');
+    rateNote.textContent = found.reason || (fetched ? 'Rates are from the Rate Master' + (found.rate.depot ? ' · ' + found.rate.depot : '') + '.' : '');
     rateNote.hidden = !rateNote.textContent;
     rateNote.classList.toggle('plain', !found.reason);
     const fill = (control, value) => {

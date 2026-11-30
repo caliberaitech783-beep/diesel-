@@ -31,7 +31,7 @@ const catalog = [
   ['Location Master', locationMaster],
   ['GST Master', gstMaster],
   ['Supplier Depot Master', supplierDepotMaster],
-  ['Diesel Rate Master', dieselRateMaster],
+  ['Rate Master', dieselRateMaster, 'diesel-rate-master'],
   ['Transport Freight Master', transportFreightMaster],
   ['Measuring Instrument Master', measuringInstrumentMaster],
   ['Volume Correction Table', volumeCorrectionTable],

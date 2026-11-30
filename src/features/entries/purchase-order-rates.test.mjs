@@ -23,7 +23,7 @@ const master = dieselRateRows([
   { status: 'deleted', values: { Supplier: 'GONE', 'Diesel rate (₹/Ltr), worked out': '1' } },
 ]);
 
-test('a purchase order takes its rates from the Diesel Rate Master record for the vendor, location, date and depot', () => {
+test('a purchase order takes its rates from the Rate Master record for the vendor, location, date and depot', () => {
   assert.equal(master.length, 3);
   assert.equal(master[1].freight, 3, 'a rate saved as Transportation rate is read as the freight rate');
   const ask = more => pickRate(master, { supplier: 'RELIANCE INDUSTRIES LTD(BG)', location: 'CMPL Madhya Pradesh', day: '2026-11-27', ...more });
@@ -41,7 +41,7 @@ test('a purchase order takes its rates from the Diesel Rate Master record for th
   assert.match(pickRate(master, { supplier: 'ANGEL LOGISTICS', location: 'CMPL Nagpur', day: '2026-11-27' }).reason, /valid on the PO date/);
   assert.equal(pickRate(master, { supplier: 'ANGEL LOGISTICS', location: 'CMPL Nagpur', day: '2026-11-05' }).rate.diesel, 1206.7);
   assert.match(pickRate(master, { supplier: 'ANGEL LOGISTICS', location: 'CMPL Madhya Pradesh', day: '2026-11-05' }).reason, /at CMPL Madhya Pradesh/);
-  assert.match(pickRate(master, { supplier: 'SOMEONE ELSE', day: '2026-11-27' }).reason, /No rate in Diesel Rate Master for this vendor/);
+  assert.match(pickRate(master, { supplier: 'SOMEONE ELSE', day: '2026-11-27' }).reason, /No rate in the Rate Master for this vendor/);
   assert.deepEqual(pickRate(master, {}), { rate: null, reason: '' });
   assert.equal(ratesFor(null), null);
 });

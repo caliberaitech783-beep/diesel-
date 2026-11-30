@@ -1,17 +1,20 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { dieselRate } from './assets/diesel-rate-formula.mjs';
+import { cstPercent, rateSheet } from './assets/diesel-rate-formula.mjs';
 
-test('the Diesel rate is basic plus excise, less an invoice discount, plus VAT', () => {
-  const parts = { basic: '100000', excise: '20000', vatPercent: '25' };
-  assert.equal(dieselRate(parts).perKilolitre, 150000);
-  assert.equal(dieselRate({ ...parts, discount: '2000', discountType: 'Invoice discount' }).perKilolitre, 147500);
-  assert.equal(dieselRate({ ...parts, discount: '2000', discountType: 'Post-sale discount' }).perKilolitre, 150000);
-  assert.equal(dieselRate({ basic: 90000, excise: 0, vatPercent: 0 }).perLitre, 90);
-  assert.equal(dieselRate({ basic: '85123.45', excise: '13000', vatPercent: '24' }).perKilolitre, 121673.078);
-  assert.equal(dieselRate({ basic: '85.12345', excise: '13', vatPercent: '24' }).perKilolitre, 121.6731, 'per-litre rates keep four decimals');
-  for (const invalid of [{ ...parts, basic: '0' }, { ...parts, basic: '' }, { ...parts, vatPercent: '101' }, { ...parts, excise: '-1' },
-    { ...parts, discount: '2000' }, { ...parts, discount: '120000', discountType: 'Invoice discount' }, { ...parts, discount: 'x', discountType: 'Invoice discount' }]) {
-    assert.equal(dieselRate(invalid), null);
+test('the Rate Master follows the rate sheet: CST at 14.9%, Landed Rate, then gross and net landed cost', () => {
+  assert.equal(cstPercent, 14.9);
+  // The row from the owner's sheet: CST 18.62824224, Landed Rate 143.65000224, Gross 149.55000224.
+  const sheet = { basic: '117.22176', excise: '1.8', additionalExcise: '2', specialExcise: '0', aid: '4', freight: '5.90', postSaleDiscount: '0' };
+  assert.deepEqual(rateSheet(sheet), { cst: 18.6282, landed: 143.65, gross: 149.55, net: 149.55 });
+  // The discount comes off the Landed Rate but not off the value CST is charged on.
+  assert.deepEqual(rateSheet({ ...sheet, discount: '1.65' }), { cst: 18.6282, landed: 142, gross: 147.9, net: 147.9 });
+  // A post-sale discount lowers only the net landed cost.
+  assert.deepEqual(rateSheet({ ...sheet, postSaleDiscount: '2' }), { cst: 18.6282, landed: 143.65, gross: 149.55, net: 147.55 });
+  // Empty boxes count as nil.
+  assert.deepEqual(rateSheet({ basic: 100, excise: 0 }), { cst: 14.9, landed: 114.9, gross: 114.9, net: 114.9 });
+  for (const invalid of [{ ...sheet, basic: '0' }, { ...sheet, basic: '' }, { ...sheet, excise: '' }, { ...sheet, excise: '-1' }, { ...sheet, aid: 'x' },
+    { ...sheet, discount: '500' }, { ...sheet, postSaleDiscount: '500' }, { ...sheet, freight: '-1' }]) {
+    assert.equal(rateSheet(invalid), null);
   }
 });

@@ -9,9 +9,9 @@ import { openItemSubmissions } from './item-submissions.mjs';
 
 const slug = 'diesel-rate-master';
 const rate = { Supplier: 'IOCL', Depot: 'Nagpur', 'Price basis (EXMI / Delivered)': 'EXMI', 'Effective from': '2026-11-25',
-  'Basic rate (₹/Ltr)': '80', 'Excise duty (₹/Ltr)': '2', 'VAT (%) by state': '18' };
+  'Basic rate (₹/Ltr)': '80', 'Excise duty (₹/Ltr)': '2' };
 
-test('a saved diesel rate shows in the Diesel Rate Master list, one per Location', async t => {
+test('a saved diesel rate shows in the Rate Master list, one per Location', async t => {
   const directory = await mkdtemp(join(tmpdir(), 'diesel-rate-save-test-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const itemSubmissions = await openItemSubmissions(directory);

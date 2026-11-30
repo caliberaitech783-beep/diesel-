@@ -1,16 +1,21 @@
-// Final templates v1.0: the worked-out rate is basic + excise, less an invoice discount, plus VAT on that value.
-// A post-sale discount arrives later by credit note, so it stays out of the PO and bill rate.
-export function dieselRate({ basic, excise, vatPercent, discount, discountType }) {
-  const decimal = value => typeof value === 'number' || (typeof value === 'string' && /^\d+(?:\.\d+)?$/.test(value.trim()));
+// The Rate Master follows the owner's rate sheet, all in ₹ per litre:
+//   CST               = (basic + excise + additional excise + special additional excise + AID) × 14.9%
+//   Landed Rate       = basic − discount + excise + additional excise + special additional excise + AID + CST
+//   Gross landed cost = Landed Rate + freight rate
+//   Net landed cost   = Gross landed cost − post-sale discount
+export const cstPercent = 14.9;
+const four = value => Math.round((value + Number.EPSILON) * 10000) / 10000;
+
+export function rateSheet({ basic, discount, excise, additionalExcise, specialExcise, aid, postSaleDiscount, freight }) {
+  const decimal = value => typeof value === 'number' ? Number.isFinite(value) && value >= 0 : typeof value === 'string' && /^\d+(?:\.\d+)?$/.test(value.trim());
   const blank = value => value === undefined || value === null || String(value).trim() === '';
-  if (!decimal(basic) || !decimal(excise) || !decimal(vatPercent) || (!blank(discount) && !decimal(discount))) return null;
-  const reduction = blank(discount) ? 0 : Number(discount);
-  if (reduction > 0 && !['Invoice discount', 'Post-sale discount'].includes(discountType)) return null;
-  const invoiceDiscount = discountType === 'Invoice discount' ? reduction : 0;
-  const beforeVat = Number(basic) + Number(excise) - invoiceDiscount;
-  const vat = Number(vatPercent);
-  if (!(Number(basic) > 0 && Number(excise) >= 0 && vat >= 0 && vat <= 100 && beforeVat > 0)) return null;
-  // Rates are entered per litre, so the result keeps four decimals. The field is still called perKilolitre for older callers.
-  const perKilolitre = Math.round((beforeVat * (1 + vat / 100) + Number.EPSILON) * 10000) / 10000;
-  return Number.isFinite(perKilolitre) ? { beforeVat, perKilolitre, perLitre: perKilolitre / 1000 } : null;
+  // Basic rate and excise duty are asked for; an empty box elsewhere counts as nil.
+  if (!decimal(basic) || !decimal(excise)) return null;
+  const optional = [discount, additionalExcise, specialExcise, aid, postSaleDiscount, freight];
+  if (optional.some(value => !blank(value) && !decimal(value))) return null;
+  const [less, additional, special, infra, later, carriage] = optional.map(value => blank(value) ? 0 : Number(value));
+  const duties = Number(basic) + Number(excise) + additional + special + infra;
+  const cst = four(duties * cstPercent / 100), landed = four(duties - less + cst), gross = four(landed + carriage), net = four(gross - later);
+  if (!(Number(basic) > 0 && landed > 0 && net >= 0)) return null;
+  return { cst, landed, gross, net };
 }

@@ -183,7 +183,7 @@ test('a submitted master searches the Account Master for a field that names an a
   assert.match(depot, /name="Supplier \(A\/C Code\)"[^>]*list="field-\d+-options"/);
 });
 
-test('the Diesel Rate Master asks for a location before the supplier and searches the Location Master', async () => {
+test('the Rate Master asks for a location before the supplier and searches the Location Master', async () => {
   const { recordsPage } = await import('./records-page.mjs');
   const { masterDefinition } = await import('./records-fields.mjs');
   const actor = { id: 'm', name: 'Maker', site: 'S', canEditMasters: true };
@@ -194,16 +194,16 @@ test('the Diesel Rate Master asks for a location before the supplier and searche
   assert.doesNotMatch(form, /name="Location"[^>]*required/);
 });
 
-test('the Diesel Rate Master works per litre, with a freight rate and a landed cost, and no notification section', async () => {
+test('the Rate Master works per litre, with a freight rate and a landed cost, and no notification section', async () => {
   const { masterDefinition } = await import('./records-fields.mjs');
   const master = masterDefinition('diesel-rate-master');
   const labels = master.fields.map(field => field.label);
-  assert.deepEqual(labels.filter(label => /₹/.test(label)), ['Basic rate (₹/Ltr)', 'Excise duty (₹/Ltr)', 'Discount (₹/Ltr)', 'Diesel rate (₹/Ltr), worked out',
-    'Freight rate (₹/Ltr)', 'Gross landed cost (₹/Ltr)', 'Net landed cost (₹/Ltr)']);
+  assert.deepEqual(labels.filter(label => /₹/.test(label)), ['Basic rate (₹/Ltr)', 'Discount (₹/Ltr) on Basic price', 'Excise duty (₹/Ltr)', 'Additional Excise duty (₹/Ltr)',
+    'Special Additional Excise duty (₹/Ltr)', 'AID (₹/Ltr)', 'CST (₹/Ltr)', 'Landed Rate (₹/Ltr)', 'Post-sale discount (₹/Ltr)', 'Freight rate (₹/Ltr)', 'Gross landed cost (₹/Ltr)', 'Net landed cost (₹/Ltr)']);
   assert.deepEqual(master.fields.find(field => field.label === 'Price basis (EXMI / Delivered)').options, ['EXMI', 'Delivered']);
   assert.ok(!labels.includes('Notification copy') && !labels.includes('Approved by'));
   assert.ok(!master.sections.some(section => section.name === 'Notification and approval'));
-  for (const label of ['Gross landed cost (₹/Ltr)', 'Net landed cost (₹/Ltr)']) assert.equal(master.fields.find(field => field.label === label).readOnly, true);
+  for (const label of ['CST (₹/Ltr)', 'Landed Rate (₹/Ltr)', 'Gross landed cost (₹/Ltr)', 'Net landed cost (₹/Ltr)']) assert.equal(master.fields.find(field => field.label === label).readOnly, true);
   assert.deepEqual(masterDefinition('transport-freight-master').fields.map(field => field.label).filter(label => /₹/.test(label)), ['Freight (₹/Ltr)', 'Shortage deduction rate (₹/Ltr)']);
 
   // Entry still works per KL: per-litre master rates are multiplied by 1,000, and EXMI is the ex-depot basis.
@@ -223,7 +223,7 @@ test('a record form offers New entry, so the next record starts without going ba
   const saved = { id: 7, name: 'IOCL rate', status: 'pending', revision: 1, values: {}, changes: [] };
   for (const options of [{ creating: true }, { record: saved }]) {
     const form = recordsPage({ master, actor, rows: [], editingAllowed: true, submissionsOnly: true, ...options });
-    assert.match(form, /<a class="new-entry" href="[^"]*\?master=diesel-rate-master&amp;new=1" title="Start a blank Diesel Rate Master record">\+ New entry<\/a>/);
+    assert.match(form, /<a class="new-entry" href="[^"]*\?master=diesel-rate-master&amp;new=1" title="Start a blank Rate Master record">\+ New entry<\/a>/);
   }
   assert.doesNotMatch(recordsPage({ master, actor, rows: [], creating: true, editingAllowed: true, submissionsOnly: true, dialog: true }), /class="new-entry"/);
   assert.doesNotMatch(recordsPage({ master, actor, rows: [], record: saved, editingAllowed: false, submissionsOnly: true }), /class="new-entry"/);
