@@ -161,7 +161,7 @@ export function registerHostedReview(app, { directory, publicOrigin, getProfile,
         const employees=readEmployees?await readEmployees(req):siteMasterDb?createPulseMasterStore(siteMasterDb).read('employee').records:[];
         req.dieselActor.employee=indentRequester(profile,employees);
       }
-      // A purchase order takes its rates from the Diesel Rate Master.
+      // A purchase order takes its rates from the Rate Master.
       if (readDieselRates && (req.path==='/new/E2' || req.path.startsWith('/record/'))) {
         try { req.dieselActor.dieselRates=dieselRateRows(await readDieselRates(profile)); } catch { req.dieselActor.dieselRates=[]; }
       }

@@ -15,6 +15,8 @@ function columnsFor(headers, fields) {
   const byKey = new Map(fields.map(field => [headerKey(field.key), field]));
   const byLabel = new Map();
   for (const field of fields) byLabel.set(headerKey(field.label), [...(byLabel.get(headerKey(field.label)) ?? []), field]);
+  // A field may also answer to the heading used on the sheet people already keep.
+  for (const field of fields) for (const other of field.aliases ?? []) if (!byLabel.has(headerKey(other))) byLabel.set(headerKey(other), [field]);
   const seen = new Map(), used = new Set(), columns = [];
   headers.forEach((header, column) => {
     const key = headerKey(header);

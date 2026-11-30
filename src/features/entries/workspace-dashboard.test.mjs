@@ -134,13 +134,13 @@ test('a long register opens with 100 records, totals all of them, and every page
 test('Master Data shows every master as a card with its count, source and missing-field warning', async () => {
   const { masterCards, overview } = await import('../master-insights/insights-page.mjs');
   const data = { masterDataPath: '/master-data', pulse: [{ slug: 'site', name: 'Location Master', count: 3 }],
-    masters: [{ slug: 'account-master', name: 'Account Master', count: 1650, incomplete: 165 }, { slug: 'diesel-rate-master', name: 'Diesel Rate Master', count: 1 }] };
+    masters: [{ slug: 'account-master', name: 'Account Master', count: 1650, incomplete: 165 }, { slug: 'diesel-rate-master', name: 'Rate Master', count: 1 }] };
   const html = masterCards(data);
   assert.match(html, /3 masters · reference data used across the Workspace/);
   assert.match(html, /<a class="master-card" href="\/master-data\?master=account-master" data-fields="[^"]*Parent Group[^"]*">[\s\S]*?<b>Account Master<\/b><small>1,650 records<\/small>\s*<em class="record-incomplete">165 missing required fields<\/em>/);
   assert.match(html, /href="\/pulse-masters\?master=site"[^>]*>[\s\S]*?<b>Location Master<\/b><small>3 records <i class="from-pulse">Pulse<\/i><\/small>/);
-  assert.match(html, /<b>Diesel Rate Master<\/b><small>1 record<\/small>/);
-  assert.ok(html.indexOf('Account Master') < html.indexOf('Diesel Rate Master') && html.indexOf('Diesel Rate Master') < html.indexOf('Location Master'), 'cards are in name order');
+  assert.match(html, /<b>Rate Master<\/b><small>1 record<\/small>/);
+  assert.ok(html.indexOf('Account Master') < html.indexOf('Location Master') && html.indexOf('Location Master') < html.indexOf('Rate Master'), 'cards are in name order');
   // The Pulse table lives under Data review, not on the cards page.
   const page = overview(data);
   assert.ok(html.includes('id="master-card-filter"') && !html.includes('<h2>From Pulse</h2>'));

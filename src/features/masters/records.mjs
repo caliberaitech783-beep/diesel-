@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { recordIdentity, recordMasters, masterDefinition, MasterRecordError, validateScalar } from './records-fields.mjs';
 import { preparePulseProjects, masterLocationProject } from './pulse-projects.mjs';
 import { validateStorage } from './storage-rules.mjs';
-import { dieselRate } from './assets/diesel-rate-formula.mjs';
+import { rateSheet } from './assets/diesel-rate-formula.mjs';
 import { referencedMasters, referenceProblem } from './master-references.mjs';
 import { validatePolicyMaster } from '../entries/entry-policy.mjs';
 import { validateEntryShift } from '../entries/entry-calendar.mjs';
@@ -173,18 +173,15 @@ export function createMasterStore(db, enabledMasters = ['item-master']) {
     }
     if (master.slug === 'storage-location-master') validateStorage(values);
     if (master.slug === 'diesel-rate-master') {
-      const rate = dieselRate({ basic: values['Basic rate (₹/Ltr)'], excise: values['Excise duty (₹/Ltr)'], vatPercent: values['VAT (%) by state'],
-        discount: values['Discount (₹/Ltr)'], discountType: values['Discount type (invoice discount / post-sale discount)'] });
-      if (!rate) throw new MasterRecordError('Enter a positive basic rate, excise duty, VAT from 0 to 100 and a discount type for any discount to work out the diesel rate.');
-      values['Diesel rate (₹/Ltr), worked out'] = String(rate.perKilolitre);
-      // The landed cost is the worked-out rate plus what it costs to bring the diesel in.
-      const transport = values['Freight rate (₹/Ltr)'];
-      if (transport !== undefined && transport !== '' && !(Number(transport) >= 0)) throw new MasterRecordError('Freight rate cannot be negative.');
-      const gross = Math.round((rate.perKilolitre + Number(transport || 0) + Number.EPSILON) * 10000) / 10000;
-      values['Gross landed cost (₹/Ltr)'] = String(gross);
-      // A post-sale discount comes back later by credit note, so it lowers the net cost but not the gross.
-      const later = values['Discount type (invoice discount / post-sale discount)'] === 'Post-sale discount' ? Number(values['Discount (₹/Ltr)'] || 0) : 0;
-      values['Net landed cost (₹/Ltr)'] = String(Math.round((gross - later + Number.EPSILON) * 10000) / 10000);
+      const rate = rateSheet({ basic: values['Basic rate (₹/Ltr)'], discount: values['Discount (₹/Ltr) on Basic price'], excise: values['Excise duty (₹/Ltr)'],
+        additionalExcise: values['Additional Excise duty (₹/Ltr)'], specialExcise: values['Special Additional Excise duty (₹/Ltr)'], aid: values['AID (₹/Ltr)'],
+        postSaleDiscount: values['Post-sale discount (₹/Ltr)'], freight: values['Freight rate (₹/Ltr)'] });
+      if (!rate) throw new MasterRecordError('Enter a positive basic rate and the excise duty. Discounts, other duties and the freight rate cannot be negative or more than the rate.');
+      // The worked-out boxes are always set here, so a typed or stale figure never reaches the record.
+      values['CST (₹/Ltr)'] = String(rate.cst);
+      values['Landed Rate (₹/Ltr)'] = String(rate.landed);
+      values['Gross landed cost (₹/Ltr)'] = String(rate.gross);
+      values['Net landed cost (₹/Ltr)'] = String(rate.net);
     }
     if (master.slug !== 'item-master') return values;
     const minimum = Number(values['Density minimum (kg/m³)']);

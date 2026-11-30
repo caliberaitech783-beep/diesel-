@@ -92,7 +92,7 @@ export function masterDataPage({ actor, master, canSave, rows, offset, pageSize,
         data-scope="${recordDraftScope(actor, master.slug)}"
         data-columns="${escape(JSON.stringify(master.fields.filter(field => field.type !== 'file' && !field.readOnly).map(field => field.key)))}"
         data-fields="${escape(JSON.stringify(master.fields.filter(field => field.type !== 'file' && !field.readOnly)
-          .map(({ key, label, type, options }) => ({ key, label: label ?? key, type, options }))))}"
+          .map(({ key, label, type, options, aliases }) => ({ key, label: label ?? key, type, options, aliases }))))}"
         data-master-name="${escape(master.name)}" data-code-field="${escape(master.codeField)}"
         ${actor.canEditMasters === true ? `data-api="${escape(prefix + '/api/masters/' + master.slug + '/records')}"
         data-record-home="${escape(prefix + '/records?' + new URLSearchParams({ master: master.slug }))}"` : ''}>

@@ -1,4 +1,5 @@
 import { tdsRules } from './tds-deduction.mjs';
+import { cstPercent } from '../masters/assets/diesel-rate-formula.mjs';
 export const commercialMasters = ['account-master','supplier-depot-master','diesel-rate-master',
   'transport-freight-master','measuring-instrument-master','gst-master','document-numbering-master','tax-master-tds'];
 
@@ -29,9 +30,10 @@ export function commercialMastersFor(data) {
     })),
     rates:data['diesel-rate-master'].map(({id,revision,values:v})=>({
       id,revision,supplier:v.Supplier,depot:v.Depot,basis:v['Price basis (Ex-depot / Delivered)']??(v['Price basis (EXMI / Delivered)']==='EXMI'?'Ex-depot':v['Price basis (EXMI / Delivered)']),
-      rate:perKl(v,'Diesel rate (₹/KL), worked out'),vat:amount(v['VAT (%) by state']),
-      invoiceDiscount:v['Discount type (invoice discount / post-sale discount)']==='Invoice discount'?perKl(v,'Discount (₹/KL)')??0:0,
-      postSaleDiscount:v['Discount type (invoice discount / post-sale discount)']==='Post-sale discount'?perKl(v,'Discount (₹/KL)')??0:0,
+      // The Rate Master's Landed Rate; a record saved before the rate sheet carries the earlier names.
+      rate:perKl(v,'Landed Rate (₹/KL)')??perKl(v,'Diesel rate (₹/KL), worked out'),vat:amount(v['VAT (%) by state'])??cstPercent,
+      invoiceDiscount:perKl(v,'Discount (₹/KL) on Basic price')??(v['Discount type (invoice discount / post-sale discount)']==='Invoice discount'?perKl(v,'Discount (₹/KL)')??0:0),
+      postSaleDiscount:perKl(v,'Post-sale discount (₹/KL)')??(v['Discount type (invoice discount / post-sale discount)']==='Post-sale discount'?perKl(v,'Discount (₹/KL)')??0:0),
       ...effective(v),
     })),
     freightRates:data['transport-freight-master'].map(({values:v})=>({

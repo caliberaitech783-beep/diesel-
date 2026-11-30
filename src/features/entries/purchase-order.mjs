@@ -35,7 +35,7 @@ export function singlePageOrder(d,c,indent,allocated) {
   check(!d.deliveryDate || d.deliveryDate>=c.doc.day,'Choose a delivery date on or after the PO date.');
   check(d.undersigned,'Enter the undersigned employee.');
   check(d.transactionType && d.supplyNature,'Select the transaction type and supply nature.');
-  // The net rate comes from the Diesel Rate Master, or is typed when the master has no rate. Earlier orders also carry a rate before discount.
+  // The net rate comes from the Rate Master, or is typed when the master has no rate. Earlier orders also carry a rate before discount.
   check(d.rateAfter>0,'Enter the Net Rate.');
   check(d.rateBefore===undefined || d.rateAfter<=d.rateBefore,'The rate after discount cannot be higher than the rate before discount.');
   check((d.vatPercent??0)<=100,'VAT cannot be more than 100%.');
@@ -79,7 +79,7 @@ export function singlePageOrder(d,c,indent,allocated) {
     else if (Math.abs(master.rate-totals.dieselRate*1000)>0.5) flags.rateDiffersFromDieselRateMaster=true;
   } else check(accountVendor(d.supplier) || (d.type==='Retail')===(d.supplier===review.pump),'Select the supplier that matches the PO type.');
 
-  // Later entries work in ₹ per KL: the rate includes excise and VAT, as in the Diesel Rate Master.
+  // Later entries work in ₹ per KL: the rate includes excise and VAT, as in the Rate Master.
   const rate=money(totals.total/litres*1000), freight=exDepot?money(d.freightRate*1000):0;
   const shortageRate=d.shortageMethod==='Fixed'?money(d.freightDeductionRate*1000)
     : d.shortageMethod==='Percent'?money(rate*d.freightDeductionRate/100) : 0;
