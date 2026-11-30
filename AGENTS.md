@@ -12,3 +12,15 @@
 
 - Merging to `main` in `caliberaitech783-beep/diesel-` deploys to production: the shared GitHub Actions workflow `Test and deploy Diesel` tests, builds, deploys and verifies every merge, so merge only what is ready to go live and do not start the workflow again after a merge. See the README deployment section for configuration and the Azure Deployment Center fallback.
 - Check the workflow run and verify the expected release at `https://pulse-lll.cmll.in/healthz`. GitHub Actions uses the app-scoped Azure identity when configured, so a Codex chat does not need its own Azure portal login to deploy.
+
+## Keeping changes fast and the site steady
+
+Every merge restarts the live site for about a minute, so the number of merges matters more than their size.
+
+- Start from the latest `main` (`git fetch` and reset or rebase) before every change. Other chats and people merge here too; stale work collides and has to be redone.
+- One release per request. When the owner asks for several changes in one message, build them on one branch and merge once. Do not merge follow-up tidy-ups one at a time.
+- Do not build or merge for an explanation-only request ("just tell me"). Wait for a clear go-ahead, and settle open choices in that answer so the change is built once.
+- If a request is unclear enough that a wrong guess means a second release, ask one short question first.
+- Never skip the tests or the live check to save time; together they take about a minute. A broken release costs far more.
+- A change to documentation only (this file, the README) does not need a release: put `[skip ci]` in the merge commit message so the site is not restarted.
+- If the site misbehaves after a merge, fix forward in one further merge or revert that merge. Do not start the workflow by hand as well.
