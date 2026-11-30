@@ -261,3 +261,11 @@ test('downloads carry the form fields and the creation time, and a printed recor
   assert.ok(!page.includes('print-foot'));
   assert.match(page, /<p class="record-back">/);
 });
+
+test('the shared workspace styles leave a master form’s field hints under their boxes', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const css = await readFile(new URL('./assets/workspace.css', import.meta.url), 'utf8');
+  // Master pages load this file too; a rule here once pinned every hint to the bottom of the screen.
+  assert.doesNotMatch(css, /\.field-hint\s*\{[^}]*position:\s*fixed/);
+  assert.doesNotMatch(css.replace(/@media print \{[^\n]*\n/g, ''), /\.field-hint/);
+});
