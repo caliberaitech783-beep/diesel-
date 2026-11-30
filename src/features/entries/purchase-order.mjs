@@ -72,8 +72,9 @@ export function singlePageOrder(d,c,indent,allocated) {
 
   const totals=purchaseOrderTotals(d);
   check(totals.total>0,'The PO amount must be more than zero.');
-  if (d.terms==='Advance' && d.advanceAmount!==undefined) check(d.advanceAmount>0 && d.advanceAmount<=totals.total,'The advance amount cannot be more than the PO amount.');
-  if (d.terms==='Credit') check(d.advanceAmount===undefined && !d.paymentAdviceLocation && !d.paymentAdviceNo,'Leave the advance amount and the payment advice details blank when full payment is not an advance.');
+  // The payment details may be filled whether or not the full payment is an advance.
+  if (d.advanceAmount!==undefined) check(d.advanceAmount>0 && d.advanceAmount<=totals.total,'The amount to pay cannot be more than the PO amount.');
+  check(d.tdsAmount===undefined || d.tdsAmount<=(d.advanceAmount??totals.total),'The TDS amount cannot be more than the amount to pay.');
   check(d.tdsPercent===undefined || d.tdsPercent<=100,'TDS cannot be more than 100%.');
   check(d.tdsBase===undefined || d.tdsBase<=totals.total,'The TDS deductible amount cannot be more than the PO amount.');
 
@@ -98,6 +99,6 @@ export function singlePageOrder(d,c,indent,allocated) {
     landedRate:totals.landedRate, amountInWords:rupeesInWords(totals.total), scheduledLitres:scheduled,
     shortageParty:d.shortageFrom==='Transporter'?d.transporter??'Transporter':d.supplier, transitTolerance:d.tolerance,
     // What the payment section works out: the amount to pay, the TDS on it and the net amount.
-    ...(d.terms==='Advance'?(pay=>({payAmount:pay.amount,tdsAmount:pay.tds,netPayable:pay.net}))(paymentAmounts({amount:d.advanceAmount??totals.total,tdsBase:d.tdsBase,tdsPercent:d.tdsPercent})):{}),
+    ...(pay=>({payAmount:pay.amount,tdsAmount:pay.tds,netPayable:pay.net}))(paymentAmounts({amount:d.advanceAmount??totals.total,tdsBase:d.tdsBase,tdsPercent:d.tdsPercent,tdsAmount:d.tdsAmount})),
     ...flags, approvals };
 }

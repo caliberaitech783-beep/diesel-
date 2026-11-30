@@ -157,8 +157,8 @@ export function purchaseOrderFields(actor, doc, meta, rows) {
         <div><dt>TDS Nature</dt><dd><a data-pay="nature" target="_blank" rel="noopener" href="/master-data?master=tax-master-tds">${esc(d.tdsNature ?? '—')}</a></dd></div>
       </dl>
       <input type="hidden" name="tdsNature" value="${esc(d.tdsNature ?? '')}"><input type="hidden" name="tdsPayee" value="${esc(d.tdsPayee ?? '')}">
-      <div class="order-grid four">${input('advanceAmount', 'Amount to Pay (₹)', { attrs: 'placeholder="Full P.O. Amount"' })}${input('tdsBase', 'TDS Deductible Amount (₹)', { attrs: 'placeholder="Same as amount to pay"' })}
-        ${input('tdsPercent', 'TDS (%)')}<label>TDS Amount (₹)<input type="text" readonly tabindex="-1" data-pay="tds" value=""></label>
+      <div class="order-grid four">${input('advanceAmount', 'Amount to Pay (₹)', { attrs: 'placeholder="Full P.O. Amount"' })}${input('tdsPercent', 'TDS (%)')}
+        ${input('tdsBase', 'TDS Deductible Amount (₹)', { attrs: 'placeholder="Same as amount to pay"' })}${input('tdsAmount', 'TDS Amount (₹)', { attrs: 'placeholder="Deductible × TDS %"' })}
         <label class="po-net">Net Amount (₹)<input type="text" readonly tabindex="-1" data-pay="net" value=""></label>
         ${select('paymentMode', 'Mode')}${input('paymentBank', 'Cash / Bank', { attrs: 'maxlength="100"' })}
         ${input('paymentRef', 'Ch / Ref No.', { attrs: 'maxlength="100"' })}${input('paymentRefDate', 'Ch / Ref Date')}

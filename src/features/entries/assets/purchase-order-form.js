@@ -93,31 +93,37 @@ if (form?.querySelector('[name="litres"]')) {
     payment();
   });
   // When the full payment is not an advance, the advance amount and the payment advice details are locked and cleared.
-  // The payment details apply to an advance. Party, location, reference, amount and the TDS nature, payee and rate are
-  // fetched; the mode, bank and reference are typed. When the full payment is not an advance they are locked and cleared.
+  // The payment details are open whether the answer is Yes or No. Party, location, reference, amount and the TDS nature
+  // and payee are fetched. The TDS percent starts from the Tax Master (TDS) and the TDS amount from deductible × percent;
+  // either may be typed over. Net amount is the amount to pay less the TDS amount.
   const payBox = form.querySelector('[data-pay]'), pay = key => payBox.querySelector('[data-pay="' + key + '"]');
-  const payTyped = ['advanceAmount', 'tdsBase', 'tdsPercent', 'paymentMode', 'paymentBank', 'paymentRef', 'paymentRefDate', 'paymentAdviceLocation', 'paymentAdviceNo'];
+  const payTyped = ['advanceAmount', 'tdsBase', 'tdsPercent', 'tdsAmount', 'paymentMode', 'paymentBank', 'paymentRef', 'paymentRefDate', 'paymentAdviceLocation', 'paymentAdviceNo'];
   const tdsRates = JSON.parse(payBox.dataset.tdsRates || '[]'), urgent = payBox.querySelector('[data-pay-urgent]');
-  let poTotal = 0;
+  // A figure someone typed is kept; an untouched box follows its source.
+  const own = { tdsPercent: el('tdsPercent').value !== '', tdsAmount: el('tdsAmount').value !== '' };
+  for (const name of ['tdsPercent', 'tdsAmount']) el(name).addEventListener('input', () => { own[name] = el(name).value !== ''; });
+  let poTotal = 0, vendorSeen = el('supplier').value;
   function payment(total = poTotal) {
     poTotal = total;
-    const paying = terms.value === 'Advance', account = accounts[el('supplier').value] ?? {};
-    for (const name of payTyped) { el(name).disabled = !paying; if (!paying) el(name).value = ''; }
-    urgent.disabled = !paying; if (!paying) urgent.checked = false;
+    const account = accounts[el('supplier').value] ?? {};
+    // A different vendor has its own TDS: the fetched figures start again.
+    if (vendorSeen !== el('supplier').value) { vendorSeen = el('supplier').value; own.tdsPercent = own.tdsAmount = false; }
     el('paymentUrgent').value = urgent.checked ? 'Yes' : '';
-    // From the Account Master and the Tax Master (TDS).
-    el('tdsNature').value = paying ? account.tdsNature ?? '' : ''; el('tdsPayee').value = paying ? account.tdsPayee ?? '' : '';
-    const rate = paying ? tdsRateFor(tdsRates, { nature: account.tdsNature, payee: account.tdsPayee }) : undefined, percent = el('tdsPercent');
-    percent.readOnly = rate !== undefined; percent.classList.toggle('from-master', rate !== undefined);
-    if (rate !== undefined) percent.value = rate; else if (!paying || !account.tdsNature) percent.value = paying ? percent.value : '';
+    el('tdsNature').value = account.tdsNature ?? ''; el('tdsPayee').value = account.tdsPayee ?? '';
+    const rate = tdsRateFor(tdsRates, { nature: account.tdsNature, payee: account.tdsPayee }), percent = el('tdsPercent');
+    if (!own.tdsPercent) percent.value = rate ?? '';
     pay('party').textContent = el('supplier').value || '—';
     pay('party').href = '/master-data?master=account-master' + (el('supplier').value ? '&q=' + encodeURIComponent(el('supplier').value) : '');
     pay('location').textContent = form.querySelector('[data-order-location]')?.value || pay('location').textContent;
     pay('payee').textContent = account.tdsPayee || '—'; pay('nature').textContent = account.tdsNature || '—';
     pay('amount').textContent = rupee(total);
-    const worked = paymentAmounts({ amount: el('advanceAmount').value === '' ? total : el('advanceAmount').value, tdsBase: el('tdsBase').value, tdsPercent: percent.value });
-    pay('tds').value = paying && total > 0 ? plain(worked.tds) : ''; pay('net').value = paying && total > 0 ? plain(worked.net) : '';
-    el('paymentNarration').value = paying ? paymentNarration({ party: el('supplier').value, number: payBox.dataset.number, amount: worked.amount, mode: el('paymentMode').value, reference: el('paymentRef').value, date: el('paymentRefDate').value }) : '';
+    const amount = el('advanceAmount').value === '' ? total : el('advanceAmount').value;
+    const worked = paymentAmounts({ amount, tdsBase: el('tdsBase').value, tdsPercent: percent.value, tdsAmount: own.tdsAmount ? el('tdsAmount').value : '' });
+    if (!own.tdsAmount) el('tdsAmount').value = total > 0 && percent.value !== '' ? worked.tds : '';
+    pay('net').value = total > 0 ? plain(worked.net) : '';
+    el('tdsAmount').setCustomValidity(worked.tds > worked.amount ? 'The TDS amount cannot be more than the amount to pay.' : '');
+    // "Being amount paid" is true only of an advance.
+    el('paymentNarration').value = terms.value === 'Advance' ? paymentNarration({ party: el('supplier').value, number: payBox.dataset.number, amount: worked.amount, mode: el('paymentMode').value, reference: el('paymentRef').value, date: el('paymentRefDate').value }) : '';
   }
   for (const name of payTyped) for (const type of ['input', 'change']) el(name).addEventListener(type, () => payment());
   urgent.addEventListener('change', () => payment());
