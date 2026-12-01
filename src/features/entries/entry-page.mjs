@@ -55,7 +55,7 @@ function table(rows, sources = rows, transport = true, figures = false, listed =
   const totals = quantity || amount ? `<tfoot><tr><th scope="row" colspan="${(transport ? 3 : 2) + (sites ? 1 : 0)}">Total · ${rows.length} record${rows.length === 1 ? '' : 's'} <small>drafts and returned entries not added</small></th>${quantity ? `<td class="number">${figure(sum(quantityOf))}</td>` : ''}${amount ? `<td class="number">${figure(sum(amountOf))}</td>` : ''}<td colspan="2"></td></tr></tfoot>` : '';
   return `<div class="scroll" role="region" aria-label="Entry records" tabindex="0"><table class="register-table"><thead><tr><th>Entry</th><th>Document</th>${sites?'<th>Site</th>':''}${transport?'<th>Truck / vehicle</th>':''}${quantity?'<th class="number">Quantity (L)</th>':''}${amount?'<th class="number">Amount (₹)</th>':''}<th>Business day</th><th>Status</th></tr></thead>${totals}<tbody>${listed.map(r=>
     `<tr><td><a class="record-link" href="${recordPath(r)}"><span>${esc(byId[r.type].name)}</span></a></td>
-    <td class="doc-number">${esc(formatIndentNumber(r.number||'Draft'))}</td>${sites?`<td>${esc(r.site)}</td>`:''}${transport?`<td>${traceLinks(trace(r)) || '—'}</td>`:''}${quantity?`<td class="number">${figure(quantityOf(r))}</td>`:''}${amount?`<td class="number">${figure(amountOf(r))}</td>`:''}<td><time datetime="${esc(r.day)}">${formatDay.format(new Date(r.day+'T00:00:00Z'))}</time></td><td>${statusCell(r)}</td></tr>`).join('')}</tbody></table></div>`;
+    <td class="doc-number">${esc(formatIndentNumber(r.number||'Draft'))}${r.legacyNumbers?.length?`<small>Former: ${r.legacyNumbers.map(number=>esc(formatIndentNumber(number))).join(', ')}</small>`:''}</td>${sites?`<td>${esc(r.site)}</td>`:''}${transport?`<td>${traceLinks(trace(r)) || '—'}</td>`:''}${quantity?`<td class="number">${figure(quantityOf(r))}</td>`:''}${amount?`<td class="number">${figure(amountOf(r))}</td>`:''}<td><time datetime="${esc(r.day)}">${formatDay.format(new Date(r.day+'T00:00:00Z'))}</time></td><td>${statusCell(r)}</td></tr>`).join('')}</tbody></table></div>`;
 }
 export function approvalsPage(actor, rows, type) {
   const module=typeof type==='string'&&Object.hasOwn(byId,type)?byId[type]:null;
@@ -260,7 +260,8 @@ export function detailPage(actor,d,rows,history,picture,meta=byId[d.type],remote
     <p>Created on ${esc(stamp(d.created))}${d.createdBy?' by '+esc(d.createdBy):''}</p>
     ${approvedBy?`<p class="print-approval">${esc(approvedBy)}</p>`:''}</div>`:'';
   // The approval prints in the head, beside when the entry was made, so it is always on the first page.
-  return page(meta.name,actor,d.type,back,`${printHead}${payment?'':recordHeading}
+  const previousNumbers=d.legacyNumbers?.length?`<p class="legacy-document-number">Previous document number${d.legacyNumbers.length===1?'':'s'}: ${d.legacyNumbers.map(number=>esc(formatIndentNumber(number))).join(', ')}</p>`:'';
+  return page(meta.name,actor,d.type,back,`${printHead}${payment?'':recordHeading}${previousNumbers}
     <form id="entry-form" data-id="${d.id}" data-type="${d.type}" data-rev="${d.rev}" data-site="${esc(actor.site)}" autocomplete="off">
     ${picture&&!indent&&!order?`<section class="site-stock"><h2>Site stock</h2>${stock}</section>`:''}
     ${payment?paymentAdviceFields(actor,d,meta,rows,{editable,treasury:d.status==='Awaiting Treasury'&&role==='Treasury'}):editable?`<section${indent?' class="indent-form-panel"':order?' class="order-form-panel"':''}><h2${indent||order?' class="sr-only"':''}>Entry details</h2>${editableFields(meta,d,rows,actor)}
