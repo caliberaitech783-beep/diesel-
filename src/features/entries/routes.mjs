@@ -33,6 +33,7 @@ import { isInvoiceImage, readInvoiceImage } from './invoice-ocr.mjs';
 import { createRemoteApproval } from './remote-approval.mjs';
 import { registerRemoteApproval } from './remote-approval-routes.mjs';
 import { registerPaymentAdvice } from '../payment-advice/payment-routes.mjs';
+import { paymentWriter } from '../payment-advice/payment-sites.mjs';
 import { paymentAdviceCsvRows } from '../payment-advice/payment-export.mjs';
 
 let readingInvoice = false;
@@ -386,8 +387,17 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
           recordId:existing?.id,savedSite:existing?.site,requireSelectable:true});
         if((writer.site!==actor.site||writer.profile!==actor.profile)&&!req.activateEntryContext) throw Error('Open the Delivery Schedule from its permitted site.');
       }
+      // A new or draft payment advice is filed under the site of the references chosen for its location.
+      if(req.body.type==='E3' && ['Submit','Save draft'].includes(req.body.action) && req.body.data?.location) {
+        const places=new Map();
+        for(const [site] of openSites(actor)) for(const row of store.list(site)) places.set(row.id,row.site);
+        const saved=places.get(req.params.id);
+        writer=paymentWriter(actor,{location:req.body.data.location,references:req.body.data.references,siteOf:id=>places.get(id)});
+        if(saved&&saved!==writer.site) throw Error('A saved payment advice keeps the site of its references. Choose references of '+saved+'.');
+        if((writer.site!==actor.site||writer.profile!==actor.profile)&&!req.activateEntryContext) throw Error('Open the payment advice from the site of its references.');
+      }
       const doc=store.write(req.params.id,writer,req.body);
-      if(doc.type==='E4'&&(writer.site!==actor.site||writer.profile!==actor.profile)) req.activateEntryContext({site:writer.site,role:writer.profile});
+      if(['E3','E4'].includes(doc.type)&&(writer.site!==actor.site||writer.profile!==actor.profile)) req.activateEntryContext({site:writer.site,role:writer.profile});
       // A saved indent goes to its approvers on Telegram. Delivery never holds up or fails the save.
       if (req.body.action==='Save indent' && doc.type==='E1') indentApproval?.requested(doc);
       // A saved purchase order goes to its own approvers with its PDF. Taking it back to edit withdraws the request.

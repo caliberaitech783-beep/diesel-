@@ -123,7 +123,10 @@ test('live deductions use the approved account and rule on the combined before-V
     tdsRules:[{id:'tax',revision:3,kinds:['purchase'],single:0,aggregate:0,withPan:0.1,withoutPan:5,section:'194Q',names:['194q'],payee:'company',from:'2026-01-01'}]};
   const result=evaluate(doc,w.store.list('Jayant'),[],undefined,config);
   assert.deepEqual([result.amount,result.valueBeforeVat,result.tdsBase,result.tdsRate,result.tds,result.net],[3300,3000,3000,0.1,3,3297]);
-  assert.throws(()=>evaluate({...doc,data:{...doc.data,tds:1}},w.store.list('Jayant'),[],undefined,config),/Leave the deduction blank/);
+  // Accounts may type the TDS amount; surcharge and cess on TDS come off the bank payment as well.
+  const typed=evaluate({...doc,data:{...doc.data,tds:10,surcharge:2,cess:1}},w.store.list('Jayant'),[],undefined,config);
+  assert.deepEqual([typed.tds,typed.tdsWorked,typed.surcharge,typed.cess,typed.net],[10,3,2,1,3287]);
+  assert.throws(()=>evaluate({...doc,data:{...doc.data,tds:3300,cess:1}},w.store.list('Jayant'),[],undefined,config),/cannot be more than the amount to pay/);
   assert.throws(()=>evaluate(doc,w.store.list('Jayant'),[],undefined,{...config,accounts:[{...config.accounts[0],bankVerified:false}]}),/Verify the supplier bank/);
 });
 
@@ -166,7 +169,12 @@ test('the new form uses the supplied section layout and escapes party and refere
   order.number='<img src=x onerror=alert(1)>';w.db.prepare('UPDATE entry_review_docs SET document=? WHERE id=?').run(JSON.stringify(order),order.id);
   const a=actor(),html=detailPage(a,w.store.fresh('E3',a),w.store.list('Jayant'),[],null,w.store.definition('E3','Jayant'));
   for(const part of ['payment-advice.css','payment-advice.js','advice-sheet','data-payment-dialog','data-payment-open','TDS calculation','Supporting documents','Generated on submission'])assert.ok(html.includes(part),part);
-  assert.ok(html.includes('&lt;script&gt;party&lt;/script&gt;'));assert.doesNotMatch(html,/<script>party|<img src=x/);
+  // A new advice opens with no location chosen and no site shown, so no party or reference is offered yet.
+  assert.match(html,/<select name="location" data-payment-location required><option value="">Select location<\/option><option value="CMPL Chandrapur">CMPL Chandrapur<\/option><option value="CMPL Madhya Pradesh">CMPL Madhya Pradesh<\/option><option value="CMPL Nagpur">CMPL Nagpur<\/option><\/select>/);
+  assert.doesNotMatch(html,/<span>Site<\/span>|party&lt;/);
+  for(const part of ['Doc type','Is urgent','Reference Module','Amount to Be Paid','Amount to Debit','Surcharge on TDS','Cess on TDS','Net amount','Cash / Bank','Print name','Narration'])assert.ok(html.includes(part),part);
+  const fresh=w.store.fresh('E3',a),chosen=detailPage(a,{...fresh,data:{location:'CMPL Madhya Pradesh'}},w.store.list('Jayant'),[],null,w.store.definition('E3','Jayant'));
+  assert.ok(chosen.includes('&lt;script&gt;party&lt;/script&gt;'));assert.doesNotMatch(chosen,/<script>party|<img src=x/);
   assert.doesNotMatch(html,/PA-2026-0001|ABC Enterprises|name="tdsRate"/);
 });
 
@@ -193,4 +201,31 @@ test('the PO payment summary reads actual allocations and UTRs without changing 
   assert.match(panel,/Linked payment advices and UTRs/);assert.match(panel,/TEST-PO-SUMMARY/);assert.ok(panel.includes(advice.id));
   assert.equal(paymentOrderPanel(order,undefined),'','the route can omit payment data for a role that cannot view advices');
   assert.equal(JSON.stringify(order),before);
+});
+
+test('references are listed by location across its sites, and one advice is filed under the site of its references',async t=>{
+  const { paymentWriter, paymentSites } = await import('./payment-sites.mjs');
+  const w=setup(t),order=w.order(),other=w.put('E2',{supplier,terms:'Advance'},{value:500,vat:10,litres:500},{site:'Dudhichua OC'});
+  const person={...actor('Accounts Executive','Dudhichua OC'),entrySites:[{site:'Jayant',name:'Jayant OC'},{site:'Dudhichua OC',name:'Dudhichua OC'},{site:'Sasti',name:'Sasti OC'}]};
+  assert.deepEqual(paymentSites(person,'CMPL Madhya Pradesh').map(row=>row.site),['Jayant','Dudhichua OC']);
+  const siteOf=id=>({[order.id]:'Jayant',[other.id]:'Dudhichua OC'})[id];
+  assert.equal(paymentWriter(person,{location:'CMPL Madhya Pradesh',references:JSON.stringify([w.choose(order,100)]),siteOf}).site,'Jayant');
+  assert.throws(()=>paymentWriter(person,{location:'CMPL Madhya Pradesh',references:[w.choose(order,100),w.choose(other,100)],siteOf}),/one site only/);
+  assert.throws(()=>paymentWriter(person,{location:'CMPL Nagpur',references:[w.choose(order,100)],siteOf}),/Choose references under CMPL Nagpur/);
+  const app=express();app.use(express.json());app.use((req,res,next)=>{req.dieselActor=person;req.activateEntryContext=context=>{app.locals.switched=context;return true;};next();});
+  app.use('/entries',createEntriesRouter(w.db));
+  const server=app.listen(0,'127.0.0.1');await once(server,'listening');t.after(()=>new Promise(resolve=>server.close(resolve)));
+  const base='http://127.0.0.1:'+server.address().port;
+  const listed=(await (await fetch(base+'/entries/payment-advice/references?'+new URLSearchParams({day,location:'CMPL Madhya Pradesh'}))).json()).references;
+  assert.deepEqual(listed.map(row=>[row.id,row.siteName]).sort(),[[order.id,'Jayant OC'],[other.id,'Dudhichua OC']].sort());
+  const preview=await fetch(base+'/entries/payment-advice/preview',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({day,site:'Jayant',data:{references:[w.choose(order,100)]}})});
+  assert.equal((await preview.json()).result.amount,100);
+  const id=randomUUID(),save=await fetch(base+'/entries/record/'+id,{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({actor:person.id,type:'E3',action:'Submit',rev:0,day,data:{location:'CMPL Madhya Pradesh',references:JSON.stringify([w.choose(order,100)]),urgent:'Yes',mode:'RTGS',narration:'Being amount paid'}})});
+  assert.equal(save.status,200,JSON.stringify(await save.clone().json()));
+  const saved=w.store.list('Jayant').find(row=>row.id===id);
+  assert.deepEqual([saved.site,saved.data.location,saved.data.urgent,saved.data.mode,saved.result.amount],['Jayant','CMPL Madhya Pradesh','Yes','RTGS',100]);
+  assert.equal(app.locals.switched.site,'Jayant','the person is taken to the site the advice was filed under');
+  const view=detailPage(actor(),saved,w.store.list('Jayant'),[],null,w.store.definition('E3','Jayant'));
+  assert.match(view,/<span>Location<\/span><strong >CMPL Madhya Pradesh<\/strong>/);assert.doesNotMatch(view,/<span>Site<\/span>/);
 });

@@ -48,6 +48,8 @@ export const entries = [
     {key:'deliveries',label:'Delivery schedule',type:'rows',columns:deliveryColumns,optional:true}]],
   ['E3','Payment advice and UTR','Buy','Accounts Executive',[{...po,optional:true},number('amount','Amount to pay (₹)',true),
     {key:'references',label:'Payment references',type:'rows',optional:true,columns:[text('reference','Reference'),pick('kind','Reference module',['Bill','Order']),number('amount','Selected amount (₹)')]},
+    text('location','Location',true),pick('urgent','Is urgent',['Yes'],true),number('tds','TDS amount (₹)',true),number('surcharge','Surcharge on TDS (₹)',true),number('cess','Cess on TDS (₹)',true),
+    pick('mode','Mode',['RTGS','NEFT','IMPS','Cheque','Cash'],true),text('bank','Cash / Bank',true),text('printName','Print name',true),text('narration','Narration',true),
     {...photo('evidence','Supporting documents'),optional:true},remarks]],
   // One dispatch against an approved purchase order: where, when, how much, on which vehicle and by which transporter.
   ['E4','Delivery Schedule','Buy','Procurement Executive',[po,text('location','Location',true),date('deliveryDate','Delivery date'),

@@ -35,13 +35,15 @@ export function approvedDeduction(amount,account,input) {
 export function accountDeduction(c,account,kind,base,ceiling,input) {
   const rule=account?.tds ? tdsRuleFor(c.siteConfig.tdsRules,account,kind,c.doc.day) : null;
   if (!rule) return { tds:approvedDeduction(ceiling,account,input) };
-  check(input===undefined,'Leave the deduction blank. The approved Tax Master (TDS) rule works it out.');
+  // A freight deduction is always worked out by its rule. On a payment advice Accounts may type the TDS amount instead.
+  check(input===undefined||kind==='purchase','Leave the deduction blank. The approved Tax Master (TDS) rule works it out.');
   const [type,party,value]=kind==='purchase' ? ['E3','supplier',row=>row.result.valueBeforeVat??row.result.amount] : ['E9','party',row=>row.result.freight];
   const prior=c.all.filter(row=>row.id!==c.doc.id&&row.type===type&&row.status==='Posted'&&row.day>=financialYearStart(c.doc.day)
     &&row.day<=c.doc.day&&row.result[party]===account.code);
   const total=rows=>rows.reduce((sum,row)=>sum+value(row),0);
   const deduction=calculatedDeduction({rule,account,kind,base,priorBase:total(prior),priorUntaxed:total(prior.filter(row=>!row.result.tds))});
   check(deduction.tds<=ceiling,'The calculated deduction exceeds this payment. Review earlier untaxed bills with Accounts.');
+  if (input!==undefined) return { ...deduction, tds:approvedDeduction(ceiling,account,input), tdsWorked:deduction.tds };
   return deduction;
 }
 
@@ -106,19 +108,28 @@ export const purchasing = {
     if (selection) check(d.amount===undefined || money(d.amount)===amount,'The payment amount must equal the selected reference amounts.');
     else check(amount>0 && amount<=money(po.result.value-allocatedToOrder(c.reserved('E3'),po.id)),'Amount exceeds the unpaid PO balance.');
     const carried=selection?{allocations:selection.allocations,sources:selection.sources}:{};
+    // Surcharge and cess on TDS are typed by Accounts and come off the bank payment with the TDS.
+    const onTds=tds=>{
+      const surcharge=money(d.surcharge??0),cess=money(d.cess??0);
+      check(money(tds+surcharge+cess)<=amount,'TDS, surcharge and cess together cannot be more than the amount to pay.');
+      return {...(surcharge?{surcharge}:{}),...(cess?{cess}:{}),net:money(amount-tds-surcharge-cess)};
+    };
     if (c.siteConfig) {
       const supplier=c.siteConfig.accounts.find(account=>account.code===supplierCode);
       check(supplier?.bankVerified,'Verify the supplier bank record in the approved Account Master.');
       const valueBeforeVat=selection?.valueBeforeVat??money(amount/(1+(po.result.vat??0)/100));
       const deduction=accountDeduction(c,supplier,'purchase',valueBeforeVat,amount,d.tds);
-      return { ...carried,supplier:supplier.code,bank:'Verified supplier account',amount,valueBeforeVat,...deduction,net:money(amount-deduction.tds),
+      return { ...carried,supplier:supplier.code,bank:'Verified supplier account',amount,valueBeforeVat,...deduction,...onTds(deduction.tds),
         approvals:['Head – Accounts','CFO'] };
     }
     const yearStart=Number(c.doc.day.slice(0,4))-(c.doc.day.slice(5,7)<'04'?1:0)+'-04-01';
     const paid=c.all.filter(r=>r.id!==c.doc.id&&r.type==='E3'&&r.status==='Posted'&&r.day>=yearStart&&r.day<=c.doc.day&&r.result.supplier===supplierCode)
       .reduce((sum,r)=>sum+r.result.amount,0);
     const taxable=Math.min(amount,Math.max(0,paid+amount-review.purchaseTdsThreshold))/(1+review.vatPercent/100);
-    const tds=review.purchaseTdsEligible?money(taxable*review.purchaseTdsPercent/100):0;
-    return { ...carried,supplier:supplierCode, bank:review.bank, amount,tds,net:money(amount-tds),approvals:['Head – Accounts','CFO'] };
+    const worked=review.purchaseTdsEligible?money(taxable*review.purchaseTdsPercent/100):0;
+    if (d.tds!==undefined) check(d.tds>=0&&d.tds<=amount,'The TDS amount cannot be more than the amount to pay.');
+    const tds=d.tds===undefined?worked:money(d.tds);
+    return { ...carried,supplier:supplierCode, bank:review.bank, amount,tds,...(d.tds===undefined?{}:{tdsWorked:worked}),
+      tdsRate:review.purchaseTdsEligible?review.purchaseTdsPercent:0,tdsBase:money(taxable),...onTds(tds),approvals:['Head – Accounts','CFO'] };
   },
 };
