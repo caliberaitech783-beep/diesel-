@@ -35,15 +35,15 @@ test('indent numbers are transactional, persistent, site-wise, and fiscal-year-w
   const write=(id,site,day,action='Submit',rev=0,extra={})=>store.write(id,actor(site),{
     type:'E1',day,action,rev,data:{litres:100,requiredBy:2,reason:'Operational demand'},...extra});
   const id=randomUUID(), token=randomUUID();
-  assert.equal(write(id,'Jayant','2026-03-31','Save draft').number,'CMLL/JOC/IND/25-26/001');
+  assert.equal(write(id,'Jayant','2026-03-31','Save draft').number,'CMLL/IND/JOC/25-26/00001');
   const first=write(id,'Jayant','2026-03-31','Submit',1,{token});
-  assert.equal(first.number,'CMLL/JOC/IND/25-26/001');
+  assert.equal(first.number,'CMLL/IND/JOC/25-26/00001');
   assert.equal(write(id,'Jayant','2026-03-31','Submit',1,{token}).number,first.number);
-  assert.equal(write(randomUUID(),'Jayant','2026-04-01').number,'CMLL/JOC/IND/26-27/001');
-  assert.equal(write(randomUUID(),'Sasti','2026-04-01').number,'CMLL/SOC/IND/26-27/001');
+  assert.equal(write(randomUUID(),'Jayant','2026-04-01').number,'CMLL/IND/JOC/26-27/00001');
+  assert.equal(write(randomUUID(),'Sasti','2026-04-01').number,'CMLL/IND/SCO/26-27/00001');
   assert.throws(()=>write(randomUUID(),'Jayant','2026-04-01','Submit',0,{data:{litres:0,requiredBy:2}}));
   store=createEntryStore(db);
-  assert.equal(write(randomUUID(),'Jayant','2026-04-02').number,'CMLL/JOC/IND/26-27/002');
+  assert.equal(write(randomUUID(),'Jayant','2026-04-02').number,'CMLL/IND/JOC/26-27/00002');
   const returned=store.write(first.id,{id:'manager',site:'Jayant',profile:roleKey('Project Manager')},{action:'Return',rev:first.rev,reason:'Check quantity'});
   assert.equal(write(first.id,'Jayant','2026-03-31','Submit',returned.rev).number,first.number);
   assert.equal(new Set(entrySites.map(row=>siteInitials(row.site))).size,entrySites.length);
@@ -66,7 +66,7 @@ test('indent details show all site names while retaining assignment restrictions
   const assigned={...maker,assignments:[{site:'Jayant',profile:maker.profile}]};
   assert.equal(entrySiteDirectory(assigned).filter(row=>row.allowed).length,1);
   assert.match(detailPage(assigned,doc,[],[],null,meta),/value="Sasti" disabled>Sasti OC/);
-  const posted={...doc,status:'Awaiting approval',rev:1,number:'CMLL/JOC/IND/26-27/001',indentItem:meta.indentItem};
+  const posted={...doc,status:'Awaiting approval',rev:1,number:'CMLL/IND/JOC/26-27/00001',indentItem:meta.indentItem};
   assert.doesNotMatch(detailPage(maker,posted,[],[],null,byId.E1),/HSN code|00123456/);
   const legacy={...posted,number:'cmll/joc/26-27/001'};
   const legacyPage=detailPage(maker,legacy,[],[],null,meta);

@@ -147,21 +147,21 @@ test('site Entry reconciles approved opening stock, purchasing and receipts thro
     return doc;
   }
   const approvedIndent=await approve(await submit('E1','Site In-charge',{litres:200,requiredBy:0}));
-  assert.match(approvedIndent.number,/^CMLL\/JOC\/IND\/\d{2}-\d{2}\/\d{3}$/);
+  assert.match(approvedIndent.number,/^CMLL\/IND\/JOC\/\d{2}-\d{2}\/\d{5}$/);
   assert.equal(approvedIndent.indentItem.hsn,'00123456');
   assert.equal(approvedIndent.indentItem.unit,'L');
   assert.doesNotMatch(await (await request('/entries/record/'+approvedIndent.id,maker)).text(),/HSN code|00123456/);
   const order=await approve(await submit('E2','Procurement Executive',{indent:approvedIndent.id,type:'Bulk',supplier:'SUP-10',
     depot:'DEP-1',basis:'Ex-depot',transporter:'LORRY-1',terms:'Advance',kl:0.2}));
-  assert.match(order.number,/^CMLL\/JOC\/PO\/\d{2}-\d{2}\/001$/,'site-stock POs use the same site-based pattern as the shared workspace');
+  assert.match(order.number,/^CMLL\/POD\/JOC\/\d{2}-\d{2}\/00001$/,'site-stock POs use the same site-based pattern as the shared workspace');
   assert.equal(order.result.value,19750);
   assert.equal(order.result.landed,100250);
   const scheduleInput={po:order.id,deliveryDate:last,deliveryLocation:'Jayant OC',deliveryAddress:'Jayant storage',item:review.item,
     litres:100,vehicleNo:'MH34BZ4428',transporter:'LORRY-1'};
   const firstSchedule=await submit('E4','Procurement Executive',scheduleInput);
   const secondSchedule=await submit('E4','Procurement Executive',scheduleInput);
-  const schedulePrefix=order.number.replace('/PO/','/DS/').replace(/001$/,'');
-  assert.deepEqual([firstSchedule.number,secondSchedule.number],[schedulePrefix+'001',schedulePrefix+'002'],
+  const schedulePrefix=order.number.replace('/POD/','/DSD/').replace(/00001$/,'');
+  assert.deepEqual([firstSchedule.number,secondSchedule.number],[schedulePrefix+'00001',schedulePrefix+'00002'],
     'site-stock Delivery Schedules use their own site and financial-year sequence');
   const advice=await approve(await submit('E3','Accounts Executive',{po:order.id,amount:19750}));
   assert.equal(advice.status,'Awaiting Treasury');
@@ -181,7 +181,7 @@ test('site Entry reconciles approved opening stock, purchasing and receipts thro
   const directIndent=await approve(await submit('E1','Site In-charge',{litres:120,requiredBy:0}));
   const directOrder=await approve(await submit('E2','Procurement Executive',{indent:directIndent.id,type:'Bulk',supplier:'SUP-10',
     depot:'DEP-1',basis:'Ex-depot',transporter:'LORRY-1',terms:'Credit',kl:0.12}));
-  assert.equal(directOrder.number,order.number.replace(/001$/,'002'),'the next site-stock PO continues the same sequence');
+  assert.equal(directOrder.number,order.number.replace(/00001$/,'00002'),'the next site-stock PO continues the same sequence');
   const directGate=await submit('E5','Site Store',{...gate.data,po:directOrder.id,scenario:'Direct to bowsers',
     truck:'TEST202',invoice:'TEST-002',litres:120,sealPhotos:[proof],billPhoto:[proof]});
   await approve(await submit('E6','Site Store',{gate:directGate.id,instrument:'DIP-1',density:830,temperature:25,decision:'Accept',evidence:[proof]}));

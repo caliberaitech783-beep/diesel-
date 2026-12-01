@@ -42,15 +42,23 @@ function purchase(w,when=day) {
   assert.throws(()=>w.submit('E2',{...po.data,kl:1.1},undefined,when),/indent balance/);
   const payment=w.approve(w.submit('E3',{po:po.id,amount:po.result.value},undefined,when));
   assert.equal(payment.status,'Awaiting Treasury');
-  w.act(payment,'Confirm UTR','Treasury',{utr:'TEST-UTR-001',paymentDate:when});
+  assert.match(payment.number,/^CMLL\/PAD\/JOC\/\d{2}-\d{2}\/00001$/);
+  const confirmed=w.act(payment,'Confirm UTR','Treasury',{utr:'TEST-UTR-001',paymentDate:when});
+  assert.equal(confirmed.number,payment.number,'confirming UTR preserves the payment advice number');
   return po;
 }
 function gate(w,po,scenario,when=day) {
-  return w.submit('E5',{po:po.id,scenario,transporter:review.transporter,truck:'TEST101',driver:'Test driver',mobile:'9000000000',
+  const doc=w.submit('E5',{po:po.id,scenario,transporter:review.transporter,truck:'TEST101',driver:'Test driver',mobile:'9000000000',
     fitness:'2099-12-31',licence:'2099-12-31',invoice:'TEST01',invoiceDate:when,litres:1000,eway:'TEST',seals:'S01',intact:'Yes',sealPhotos:photo,billPhoto:photo},undefined,when);
+  assert.match(doc.number,/^CMLL\/MIN\/JOC\/\d{2}-\d{2}\/00001$/);
+  return doc;
 }
 function inspect(w,g,extra={},when=day) {
-  return w.approve(w.submit('E6',{gate:g.id,density:830,temperature:25,instrument:review.instrument,decision:'Accept',evidence:photo,...extra},undefined,when));
+  const inspection=w.approve(w.submit('E6',{gate:g.id,density:830,temperature:25,instrument:review.instrument,decision:'Accept',evidence:photo,...extra},undefined,when));
+  assert.match(inspection.number,/^CMLL\/INS\/JOC\/\d{2}-\d{2}\/\d{5}$/);
+  const grn=w.store.list(g.site).find(row=>row.type==='E7'&&row.data.gate===g.id);
+  if(grn) assert.match(grn.number,/^CMLL\/GRN\/JOC\/\d{2}-\d{2}\/\d{5}$/);
+  return inspection;
 }
 test('bulk receipt flows from indent through payment, inspection, generated GRN, bill and freight recovery',t=>{
   const w=setup(t),po=purchase(w),g=gate(w,po,'UG tank');
@@ -72,6 +80,7 @@ test('two tanker loads create one GRN on empty confirmation without crediting th
   assert.throws(()=>w.submit('E10B',{gate:g.id,bowser:review.bowser.label,start:1000,end:1100,evidence:photo}),/balance/);
   w.approve(w.submit('E10C',{gate:g.id,empty:'Yes',evidence:photo}));
   const grn=w.store.list('Jayant').find(r=>r.type==='E7');assert.equal(grn.result.accepted,1000);
+  assert.match(grn.number,/^CMLL\/GRN\/JOC\/\d{2}-\d{2}\/\d{5}$/);
   const count=w.approve(w.submit('E15',{dip:20,bowserCount:1500}));
   assert.equal(count.result.bowserVariance,0);
 });

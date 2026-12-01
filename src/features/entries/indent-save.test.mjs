@@ -16,7 +16,7 @@ test('Save indent validates, numbers and persists a saved request without approv
   const store=createEntryStore(db),id=randomUUID(),token=randomUUID();
   const doc=store.write(id,maker,{...input,token});
   assert.equal(doc.status,'Saved');
-  assert.match(doc.number,/^CMLL\/JOC\/IND\/\d{2}-\d{2}\/001$/);
+  assert.match(doc.number,/^CMLL\/IND\/JOC\/\d{2}-\d{2}\/00001$/);
   assert.deepEqual(doc.result.approvals,[]);
   assert.equal(doc.result.telegramAllowed,false);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM entry_review_moves').get().n,0);
@@ -36,7 +36,7 @@ test('Save indent validates, numbers and persists a saved request without approv
   assert.throws(()=>store.write(randomUUID(),maker,{...input,data:{litres:120,requiredBy:1.5}}),/whole number/);
   assert.throws(()=>store.write(randomUUID(),{...maker,profile:roleKey('Procurement Executive')},{...input,type:'E2'}),/only available/);
   const next=store.write(randomUUID(),maker,{...input,data:{...input.data,reason:'Operational demand'}});
-  assert.match(next.number,/\/002$/);
+  assert.match(next.number,/\/00002$/);
 });
 
 test('the original maker can save an earlier pending indent without losing its number or history',t=>{
@@ -84,7 +84,7 @@ test('the indent screen switches site at the top and saves without showing appro
   assert.equal(response.status,200);
   assert.equal((await response.json()).status,'Saved');
   const saved=await (await fetch(origin+'/entries/record/'+id,{headers})).text();
-  assert.match(saved,/value="CMLL\/DEOC\/IND\/\d{2}-\d{2}\/001"/);
+  assert.match(saved,/value="CMLL\/IND\/DEO\/\d{2}-\d{2}\/00001"/);
   assert.match(saved,/>Saved<\/span>/);
   assert.match(saved,/value="Dudhichua East OC" selected/);
   assert.doesNotMatch(saved,/HSN code/);
@@ -94,7 +94,7 @@ test('the indent screen switches site at the top and saves without showing appro
   assert.match(saved,/<details class="indent-secondary" open><summary>Site stock<\/summary>/);
   assert.equal(createEntryStore(db).history(id).length,1);
   const register=await (await fetch(origin+'/entries/type/E1?status=Saved',{headers})).text();
-  assert.match(register,/CMLL\/DEOC\/IND\/\d{2}-\d{2}\/001/);
+  assert.match(register,/CMLL\/IND\/DEO\/\d{2}-\d{2}\/00001/);
   assert.doesNotMatch(register,/<th>Truck \/ vehicle<\/th>|Search document, truck or vehicle/);
   const approvals=await (await fetch(origin+'/entries/approvals',{headers})).text();
   assert.doesNotMatch(approvals,new RegExp(id));

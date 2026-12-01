@@ -82,7 +82,7 @@ test('the location picker API and save support a PO at another site under that l
   const record=store.read(id,'Dudhichua OC');
   assert.equal(record.data.litres,750); assert.equal(record.data.location,location);
   assert.equal(record.data.deliveryAddress,undefined);
-  assert.match(record.number,/^CMLL\/DOC\/DS\/\d{2}-\d{2}\/001$/);
+  assert.match(record.number,/^CMLL\/DSD\/DOB\/\d{2}-\d{2}\/00001$/);
   const nextCookie=saved.headers.get('set-cookie').split(';')[0], result=await saved.json();
   const reopened=await fetch(origin+result.url,{headers:{Cookie:nextCookie}});
   assert.equal(reopened.status,200); assert.doesNotMatch(await reopened.text(),/Delivery Address/);

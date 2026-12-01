@@ -253,7 +253,7 @@ test('E4 Delivery Schedule dispatches an approved purchase order within its quan
   const po=approve(waiting);
   const first=submit('E4',schedule);
   const financialYear=po.number.split('/')[3];
-  assert.deepEqual([first.status,first.number,first.result.litres,first.result.vehicle,first.result.balance,first.result.order],['Posted','CMLL/JOC/DS/'+financialYear+'/001',14000,'MH34BZ4428',26000,po.number]);
+  assert.deepEqual([first.status,first.number,first.result.litres,first.result.vehicle,first.result.balance,first.result.order],['Posted','CMLL/DSD/JOC/'+financialYear+'/00001',14000,'MH34BZ4428',26000,po.number]);
   assert.throws(()=>submit('E4',{...schedule,vehicleNo:'TRUCK'}),/vehicle number like MH34BZ4428/);
   assert.throws(()=>submit('E4',{...schedule,deliveryDate:'2000-01-01'}),/delivery date on or after/);
   assert.throws(()=>submit('E4',{...schedule,deliveryLocation:'Nowhere'}),/Delivery location/);
@@ -284,16 +284,16 @@ test('E4 Delivery Schedule dispatches an approved purchase order within its quan
     assert.ok(saved.includes('<dt>'+label+'</dt>'),label);
   assert.ok(!saved.includes('Calculated and carried forward')&&!saved.includes('<h2>Entry details</h2>'));
   assert.doesNotMatch(form,new RegExp('value="'+po.id+'"'),'a fully scheduled order is no longer offered');
-  assert.ok(registerPage(buyer,store.list('Jayant'),'E4').includes('CMLL/JOC/DS/'+financialYear+'/002'));
+  assert.ok(registerPage(buyer,store.list('Jayant'),'E4').includes('CMLL/DSD/JOC/'+financialYear+'/00002'));
 });
 
-test('purchase orders are numbered CMLL/site/PO/financial year/001 and count up one by one', t => {
+test('purchase orders are numbered CMLL/POD/site/financial year/five digit serial and count up one by one', t => {
   const {store,order}=setup(t);
   const maker=actor('Procurement Executive');
   const save=()=>store.write(randomUUID(),maker,{type:'E2',action:'Submit',rev:0,day,data:{...order,litres:1000,deliveries:'',advanceAmount:undefined}}).number;
   const first=save();
-  assert.match(first,/^CMLL\/JOC\/PO\/\d{2}-\d{2}\/001$/,'numbered by the site');
-  assert.deepEqual([save(),save()],[first.replace(/001$/,'002'),first.replace(/001$/,'003')]);
+  assert.match(first,/^CMLL\/POD\/JOC\/\d{2}-\d{2}\/00001$/,'numbered by the site');
+  assert.deepEqual([save(),save()],[first.replace(/00001$/,'00002'),first.replace(/00001$/,'00003')]);
   const draft=store.write(randomUUID(),maker,{type:'E2',action:'Save draft',rev:0,day,data:{}});
   assert.equal(draft.number,'','a draft takes no number');
   assert.match(detailPage(maker,store.list('Jayant').find(row=>row.number===first),store.list('Jayant'),[]),new RegExp(first.replaceAll('/','\\/')));
@@ -319,12 +319,12 @@ test('Delivery Schedule numbers are unique by site and financial year and indepe
     return {doc,po};
   }
   const first=save('Jayant','2026-03-31');
-  assert.equal(first.doc.number,'CMLL/JOC/DS/25-26/001');
-  assert.equal(first.po.number,'CMLL/JOC/PO/25-26/001','PO keeps its separate series');
+  assert.equal(first.doc.number,'CMLL/DSD/JOC/25-26/00001');
+  assert.equal(first.po.number,'CMLL/POD/JOC/25-26/00001','PO keeps its separate series');
   db.prepare('DELETE FROM entry_review_numbers WHERE site=? AND type=? AND year=?').run('JOC','E4','25-26');
-  assert.equal(save('Jayant OC','2026-03-31').doc.number,'CMLL/JOC/DS/25-26/002','aliases share the series and an existing number cannot be reused');
-  assert.equal(save('Sasti','2026-03-31').doc.number,'CMLL/SOC/DS/25-26/001');
-  assert.equal(save('Jayant','2026-04-01').doc.number,'CMLL/JOC/DS/26-27/001');
+  assert.equal(save('Jayant OC','2026-03-31').doc.number,'CMLL/DSD/JOC/25-26/00002','aliases share the series and an existing number cannot be reused');
+  assert.equal(save('Sasti','2026-03-31').doc.number,'CMLL/DSD/SCO/25-26/00001');
+  assert.equal(save('Jayant','2026-04-01').doc.number,'CMLL/DSD/JOC/26-27/00001');
   assert.equal(store.read(first.doc.id,'Jayant').number,first.doc.number,'existing schedules keep their assigned numbers');
   assert.equal(store.write(randomUUID(),actor('Procurement Executive'),{type:'E4',action:'Save draft',rev:0,day:today,data:{}}).number,'');
 });
@@ -342,11 +342,11 @@ test('PO numbering skips existing site numbers and keeps each site and financial
       data:{...order,indent:indent.id,deliveryDate:day,litres:1000,deliveries:'',advanceAmount:undefined}});
   };
   const first=save('Jayant','2026-03-31');
-  assert.equal(first.number,'CMLL/JOC/PO/25-26/001');
+  assert.equal(first.number,'CMLL/POD/JOC/25-26/00001');
   db.prepare('DELETE FROM entry_review_numbers WHERE site=? AND type=? AND year=?').run('JOC','E2','25-26');
-  assert.equal(save('Jayant OC','2026-03-31').number,'CMLL/JOC/PO/25-26/002','site aliases share the series and existing numbers are never reused');
-  assert.equal(save('Dudhichua OC','2026-03-31').number,'CMLL/DOC/PO/25-26/001','sites under the same office have separate numbers');
-  assert.equal(save('Jayant','2026-04-01').number,'CMLL/JOC/PO/26-27/001','the April financial year starts a new sequence');
+  assert.equal(save('Jayant OC','2026-03-31').number,'CMLL/POD/JOC/25-26/00002','site aliases share the series and existing numbers are never reused');
+  assert.equal(save('Dudhichua OC','2026-03-31').number,'CMLL/POD/DOB/25-26/00001','sites under the same office have separate numbers');
+  assert.equal(save('Jayant','2026-04-01').number,'CMLL/POD/JOC/26-27/00001','the April financial year starts a new sequence');
   assert.equal(store.read(first.id,'Jayant').number,first.number,'an assigned PO number is retained');
 });
 
@@ -429,7 +429,7 @@ test('E7 Goods receipt note is the merged gate entry and GRN form, and Gate entr
   assert.throws(()=>save({...grn,invoiceFile:undefined}),/Add invoice/);
   const saved=save(grn);
   assert.deepEqual([saved.status,saved.number,saved.result.invoiceLitres,saved.result.received,saved.result.accepted,saved.result.shortage,saved.result.discrepancy,saved.result.rate,saved.result.freight,saved.result.landed,saved.result.value,saved.result.vehicle,saved.result.basis],
-    ['Posted','E7-JAY-2026-0001',12000,11950,11900,100,'Shortage',92500,1500,94000,1105375,'MH34BZ4428',po.data.basis]);
+    ['Posted','CMLL/GRN/JOC/26-27/00001',12000,11950,11900,100,'Shortage',92500,1500,94000,1105375,'MH34BZ4428',po.data.basis]);
   assert.deepEqual(saved.result.stockBookedTo,['JCS 1','JCS 2']);
   const { correctionTypes }=await import('./catalog.mjs');
   assert.ok(!correctionTypes.includes('E7'));
