@@ -46,7 +46,9 @@ export const entries = [
     {key:'footerRows',label:'Footer heads',type:'rows',columns:footerColumns,optional:true},
     {key:'rateBreakup',label:'Rate breakup',type:'rows',columns:breakupColumns,optional:true},
     {key:'deliveries',label:'Delivery schedule',type:'rows',columns:deliveryColumns,optional:true}]],
-  ['E3','Payment advice and UTR','Buy','Accounts Executive',[po,number('amount','Amount to pay (₹)')]],
+  ['E3','Payment advice and UTR','Buy','Accounts Executive',[{...po,optional:true},number('amount','Amount to pay (₹)',true),
+    {key:'references',label:'Payment references',type:'rows',optional:true,columns:[text('reference','Reference'),pick('kind','Reference module',['Bill','Order']),number('amount','Selected amount (₹)')]},
+    {...photo('evidence','Supporting documents'),optional:true},remarks]],
   // One dispatch against an approved purchase order: where, when, how much, on which vehicle and by which transporter.
   ['E4','Delivery Schedule','Buy','Procurement Executive',[po,text('location','Location',true),date('deliveryDate','Delivery date'),
     pick('deliveryLocation','Delivery location',[...entrySites.map(site=>site.name),'CMPL Madhya Pradesh','CMPL Nagpur','CMPL Chandrapur']),

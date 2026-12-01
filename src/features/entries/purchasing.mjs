@@ -4,6 +4,7 @@ import { effectiveRecord } from './site-commercial.mjs';
 import { requiredDate, indentLitres, formatIndentNumber } from './indent-details.mjs';
 import { singlePageOrder } from './purchase-order.mjs';
 import { calculatedDeduction, financialYearStart, tdsRuleFor } from './tds-deduction.mjs';
+import { allocatedToOrder, resolvePaymentReferences } from '../payment-advice/payment-references.mjs';
 
 function siteOrder(data,c) {
   const config=c.siteConfig, day=c.doc.day;
@@ -98,22 +99,26 @@ export const purchasing = {
     return { litres:d.litres, order:po.number, supplier:po.data.supplier, vehicle, balance:round(po.result.litres-scheduled-d.litres), approvals:[] };
   },
   E3(d,c) {
-    const po=c.linked('po','E2');
-    const allocated=c.sum(c.reserved('E3').filter(row=>row.data.po===po.id),'amount');
-    check(d.amount>0 && d.amount<=money(po.result.value-allocated),'Amount exceeds the unpaid PO balance.');
+    const selection=d.references?.length ? resolvePaymentReferences(c.doc,c.all,d.references) : null;
+    check(!selection || !d.po,'Choose either payment references or the earlier single PO field.');
+    const po=selection?null:c.linked('po','E2');
+    const amount=selection?.amount??d.amount, supplierCode=selection?.supplier??po.data.supplier;
+    if (selection) check(d.amount===undefined || money(d.amount)===amount,'The payment amount must equal the selected reference amounts.');
+    else check(amount>0 && amount<=money(po.result.value-allocatedToOrder(c.reserved('E3'),po.id)),'Amount exceeds the unpaid PO balance.');
+    const carried=selection?{allocations:selection.allocations,sources:selection.sources}:{};
     if (c.siteConfig) {
-      const supplier=c.siteConfig.accounts.find(account=>account.code===po.data.supplier);
+      const supplier=c.siteConfig.accounts.find(account=>account.code===supplierCode);
       check(supplier?.bankVerified,'Verify the supplier bank record in the approved Account Master.');
-      const valueBeforeVat=money(d.amount/(1+(po.result.vat??0)/100));
-      const deduction=accountDeduction(c,supplier,'purchase',valueBeforeVat,d.amount,d.tds);
-      return { supplier:supplier.code,bank:'Verified supplier account',amount:d.amount,valueBeforeVat,...deduction,net:money(d.amount-deduction.tds),
+      const valueBeforeVat=selection?.valueBeforeVat??money(amount/(1+(po.result.vat??0)/100));
+      const deduction=accountDeduction(c,supplier,'purchase',valueBeforeVat,amount,d.tds);
+      return { ...carried,supplier:supplier.code,bank:'Verified supplier account',amount,valueBeforeVat,...deduction,net:money(amount-deduction.tds),
         approvals:['Head – Accounts','CFO'] };
     }
     const yearStart=Number(c.doc.day.slice(0,4))-(c.doc.day.slice(5,7)<'04'?1:0)+'-04-01';
-    const paid=c.all.filter(r=>r.type==='E3'&&r.status==='Posted'&&r.day>=yearStart&&r.day<=c.doc.day&&r.result.supplier===po.data.supplier)
+    const paid=c.all.filter(r=>r.id!==c.doc.id&&r.type==='E3'&&r.status==='Posted'&&r.day>=yearStart&&r.day<=c.doc.day&&r.result.supplier===supplierCode)
       .reduce((sum,r)=>sum+r.result.amount,0);
-    const taxable=Math.min(d.amount,Math.max(0,paid+d.amount-review.purchaseTdsThreshold))/(1+review.vatPercent/100);
+    const taxable=Math.min(amount,Math.max(0,paid+amount-review.purchaseTdsThreshold))/(1+review.vatPercent/100);
     const tds=review.purchaseTdsEligible?money(taxable*review.purchaseTdsPercent/100):0;
-    return { supplier:po.data.supplier, bank:review.bank, amount:d.amount,tds,net:money(d.amount-tds),approvals:['Head – Accounts','CFO'] };
+    return { ...carried,supplier:supplierCode, bank:review.bank, amount,tds,net:money(amount-tds),approvals:['Head – Accounts','CFO'] };
   },
 };

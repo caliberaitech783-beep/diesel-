@@ -1,0 +1,196 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { once } from 'node:events';
+import test from 'node:test';
+import express from 'express';
+import { openDieselDatabase } from '../../data/database.mjs';
+import { createEntryStore } from '../entries/entry-store.mjs';
+import { createEntriesRouter } from '../entries/routes.mjs';
+import { roleKey, review } from '../entries/review-masters.mjs';
+import { businessDay, evaluate } from '../entries/entry-rules.mjs';
+import { paymentReferences, allocatedToOrder } from './payment-references.mjs';
+import { detailPage } from '../entries/entry-page.mjs';
+import { entryExportRows } from '../entries/entry-register.mjs';
+import { sourceChoices } from '../entries/entry-choices.mjs';
+import { paymentAdviceCsvRows } from './payment-export.mjs';
+import { paymentOrderPanel } from './payment-order-panel.mjs';
+import { orderPaymentSummary } from './payment-references.mjs';
+
+const day=businessDay(),supplier=review.supplier;
+const actor=(role='Accounts Executive',site='Jayant')=>({id:site+'-'+roleKey(role),profile:roleKey(role),site,requestedBy:role+' User',businessDay:day});
+const attachment={name:'payment.pdf',base64:Buffer.from('%PDF-1.4\n%%EOF').toString('base64')};
+function setup(t) {
+  const db=openDieselDatabase(':memory:'),store=createEntryStore(db);t.after(()=>db.close());
+  const put=(type,data,result,extra={})=>{
+    const doc={id:randomUUID(),type,site:'Jayant',day,status:'Posted',number:type+'-'+randomUUID().slice(0,8),data,result,...extra};
+    db.prepare('INSERT INTO entry_review_docs VALUES(?,?)').run(doc.id,JSON.stringify(doc));return doc;
+  };
+  const order=(value=1000,party=supplier,extra={})=>put('E2',{supplier:party,terms:'Advance'},{value,vat:10,litres:1000},extra);
+  const bill=(order,value=400,extra={})=>{
+    const receipt=put('E7',{po:order?.id},{supplier:order?.data.supplier??supplier});
+    return put('E8',{grn:receipt.id,bill:'BILL-'+randomUUID().slice(0,8),billDate:day,vat:10},{amount:value,supplier:receipt.result.supplier},extra);
+  };
+  const submit=(refs,extra={})=>store.write(randomUUID(),actor(),{type:'E3',action:'Submit',rev:0,day,data:{references:refs,...extra}});
+  const choose=(source,amount,kind=source.type==='E8'?'Bill':'Order')=>({reference:source.id,kind,amount});
+  const approve=doc=>{
+    while(doc.status==='Awaiting approval')doc=store.write(doc.id,actor(doc.result.approvals[doc.stage]),{action:'Approve',rev:doc.rev});
+    return doc;
+  };
+  return {db,store,put,order,bill,submit,choose,approve};
+}
+
+test('multiple PO and bill references save, approve, confirm UTR and reopen as one advice',t=>{
+  const w=setup(t),first=w.order(),second=w.order(2000),bill=w.bill(second);
+  const advice=w.submit([w.choose(first,300),w.choose(bill,200)],{evidence:[attachment],remarks:'Two references'});
+  assert.equal(advice.result.amount,500);assert.equal(advice.result.allocations.length,2);
+  assert.equal(advice.result.valueBeforeVat,undefined,'trial keeps its existing deduction rules');
+  assert.equal(advice.data.evidence[0].name,'payment.pdf');assert.ok(advice.number);
+  assert.equal(advice.paymentPreparer.name,'Accounts Executive User');
+  const waiting=w.approve(advice);assert.equal(waiting.status,'Awaiting Treasury');
+  const paid=w.store.write(waiting.id,actor('Treasury'),{action:'Confirm UTR',rev:waiting.rev,utr:'TEST-MULTI-UTR',paymentDate:day,
+    paymentMode:'RTGS',paymentBank:'Treasury Bank',paymentNotes:'Paid after approval',utrEvidence:[attachment]});
+  assert.equal(paid.status,'Posted');assert.equal(paid.result.utr,'TEST-MULTI-UTR');assert.equal(paid.data.utrEvidence[0].name,'payment.pdf');
+  assert.equal(paid.result.confirmedBy,'Treasury User');assert.ok(paid.result.confirmedAt);
+  assert.equal(allocatedToOrder([paid],first.id),300);assert.equal(allocatedToOrder([paid],second.id),200);
+  const html=detailPage(actor('Treasury'),paid,w.store.list('Jayant'),w.store.history(paid.id),null,w.store.definition('E3','Jayant'));
+  for(const value of ['Payment information','Reference details','TDS calculation','Attachment details','UTR and payment confirmation',first.number,bill.data.bill,'TEST-MULTI-UTR','Treasury Bank','payment.pdf'])assert.ok(html.includes(value),value);
+  assert.doesNotMatch(html,/name="utr"|data-payment-open/);
+  const exportRows=entryExportRows([paid],w.store.list('Jayant'));
+  assert.equal(exportRows[1][exportRows[0].indexOf('UTR / bank reference')],'TEST-MULTI-UTR');
+  assert.equal(exportRows[1][exportRows[0].indexOf('Net bank payment (₹)')],paid.result.net);
+  assert.ok(exportRows[1][exportRows[0].indexOf('Payment references')].includes(bill.data.bill));
+  const treasuryRows=paymentAdviceCsvRows(paid,w.store.list('Jayant'));
+  assert.equal(treasuryRows[1][treasuryRows[0].indexOf('UTR')],'TEST-MULTI-UTR');
+  assert.ok(treasuryRows[1][treasuryRows[0].indexOf('References')].includes(bill.data.bill));
+});
+
+test('server rejects mixed parties, sites, repeated references, future sources and excess allocations',t=>{
+  const w=setup(t),first=w.order(),other=w.order(500,'Other party'),elsewhere=w.order(500,supplier,{site:'Sasti'}),future=w.order(500,supplier,{day:'2099-01-01'}),bill=w.bill(first);
+  assert.throws(()=>w.submit([w.choose(first,100),w.choose(other,100)]),/same party/);
+  for(const source of [elsewhere,future])assert.throws(()=>w.submit([w.choose(source,100)]),/posted bill or purchase order/);
+  assert.throws(()=>w.submit([w.choose(first,100),w.choose(first,100)]),/only once/);
+  assert.throws(()=>w.submit([w.choose(first,1001)]),/available balance/);
+  assert.throws(()=>w.submit([w.choose(first,700),w.choose(bill,400)]),/Combined bill and order/);
+  assert.throws(()=>w.submit([w.choose(first,100.001)]),/invalid/);
+  assert.throws(()=>w.submit([w.choose(first,100,'Bill')]),/posted bill or purchase order/);
+  assert.throws(()=>w.submit([w.choose(first,100)],{amount:99}),/equal the selected/);
+  assert.throws(()=>w.submit([w.choose(first,100)],{po:first.id}),/either payment references/);
+});
+
+test('earlier single-PO advices and pending allocations reduce bills and PO balances together',t=>{
+  const w=setup(t),order=w.order(),bill=w.bill(order);
+  w.put('E3',{po:order.id},{amount:200},{status:'Posted'});
+  const pending=w.submit([w.choose(order,100)]);
+  const query={id:'new',site:'Jayant',day};
+  let rows=paymentReferences(query,w.store.list('Jayant'));
+  const ref=rows.find(row=>row.id===bill.id);
+  assert.deepEqual([ref.total,ref.paid,ref.reserved,ref.balance],[440,200,100,140]);
+  assert.equal(rows.find(row=>row.id===order.id).balance,700);
+  assert.throws(()=>w.submit([w.choose(bill,141)]),/available balance/);
+  w.store.write(pending.id,actor('Head – Accounts'),{action:'Return',rev:pending.rev,reason:'Correct the reference'});
+  rows=paymentReferences(query,w.store.list('Jayant'));
+  assert.equal(rows.find(row=>row.id===bill.id).balance,240,'returned advice releases its reservation');
+  assert.equal(paymentReferences({...query,id:pending.id},w.store.list('Jayant')).find(row=>row.id===order.id).balance,800);
+});
+
+test('PO advances are applied once across its oldest bills; recorded credit notes reduce the bill balance',t=>{
+  const w=setup(t),order=w.order(2000),first=w.bill(order,400,{day}),second=w.bill(order,600,{day});
+  first.data.billDate='2026-11-20';second.data.billDate='2026-11-21';
+  w.db.prepare('UPDATE entry_review_docs SET document=? WHERE id=?').run(JSON.stringify(first),first.id);
+  w.db.prepare('UPDATE entry_review_docs SET document=? WHERE id=?').run(JSON.stringify(second),second.id);
+  w.put('E3',{po:order.id},{amount:500});
+  const refs=paymentReferences({id:'new',site:'Jayant',day},w.store.list('Jayant'));
+  assert.equal(refs.find(row=>row.id===first.id).balance,0);
+  assert.equal(refs.find(row=>row.id===second.id).balance,600);
+  second.result.creditReceived=100;
+  w.db.prepare('UPDATE entry_review_docs SET document=? WHERE id=?').run(JSON.stringify(second),second.id);
+  assert.equal(paymentReferences({id:'new',site:'Jayant',day},w.store.list('Jayant')).find(row=>row.id===second.id).balance,500);
+});
+
+test('multi-reference allocations keep legacy PO payments and gate choices within balance',t=>{
+  const w=setup(t),order=w.order(),second=w.order();
+  const advice=w.approve(w.submit([w.choose(order,1000),w.choose(second,200)]));
+  assert.throws(()=>w.store.write(randomUUID(),actor(),{type:'E3',action:'Submit',rev:0,day,data:{po:order.id,amount:1}}),/unpaid PO balance/);
+  const before=sourceChoices({source:'E2'}, {id:'gate',type:'E5',day},w.store.list('Jayant'),actor('Site Store'));
+  assert.equal(before.some(row=>row.id===order.id),false,'awaiting Treasury is not a confirmed payment');
+  w.store.write(advice.id,actor('Treasury'),{action:'Confirm UTR',rev:advice.rev,utr:'TEST-GATE-MULTI',paymentDate:day});
+  assert.equal(sourceChoices({source:'E2'},{id:'gate',type:'E5',day},w.store.list('Jayant'),actor('Site Store')).some(row=>row.id===order.id),true);
+});
+
+test('live deductions use the approved account and rule on the combined before-VAT value',t=>{
+  const w=setup(t),first=w.order(10000),second=w.order(10000),doc={id:'preview',type:'E3',site:'Jayant',day,data:{references:[w.choose(first,1100),w.choose(second,2200)]}};
+  const config={accounts:[{code:supplier,tds:true,tdsNature:'194Q',tdsPayee:'Company',bankVerified:true,pan:true,tdsFromFirstDay:true}],
+    tdsRules:[{id:'tax',revision:3,kinds:['purchase'],single:0,aggregate:0,withPan:0.1,withoutPan:5,section:'194Q',names:['194q'],payee:'company',from:'2026-01-01'}]};
+  const result=evaluate(doc,w.store.list('Jayant'),[],undefined,config);
+  assert.deepEqual([result.amount,result.valueBeforeVat,result.tdsBase,result.tdsRate,result.tds,result.net],[3300,3000,3000,0.1,3,3297]);
+  assert.throws(()=>evaluate({...doc,data:{...doc.data,tds:1}},w.store.list('Jayant'),[],undefined,config),/Leave the deduction blank/);
+  assert.throws(()=>evaluate(doc,w.store.list('Jayant'),[],undefined,{...config,accounts:[{...config.accounts[0],bankVerified:false}]}),/Verify the supplier bank/);
+});
+
+test('preview validates and never writes a document, file, history entry or number',t=>{
+  const w=setup(t),order=w.order();
+  const count=table=>w.db.prepare('SELECT count(*) AS n FROM '+table).get().n;
+  const tables=['entry_review_docs','entry_review_files','entry_review_history','entry_review_numbers'],before=tables.map(count);
+  const result=w.store.previewPayment(actor(),{day,data:{references:[w.choose(order,100)]}});
+  assert.equal(result.amount,100);assert.deepEqual(tables.map(count),before);
+  assert.throws(()=>w.store.previewPayment(actor('Treasury'),{day,data:{references:[w.choose(order,100)]}}),/initiator role/);
+  assert.throws(()=>w.store.previewPayment(actor('Accounts Executive','Sasti'),{day,data:{references:[w.choose(order,100)]}}),/posted bill or purchase order/);
+});
+
+test('50 references persist without truncation and invalid UTR evidence rolls back the confirmation',t=>{
+  const w=setup(t),refs=Array.from({length:50},()=>w.choose(w.order(),1));
+  const draft=w.store.write(randomUUID(),actor(),{type:'E3',action:'Save draft',rev:0,day,data:{references:refs}});
+  const advice=w.store.write(draft.id,actor(),{action:'Submit',rev:draft.rev,day,data:{references:refs}});
+  assert.equal(advice.result.allocations.length,50);assert.equal(advice.result.amount,50);
+  const pending=w.approve(advice);
+  assert.throws(()=>w.store.write(pending.id,actor('Treasury'),{action:'Confirm UTR',rev:pending.rev,utr:'TEST-EVIDENCE-UTR',paymentDate:day,utrEvidence:[{name:'bad.pdf',base64:'YWJj'}]}),/PDF/);
+  assert.equal(w.store.read(pending.id,'Jayant').status,'Awaiting Treasury');
+  assert.equal(w.db.prepare('SELECT count(*) AS n FROM entry_review_files').get().n,0);
+});
+
+test('payment reference and preview routes enforce the maker role and site scope',async t=>{
+  const w=setup(t),order=w.order();
+  const app=express();app.use((req,res,next)=>{req.dieselActor=actor(req.get('x-role')??'Accounts Executive',req.get('x-site')??'Jayant');next();});
+  app.use('/entries',createEntriesRouter(w.db));
+  const server=app.listen(0,'127.0.0.1');await once(server,'listening');t.after(()=>new Promise(resolve=>server.close(resolve)));
+  const base='http://127.0.0.1:'+server.address().port;
+  const list=await fetch(base+'/entries/payment-advice/references?day='+day);assert.equal(list.status,200);assert.equal(list.headers.get('cache-control'),'no-store');assert.ok((await list.json()).references.some(row=>row.id===order.id));
+  assert.equal((await fetch(base+'/entries/payment-advice/references?day='+day,{headers:{'x-role':'Treasury'}})).status,403);
+  const outside=await fetch(base+'/entries/payment-advice/references?day='+day,{headers:{'x-site':'Sasti'}});assert.deepEqual((await outside.json()).references,[]);
+  const result=await fetch(base+'/entries/payment-advice/preview',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({day,data:{references:[w.choose(order,100)]}})});
+  assert.equal(result.status,200);assert.equal((await result.json()).result.amount,100);
+});
+
+test('the new form uses the supplied section layout and escapes party and reference text',t=>{
+  const w=setup(t),order=w.order(1000,'<script>party</script>');
+  order.number='<img src=x onerror=alert(1)>';w.db.prepare('UPDATE entry_review_docs SET document=? WHERE id=?').run(JSON.stringify(order),order.id);
+  const a=actor(),html=detailPage(a,w.store.fresh('E3',a),w.store.list('Jayant'),[],null,w.store.definition('E3','Jayant'));
+  for(const part of ['payment-advice.css','payment-advice.js','advice-sheet','data-payment-dialog','data-payment-open','TDS calculation','Supporting documents','Generated on submission'])assert.ok(html.includes(part),part);
+  assert.ok(html.includes('&lt;script&gt;party&lt;/script&gt;'));assert.doesNotMatch(html,/<script>party|<img src=x/);
+  assert.doesNotMatch(html,/PA-2026-0001|ABC Enterprises|name="tdsRate"/);
+});
+
+test('Treasury rechecks adjusted bills before confirmation and can return an unpaid advice for correction',t=>{
+  const w=setup(t),order=w.order(),bill=w.bill(order),pending=w.approve(w.submit([w.choose(bill,440)]));
+  bill.result.creditReceived=100;w.db.prepare('UPDATE entry_review_docs SET document=? WHERE id=?').run(JSON.stringify(bill),bill.id);
+  assert.throws(()=>w.store.write(pending.id,actor('Treasury'),{action:'Confirm UTR',rev:pending.rev,utr:'TEST-CREDIT-CHANGED',paymentDate:day}),/available balance/);
+  assert.throws(()=>w.store.write(pending.id,actor(),{action:'Return to Accounts',rev:pending.rev,reason:'Credit note received'}),/Only Treasury/);
+  const returned=w.store.write(pending.id,actor('Treasury'),{action:'Return to Accounts',rev:pending.rev,reason:'Credit note received'});
+  assert.equal(returned.status,'Returned');
+  const corrected=w.store.write(returned.id,actor(),{action:'Submit',rev:returned.rev,day,data:{references:[w.choose(bill,340)]}});
+  assert.equal(corrected.result.amount,340);assert.equal(corrected.status,'Awaiting approval');
+});
+
+test('the PO payment summary reads actual allocations and UTRs without changing the order',t=>{
+  const w=setup(t),order=w.order(),other=w.order(),before=JSON.stringify(order);
+  const advice=w.approve(w.submit([w.choose(order,300),w.choose(other,100)]));
+  const waiting=orderPaymentSummary(order,w.store.list('Jayant'));
+  assert.deepEqual([waiting.paid,waiting.pending,waiting.balance],[0,300,700]);
+  w.store.write(advice.id,actor('Treasury'),{action:'Confirm UTR',rev:advice.rev,utr:'TEST-PO-SUMMARY',paymentDate:day});
+  const after=orderPaymentSummary(order,w.store.list('Jayant'));
+  assert.deepEqual([after.paid,after.pending,after.balance],[300,0,700]);
+  const panel=paymentOrderPanel(order,w.store.list('Jayant'));
+  assert.match(panel,/Linked payment advices and UTRs/);assert.match(panel,/TEST-PO-SUMMARY/);assert.ok(panel.includes(advice.id));
+  assert.equal(paymentOrderPanel(order,undefined),'','the route can omit payment data for a role that cannot view advices');
+  assert.equal(JSON.stringify(order),before);
+});

@@ -1,4 +1,5 @@
 import { correctionTypes } from './catalog.mjs';
+import { allocatedToOrder } from '../payment-advice/payment-references.mjs';
 // Filter the local register for the next step. Posting still validates the balances in a transaction.
 export function sourceChoices(field,doc,rows,actor) {
   const active=rows.filter(r=>r.id!==doc.id && r.site===actor.site && !['Draft','Superseded','Returned'].includes(r.status));
@@ -8,9 +9,9 @@ export function sourceChoices(field,doc,rows,actor) {
   if(field.source==='correctable') return posted.filter(r=>r.maker===actor.id && correctionTypes.includes(r.type));
   return posted.filter(r=>r.type===field.source).filter(r=>{
     if(doc.type==='E2')return amount('E2','indent',r.id,'litres')<r.result.litres;
-    if(doc.type==='E3')return amount('E3','po',r.id,'amount')<r.result.value;
+    if(doc.type==='E3')return allocatedToOrder(active.filter(row=>row.type==='E3'),r.id)<r.result.value;
     if(doc.type==='E4')return amount('E4','po',r.id,'litres')<r.result.litres;
-    if(doc.type==='E5')return ((actor.siteEntryTypes && r.data.terms!=='Advance')||amount('E3','po',r.id,'amount',true)>=r.result.value)
+    if(doc.type==='E5')return ((actor.siteEntryTypes && r.data.terms!=='Advance')||allocatedToOrder(posted.filter(row=>row.type==='E3'),r.id)>=r.result.value)
       && amount('E5','po',r.id,'invoiceLitres')<r.result.litres;
     if(doc.type==='E6')return !active.some(i=>i.type==='E6'&&i.data.gate===r.id);
     if(doc.type==='E8'||doc.type==='E9')return !active.some(b=>b.type===doc.type&&b.data.grn===r.id) && (doc.type==='E8'||r.result.shortage>0||r.result.basis==='Ex-depot');

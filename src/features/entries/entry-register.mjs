@@ -61,7 +61,7 @@ export const createdCells = row => [istPart(row.created, { day: '2-digit', month
   istPart(row.created, { hour: '2-digit', minute: '2-digit', hour12: true }).toUpperCase(), row.createdBy ?? ''];
 
 // One form field as a cell: a linked document by its number, attachments by name, a table of rows as readable text.
-function fieldCell(field, value, numberOf) {
+function fieldCell(field, value, numberOf, paymentReferenceNumber = numberOf) {
   if (value === undefined || value === null || value === '') return '';
   if (field.type === 'link') return numberOf(value) || '';
   if (field.type === 'file' || field.type === 'photo') return Array.isArray(value) ? value.map(file => file?.name ?? '').filter(Boolean).join(', ') : '';
@@ -71,7 +71,7 @@ function fieldCell(field, value, numberOf) {
     if (!Array.isArray(rows)) return '';
     const label = key => field.columns?.find(column => column.key === key)?.label ?? key;
     return rows.map((row, index) => (index + 1) + ') ' + Object.entries(row).filter(([, cell]) => cell !== '' && cell !== undefined && cell !== null)
-      .map(([key, cell]) => label(key) + ': ' + cell).join(', ')).join(' | ');
+      .map(([key, cell]) => label(key) + ': ' + (field.key==='references'&&key==='reference'?paymentReferenceNumber(cell)||cell:cell)).join(', ')).join(' | ');
   }
   return typeof value === 'object' ? '' : value;
 }
@@ -82,18 +82,22 @@ function fieldCell(field, value, numberOf) {
 // - a mix of kinds: the form's details together in one readable column.
 export function entryExportRows(rows, sources = rows) {
   const numberOf = id => formatIndentNumber(sources.find(row => row.id === id)?.number ?? '');
+  const referenceNumber = id => {const source=sources.find(row=>row.id===id);return source?.type==='E8'?source.data.bill||numberOf(id):numberOf(id);};
   const kinds = new Set(rows.map(row => row.type));
   if (kinds.size === 1) {
     const fields = byId[rows[0].type].fields;
     // The indent form also shows the sanction quantity its approver filled in.
-    const extra = rows[0].type === 'E1' ? [['Sanction quantity', row => row.result?.sanctioned ?? '']] : [];
+    const extra = rows[0].type === 'E1' ? [['Sanction quantity', row => row.result?.sanctioned ?? '']] : rows[0].type === 'E3' ? [
+      ['Party',row=>row.result?.supplier],['Gross payment (₹)',row=>row.result?.amount],['TDS retained (₹)',row=>row.result?.tds],['Net bank payment (₹)',row=>row.result?.net],
+      ['UTR / bank reference',row=>row.result?.utr],['Payment date',row=>row.result?.paymentDate],['Payment mode',row=>row.result?.paymentMode],
+      ['Paying bank',row=>row.result?.paymentBank],['Confirmed by',row=>row.result?.confirmedBy],['Payment evidence',row=>(row.data?.utrEvidence??[]).map(file=>file.name).join(', ')]] : [];
     return [['Document', 'Date', 'Status', 'Site', ...fields.map(field => field.label), ...extra.map(([label]) => label), 'Creation Date', 'Creation Time', 'Created By'],
-      ...rows.map(row => [formatIndentNumber(row.number), row.day, row.status, row.site, ...fields.map(field => fieldCell(field, row.data?.[field.key], numberOf)),
+      ...rows.map(row => [formatIndentNumber(row.number), row.day, row.status, row.site, ...fields.map(field => fieldCell(field, row.data?.[field.key], numberOf, referenceNumber)),
         ...extra.map(([, value]) => value(row)), ...createdCells(row)])];
   }
   return [['Document', 'Entry', 'Site', 'Date', 'Status', 'Details', 'Creation Date', 'Creation Time', 'Created By'],
     ...rows.map(row => [formatIndentNumber(row.number), byId[row.type].name, row.site, row.day, row.status,
-      byId[row.type].fields.map(field => [field.label, fieldCell(field, row.data?.[field.key], numberOf)]).filter(([, cell]) => cell !== '').map(([label, cell]) => label + ': ' + cell).join('; '),
+      byId[row.type].fields.map(field => [field.label, fieldCell(field, row.data?.[field.key], numberOf, referenceNumber)]).filter(([, cell]) => cell !== '').map(([label, cell]) => label + ': ' + cell).join('; '),
       ...createdCells(row)])];
 }
 

@@ -1,5 +1,6 @@
 import { review, litresAtDip } from './review-masters.mjs';
 import { requireValue as check, round } from './entry-rules.mjs';
+import { allocatedToOrder } from '../payment-advice/payment-references.mjs';
 
 export function gateContext(d,c) {
   const gate=c.linked('gate','E5');
@@ -37,7 +38,7 @@ export const receiving = {
   },
   E5(d,c) {
     const po=c.linked('po','E2');
-    const confirmed=c.sum(c.posted('E3').filter(r=>r.data.po===po.id),'amount');
+    const confirmed=allocatedToOrder(c.posted('E3'),po.id);
     check((c.siteConfig && po.data.terms!=='Advance')||confirmed>=po.result.value,'Treasury must confirm payment for the PO before gate entry.');
     if (po.data.basis==='Ex-depot' && po.data.transporter) check(d.transporter===po.data.transporter,'Use the transporter on the PO.');
     check(/^[A-Z0-9 -]{5,16}$/i.test(d.truck) && /^\d{10}$/.test(d.mobile),'Check the registration and 10-digit driver mobile.');
