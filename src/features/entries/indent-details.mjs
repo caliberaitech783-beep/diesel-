@@ -1,4 +1,4 @@
-import { siteInitials } from './entry-sites.mjs';
+import { documentLocationCode, documentNumberLabel } from './document-numbering.mjs';
 
 export const formatIndentNumber = value => typeof value==='string'
   ? value.replace(/\bcmll\/([^/\s]+)\/(?:ind\/)?(\d{2}-\d{2})\/(\d+)/gi,
@@ -39,10 +39,10 @@ export function indentFinancialYear(day) {
 }
 
 export function indentSeries(doc) {
-  const initials=siteInitials(doc.site);
-  if (!initials) throw Error('Choose a site with valid initials.');
+  const location=documentLocationCode(doc.site);
+  if (!location) throw Error('Choose a site with a valid location code.');
   const year=indentFinancialYear(doc.day);
-  return {scope:initials,year,label:'CMLL/'+initials+'/IND/'+year};
+  return {scope:location,year,label:documentNumberLabel(doc.type,doc.site,year)};
 }
 
 export function requiredDays(value, day) {

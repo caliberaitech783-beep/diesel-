@@ -24,7 +24,7 @@ test('opening an indent does not persist or reserve a number and saving keeps it
   assert.equal(store.openIndent(maker).number,'');
   const saved=store.write(first.id,maker,{type:'E1',rev:first.rev,day:first.day,action:'Save indent',
     number:'FORGED',data:{litres:1250,unit:'Litre',priority:'Urgent',requiredBy:2,sanctionQuantity:900}});
-  assert.match(saved.number,/\/001$/);
+  assert.match(saved.number,/\/00001$/);
   assert.deepEqual(saved.requester,maker.employee);
   assert.equal(saved.data.litres,1250);assert.equal(saved.data.unit,'Litre');assert.equal(saved.data.priority,'Urgent');
   assert.equal(saved.data.sanctionQuantity,undefined);
@@ -38,7 +38,7 @@ test('opening an indent does not persist or reserve a number and saving keeps it
   }
   assert.equal(store.list(maker.site).length,1);
   const next=store.write(second.id,maker,{type:'E1',rev:0,day:second.day,action:'Save indent',data:{litres:100,requiredBy:2,reason:'Operational demand'}});
-  assert.match(next.number,/\/002$/);
+  assert.match(next.number,/\/00002$/);
 });
 
 test('KL and Litre use the same litre basis, including fractional quantities and legacy entries',()=>{
@@ -61,7 +61,7 @@ test('opening or refreshing a new indent keeps location and number blank without
     assert.match(html,/Indent number<input type="text" readonly value="" placeholder="Generated after saving"/);
     assert.match(html,/<option value="" selected>Select a location<\/option>/);
     assert.match(html,/<details class="indent-secondary" open><summary>Site stock<\/summary><p>Select a location to see its stock\.<\/p>/);
-    assert.doesNotMatch(html,/value="Jayant" selected|HSN code|CMLL\/JOC\/IND/);
+    assert.doesNotMatch(html,/value="Jayant" selected|HSN code|CMLL\/IND\/JOC/);
   }
   const html=pages[0];
   const labels=['Indent number<input','Indent date<input','Site<select','Location<input','Item name<input','Quantity<input','Sanction quantity<input','Unit<input','Priority<select','Required by (days)<input'];

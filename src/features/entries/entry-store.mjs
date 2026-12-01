@@ -8,6 +8,7 @@ import { entryPolicy } from './entry-policy.mjs';
 import { siteDefinition, siteEntryTypes } from './site-masters.mjs';
 import { siteDocumentSeries } from './site-document-number.mjs';
 import { indentSeries, requiredDays, formatIndentNumber } from './indent-details.mjs';
+import { documentLocationCode, documentNumberLabel } from './document-numbering.mjs';
 import { transferTarget } from './transfer-destination.mjs';
 import { readingMoment } from './entry-calendar.mjs';
 import { entryReasons, reasonError } from './entry-reasons.mjs';
@@ -56,19 +57,17 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
       const series=indentSeries(doc);
       const {n}=db.prepare('INSERT INTO entry_review_numbers VALUES(?,?,?,1) ON CONFLICT(site,type,year) DO UPDATE SET n=n+1 RETURNING n')
         .get(series.scope,'E1',series.year);
-      doc.number=series.label+'/'+String(n).padStart(3,'0');
+      doc.number=series.label+'/'+String(n).padStart(5,'0');
       check(!all().some(row=>formatIndentNumber(row.number)===doc.number),'This indent number already exists.');
       return;
     }
     if (doc.type==='E2' || doc.type==='E4') {
-      // PO and Delivery Schedule each run their own site and financial-year series, starting at 001.
-      // Use the same pattern in the shared and site-stock workspaces.
-      const code=doc.type==='E2'?'PO':'DS';
-      const series=indentSeries(doc), label=series.label.replace('/IND/','/'+code+'/');
+      // Purchase orders and delivery schedules use the same location and financial-year scheme.
+      const series=indentSeries(doc), label=series.label;
       let number;
       do {
         const {n}=db.prepare('INSERT INTO entry_review_numbers VALUES(?,?,?,1) ON CONFLICT(site,type,year) DO UPDATE SET n=n+1 RETURNING n').get(series.scope,doc.type,series.year);
-        number=label+'/'+String(n).padStart(3,'0');
+        number=label+'/'+String(n).padStart(5,'0');
       } while (all().some(row=>row.number===number));
       doc.number=number;
       return;
@@ -77,14 +76,15 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
       const series=siteDocumentSeries(doc,siteConfig(doc.type,doc.site,doc.day));
       const {n}=db.prepare('INSERT INTO entry_review_numbers VALUES(?,?,?,?) ON CONFLICT(site,type,year) DO UPDATE SET n=MAX(n+1,excluded.n) RETURNING n')
         .get(series.scope,doc.type,series.year,series.next);
-      const number=series.label+'/'+String(n).padStart(4,'0');
+      const number=series.label+'/'+String(n).padStart(5,'0');
       check(!all().some(row=>row.number===number),'This document number already exists. Review the approved prefix and series.');
       doc.number=number;
       return;
     }
-    const year=doc.day.slice(0,4);
-    const {n}=db.prepare('INSERT INTO entry_review_numbers VALUES(?,?,?,1) ON CONFLICT(site,type,year) DO UPDATE SET n=n+1 RETURNING n').get(doc.site,doc.type,year);
-    doc.number=[doc.type,doc.site.slice(0,3).toUpperCase(),year,String(n).padStart(4,'0')].join('-');
+    const year=indentSeries(doc).year, location=documentLocationCode(doc.site);
+    const {n}=db.prepare('INSERT INTO entry_review_numbers VALUES(?,?,?,1) ON CONFLICT(site,type,year) DO UPDATE SET n=n+1 RETURNING n')
+      .get(location,doc.type,year);
+    doc.number=documentNumberLabel(doc.type,doc.site,year)+'/'+String(n).padStart(5,'0');
   }
   function closed(site,day) {
     return all().some(r=>r.type==='E17' && r.site===site && r.status==='Posted' && r.data.month===day.slice(0,7));

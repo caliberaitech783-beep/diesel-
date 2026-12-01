@@ -203,7 +203,7 @@ test('administrators manage approvers, Telegram calls need the bot secret, and E
   await new Promise(resolve => setTimeout(resolve, 150));
   const document = telegramCalls.find(call => call.method === 'sendDocument');
   assert.equal(document.body.chat_id, '11');
-  assert.match(document.body.caption, /^Diesel indent CMLL\/JOC\/IND\/\d\d-\d\d\/001\nSite: Jayant\nQuantity: 100 litres/);
+  assert.match(document.body.caption, /^Diesel indent CMLL\/IND\/JOC\/\d\d-\d\d\/00001\nSite: Jayant\nQuantity: 100 litres/);
   assert.ok(document.body.document instanceof Blob);
 
   const list = await (await fetch(origin + '/entries/type/E1')).text();
