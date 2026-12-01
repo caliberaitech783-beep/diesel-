@@ -127,6 +127,11 @@ if (shortcuts) {
 const print = document.querySelector('#print-page');
 if (print) { print.hidden = false; print.addEventListener('click', () => window.print()); }
 
+// ---- Registers: choosing a location or a status applies it at once; the search and the dates apply on Enter or Filter.
+for (const filters of document.querySelectorAll('form.filters')) {
+  for (const choice of filters.querySelectorAll('select')) choice.addEventListener('change', () => filters.requestSubmit());
+}
+
 // ---- Registers: tick records to export them, choose the columns shown, and get back to the last filters used.
 const register = document.querySelector('.register-table');
 if (register) {

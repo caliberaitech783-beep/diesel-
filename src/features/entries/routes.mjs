@@ -1,4 +1,5 @@
 import { formatIndentNumber } from './indent-details.mjs';
+import { locationName } from './site-locations.mjs';
 import { entrySiteDirectory } from './entry-sites.mjs';
 import { workspacePage } from './workspace-page.mjs';
 import { allEntriesPage } from './all-entries-page.mjs';
@@ -19,7 +20,7 @@ import { createLocalApproval } from './local-approval.mjs';
 import { pilotEntry } from './entry-access.mjs';
 import { entryPolicy } from './entry-policy.mjs';
 import { entryAlerts } from './entry-alerts.mjs';
-import { registerFilters, filterRegister, entryCsv, entryExcel, entryExportRows, entryCsvRows, purchaseOrderExportRows, purchaseOrdersOnly, createdCells } from './entry-register.mjs';
+import { registerFilters, filterRegister, locationFilter, entryCsv, entryExcel, entryExportRows, entryCsvRows, purchaseOrderExportRows, purchaseOrdersOnly, createdCells } from './entry-register.mjs';
 import { mayViewEntry, mayViewEntryType } from './entry-visibility.mjs';
 import { closeJournalCsv } from './accounting-export.mjs';
 import { purchaseOrderPdf, purchaseOrdersPdf, registerPdf } from './purchase-order-pdf.mjs';
@@ -155,7 +156,9 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
   // that is how a Dashboard card opens the same records it counted.
   const registerSources = (actor,query) => {
     const places=openSites(actor).map(([value])=>value);
-    const chosen=query.sites==='all' ? places : places.includes(query.sites) ? [query.sites] : null;
+    // A location filter lists every site this person may open under that location.
+    const under=locationFilter(query.location);
+    const chosen=under ? places.filter(site=>locationName(site)===under) : query.sites==='all' ? places : places.includes(query.sites) ? [query.sites] : null;
     return withApproval(chosen ? recordsOf(actor,chosen) : store.list(actor.site),actor);
   };
   // The dashboard reads the saved entries of one site, or of every site this person may open.
