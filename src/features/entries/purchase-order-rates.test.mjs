@@ -153,6 +153,16 @@ test('the payment section fetches TDS from the masters, works out the net amount
   assert.equal(tdsRateFor(rates, { nature: 'tds on purchase', payee: 'Company' }), 0.1);
   assert.equal(tdsRateFor(rates, { nature: 'TDS ON SOMETHING ELSE', payee: 'Company' }), undefined, 'no rule: the percent is typed');
   assert.equal(tdsRateFor(rates, { nature: '', payee: 'Company' }), undefined);
+  // The live Tax Master (TDS) uses the workbook's own headings, and holds the purchase rule as its 194Q record.
+  const { taxMasterRecords } = await import('./diesel-rates.mjs');
+  const { companyRecords } = await import('../company-records/company-records.mjs');
+  const live = tdsRateRows(taxMasterRecords([], companyRecords('tax-master-tds')));
+  assert.equal(tdsRateFor(live, { nature: 'TDS ON PURCHASE', payee: 'Company' }), 0.1, 'Reliance (BG): TDS ON PURCHASE takes the 194Q record');
+  assert.equal(tdsRateFor(live, { nature: 'Sec 194Q', payee: 'Company' }), 0.1);
+  assert.equal(tdsRateFor(live, { nature: 'SOMETHING ELSE', payee: 'Company' }), undefined);
+  const edited = [{ code: 'TDS_194Q_GOODS', status: 'saved', values: { TDS_Code: 'TDS_194Q_GOODS', Nature_of_Payment: 'Purchase of Goods', 'Standard_Rate_%': '0.2', Status: 'Active' } }];
+  assert.equal(tdsRateFor(tdsRateRows(taxMasterRecords(edited, companyRecords('tax-master-tds'))), { nature: 'TDS ON PURCHASE', payee: 'Company' }), 0.2, 'a record saved in Diesel replaces the workbook one');
+  assert.equal(tdsRateFor(tdsRateRows([{ values: { ...edited[0].values, Status: 'Inactive' } }]), { nature: 'TDS ON PURCHASE' }), undefined, 'an inactive record gives no rate');
   assert.deepEqual([accountVendor('NAYARA ENERGY LIMITED').tdsNature, accountVendor('NAYARA ENERGY LIMITED').tdsPayee], ['TDS ON PURCHASE', 'Company']);
 
   // The figures on the owner's payment template: 40,43,917 paid, 0.1% on 32,46,510.05, net 40,40,670.
