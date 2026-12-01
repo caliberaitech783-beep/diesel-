@@ -86,6 +86,8 @@ if(sheet?.dataset.editable==='true'&&form) {
     form.elements.namedItem('amount').value=selected.size?total(selected).toFixed(2):'';
     text('[data-payment-reference-count]',selected.size?selected.size+' reference'+(selected.size===1?'':'s')+' · '+cash(total(selected)):'No references selected');
     const account=accounts[party.value];text('[data-payment-payee]',account?.tdsPayee||'—');text('[data-payment-nature]',account?.tdsNature||'—');
+    // The party's bank details, as the Account Master holds them.
+    for(const [mark,key] of [['bank-name','bankName'],['ifsc','ifsc'],['account-type','accountType'],['account-no','accountNo']])text('[data-payment-'+mark+']',account?.[key]||'—');
     text('[data-payment-for]',place()||'—');
     const name=account?.name??party.value;
     if(printName&&!printName.dataset.edited)printName.value=name;
