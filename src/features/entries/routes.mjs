@@ -32,6 +32,8 @@ import { openingStockSetupPage } from './opening-stock-page.mjs';
 import { isInvoiceImage, readInvoiceImage } from './invoice-ocr.mjs';
 import { createRemoteApproval } from './remote-approval.mjs';
 import { registerRemoteApproval } from './remote-approval-routes.mjs';
+import { registerPaymentAdvice } from '../payment-advice/payment-routes.mjs';
+import { paymentAdviceCsvRows } from '../payment-advice/payment-export.mjs';
 
 let readingInvoice = false;
 
@@ -48,6 +50,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
   const allowedType = type => Object.hasOwn(byId,type)
     && (opening ? siteEntryTypes.includes(type) : !assigned || pilotEntry(type));
   const router=express.Router();
+  registerPaymentAdvice(router,{store,enabled:allowedType('E3')});
   const enforceVisibility = Boolean(assigned && opening);
   const canRead = (doc, actor) => !enforceVisibility || mayViewEntry(doc,actor);
   // Each indent carries its Telegram approval outcome to the screens, and whether this person may edit it.
@@ -272,7 +275,8 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     let doc;
     try { doc=store.read(req.params.id,a.site); } catch { return res.sendStatus(404); }
     if (doc.type!=='E2' || !doc.rev || !canRead(doc,a)) return res.sendStatus(404);
-    res.send(paymentPage(a,doc,{saved:req.query.saved==='1'}));
+    const payments=store.list(a.site).filter(row=>row.type==='E3'&&canRead(row,a));
+    res.send(paymentPage(a,doc,{saved:req.query.saved==='1',payments:!enforceVisibility||mayViewEntryType('E3',a)||payments.length?payments:undefined}));
   });
   router.post('/record/:id/payment',express.json({limit:'64kb'}),(req,res)=>{
     const a=req.dieselActor;
@@ -312,9 +316,9 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
   router.get('/bank-file/:id',(req,res)=>{
     try {
       const d=store.read(req.params.id,req.dieselActor.site);
-      if(entryRole(req.dieselActor)!=='Treasury'||d.type!=='E3'||!d.result.bankFileAt) return res.sendStatus(403);
+      if(entryRole(req.dieselActor)!=='Treasury'||d.type!=='E3'||!d.result.bankFileAt||!canRead(d,req.dieselActor)) return res.sendStatus(403);
       res.attachment(d.number+(opening?'-advice.csv':'-review.csv')).type('text/csv')
-        .send(entryCsv([['Advice','Supplier','Account status','Net INR'],[d.number,d.result.supplier,d.result.bank,d.result.net]]));
+        .send(entryCsv(paymentAdviceCsvRows(d,store.list(d.site))));
     } catch {res.sendStatus(404);}
   });
   if (inbox) router.post('/approval/:id/:step',express.json({limit:'4kb'}),(req,res)=>{

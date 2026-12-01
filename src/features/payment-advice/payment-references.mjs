@@ -1,0 +1,91 @@
+const cents = value => Math.round((value + Number.EPSILON) * 100) / 100;
+const active = doc => !['Draft', 'Returned', 'Superseded'].includes(doc.status);
+
+// Earlier advices link one PO. New advices retain every allocation, including
+// a bill's underlying PO, so receiving and outstanding balances read both.
+export function paymentAllocations(doc) {
+  if (Array.isArray(doc.result?.allocations)) return doc.result.allocations;
+  return doc.data?.po ? [{ reference: doc.data.po, kind: 'Order', po: doc.data.po, amount: Number(doc.result?.amount ?? doc.data.amount ?? 0) }] : [];
+}
+
+export const allocatedToOrder = (docs, id) => cents(docs.reduce((sum, doc) => sum + paymentAllocations(doc)
+  .filter(row => row.po === id).reduce((value, row) => value + row.amount, 0), 0));
+
+export function orderPaymentSummary(order, docs, orderTotal=Number(order.result.value)||0) {
+  const advices=docs.filter(doc=>doc.type==='E3'&&doc.site===order.site&&active(doc)&&paymentAllocations(doc).some(row=>row.po===order.id));
+  const paid=allocatedToOrder(advices.filter(doc=>doc.status==='Posted'),order.id);
+  const pending=allocatedToOrder(advices.filter(doc=>doc.status!=='Posted'),order.id);
+  return {paid,pending,balance:cents(Math.max(0,orderTotal-paid-pending)),
+    advices:advices.map(doc=>({id:doc.id,number:doc.number,day:doc.day,status:doc.status,amount:allocatedToOrder([doc],order.id),
+      utr:doc.result.utr,paymentDate:doc.result.paymentDate}))};
+}
+
+export function paymentReferences(doc, rows) {
+  const posted = rows.filter(row => row.site === doc.site && row.status === 'Posted' && row.day <= doc.day);
+  const orders = new Map(posted.filter(row => row.type === 'E2').map(row => [row.id, row]));
+  const receipts = new Map(posted.filter(row => row.type === 'E7').map(row => [row.id, row]));
+  const ledger = rows.filter(row => row.type === 'E3' && row.site === doc.site && row.id !== doc.id && active(row))
+    .flatMap(row => paymentAllocations(row).map(allocation => ({ ...allocation, paid: row.status === 'Posted' })));
+  const total = (match, paid) => cents(ledger.filter(row => row.paid === paid && match(row)).reduce((sum, row) => sum + row.amount, 0));
+  const orderRows = [...orders.values()].map(row => {
+    const paid = total(item => item.po === row.id, true), reserved = total(item => item.po === row.id, false);
+    return { id: row.id, kind: 'Order', module: 'Purchase order', number: row.number, day: row.day, po: row.id,
+      supplier: row.data.supplier, total: Number(row.result.value), vat: Number(row.result.vat ?? 0), paid, reserved,
+      balance: cents(Math.max(0, Number(row.result.value) - paid - reserved)) };
+  });
+  const orderBalances = new Map(orderRows.map(row => [row.id, row.balance]));
+  const bills = posted.filter(row => row.type === 'E8').flatMap(row => {
+    const receipt = receipts.get(row.data.grn), order = orders.get(receipt?.data.po);
+    if (!receipt || (receipt.data.po && !order)) return [];
+    const supplier = row.result.supplier ?? receipt.result.supplier ?? order?.data.supplier;
+    if (!supplier || !Number.isFinite(row.result.amount) || !Number.isFinite(Number(row.data.vat))) return [];
+    if (order && supplier !== order.data.supplier) return [];
+    // The approved match stores the accepted value before VAT. Recorded credit
+    // notes reduce the amount still payable, using the source's saved values.
+    const gross = cents(row.result.amount * (1 + Number(row.data.vat) / 100));
+    const amount = cents(Math.max(0, gross - Number(row.result.creditReceived ?? 0)));
+    return [{ id: row.id, kind: 'Bill', module: 'Supplier bill', number: row.data.bill || row.number, entryNumber: row.number,
+      day: row.data.billDate || row.day, po: order?.id ?? null, receipt: receipt.id, supplier, total: amount, vat: Number(row.data.vat),
+      paid: total(item => item.reference === row.id, true), reserved: total(item => item.reference === row.id, false) }];
+  }).sort((first, second) => first.day.localeCompare(second.day) || first.id.localeCompare(second.id));
+  // Apply earlier PO advances to its oldest bills first. An advance must never
+  // appear available to pay again simply because its bill has now arrived.
+  for (const order of orderRows) {
+    let paid = total(item => item.kind === 'Order' && item.po === order.id, true);
+    let reserved = total(item => item.kind === 'Order' && item.po === order.id, false);
+    for (const bill of bills.filter(row => row.po === order.id)) {
+      const againstPaid = Math.min(paid, Math.max(0, bill.total - bill.paid - bill.reserved));
+      bill.paid = cents(bill.paid + againstPaid); paid = cents(paid - againstPaid);
+      const againstReserved = Math.min(reserved, Math.max(0, bill.total - bill.paid - bill.reserved));
+      bill.reserved = cents(bill.reserved + againstReserved); reserved = cents(reserved - againstReserved);
+    }
+  }
+  return [...orderRows, ...bills.map(row => ({ ...row,
+    balance: cents(Math.max(0, Math.min(row.total - row.paid - row.reserved, row.po ? orderBalances.get(row.po) : Infinity))),
+  }))];
+}
+
+export function resolvePaymentReferences(doc, rows, references) {
+  if (!Array.isArray(references) || !references.length || references.length > 50) throw Error('Select between 1 and 50 bill or purchase order references.');
+  const available = paymentReferences(doc, rows), byId = new Map(available.map(row => [row.id, row]));
+  const seen = new Set(), allocations = [], sources = new Set();
+  let supplier, amount = 0, beforeVat = 0;
+  for (const selected of references) {
+    const source = byId.get(selected.reference), value = Number(selected.amount);
+    if (!source || selected.kind !== source.kind) throw Error('Choose a posted bill or purchase order for this site and date.');
+    if (seen.has(source.id)) throw Error('A reference can appear only once.');
+    if (supplier && supplier !== source.supplier) throw Error('Every reference must belong to the same party and location.');
+    if (!Number.isFinite(value) || value <= 0 || Math.abs(value - cents(value)) > 1e-7 || value > source.balance) {
+      throw Error('Selected amount exceeds the available balance, or is invalid, for ' + source.number + '.');
+    }
+    supplier = source.supplier; seen.add(source.id); amount += value;
+    beforeVat += value / (1 + source.vat / 100);
+    allocations.push({ reference: source.id, kind: source.kind, po: source.po, number: source.number, day: source.day, amount: cents(value) });
+    sources.add(source.id); if (source.po) sources.add(source.po); if (source.receipt) sources.add(source.receipt);
+  }
+  for (const id of new Set(allocations.map(row => row.po).filter(Boolean))) {
+    const chosen = cents(allocations.filter(row => row.po === id).reduce((sum, row) => sum + row.amount, 0));
+    if (chosen > byId.get(id).balance) throw Error('Combined bill and order allocations exceed the unpaid PO balance.');
+  }
+  return { supplier, amount: cents(amount), valueBeforeVat: cents(beforeVat), allocations, sources: [...sources] };
+}

@@ -11,6 +11,7 @@ import { indentSeries, requiredDays, formatIndentNumber } from './indent-details
 import { transferTarget } from './transfer-destination.mjs';
 import { readingMoment } from './entry-calendar.mjs';
 import { entryReasons, reasonError } from './entry-reasons.mjs';
+import { paymentReferences } from '../payment-advice/payment-references.mjs';
 
 const unpack = row => row && JSON.parse(row.document);
 const finalStates = ['Posted','Superseded'];
@@ -153,11 +154,31 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
       const value=input[field.key] ?? field.default;
       if (value===undefined || value==='') continue;
       if (field.type==='file') data[field.key]=files(doc,field.key,value);
+      else if (doc.type==='E3' && field.key==='references') {
+        const text=typeof value==='string'?value:JSON.stringify(value);
+        check(typeof text==='string' && text.length<=20000,'Choose up to 50 payment references.');
+        data[field.key]=text;
+      }
       else { check(['string','number'].includes(typeof value) && String(value).length<=2000,'Invalid value for '+field.label); data[field.key]=value; }
     }
     return data;
   }
   function calculate(doc) { return evaluate(doc,all(),moves(),policyFor(doc.site, doc.day),siteConfig(doc.type,doc.site,doc.day)); }
+  function paymentContext(actor,{id,day}={}) {
+    check(!id || uuid.test(id),'Choose a valid payment advice.');
+    const doc=id?get(id)??fresh('E3',actor,id):fresh('E3',actor);
+    check(doc.type==='E3' && ['Draft','Returned'].includes(doc.status),'Only a draft or returned payment advice can be changed.');
+    checkMaker(doc,actor);
+    check(validDate(day) && day<=dayFor(actor.site),'Choose a valid payment advice date.');
+    check((doc.rev>0&&day===doc.day)||day>=earliestEntryDay(dayFor(actor.site)),'Choose a date within the allowed entry window.');
+    siteConfig('E3',actor.site,day);
+    return {...doc,day};
+  }
+  function previewPayment(actor,body) {
+    const doc=paymentContext(actor,body);
+    doc.data=validateFields(definition('E3',actor.site),body.data??{});
+    return calculate(doc);
+  }
   function stampReading(doc,body,now) {
     if (!calendarFor || !['E11','E15'].includes(doc.type)) return;
     const calendar = calendarFor(doc.site);
@@ -245,6 +266,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
         checkMaker(doc,actor);
         // The person who first saves a record is kept as its creator, whoever opens it later.
         if (!doc.createdBy) { const by=actor.employee?.name??actor.requestedBy; if (by) doc.createdBy=String(by).slice(0,200); }
+        if (doc.type==='E3'&&!doc.paymentPreparer) doc.paymentPreparer=actor.employee?{...actor.employee}:{name:String(actor.requestedBy??actor.name??actor.id).slice(0,200)};
         if (doc.type==='E1' && !doc.requester) {
           check(action==='Submit' || !actor.hosted || actor.employee,'Could not read your employee details from Pulse. Refresh the page and try again.');
           if (actor.employee) doc.requester={empId:actor.employee.empId,name:actor.employee.name};
@@ -294,13 +316,28 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
           doc.stage++;
           if (doc.stage===doc.result.approvals.length) finish(doc);
         }
+      } else if (action==='Return to Accounts') {
+        check(doc.type==='E3' && doc.status==='Awaiting Treasury' && role==='Treasury' && doc.site===actor.site && actor.id!==doc.maker,
+          'Only Treasury can return an unpaid advice to Accounts.');
+        check(typeof body.reason==='string' && body.reason.trim() && body.reason.length<=2000,'Give a reason to return this advice to Accounts.');
+        doc.status='Returned';doc.stage=0;log+=' · '+body.reason.trim();
       } else if (action==='Confirm UTR') {
         check(doc.status==='Awaiting Treasury' && role==='Treasury' && doc.site===actor.site && actor.id!==doc.maker,'Treasury confirmation is unavailable.');
         checkLocks(doc);
+        if(doc.result.allocations) {
+          const current=calculate(doc);
+          check(current.amount===doc.result.amount&&current.tds===doc.result.tds&&current.net===doc.result.net,
+            'Reference balances or deduction rules changed after approval. Ask Accounts to review this advice before confirming payment.');
+        }
         const utr=String(body.utr??'').trim().toUpperCase();
         check(/^[A-Z0-9-]{5,40}$/.test(utr) && !all().some(r=>r.result.utr===utr),'Enter a valid unique UTR.');
         check(validDate(body.paymentDate) && body.paymentDate>=doc.day && body.paymentDate<=dayFor(doc.site,now),'Check the payment date.');
-        Object.assign(doc.result,{utr,paymentDate:body.paymentDate});doc.status='Posted';
+        const paymentMode=String(body.paymentMode??'').trim(),paymentBank=String(body.paymentBank??'').trim(),paymentNotes=String(body.paymentNotes??'').trim();
+        check(!paymentMode || ['RTGS','NEFT','IMPS','Cheque'].includes(paymentMode),'Choose a listed bank payment mode.');
+        check(paymentBank.length<=160 && paymentNotes.length<=2000,'Payment bank or notes are too long.');
+        if (body.utrEvidence?.length) doc.data.utrEvidence=files(doc,'utrEvidence',body.utrEvidence);
+        Object.assign(doc.result,{utr,paymentDate:body.paymentDate,confirmedBy:actor.employee?.name??actor.requestedBy??actor.name??actor.id,confirmedAt:now.toISOString(),
+          ...(paymentMode?{paymentMode}:{}),...(paymentBank?{paymentBank}:{}),...(paymentNotes?{paymentNotes}:{})});doc.status='Posted';
       } else if (action==='Record credit note') {
         // The post-sale discount stays outstanding on the bill match until its credit notes add up to it.
         check(doc.type==='E8' && doc.status==='Posted' && doc.site===actor.site && ['Accounts Executive','Head – Accounts'].includes(role),
@@ -396,7 +433,8 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     persist(doc,actor.id,'Payment details saved');
     return doc;
   }
-  return {read,write,fresh,openIndent,definition,stockPicture,storageBalances,dayFor,approveIndent,decideOrder,savePayment,
+  return {read,write,fresh,openIndent,definition,stockPicture,storageBalances,dayFor,approveIndent,decideOrder,savePayment,previewPayment,
+    paymentReferences:(actor,query)=>paymentReferences(paymentContext(actor,query),all()),
     currentShift:(site,now=new Date())=>calendarFor?.(site).shift(now)?.name,list:site=>all().filter(r=>visible(r,site)),history:id=>
     db.prepare('SELECT actor,action,stamp,snapshot FROM entry_review_history WHERE doc=? ORDER BY seq').all(id)
       .map(({snapshot,...row})=>{

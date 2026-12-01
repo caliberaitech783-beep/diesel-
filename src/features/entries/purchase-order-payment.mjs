@@ -7,6 +7,7 @@ import { esc, page } from './entry-shell.mjs';
 import { formatIndentNumber } from './indent-details.mjs';
 import { accountVendor } from './account-vendors.mjs';
 import { locationName } from './site-locations.mjs';
+import { paymentOrderPanel } from '../payment-advice/payment-order-panel.mjs';
 
 export const paymentPath = doc => '/entries/record/' + doc.id + '/payment';
 
@@ -42,11 +43,12 @@ export function paymentData(doc, definition, input = {}) {
 const star = '<b class="req" aria-hidden="true">*</b>';
 const rupee = value => '₹ ' + Number(value || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-export function paymentPage(actor, doc, { saved = false } = {}) {
+export function paymentPage(actor, doc, { saved = false, payments } = {}) {
   const d = doc.data ?? {}, total = orderTotal(doc), number = formatIndentNumber(doc.number) || '', vendor = accountVendor(d.supplier);
   const terms = d.terms ?? '', nature = d.tdsNature ?? vendor?.tdsNature ?? '', payee = d.tdsPayee ?? vendor?.tdsPayee ?? '';
   const input = (key, label, type = 'text', attrs = '') => `<label><span>${esc(label)}</span><input name="${key}" type="${type}"${type === 'number' ? ' step="any" min="0" inputmode="decimal"' : ''} ${attrs} value="${esc(d[key] ?? '')}"></label>`;
   const body = `<p class="record-back"><a href="/entries/record/${esc(doc.id)}">← Back to purchase order ${esc(number)}</a></p>
+    ${paymentOrderPanel(doc,payments,total)}
     <form id="payment-form" class="order-form-panel" data-action="${esc(paymentPath(doc))}" data-rev="${doc.rev}" data-total="${esc(total)}" autocomplete="off"><div class="po-layout">
     <fieldset class="order-card order-payment"><legend><span>Payment</span></legend>
       <div class="order-toggle" role="group" aria-label="Is full payment as advance?"><span>Is Full Payment as Advance?${star}</span>
