@@ -1,4 +1,6 @@
 import { fileURLToPath } from 'node:url';
+import { taxMasterRecords } from '../entries/diesel-rates.mjs';
+import { companyRecords } from '../company-records/company-records.mjs';
 import { createPulseClient, isProof, newProof, sameProof } from './pulse-client.mjs';
 import { createSessionValidation } from './session-validation.mjs';
 import { loginPage, signInPage } from './page.mjs';
@@ -194,7 +196,7 @@ export function registerSignIn(app, { env, fetcher, itemSubmissions, entryReview
       siteMasterDb:siteStock ? siteMasterDb : undefined,startSignIn,
       readDieselRates:itemSubmissions?profile=>itemSubmissions.list({id:profile.login.trim().toLowerCase()},'diesel-rate-master',{search:'',offset:0}):undefined,
       readSupplierDepots:itemSubmissions?profile=>itemSubmissions.list({id:profile.login.trim().toLowerCase()},'supplier-depot-master',{search:'',offset:0}):undefined,
-      readTaxRules:itemSubmissions?profile=>itemSubmissions.list({id:profile.login.trim().toLowerCase()},'tax-master-tds',{search:'',offset:0}):undefined,
+      readTaxRules:itemSubmissions?async profile=>taxMasterRecords(await itemSubmissions.list({id:profile.login.trim().toLowerCase()},'tax-master-tds',{search:'',offset:0}),companyRecords('tax-master-tds')):undefined,
       readEmployees:pulseMasterCopies?async request=>(await pulseMasterCopies.read('employee',{
         grant:readCookie(request,sessionCookie),sites:[],
       })).records:undefined,
