@@ -184,7 +184,7 @@ export function registerHostedReview(app, { directory, publicOrigin, getProfile,
     if (!canChooseRole(req.dieselActor, site, role)) return res.sendStatus(assigned && !req.dieselActor.trial ? 403 : 400);
     res.cookie(cookie,site+'.'+role,{httpOnly:true,secure,sameSite:'strict',path:'/'});
     const target=typeof returnTo==='string' && /^\/entries(?:\/[a-zA-Z0-9-]+)*$/.test(returnTo) ? returnTo:'/entries';
-    res.redirect(303,target+(target==='/entries/new/E1'&&req.body.indentSite==='1'?'?site='+encodeURIComponent(site):''));
+    res.redirect(303,target+((target==='/entries/new/E1'&&req.body.indentSite==='1')||(target==='/entries/new/E2'&&req.body.orderSite==='1')?'?site='+encodeURIComponent(site):''));
   });
   app.use('/entries',gate,(req,res,next)=>{
     let router = routers.get(req.reviewOwner);

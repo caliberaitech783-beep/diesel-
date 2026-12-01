@@ -22,12 +22,13 @@ export function dispatchHeading(doc) {
 export function dispatchFields(actor, doc, meta, rows) {
   const d = doc.data, field = key => meta.fields.find(f => f.key === key);
   const select = (key, label, choices, placeholder) => {
-    const value = d[key] ?? field(key).default ?? '', only = !value && choices.length === 1 && key === 'item';
+    // A new schedule opens with nothing chosen; a saved one shows what it holds.
+    const value = d[key] ?? (doc.rev ? field(key).default : undefined) ?? '', only = Boolean(doc.rev) && !value && choices.length === 1 && key === 'item';
     return `<label><span>${esc(label)}${star}</span><select name="${key}" data-required="true"${key === 'deliveryLocation' ? ' data-dispatch-delivery' : ''}><option value=""${value || only ? '' : ' selected'}>${esc(placeholder)}</option>${
       choices.map(([v, n]) => `<option value="${esc(v)}"${key === 'deliveryLocation' ? ` data-location="${esc(scheduleLocation(v))}"` : ''}${v === value || only ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`;
   };
   const places=[...new Set(deliveryScheduleSites(actor).map(scheduleLocation))];
-  const selectedLocation=d.location??(doc.rev||actor.selectedSite?scheduleLocation(doc.site):'');
+  const selectedLocation=d.location??(doc.rev?scheduleLocation(doc.site):'');
   const order=rows.find(row=>row.id===d.po);
   const plain = key => field(key).options.map(value => [value, value]);
   const numbered = formatIndentNumber(doc.number ?? '');

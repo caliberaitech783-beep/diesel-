@@ -256,7 +256,10 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
       }
       catch(error) { return res.status(422).send(error.message); }
     }
-    res.send(detailPage(a,store.fresh(t.id,a),store.list(a.site),[],null,store.definition(t.id,a.site)));
+    const blank=store.fresh(t.id,a);
+    // A new purchase order shows a site only after the person has picked it on the form.
+    if (t.id==='E2') blank.selectedSite=req.query.site===a.site?a.site:'';
+    res.send(detailPage(a,blank,store.list(a.site),[],null,store.definition(t.id,a.site)));
   });
   // A saved purchase order as a PDF, for anyone who may open the record.
   router.get('/record/:id/purchase-order.pdf',async (req,res,next)=>{

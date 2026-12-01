@@ -53,7 +53,7 @@ if (form?.querySelector('[name="litres"]')) {
     siteBox.addEventListener('change', () => {
       if (!siteBox.value || siteBox.value === opened) return;
       const change = Object.assign(document.createElement('form'), { method: 'post', action: '/workspace/role', hidden: true });
-      for (const [name, value] of [['site', siteBox.value], ['role', siteBox.dataset.role], ['returnTo', '/entries/new/E2']]) {
+      for (const [name, value] of [['site', siteBox.value], ['role', siteBox.dataset.role], ['returnTo', '/entries/new/E2'], ['orderSite', '1']]) {
         change.append(Object.assign(document.createElement('input'), { type: 'hidden', name, value }));
       }
       document.body.append(change);
