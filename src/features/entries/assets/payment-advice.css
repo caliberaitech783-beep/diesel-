@@ -15,3 +15,4 @@ html[data-theme=dark] .payment-workspace{--advice-navy:#bed5ee;--advice-blue:#9e
 .advice-sheet label.advice-check{display:flex;align-items:center;gap:8px;min-height:40px;font-size:13px;font-weight:600;color:var(--advice-ink)}.advice-sheet .advice-check input{width:18px;height:18px;padding:0;margin:0;flex:none}
 /* Fetched values sit level with the boxes beside them. */
 .advice-content .advice-grid>.advice-field>strong{min-height:40px;display:flex;align-items:center}.advice-grid{align-items:start}.advice-tds-top{grid-template-columns:1fr 1fr}.advice-tds-top .advice-field>strong{min-height:40px;display:flex;align-items:center}.advice-tds-table td.number input{width:140px;max-width:100%;text-align:right}
+.advice-status.advice-on-account{color:#8a5a00;background:#fff6e0;border-color:#f0d9a0;margin-left:6px}

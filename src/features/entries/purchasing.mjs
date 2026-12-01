@@ -103,12 +103,19 @@ export const purchasing = {
   E3(d,c) {
     const selection=d.references?.length ? resolvePaymentReferences(c.doc,c.all,d.references) : null;
     check(!selection || !d.po,'Choose either payment references or the earlier single PO field.');
-    const po=selection?null:c.linked('po','E2');
-    const amount=selection?.amount??d.amount, supplierCode=selection?.supplier??po.data.supplier;
+    // With neither references nor the earlier single PO, the advice is paid on account: to a party, with a remark saying why.
+    const onAccount=!selection&&!d.po;
+    if (onAccount) {
+      check(typeof d.party==='string'&&d.party.trim(),'Choose the party name.');
+      check(d.amount>0,'Enter the amount to debit.');
+      check(typeof d.remarks==='string'&&d.remarks.trim(),'Add a remark saying why this payment has no bill or purchase order.');
+    }
+    const po=selection||onAccount?null:c.linked('po','E2');
+    const amount=selection?.amount??money(d.amount), supplierCode=selection?.supplier??(onAccount?d.party.trim():po.data.supplier);
     if (selection) check(d.amount===undefined || money(d.amount)===amount,'The payment amount must equal the selected reference amounts.');
-    else check(amount>0 && amount<=money(po.result.value-allocatedToOrder(c.reserved('E3'),po.id)),'Amount exceeds the unpaid PO balance.');
+    else if (!onAccount) check(amount>0 && amount<=money(po.result.value-allocatedToOrder(c.reserved('E3'),po.id)),'Amount exceeds the unpaid PO balance.');
     check(d.utrNo===undefined||/^[A-Za-z0-9-]{5,40}$/.test(String(d.utrNo)),'Check the UTR number: 5 to 40 letters, digits or hyphens.');
-    const carried=selection?{allocations:selection.allocations,sources:selection.sources}:{};
+    const carried=selection?{allocations:selection.allocations,sources:selection.sources}:onAccount?{onAccount:true,allocations:[],sources:[]}:{};
     // Surcharge and cess on TDS are typed by Accounts and come off the bank payment with the TDS.
     const onTds=tds=>{
       const surcharge=money(d.surcharge??0),cess=money(d.cess??0);
@@ -118,7 +125,7 @@ export const purchasing = {
     if (c.siteConfig) {
       const supplier=c.siteConfig.accounts.find(account=>account.code===supplierCode);
       check(supplier?.bankVerified,'Verify the supplier bank record in the approved Account Master.');
-      const valueBeforeVat=selection?.valueBeforeVat??money(amount/(1+(po.result.vat??0)/100));
+      const valueBeforeVat=selection?.valueBeforeVat??(onAccount?amount:money(amount/(1+(po.result.vat??0)/100)));
       const deduction=accountDeduction(c,supplier,'purchase',valueBeforeVat,amount,d.tds);
       return { ...carried,supplier:supplier.code,bank:'Verified supplier account',amount,valueBeforeVat,...deduction,...onTds(deduction.tds),
         approvals:['Head – Accounts','CFO'] };

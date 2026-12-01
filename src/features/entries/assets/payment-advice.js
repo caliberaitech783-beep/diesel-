@@ -3,7 +3,7 @@ const form=document.querySelector('#entry-form');
 if(sheet?.dataset.editable==='true'&&form) {
   let records=JSON.parse(sheet.dataset.paymentRecords),accounts=JSON.parse(sheet.dataset.paymentAccounts);
   let selected=new Map(JSON.parse(sheet.dataset.paymentInitial).map(row=>[row.reference,row]));
-  let pending=new Map(),kind='Order',timer,previewRequest,referenceRequest,referenceGeneration=0;
+  let hadReferences=false,pending=new Map(),kind='Order',timer,previewRequest,referenceRequest,referenceGeneration=0;
   const party=sheet.querySelector('[data-payment-party]'),dialog=sheet.querySelector('[data-payment-dialog]');
   const search=sheet.querySelector('[data-payment-search]'),message=sheet.querySelector('[data-payment-calculation]');
   const field=name=>form.elements.namedItem(name),place=()=>field('location')?.value??'';
@@ -53,9 +53,12 @@ if(sheet?.dataset.editable==='true'&&form) {
   }
   async function preview() {
     clearTimeout(timer);previewRequest?.abort();
-    if(!selected.size){if(field('tds')?.dataset.auto==='true'){field('tds').value='';delete field('tds').dataset.auto;}summary(null);notice('Select references to calculate the payment using Diesel’s current rules.');return;}
+    // With no reference the advice is on account: the typed amount is paid to the chosen party.
+    const onAccount=!selected.size,typedAmount=Number(field('amount').value);
+    if(onAccount&&!(party.value&&typedAmount>0)){if(field('tds')?.dataset.auto==='true'){field('tds').value='';delete field('tds').dataset.auto;}summary(null);notice('Select references, or type the amount to debit to pay on account.');return;}
     const request=new AbortController();previewRequest=request;
-    const data={references:serialized(),amount:total(selected)};
+    // The remark is compulsory on account; the preview only works the figures out, so it does not wait for one.
+    const data=onAccount?{amount:typedAmount,party:party.value,remarks:field('remarks')?.value.trim()||'On account'}:{references:serialized(),amount:total(selected)};
     for(const name of ['tds','surcharge','cess'])if(field(name)?.value)data[name]=field(name).value;
     const site=metadata([...selected.keys()][0])?.site;
     summary(null);notice('Checking reference balances and calculating deductions…');
@@ -81,9 +84,13 @@ if(sheet?.dataset.editable==='true'&&form) {
       button.addEventListener('click',()=>{selected.delete(id);renderSelected();schedule();});
       const action=document.createElement('td');action.append(button);row.append(action);body.append(row);
     }
-    if(!selected.size){const row=document.createElement('tr'),empty=cell(row,'No bill or purchase order selected.');empty.colSpan=5;body.append(row);}
-    form.elements.namedItem('references').value=JSON.stringify(serialized());
-    form.elements.namedItem('amount').value=selected.size?total(selected).toFixed(2):'';
+    if(!selected.size){const row=document.createElement('tr'),empty=cell(row,'No bill or purchase order selected. Type the amount to debit to pay on account.');empty.colSpan=5;body.append(row);}
+    form.elements.namedItem('references').value=selected.size?JSON.stringify(serialized()):'';
+    field('party').value=party.value;
+    // The amount follows the references while there are any; with none, what the person typed stays.
+    if(selected.size){field('amount').value=total(selected).toFixed(2);hadReferences=true;}
+    else if(hadReferences){field('amount').value='';hadReferences=false;}
+    if(field('remarks'))field('remarks').required=!selected.size;
     text('[data-payment-reference-count]',selected.size?selected.size+' reference'+(selected.size===1?'':'s')+' · '+cash(total(selected)):'No references selected');
     const account=accounts[party.value];text('[data-payment-payee]',account?.tdsPayee||'—');text('[data-payment-nature]',account?.tdsNature||'—');
     // The party's bank details, as the Account Master holds them.
@@ -92,7 +99,9 @@ if(sheet?.dataset.editable==='true'&&form) {
     const name=account?.name??party.value;
     if(printName&&!printName.dataset.edited)printName.value=name;
     // The narration is written from the choices until the person types their own.
-    if(narration&&!narration.dataset.edited)narration.value=selected.size?'Being amount paid against '+name+' '+[...selected].map(([id,saved])=>{
+    const loose=Number(field('amount').value);
+    if(narration&&!narration.dataset.edited&&!selected.size)narration.value=name&&loose>0?'Being amount paid on account to '+name+' Amt : '+loose.toFixed(2)+(field('mode')?.value?', vide '+field('mode').value:''):'';
+    else if(narration&&!narration.dataset.edited)narration.value=selected.size?'Being amount paid against '+name+' '+[...selected].map(([id,saved])=>{
       const source=metadata(id)??saved;return (source.module??(saved.kind==='Bill'?'Supplier bill':'Purchase order'))+' No. : '+(source.number??'');
     }).join(', ')+' Amt : '+total(selected).toFixed(2)+(field('mode')?.value?', vide '+field('mode').value:''):'';
   }
@@ -170,7 +179,8 @@ if(sheet?.dataset.editable==='true'&&form) {
   // A smaller amount typed in "Amount to debit" is spread over the selected references, oldest first.
   field('amount').addEventListener('change',()=>{
     const box=field('amount'),typed=Math.round(Number(box.value)*100)/100;
-    if(!selected.size||!Number.isFinite(typed)||typed<=0){renderSelected();return;}
+    if(!selected.size){renderSelected();schedule();return;}
+    if(!Number.isFinite(typed)||typed<=0){renderSelected();return;}
     const rows=[...selected.entries()].map(([id,row])=>({id,row,source:metadata(id)})).sort((first,second)=>String(first.source?.day??'').localeCompare(String(second.source?.day??'')));
     let left=typed;
     for(const {id,row,source} of rows) {
@@ -189,5 +199,5 @@ if(sheet?.dataset.editable==='true'&&form) {
   // The generic entry handler also sees names inside the dialog. Keep its Enter
   // navigation within the modal instead of advancing through the main form.
   dialog.addEventListener('keydown',event=>{if(event.key==='Enter'&&event.target.matches('input')){event.preventDefault();event.stopPropagation();}});
-  renderSelected();if(selected.size)schedule();
+  renderSelected();if(selected.size||Number(field('amount').value)>0)schedule();
 }

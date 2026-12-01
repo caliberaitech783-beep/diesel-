@@ -37,7 +37,9 @@ function traceLinks({truck, vehicle}) {
 // An indent sent for approval shows the outcome and who decided, with a way back in to edit it.
 const approvalTones = {pending:'waiting',approved:'posted',declined:'returned'};
 function statusCell(r) {
-  if (!r.approval) return `<span class="status-pill ${tones[indentStatus(r)]??'draft'}">${esc(indentStatus(r))}</span>`;
+  // A payment with no bill or purchase order stands out in every list.
+  const onAccount=r.type==='E3'&&r.result?.onAccount?' <span class="status-pill waiting">On account</span>':'';
+  if (!r.approval) return `<span class="status-pill ${tones[indentStatus(r)]??'draft'}">${esc(indentStatus(r))}</span>${onAccount}`;
   return `<span class="status-pill ${approvalTones[r.approval.status]}">${esc(r.approval.label)}</span>
     <small class="approval-detail">${esc(r.approval.detail)}</small>${r.decide?` <a class="approval-edit" href="${recordPath(r)}#indent-decision">Approve / decline</a>`:''}${r.canEdit?` <a class="approval-edit" href="${recordPath(r)}">Edit</a>`:''}`;
 }
