@@ -52,3 +52,43 @@ span.mi-created { font-size:12.5px; font-weight:600; }
 @media (max-width:520px) { .mi-location-row { flex-wrap:wrap; } .mi-next { min-height:36px; } }
 @media print { .mi-scan-buttons, .mi-next, .mi-dialog { display:none!important; } }
 .mi-dialog input[type=radio] { width:16px; height:16px; min-height:16px; margin:0; accent-color:var(--order-accent); }
+
+/* One page: the form fits a laptop screen without scrolling. Four and five boxes to a row, one heading, tight spacing. */
+.order-grid.mi-four { grid-template-columns:repeat(4,minmax(0,1fr)); }
+.order-grid.mi-five { grid-template-columns:repeat(5,minmax(0,1fr)); }
+.mi-shell .order-grid { gap:8px 14px; }
+.material-in-workspace main:has(.mi-shell) :is(.order-heading,.record-back,.bar) { display:none; }
+.material-in-workspace main:has(.mi-shell) { padding-top:6px; padding-bottom:8px; }
+.mi-shell .ds-top { padding:8px 16px; }
+.mi-shell .mi-meta p { padding:3px 10px; }
+.mi-shell .ds-body { padding:10px 16px 12px; }
+.mi-shell .ds-section + .ds-section { margin-top:10px; padding-top:10px; }
+.mi-shell .mi-head { margin:0 0 7px; }
+.order-workspace .order-form-panel .mi-shell :is(input,select) { min-height:34px; padding-block:5px; }
+.order-workspace .order-form-panel .mi-shell label { gap:3px; }
+.mi-shell .ds-helper { margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.mi-location { gap:3px; }
+.mi-next { min-height:34px; }
+.mi-attach { display:grid; align-content:start; gap:3px; min-width:0; }
+.mi-attach-label { font-size:12.5px; font-weight:600; }
+.mi-attach .mi-scan-buttons { flex-wrap:nowrap; gap:6px; }
+.order-workspace .order-form-panel .mi-attach .mi-scan-buttons :is(button,.mi-upload) { min-height:34px; padding:0 9px; font-size:12px; white-space:nowrap; }
+.mi-shell .mi-file { margin:6px 0 0; padding:4px 10px; font-size:12px; }
+.mi-shell .mi-scan-note { margin:4px 0 0; font-size:11px; }
+.material-in-workspace #entry-form > .actions { margin-top:8px; padding-block:0; }
+@media (max-width:1100px) { .order-grid.mi-four, .order-grid.mi-five { grid-template-columns:repeat(2,minmax(0,1fr)); } .mi-attach .mi-scan-buttons { flex-wrap:wrap; } }
+@media (max-width:520px) { .order-grid.mi-four, .order-grid.mi-five { grid-template-columns:minmax(0,1fr); } }
+.material-in-workspace #entry-form .mi-shell section.ds-section { margin:0; padding:0; border:0; border-radius:0; background:none; box-shadow:none; }
+.material-in-workspace #entry-form .mi-shell section.ds-section + section.ds-section { margin-top:9px; padding-top:9px; border-top:1px solid var(--border); }
+.mi-shell .mi-scan-note:empty { display:none; }
+.material-in-workspace #entry-form > .order-form-panel { margin:0; }
+.material-in-workspace main:has(.mi-shell) .context-bar { margin:0 0 6px; padding-block:0; min-height:0; }
+.mi-shell .ds-top { padding:5px 16px; }
+.mi-shell .mi-meta p { display:flex; align-items:baseline; gap:8px; padding:4px 10px; }
+.mi-attach-label { display:flex; gap:6px; min-width:0; white-space:nowrap; }
+.mi-shell .mi-attach-label .mi-file { margin:0; padding:0; border:0; background:none; font-size:12px; font-weight:600; color:var(--order-accent); overflow:hidden; text-overflow:ellipsis; }
+.mi-shell .mi-attach-label .mi-file::before { content:"· "; }
+.material-in-workspace #entry-form > .actions { margin-top:6px; }
+.material-in-workspace main:has(.mi-shell) { padding-bottom:4px; }
+.material-in-workspace #entry-form .mi-shell section.ds-section + section.ds-section { margin-top:7px; padding-top:7px; }
+.mi-shell .ds-body { padding:8px 16px 10px; }

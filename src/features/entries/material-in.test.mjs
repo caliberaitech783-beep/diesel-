@@ -75,6 +75,9 @@ test('the Material In form lists the site\'s schedules and saves under the sched
   for (const name of ['Jayant OC','Sasti OC','Majri OC','Dhoptala OC (2nd)','Gauri Pauni OC (2nd)','Lalpeth OC','Dudhichua OC','Dudhichua East OC']) assert.ok(form.includes('<option value="'+name+'">'),name+' is offered');
   assert.doesNotMatch(form,/<option value="CMPL|name="location"|<option value="[^"]+" selected>[^<]*OC/,'sites, not locations, and none chosen on a new entry');
   assert.doesNotMatch(form,/value="Save draft"/);
+  // One page: four and five boxes to a row under a single heading, with no helper lines repeated under the dates.
+  for (const text of ['material-in-workspace','order-grid mi-four','order-grid mi-five','class="mi-attach"']) assert.ok(form.includes(text),text);
+  assert.equal(form.split('Type the date as DD-MM-YYYY').length-1,0);
   assert.doesNotMatch(form,/Material received|Scheduled Quantity|name="litres"|Diesel Qty/,'the quantity is the dispatched quantity of the schedule, not typed');
   assert.ok(form.indexOf('Purchase Order No.')<form.indexOf('Material Name')&&form.indexOf('Material Name')<form.indexOf('Invoice details'),'Material Name sits in Delivery reference after the PO number');
   assert.deepEqual(await (await get('/entries/material-in/schedules.json?'+new URLSearchParams({site:'Sasti OC',day}))).json().then(rows=>rows.map(row=>row.id)),[sasti.schedule.id]);
