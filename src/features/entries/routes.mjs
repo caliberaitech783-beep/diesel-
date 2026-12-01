@@ -23,6 +23,7 @@ import { registerFilters, filterRegister, entryCsv, entryExcel, entryExportRows,
 import { mayViewEntry, mayViewEntryType } from './entry-visibility.mjs';
 import { closeJournalCsv } from './accounting-export.mjs';
 import { purchaseOrderPdf, purchaseOrdersPdf, registerPdf } from './purchase-order-pdf.mjs';
+import { paymentPage, paymentPath } from './purchase-order-payment.mjs';
 import { siteEntryTypes } from './site-masters.mjs';
 import { approvedPolicyReader, siteEntryWorkspace } from './site-entry-workspace.mjs';
 import { registerOpeningStock } from './opening-stock-routes.mjs';
@@ -260,6 +261,24 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
       const bytes=await purchaseOrderPdf(doc,store.list(a.site));
       res.attachment((doc.number||'purchase-order-draft').replace(/[^\w.-]+/g,'-')+'.pdf').type('application/pdf').send(Buffer.from(bytes));
     } catch(error) { next(error); }
+  });
+  // The payment section of a saved purchase order: its own page, opened from the link on the order.
+  router.get('/record/:id/payment',(req,res)=>{
+    const a=req.dieselActor;
+    let doc;
+    try { doc=store.read(req.params.id,a.site); } catch { return res.sendStatus(404); }
+    if (doc.type!=='E2' || !doc.rev || !canRead(doc,a)) return res.sendStatus(404);
+    res.send(paymentPage(a,doc,{saved:req.query.saved==='1'}));
+  });
+  router.post('/record/:id/payment',express.json({limit:'64kb'}),(req,res)=>{
+    const a=req.dieselActor;
+    if (req.body?.actor!==(a.actionContext ?? a.id)) return res.status(403).json({error:'Switch back to the site and role that opened this page.'});
+    try {
+      const current=store.read(req.params.id,a.site);
+      if (current.type!=='E2' || !canRead(current,a)) return res.sendStatus(404);
+      const doc=store.savePayment(req.params.id,a,req.body);
+      res.json({url:paymentPath(doc)+'?saved=1'});
+    } catch (e) { res.status(422).json({error:e.message}); }
   });
   router.get('/record/:id',(req,res)=>{
     const a=req.dieselActor;

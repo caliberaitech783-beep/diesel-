@@ -90,7 +90,7 @@ test('New entry on Purchase order opens the one-page form', t => {
   const draft=store.fresh('E2',buyer);
   const html=detailPage(buyer,draft,[indent],[],null,store.definition('E2','Jayant'));
   for (const text of ['Diesel Purchase Order','Purchase Order Details','Vendor Details','Tax &amp; Supply','Freight &amp; Logistics','Record Information',
-    'Material Details','<th>Landed Rate','P.O. Amount','Tolerance &amp; Shortage','Is Full Payment as Advance?','Landing on Gross',
+    'Material Details','<th>Landed Rate','P.O. Amount','Tolerance &amp; Shortage','>Payment</span>','Landing on Gross',
     'value="Save draft">Save as Draft<','value="Submit">Save PO<','purchase-order-form.js']) assert.ok(html.includes(text),text);
   assert.match(html,/data-search-for="indent"[^>]*value=""/,'the indent starts blank and is searched');
   assert.ok(html.includes('&quot;value&quot;:&quot;'+indent.id+'&quot;') && html.includes('&quot;remaining&quot;:40000'));
@@ -101,7 +101,8 @@ test('New entry on Purchase order opens the one-page form', t => {
   // A new order starts blank: the browser is told not to bring back earlier text, and nothing is preselected.
   assert.match(html,/<form id="entry-form"[^>]*autocomplete="off">/);
   assert.match(html,/<select name="type" data-required="true" ><option value="" selected>Select…<\/option><option value="Bulk">Bulk<\/option>/);
-  assert.match(html,/<input type="hidden" name="terms" data-required="true" value="">\s*<button type="button" data-terms="Advance" aria-pressed="false">Yes<\/button><button type="button" data-terms="Credit" aria-pressed="false">No<\/button>/);
+  assert.match(html,/<input type="hidden" name="terms" value="">/,'the payment answer is given on the payment page');
+  assert.ok(!html.includes('Is Full Payment as Advance?'));
   // A new order offers no Percent shortage deduction; an order saved with one keeps it.
   assert.match(html,/<select name="shortageMethod"[^>]*><option value="" selected>Select…<\/option><option value="None">None<\/option><option value="Fixed">Fixed<\/option><\/select>/);
   assert.match(detailPage(buyer,{...draft,data:{...draft.data,shortageMethod:'Percent'}},[indent],[],null,store.definition('E2','Jayant')),/<option value="Percent" selected>Percent<\/option>/);
@@ -111,7 +112,7 @@ test('New entry on Purchase order opens the one-page form', t => {
   assert.match(html,/<option value="Delivered">FOR<\/option><option value="Ex-depot">To Pay<\/option><option value="To Bill">To Bill<\/option>/);
   assert.match(html,/data-loading-gross checked><input type="hidden" name="loadingOnGross" value="Yes">Landing on Gross/);
   assert.match(html,/name="deliveryDate" type="date" min=/);
-  assert.ok(html.indexOf('Record Information')>html.indexOf('Is Full Payment as Advance?'),'record information comes last');
+  assert.ok(html.indexOf('Record Information')>html.indexOf('>Payment</span>'),'record information comes last');
   assert.match(html,/id="rail-toggle"/);
   assert.match(html,/name="undersigned" type="hidden"[^>]*value="Pratik Ashok Bisen · E100"/);
   assert.ok(html.indexOf('class="po-employee"') < html.indexOf('<form id="entry-form"'), 'employee is outside the form');
@@ -201,10 +202,13 @@ test('a purchase order download has a column for every field, its totals, and wh
   const [head,row]=purchaseOrderExportRows(orders,sources), cell=name=>row[head.indexOf(name)];
   assert.equal(head.length,row.length);
   assert.equal(new Set(head).size,head.length);
-  assert.deepEqual(['PO No.','Indent No.','Party / Vendor Name','Lifting Location','Freight Type','Freight Rate (₹/L)','Diesel Qty (L)','Footer Head 1','Legend 1','Rate / % 1','Calculated On 1','Value (₹) 1',
-    'Footer Head 2','Value (₹) 2','Footer Head 3','Value (₹) 3','Footer Head 4','Total Footer Heads','P.O. Amount','Is Full Payment as Advance?','Created By'].map(cell),
-    [po.number,indent.number.replace(/^(?!CMLL)/,''),order.supplier,'IOCL Tadali','To Pay',1.5,40000,'Basic Excise Duty','OQA',7.8,40000,312000,
-    'VAT',689886.33,'Round Off',0.07,'',1001886.4,5319996,'Yes','SIDDHARTH HOONKA'].map((value,index)=>index===1?cell('Indent No.'):value));
+  // The columns follow the form: one Landed Rate and the P.O. Amount, then the breakup by rate component.
+  // An order saved with footer heads keeps its amount; its heads read as rate components.
+  assert.deepEqual(['PO No.','Indent No.','Party / Vendor Name','Lifting Location','Freight Type','Freight Rate (₹/L)','Diesel Qty (L)','Landed Rate','P.O. Amount',
+    'Basic rate (₹/L)','Basic Excise Duty (₹/L)','VAT (₹/L)','Round Off (₹/L)','Created By'].map(cell),
+    [po.number,cell('Indent No.'),order.supplier,'IOCL Tadali','To Pay',1.5,40000,132.9999,5319996,107.95274,7.8,17.2472,0,'SIDDHARTH HOONKA']);
+  for (const gone of ['Footer Head 1','Legend 1','Total Footer Heads','Total (Before Footer Heads)','Is Full Payment as Advance?','Advance Amount (₹)']) assert.ok(!head.includes(gone),gone);
+  assert.ok(head.indexOf('Transaction Type')<head.indexOf('Diesel Qty (L)')&&head.indexOf('P.O. Amount')<head.indexOf('Freight Type'),'tax comes before the material, freight after the amount');
   assert.match(cell('Indent No.'),/IND|E1-/);
   assert.match(cell('PO Amount in Words'),/^Rupees Fifty Three Lakh/);
   assert.match(cell('Creation Date'),/^\d{2}-[A-Z][a-z]{2}-\d{4}$/);
@@ -217,10 +221,13 @@ test('a saved purchase order downloads as a PDF with every section of the form',
   const po=submit('E2',{...base,supplier:'SANDEEP GASOLENES',depot:'IOCL Tadali',
     footerRows:JSON.stringify([{head:'Basic Excise Duty',legend:'OQA',rate:7.8},{head:'VAT',legend:'PRA',rate:14.9},{head:'Round Off',legend:'LSA'}])});
   const sheet=purchaseOrderSheet(po,store.list('Jayant'));
-  assert.deepEqual([...sheet.sections,...sheet.closing].map(([title])=>title),['Purchase Order Details','Vendor Details','Tax & Supply','Freight & Logistics','Material Details','Tolerance & Shortage','Payment','Record Information']);
-  assert.deepEqual(sheet.footer,[['Basic Excise Duty','OQA','7.8','40,000.00 L','3,12,000.00'],['VAT','PRA','14.9','46,30,109.60','6,89,886.33'],['Round Off','LSA','','','0.07']]);
-  assert.deepEqual(sheet.totals[2],['P.O. Amount','53,19,996.00']);
-  assert.match(Object.fromEntries(sheet.sections[1][1]).Address,/GHUGGUS ROAD, CHANDRAPUR/);
+  assert.deepEqual([...sheet.sections,...sheet.closing].map(([title])=>title),['Purchase Order Details','Indent','Vendor Details','Tax & Supply','Material Details','Freight & Logistics','Tolerance & Shortage','Record Information']);
+  // An order saved with footer heads is shown in today's layout: no footer table, the heads as rows of the breakup, the same amount.
+  assert.equal(sheet.footer,undefined);
+  assert.deepEqual(sheet.breakup,[['Basic rate','107.9527','43,18,109.60'],['Basic Excise Duty','7.8000','3,12,000.00'],['VAT','17.2472','6,89,886.33'],['Round Off','0.0000','0.07'],['Landed Rate / P.O. Amount','132.9999','53,19,996.00']]);
+  assert.deepEqual(Object.fromEntries(sheet.sections[4][1]),{Particular:review.item,'Diesel Qty (L)':40000,'Landed Rate':132.9999,'P.O. Amount':'53,19,996.00'});
+  assert.deepEqual(sheet.totals,[['P.O. Amount','53,19,996.00']]);
+  assert.match(Object.fromEntries(sheet.sections[2][1]).Address,/GHUGGUS ROAD, CHANDRAPUR/);
   assert.match(sheet.words,/^Rupees Fifty Three Lakh/);
   const bytes=await purchaseOrderPdf(po,store.list('Jayant'));
   assert.equal(Buffer.from(bytes.slice(0,5)).toString(),'%PDF-');
@@ -440,13 +447,17 @@ test('a saved purchase order reads in the same cards as its form', t => {
   const {store,submit,order}=setup(t);
   const po=submit('E2',{...order,supplier:'SANDEEP GASOLENES'});
   const page=detailPage(actor('Head – Procurement'),po,store.list('Jayant'),[]);
-  for (const title of ['Purchase Order Details','Vendor Details','Tax &amp; Supply','Freight &amp; Logistics','Material Details','Final Calculation – Footer / Tax','Tolerance &amp; Shortage','Payment','Record Information']) {
-    assert.match(page,new RegExp('<h2>'+title+'</h2>'),title);
-  }
+  const titles=['Purchase Order Details','Indent','Vendor Details','Tax &amp; Supply','Material Details','Freight &amp; Logistics','Tolerance &amp; Shortage','Payment','Record Information'];
+  for (const title of titles) assert.match(page,new RegExp('<h2>'+title+'</h2>'),title);
+  assert.deepEqual(titles.map(title=>page.indexOf('<h2>'+title+'</h2>')).toSorted((a,b)=>a-b),titles.map(title=>page.indexOf('<h2>'+title+'</h2>')),'the cards come in the order of the form');
+  assert.match(page,/<div class="po-layout order-view">/);
   assert.match(page,/<div><dt>Party \/ Vendor Name<\/dt><dd>SANDEEP GASOLENES<\/dd><\/div>/);
   assert.match(page,/<div><dt>Location<\/dt><dd>CMPL Madhya Pradesh<\/dd><\/div><div><dt>Site<\/dt><dd>Jayant<\/dd><\/div>/);
   assert.match(page,/<div class="grand"><span>P\.O\. Amount<\/span><output>₹ 53,19,996\.00<\/output><\/div>/);
-  assert.match(page,/<span class="legend">OQA<\/span>/);
+  assert.match(page,/<td>132\.9999<\/td>\s*<td><output class="po-amount">₹ 53,19,996\.00<\/output><\/td>/);
+  assert.match(page,/<caption>Breakup of the P\.O\. Amount<\/caption>[^]*<th scope="row">VAT<\/th><td>17\.2472<\/td><td>6,89,886\.33<\/td>/);
+  assert.ok(page.includes('<a href="/entries/record/'+po.id+'/payment">Open the payment section →</a>'));
+  for (const gone of ['Final Calculation','Total (Before Footer Heads)','Total Footer Heads','class="legend"','class="order-top"','Is Full Payment as Advance?']) assert.ok(!page.includes(gone),gone);
   assert.doesNotMatch(page,/<h2>Entry details<\/h2>|Calculated and carried forward/);
   assert.match(page,/value="Approve"/,'the approver still has the actions below');
 });
@@ -465,7 +476,7 @@ test('landed rate is the order amount per litre plus the freight rate on To Pay 
   const po=submit('E2',{...order,basis:'To Bill',freightRate:0});
   assert.equal(po.result.landedRate,Math.round((5319996/40000)*10000)/10000);
   const sheet=purchaseOrderSheet(po,store.list('Jayant'));
-  assert.deepEqual(sheet.totals.map(([label])=>label),['Total (Before Footer Heads)','Total Footer Heads','P.O. Amount'],'the landed rate is the order’s own rate now, not a separate total');
+  assert.deepEqual(sheet.totals.map(([label])=>label),['P.O. Amount'],'the landed rate is the order’s own rate now, not a separate total');
 });
 
 test('a round off can be typed in, and an order saved earlier keeps it', t => {

@@ -17,7 +17,7 @@ export const orderKind = {
     const sheet = purchaseOrderSheet(doc, sources), cell = Object.fromEntries(sheet.sections.flatMap(([, rows]) => rows));
     const litres = Number(doc.data?.litres ?? (doc.data?.kl ? doc.data.kl * 1000 : NaN));
     const caption = ['Purchase order ' + sheet.number, 'Location: ' + (cell.Location || '-') + ' · Site: ' + cell.Site, 'Vendor: ' + (cell['Party / Vendor Name'] ?? ''),
-      Number.isFinite(litres) && 'Quantity: ' + litres.toLocaleString('en-IN') + ' litres', 'P.O. Amount: Rs. ' + sheet.totals[2][1],
+      Number.isFinite(litres) && 'Quantity: ' + litres.toLocaleString('en-IN') + ' litres', 'P.O. Amount: Rs. ' + sheet.totals.at(-1)[1],
       doc.createdBy && 'Created by: ' + doc.createdBy].filter(Boolean).join('\n').slice(0, 700);
     return { number: sheet.number, caption, litres: Number.isFinite(litres) && litres > 0 ? litres : null };
   },

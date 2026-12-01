@@ -1,27 +1,31 @@
-// A saved purchase order laid out like its form: the same cards, read rather than typed.
+// A saved purchase order laid out like its form: the same cards in the same order, read rather than typed.
 import { purchaseOrderSheet } from './purchase-order-pdf.mjs';
+import { paymentPath } from './purchase-order-payment.mjs';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const shown = value => value === undefined || value === null || value === '' ? '—' : esc(value);
 
 export function purchaseOrderView(doc, sources) {
   const sheet = purchaseOrderSheet(doc, sources);
-  const card = ([title, rows], extra = '') => `<section class="order-card order-view-card ${extra}"><h2>${esc(title)}</h2><dl class="order-view-list">${rows.map(([label, value]) =>
+  const card = ([title, rows], name, grid = '') => `<section class="order-card order-view-card order-${name}"><h2>${esc(title)}</h2><dl class="order-view-list ${grid}">${rows.map(([label, value]) =>
     `<div><dt>${esc(label)}</dt><dd>${shown(value)}</dd></div>`).join('')}</dl></section>`;
-  const [details, vendor, tax, freight, material] = sheet.sections;
+  const [details, indent, vendor, tax, material] = sheet.sections, [freight, tolerance, record] = sheet.closing;
   const cells = Object.fromEntries(material[1]);
-  return `<div class="order-view">
-    <div class="order-top">${card(details)}${card(vendor)}<div class="order-stack">${card(tax)}${card(freight)}</div></div>
-    <section class="order-card"><h2>Material Details</h2><div class="order-table"><table><thead><tr><th>#</th><th>Particular (Material Name)</th><th>Diesel Qty (L)</th>
-      <th>Landed Rate</th><th>Amount</th></tr></thead><tbody><tr><td>1</td>${['Particular', 'Diesel Qty (L)', 'Landed Rate', 'Amount']
-        .map(label => `<td>${shown(cells[label])}</td>`).join('')}</tr></tbody></table></div></section>
-    <div class="order-calc">${sheet.footer.length ? `<section class="order-card"><h2>Final Calculation – Footer / Tax</h2><div class="order-table"><table><thead><tr><th>Seq</th><th>Footer Head</th><th>Legend</th><th>Rate / %</th>
-      <th>Calculated On</th><th>Value (₹)</th></tr></thead><tbody>${sheet.footer.length ? sheet.footer.map((row, index) => `<tr><td>${index + 1}</td>${row.map((value, at) =>
-        `<td>${at === 1 && value ? `<span class="legend">${esc(value)}</span>` : shown(value)}</td>`).join('')}</tr>`).join('') : '<tr><td colspan="6">No footer heads</td></tr>'}</tbody></table></div></section>` : ''}
-      <div class="order-totals">${sheet.totals.map(([label, value]) => `<div${label === 'P.O. Amount' ? ' class="grand"' : ''}><span>${esc(label)}</span><output>₹ ${esc(value)}</output></div>`).join('')}
-        <div class="words"><span>PO Amount in Words</span><output>${shown(sheet.words)}</output></div></div></div>
-    ${sheet.breakup.length ? `<section class="order-card"><h2>Breakup of the P.O. Amount</h2><div class="order-table po-breakup"><table><thead><tr><th scope="col">Component</th><th scope="col">₹ per litre</th><th scope="col">Amount (₹)</th></tr></thead>
-      <tbody>${sheet.breakup.map((row, index) => `<tr${index === sheet.breakup.length - 1 ? ' class="total"' : ''}><th scope="row">${esc(row[0])}</th><td>${esc(row[1])}</td><td>${esc(row[2])}</td></tr>`).join('')}</tbody></table></div></section>` : ''}
-    <div class="order-terms">${card(sheet.closing[0])}${card(sheet.closing[1])}</div>
-    ${card(sheet.closing[2], 'order-view-record')}</div>`;
+  // The person who prepared the order is named in the heading, as on the form.
+  const detailRows = details[1].filter(([label]) => label !== 'Undersigned (Employee)');
+  return `<div class="po-layout order-view">
+    ${card([details[0], detailRows], 'details', 'po-detail-grid')}
+    <div class="po-parties">${card(indent, 'indent', 'two')}${card(vendor, 'vendor')}</div>
+    ${card(tax, 'tax', 'three')}
+    <section class="order-card order-view-card order-material"><h2>Material Details</h2><div class="order-table"><table><thead><tr><th>#</th><th>Particular (Material Name)</th><th>HSN Code</th><th>Diesel Qty (L)</th>
+      <th>Landed Rate</th><th>P.O. Amount</th><th>GRN No.</th></tr></thead><tbody><tr><td>1</td><td>${shown(cells.Particular)}</td><td>—</td><td>${shown(cells['Diesel Qty (L)'])}</td><td>${shown(cells['Landed Rate'])}</td>
+      <td><output class="po-amount">₹ ${esc(cells['P.O. Amount'])}</output></td><td>—</td></tr></tbody></table></div></section>
+    <div class="order-calc"><div class="order-totals po-total"><div class="grand"><span>P.O. Amount</span><output>₹ ${esc(sheet.totals[0][1])}</output></div>
+        <div class="words"><span>PO Amount in Words</span><output>${shown(sheet.words)}</output></div></div>
+      ${sheet.breakup.length ? `<div class="order-table po-breakup"><table><caption>Breakup of the P.O. Amount</caption><thead><tr><th scope="col">Component</th><th scope="col">₹ per litre</th><th scope="col">Amount (₹)</th></tr></thead>
+      <tbody>${sheet.breakup.map((row, index) => `<tr${index === sheet.breakup.length - 1 ? ' class="total"' : ''}><th scope="row">${esc(row[0])}</th><td>${esc(row[1])}</td><td>${esc(row[2])}</td></tr>`).join('')}</tbody></table></div>` : ''}</div>
+    <div class="po-commercial">${card(freight, 'freight', 'four')}</div>
+    <div class="order-terms">${card(tolerance, 'tolerance', 'four')}
+      <section class="order-card order-view-card order-payment"><h2>Payment</h2><p class="po-pay-link"><a href="${esc(paymentPath(doc))}">Open the payment section →</a></p></section></div>
+    ${card(record, 'information', 'order-view-record')}</div>`;
 }
