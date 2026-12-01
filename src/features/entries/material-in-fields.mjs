@@ -21,16 +21,15 @@ export function materialInFields(actor, doc, _meta, rows) {
   const places = materialInSiteNames(actor), location = d.receivingSite ?? (saved ? receivingSite(saved, actor) : '');
   const head = (number, title) => `<h2 class="ds-head mi-head"><span class="mi-num">${number}</span>${title}</h2>`;
   const text = (key, label, placeholder, attrs = '') => `<label><span>${esc(label)}</span><input name="${key}" type="text" autocomplete="off" placeholder="${esc(placeholder)}" value="${esc(d[key] ?? '')}" ${attrs}></label>`;
-  const day = (key, label) => `<label><span>${esc(label)}</span><input name="${key}" type="date" max="${esc(actor.businessDay ?? doc.day)}" value="${esc(d[key] ?? '')}"><small class="ds-helper">Type the date as DD-MM-YYYY, or pick it.</small></label>`;
+  const day = (key, label) => `<label><span>${esc(label)}</span><input name="${key}" type="date" max="${esc(actor.businessDay ?? doc.day)}" value="${esc(d[key] ?? '')}"></label>`;
   const shown = (name, label, value, placeholder) => `<label><span>${esc(label)}</span><input type="text" readonly tabindex="-1" data-mi="${name}" placeholder="${esc(placeholder)}" value="${esc(value ?? '')}"></label>`;
   const invoice = Array.isArray(d.invoiceFile) ? d.invoiceFile : [];
   return `<div class="ds-shell order-dispatch mi-shell"><div class="ds-top"><strong>${doc.rev ? 'Material In/Gate Entry' : 'New Material In/Gate Entry'}</strong>
       <div class="mi-meta"><p><span>Material In No.</span><strong>${esc(doc.number || 'Generated on save')}</strong></p><p><span>Material In Time</span><strong data-mi-time>${esc(clock(doc.rev ? doc.created : '') || 'System time')}</strong></p></div></div><div class="ds-body">
-    <section class="ds-section">${head('01', 'Delivery reference')}<div class="order-grid three">
+    <section class="ds-section">${head('01', 'Delivery reference')}<div class="order-grid mi-four">
       <div class="mi-location"><label for="mi-location"><span>Site${star}</span></label><div class="mi-location-row">
         <select id="mi-location" name="receivingSite" data-mi-location data-required="true"><option value="">Select site</option>${places.map(place => `<option value="${esc(place)}"${place === location ? ' selected' : ''}>${esc(place)}</option>`).join('')}</select>
-        <button type="button" class="mi-next" data-mi-open>Next →</button></div>
-        <small class="ds-helper">Choose the site, then Next to pick its Delivery Schedule.</small></div>
+        <button type="button" class="mi-next" data-mi-open>Next →</button></div></div>
       <label><span>Date${star}</span><input name="day" type="date" data-required="true" min="${esc(entryDayMin(actor.businessDay ?? doc.day, doc))}" max="${esc(actor.businessDay ?? doc.day)}" value="${esc(doc.day)}"${ds ? '' : ' disabled'}>
         <small class="ds-helper" data-mi-date-hint>${ds ? 'Type the date as DD-MM-YYYY, or pick it.' : 'Select a Delivery Schedule to enable the date.'}</small></label>
       <label><span>Selected Delivery Schedule${star}</span><input type="text" readonly tabindex="-1" data-mi="number" data-required="true" placeholder="Selected DS No. will appear here" value="${esc(ds?.number ?? '')}">
@@ -42,17 +41,16 @@ export function materialInFields(actor, doc, _meta, rows) {
       ${shown('material', 'Material Name', ds?.material, 'Fetched from the DS / PO')}
     </div></section>
     <section class="ds-section">${head('02', 'Invoice details')}
-      <div class="mi-scan"><div class="mi-scan-row"><div><strong>Invoice document / QR scanning</strong><small>Attach the invoice PDF or photo, or scan its QR code.</small></div>
-        <div class="mi-scan-buttons"><label class="mi-upload"><input type="file" name="invoiceFile" accept="image/png,image/jpeg,application/pdf" data-saved="${esc(JSON.stringify(invoice))}"><span>＋ Upload PDF / Image</span></label>
-          <button type="button" data-mi-scan>Scan QR Code</button><button type="button" data-mi-scan-stop hidden>Stop Camera</button></div></div>
-        <p class="mi-file" data-mi-file${invoice.length ? '' : ' hidden'}>${esc(invoice.map(item => item.name).join(', '))}</p>
-        <div class="mi-camera" data-mi-camera hidden><video playsinline muted></video></div>
-        <p class="mi-scan-note" data-mi-scan-note role="status">PDF, JPG or PNG up to 5 MB. Check the invoice details after a QR scan.</p></div>
-      <div class="order-grid three mi-gap">
+      <div class="order-grid mi-four">
         ${text('invoiceNo', 'Invoice No.', 'Enter or scan the invoice number', 'maxlength="60"')}${day('invoiceDate', 'Invoice Date')}
         <label><span>Invoice Amount (₹)</span><input name="invoiceAmount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" value="${esc(d.invoiceAmount ?? '')}"></label>
-      </div></section>
-    <section class="ds-section">${head('03', 'Transport details')}<div class="order-grid three">
+        <div class="mi-attach"><span class="mi-attach-label">Invoice document / QR<b class="mi-file" data-mi-file${invoice.length ? '' : ' hidden'}>${esc(invoice.map(item => item.name).join(', '))}</b></span>
+          <div class="mi-scan-buttons"><label class="mi-upload" title="PDF, JPG or PNG up to 5 MB"><input type="file" name="invoiceFile" accept="image/png,image/jpeg,application/pdf" data-saved="${esc(JSON.stringify(invoice))}"><span>＋ Upload PDF / Image</span></label>
+            <button type="button" data-mi-scan>Scan QR Code</button><button type="button" data-mi-scan-stop hidden>Stop Camera</button></div></div>
+      </div>
+      <div class="mi-camera" data-mi-camera hidden><video playsinline muted></video></div>
+      <p class="mi-scan-note" data-mi-scan-note role="status"></p></section>
+    <section class="ds-section">${head('03', 'Transport details')}<div class="order-grid mi-five">
       ${text('vehicleNo', 'Vehicle No.', 'Enter vehicle registration number', 'maxlength="13" autocapitalize="characters"')}
       <label><span>Freight Type</span><select name="freightType"><option value="">Select freight type</option>${materialInFreightTypes.map(type => `<option${type === d.freightType ? ' selected' : ''}>${esc(type)}</option>`).join('')}</select></label>
       ${text('transporter', 'Transporter', 'Enter / select transporter', 'list="mi-transporters" maxlength="120"')}
