@@ -10,15 +10,25 @@
     const figure=value=>Number(value).toLocaleString('en-IN',{maximumFractionDigits:2});
     const indian=value=>/^\d{4}-\d{2}-\d{2}$/.test(value??'')?value.split('-').reverse().join('-'):value??'';
     const fill=(control,value)=>{ control.value=value??''; control.dispatchEvent(new Event('input',{bubbles:true})); control.dispatchEvent(new Event('change',{bubbles:true})); };
-    let schedules=[], picked='';
+    let schedules=[], picked='', orderRates=JSON.parse(form.querySelector('[data-mi-order-rates]')?.dataset.miOrderRates||'null');
 
+    // Invoice rates beside the purchase order's: a difference is flagged, never blocked.
+    function compareRates() {
+      for(const hint of form.querySelectorAll('[data-mi-po]')) {
+        const key=hint.dataset.miPo, box=named(key), po=orderRates?.[key];
+        const differs=po!==undefined&&box.value!==''&&Math.abs(Number(box.value)-Number(po))>0.005;
+        hint.textContent=po===undefined?'':'PO: '+Number(po).toLocaleString('en-IN',{maximumFractionDigits:5})+(differs?' · differs':'');
+        hint.classList.toggle('mi-differs',differs); box.classList.toggle('mi-differs',differs);
+      }
+    }
     function clear() {
+      orderRates=null; compareRates();
       fill(ds,''); for(const name of ['number','litres','party','order','material']) shown(name).value='';
       summary.textContent='No Delivery Schedule selected.'; day.disabled=true;
       dateHint.textContent='Select a Delivery Schedule to enable the date.';
     }
     function apply(schedule) {
-      fill(ds,schedule.id);
+      fill(ds,schedule.id); orderRates=schedule.rates??null; compareRates();
       shown('number').value=schedule.number; shown('litres').value=figure(schedule.litres); shown('party').value=schedule.party;
       shown('order').value=schedule.order; shown('material').value=schedule.material;
       summary.textContent='DS Date: '+indian(schedule.day)+(schedule.deliveryLocation?' · '+schedule.deliveryLocation:'');
@@ -120,5 +130,52 @@
     });
     stop.addEventListener('click',()=>stopScan('Camera stopped.'));
     dialog.addEventListener('close',()=>{ if(!ds.value) summary.textContent='No Delivery Schedule selected.'; });
+
+    // A new entry starts from the invoice: uploaded, photographed, or left for typing by hand.
+    const stage=form.querySelector('[data-mi-stage]'), startNote=form.querySelector('[data-mi-start-note]'), readNote=form.querySelector('[data-mi-read-note]');
+    const litres=form.querySelector('[data-mi-litres]'), kl=named('invoiceKl');
+    const showLitres=()=>{ litres.textContent=Number(kl.value)>0?'= '+figure(Number(kl.value)*1000)+' L':''; };
+    kl.addEventListener('input',showLitres); showLitres();
+    for(const hint of form.querySelectorAll('[data-mi-po]')) named(hint.dataset.miPo).addEventListener('input',compareRates);
+    compareRates();
+    // A box filled from the invoice stays marked until the person changes it.
+    form.addEventListener('input',event=>{ if(event.isTrusted) event.target.classList?.remove('mi-filled'); });
+    const reveal=message=>{ stage.dataset.miStage='form'; readNote.textContent=message??''; };
+    const attach=chosen=>{ const list=new DataTransfer(); list.items.add(chosen); file.files=list.files; file.dispatchEvent(new Event('change',{bubbles:true})); };
+    const encoded=chosen=>new Promise((resolve,reject)=>{ const reader=new FileReader(); reader.onload=()=>resolve(String(reader.result).split(',')[1]??''); reader.onerror=()=>reject(reader.error); reader.readAsDataURL(chosen); });
+    async function matchSchedule(vehicle) {
+      const response=await fetch('/entries/material-in/schedules.json?'+new URLSearchParams({vehicle,day:day.value,record:form.dataset.id}),{headers:{Accept:'application/json'}});
+      const found=response.ok?await response.json():[];
+      if(found.length!==1) return found.length?'Several Delivery Schedules match vehicle '+vehicle+'. Select the site and pick one.':'No waiting Delivery Schedule matches vehicle '+vehicle+'. Select the site and pick one.';
+      location.value=found[0].receivingSite; apply(found[0]);
+      return 'Delivery Schedule '+found[0].number+' matched by vehicle '+vehicle+'.';
+    }
+    async function readInvoice(chosen,busy) {
+      if(chosen.size>5*1024*1024) { busy.textContent='Choose a file up to 5 MB.'; return false; }
+      busy.textContent='Reading the invoice…';
+      let result;
+      try {
+        const response=await fetch('/entries/material-in/invoice.json',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({name:chosen.name,data:await encoded(chosen)})});
+        result=response.ok?await response.json():{read:false,reason:'unreadable'};
+      } catch { result={read:false,reason:'unreadable'}; }
+      busy.textContent='';
+      if(!result.read) { reveal(result.reason==='photo'?'The photo is attached. Details cannot be read from a photo yet, so enter them by hand.':'The file is attached, but its details could not be read. Enter them by hand.'); return true; }
+      let matched='';
+      try { if(result.details.vehicleNo) matched=' '+await matchSchedule(result.details.vehicleNo); } catch { /* the person picks the schedule */ }
+      // The invoice's own details stand over what the schedule suggested.
+      let count=0;
+      for(const [key,value] of Object.entries(result.details)) { const box=named(key); if(box) { fill(box,String(value)); box.classList.add('mi-filled'); count++; } }
+      showLitres(); compareRates();
+      reveal(count+' details filled from the invoice and highlighted. Check each one before saving.'+matched);
+      return true;
+    }
+    const upload=form.querySelector('[data-mi-start-upload]'), snap=form.querySelector('[data-mi-start-camera]');
+    upload?.addEventListener('change',async()=>{ const chosen=upload.files[0]; if(!chosen) return; if(await readInvoice(chosen,startNote)) attach(chosen); });
+    snap?.addEventListener('change',()=>{ const chosen=snap.files[0]; if(!chosen) return;
+      if(chosen.size>5*1024*1024) { startNote.textContent='The photo is over 5 MB. Take it again at a lower size, or upload the invoice.'; return; }
+      attach(chosen); reveal('The photo is attached. Details cannot be read from a photo yet, so enter them by hand.'); });
+    form.querySelector('[data-mi-start-manual]')?.addEventListener('click',()=>reveal(''));
+    // An invoice PDF attached inside the form is read the same way.
+    file.addEventListener('change',event=>{ const chosen=file.files[0]; if(event.isTrusted&&chosen&&/pdf$/i.test(chosen.type||chosen.name)) readInvoice(chosen,readNote); });
   }
 }

@@ -30,7 +30,8 @@ import { approvedPolicyReader, siteEntryWorkspace } from './site-entry-workspace
 import { registerOpeningStock } from './opening-stock-routes.mjs';
 import { openingStockSetupPage } from './opening-stock-page.mjs';
 import { isInvoiceImage, readInvoiceImage } from './invoice-ocr.mjs';
-import { materialInSchedules, materialInSelection, materialInSites } from './material-in-schedules.mjs';
+import { materialInMatches, materialInSchedules, materialInSelection, materialInSites } from './material-in-schedules.mjs';
+import { readInvoiceFile } from './invoice-pdf.mjs';
 import { createRemoteApproval } from './remote-approval.mjs';
 import { registerRemoteApproval } from './remote-approval-routes.mjs';
 import { registerPaymentAdvice } from '../payment-advice/payment-routes.mjs';
@@ -148,8 +149,20 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     const actor=req.dieselActor;
     if (!mayStartEntry(actor,byId.E18)) return res.sendStatus(403);
     const rows=materialInRecords(actor), existing=rows.find(row=>row.id===req.query.record&&row.type==='E18');
-    res.set('Cache-Control','no-store').json(materialInSchedules(actor,rows,{site:req.query.site,
-      day:typeof req.query.day==='string'&&req.query.day?req.query.day:actor.businessDay,recordId:existing?.id,savedSite:existing?.site}));
+    const scope={day:typeof req.query.day==='string'&&req.query.day?req.query.day:actor.businessDay,recordId:existing?.id,savedSite:existing?.site};
+    // With a vehicle and no site, the schedules that vehicle may be received against at any site.
+    if (typeof req.query.vehicle==='string'&&req.query.vehicle&&!req.query.site) return res.set('Cache-Control','no-store').json(materialInMatches(actor,rows,{...scope,vehicle:req.query.vehicle}));
+    res.set('Cache-Control','no-store').json(materialInSchedules(actor,rows,{site:req.query.site,...scope}));
+  });
+  // An uploaded invoice is read for the details the Material In form holds. Nothing is saved by reading it.
+  router.post('/material-in/invoice.json',express.json({limit:'8mb'}),(req,res)=>{
+    if (!allowedType('E18')) return res.sendStatus(404);
+    if (!mayStartEntry(req.dieselActor,byId.E18)) return res.sendStatus(403);
+    res.set('Cache-Control','no-store');
+    const data=req.body?.data;
+    if (typeof data!=='string'||data.length>7_200_000||!/^[A-Za-z0-9+/]*={0,2}$/.test(data)) return res.status(422).json({error:'Choose a PDF, JPG or PNG up to 5 MB.'});
+    try { res.json(readInvoiceFile(Buffer.from(data,'base64'))); }
+    catch { res.json({read:false,reason:'unreadable'}); }
   });
   router.get('/delivery-schedule/orders.json',(req,res)=>{
     if (!allowedType('E4')) return res.sendStatus(404);

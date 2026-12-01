@@ -5,6 +5,7 @@ import { entrySiteDirectory } from './entry-sites.mjs';
 import { canonicalSite } from '../pulse-masters/site-names.mjs';
 import { roleKey } from './review-masters.mjs';
 import { mayViewEntry } from './entry-visibility.mjs';
+import { breakupOf } from './assets/purchase-order-rates.js';
 
 const store = roleKey('Site Store');
 const open = row => !['Draft','Returned','Superseded'].includes(row.status);
@@ -38,7 +39,24 @@ export function scheduleDetails(schedule, rows) {
     litres:Number(schedule.result?.litres??schedule.data?.litres)||0, order:schedule.result?.order??po?.number??'',
     party:schedule.result?.supplier??po?.data?.supplier??'', material:schedule.data?.item??'',
     vehicle:schedule.result?.vehicle??schedule.data?.vehicleNo??'', transporter:schedule.data?.transporter??'',
-    freightType:freightOf(po?.data?.basis), deliveryLocation:schedule.data?.deliveryLocation??'' };
+    freightType:freightOf(po?.data?.basis), deliveryLocation:schedule.data?.deliveryLocation??'', rates:orderRates(po) };
+}
+
+// The purchase order's rate components per litre, named as the Material In compares them with the invoice.
+export function orderRates(po) {
+  const rows=new Map(breakupOf(po?.data?.rateBreakup).map(row=>[row.label,Number(row.rate)]));
+  if (!rows.has('Basic rate')) return null;
+  const figure=label=>Number.isFinite(rows.get(label))?rows.get(label):0;
+  return { rateBasic:Math.round((figure('Basic rate')-figure('Less: Discount on Basic price'))*1e5)/1e5, rateExcise:figure('Excise duty'),
+    rateAddlExcise:figure('Additional Excise duty'), rateSpecial:figure('Special Additional Excise duty'), rateAid:figure('AID'), rateCst:figure('CST') };
+}
+
+const plate=value=>String(value??'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+// The Delivery Schedules a vehicle on an invoice may be received against, at any site, each with the site it delivers to.
+export function materialInMatches(actor, rows, {vehicle,day,recordId,savedSite}={}) {
+  if (!plate(vehicle)) return [];
+  return materialInSiteNames(actor).flatMap(site=>materialInSchedules(actor,rows,{site,day,recordId,savedSite})
+    .filter(row=>row.selectable&&plate(row.vehicle)===plate(vehicle)).map(row=>({...row,receivingSite:site})));
 }
 
 export function materialInSchedules(actor, rows, {site,day,recordId,savedSite}={}) {
