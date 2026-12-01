@@ -1,5 +1,6 @@
 import { createRequire } from 'node:module';
 import { basename, dirname, resolve } from 'node:path';
+import { assetFileOptions } from '../page-delivery/response-delivery.mjs';
 
 const require = createRequire(import.meta.url);
 const files = {
@@ -16,7 +17,7 @@ export function registerItemFileAssets(app) {
   for (const [name, file] of Object.entries(files)) {
     app.get('/masters/item-files/' + name, (_request, response) => {
       response.type(name.endsWith('.ttf') ? 'font/ttf' : 'text/javascript')
-        .sendFile(basename(file), { root: dirname(file) });
+        .sendFile(basename(file), { ...assetFileOptions, root: dirname(file) });
     });
   }
 }

@@ -72,6 +72,8 @@ To test Pulse sign-in, copy `.env.example` to `.env`, set `DIESEL_ACCESS_MODE=pu
 
 The callback's verified Pulse profile is reused once for the landing page within five seconds. Multiple handlers in one request share a verification. Later page requests, saves and approvals verify with Pulse again, with no fallback to a previous profile if validation fails.
 
+Public styles, scripts, images and import/export libraries bypass Pulse verification and use ETag revalidation so unchanged files return no body. HTML, records, exports and uploaded attachments stay `no-store` and keep their access checks. Response compression is wired in `src/features/page-delivery/`; public Entry assets are registered before sign-in in `src/features/entries/entry-assets.mjs`.
+
 Sign-in opens the Dashboard for users of the assigned or shared workspace. Dashboard and Workspace open with the side menu expanded; opening an entry register or form collapses it. Use **Show menu** or **Hide menu** to change it on the current page.
 
 Entry pages omit the top-right site picker. Pulse still determines your role and permitted sites, and site/location choices remain inside the entry forms. New indent and purchase-order site fields start blank; saved records keep their site. **All entries** uses the same module cards as Workspace; clicking a module opens its register. Existing search and status links continue to open filtered records.

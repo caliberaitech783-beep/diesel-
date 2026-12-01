@@ -6,10 +6,12 @@ import { registerLocalSession } from './session.mjs';
 import { registerIndents } from '../diesel-indent/indent-routes.mjs';
 import { registerEntries } from '../entries/routes.mjs';
 import { siteEntryTypes } from '../entries/site-masters.mjs';
+import { registerResponseCompression } from '../page-delivery/response-delivery.mjs';
 
 export function createLocalWorkspace(db, { siteEntryDb } = {}) {
   const app = express();
   app.disable('x-powered-by');
+  registerResponseCompression(app);
   registerLocalSession(app);
   if (siteEntryDb) app.use((request,_response,next)=>{
     request.dieselActor.siteEntryTypes=siteEntryTypes;
