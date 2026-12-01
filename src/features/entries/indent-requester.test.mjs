@@ -52,9 +52,10 @@ test('hosted indents resolve the submitting employee from Pulse Master and retai
   const namedFormResponse=await request('/entries/new/E1?site=Jayant','d');
   assert.equal(namedFormResponse.headers.get('referrer-policy'),'same-origin');
   const namedForm=await namedFormResponse.text();
-  assert.match(namedForm,/<strong>Test Operator · E003<\/strong>/);
+  // A new indent shows no name; it appears once the indent is saved.
+  assert.match(namedForm,/<span>Requested by<\/span><strong><\/strong>/);assert.doesNotMatch(namedForm,/<strong>Test Operator · E003<\/strong>/);
   assert.doesNotMatch(namedForm,/not linked|not registered/);
-  assert.match(form,/<span>Requested by<\/span><strong>Ravi Kumar · E001<\/strong>/);
+  assert.match(form,/<span>Requested by<\/span><strong><\/strong>/);
   assert.doesNotMatch(form,/Account display name/);
   assert.equal(masterReads,1);
   const id=form.match(/id="entry-form" data-id="([a-f0-9-]+)"/)[1];
