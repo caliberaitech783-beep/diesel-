@@ -21,6 +21,31 @@ Every merge restarts the live site for about a minute, so the number of merges m
 - One release per request. When the owner asks for several changes in one message, build them on one branch and merge once. Do not merge follow-up tidy-ups one at a time.
 - Do not build or merge for an explanation-only request ("just tell me"). Wait for a clear go-ahead, and settle open choices in that answer so the change is built once.
 - If a request is unclear enough that a wrong guess means a second release, ask one short question first.
-- Never skip the tests or the live check to save time; together they take about a minute. A broken release costs far more.
+- Never skip the tests or the live check to save time; together they take about a minute. A broken release costs far more. Tests run locally and again on `main` before the deploy; the pull-request run in between is the one not to wait for.
 - A change to documentation only (this file, the README) does not need a release: put `[skip ci]` in the merge commit message so the site is not restarted.
 - If the site misbehaves after a merge, fix forward in one further merge or revert that merge. Do not start the workflow by hand as well.
+
+### Where the time goes
+
+Measured on 1 December 2026: from merge to live is about 75 seconds (tests 10 s, deploy 20 s, live check 15 s), and the pull-request check before it about 45 seconds. Everything else in a request is building it. So:
+
+- Run `npm test` and `npm run build` locally, open the pull request and merge it straight away. Do not wait for the pull-request check: the run on `main` repeats the same tests and deploys only if they pass.
+- Do not read the whole app before a change. Use the map below, read the nearest existing example, and copy its shape.
+- Check a new or reshaped screen in a browser once, at the end. A rule or wording change is covered by its tests.
+- Report as soon as the `main` run's "Verify deployed commit and Diesel access" step passes. Do not redeploy when asked to "deploy it" after that; confirm the live commit at `/healthz`.
+
+### Local setup
+
+`npm ci` fails where `cdn.sheetjs.com` is blocked and leaves `node_modules` empty. There, install without it and add the registry copy for tests only: remove the `xlsx` line from a copy of `package.json`, `npm install`, then `npm install --no-save xlsx`. Never commit that change.
+
+### Adding an entry module
+
+An entry is one line in `src/features/entries/catalog.mjs` plus these, and nothing else needs reading first. Material In (`E18`) is the latest complete example.
+
+- Rules: a function named for the entry id in `purchasing.mjs`, `receiving.mjs`, `stock-entries.mjs` or `accounts-and-close.mjs`; return `approvals: []` to post on save.
+- Number series: `document-numbering.mjs` (module code) and the numbering branch in `entry-store.mjs`.
+- Who sees it: `entry-visibility.mjs`. Where it sits in the Workspace and menu: `workspace-map.mjs` (and catalog order).
+- Its own form: `<name>-fields.mjs` (form, heading, saved view), hooked in `entry-page.mjs` (`editableFields`, the `order` list, button labels, the saved view) and `entry-shell.mjs` (styles, script, body class). Browser code goes in `assets/<name>-form.js`, wrapped in a block so its names stay private.
+- Picking a record of another site under a location: copy `material-in-schedules.mjs` and its two blocks in `routes.mjs` (the `.json` list and the writer chosen before `store.write`).
+- Controls inside a form that are not fields of the entry (a picker's search box) need `form="<any other id>"`, or the field-order guard in `assets/field-navigation.js` blocks typing in them.
+- Tests that count entries: `all-entries-page.test.mjs`, `workspace-dashboard.test.mjs`, and the full flow in `opening-stock.test.mjs`, which must make one of every entry.
