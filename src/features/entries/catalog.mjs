@@ -60,11 +60,11 @@ export const entries = [
   ['E6','Inspection','Receive','Site Store',[gate,number('density','Observed density (kg/m³)'),number('temperature','Temperature (°C)'),pick('instrument','Measuring instrument',[review.instrument]),{...tank,optional:true},{...before,optional:true},{...after,optional:true},pick('decision','Decision',['Accept','Accept with shortage','Accept part, reject part','Reject']),number('rejected','Rejected litres sent back with the tanker',true),reason,photo('evidence','Inspection note and dip photos')]],
   // What arrived against a Delivery Schedule, recorded before the goods receipt note. Party, material and scheduled quantity
   // come from the schedule and its purchase order, so they are not fields here.
-  ['E18','Material In','Receive','Site Store',[link('ds','Delivery Schedule','E4'),text('receivingSite','Site',true),text('location','Location',true),
+  ['E18','Material In/Gate Entry','Receive','Site Store',[link('ds','Delivery Schedule','E4'),text('receivingSite','Site',true),text('location','Location',true),
     text('invoiceNo','Invoice No.',true),{...date('invoiceDate','Invoice date'),optional:true},number('invoiceAmount','Invoice amount (₹)',true),
     text('vehicleNo','Vehicle No.',true),pick('freightType','Freight type',['To Pay','Paid','To Be Billed','Included in Invoice'],true),
     text('transporter','Transporter',true),text('lrNo','LR No.',true),{...date('lrDate','LR date'),optional:true},
-    number('litres','Diesel Qty (L)'),{...photo('invoiceFile','Invoice document'),optional:true}]],
+    number('litres','Dispatched quantity (L)',true),{...photo('invoiceFile','Invoice document'),optional:true}]],
   // Gate entry and goods receipt in one entry, raised by the store. An older note generated from a gate entry keeps its own details.
   ['E7','Goods receipt note','Receive','Site Store',[pick('docType','Doc type',['Inter Unit Transfer Order','Purchase']),
     pick('supplier','Party / vendor name',accountVendors.map(vendor=>vendor.name)),{...po,optional:true},{...link('ds','Delivery schedule','E4'),optional:true},

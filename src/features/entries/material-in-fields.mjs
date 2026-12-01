@@ -1,4 +1,4 @@
-// The Material In (E18) form: what arrived against a Delivery Schedule — invoice, transport and the quantity received.
+// The Material In/Gate Entry (E18) form: what arrived against a Delivery Schedule — its invoice and transport details.
 // Party, material, scheduled quantity and purchase order come from the schedule and are never typed.
 import { entryDayMin } from './entry-rules.mjs';
 import { materialInFreightTypes, materialInSiteNames, receivingSite, scheduleDetails } from './material-in-schedules.mjs';
@@ -12,7 +12,7 @@ const clock = value => value ? new Intl.DateTimeFormat('en-IN', { timeZone: 'Asi
 
 export function materialInHeading(doc) {
   return `<div class="order-heading"><span class="order-heading-icon" aria-hidden="true">${inward}</span>
-    <div><h1>Material In</h1><p>${doc.rev ? 'Edit this Material In' : 'Record delivery, invoice, transport and the diesel quantity received'}</p></div></div>`;
+    <div><h1>Material In/Gate Entry</h1><p>${doc.rev ? 'Edit this Material In/Gate Entry' : 'Record the delivery, invoice and transport details at the gate'}</p></div></div>`;
 }
 
 export function materialInFields(actor, doc, _meta, rows) {
@@ -24,7 +24,7 @@ export function materialInFields(actor, doc, _meta, rows) {
   const day = (key, label) => `<label><span>${esc(label)}</span><input name="${key}" type="date" max="${esc(actor.businessDay ?? doc.day)}" value="${esc(d[key] ?? '')}"><small class="ds-helper">Type the date as DD-MM-YYYY, or pick it.</small></label>`;
   const shown = (name, label, value, placeholder) => `<label><span>${esc(label)}</span><input type="text" readonly tabindex="-1" data-mi="${name}" placeholder="${esc(placeholder)}" value="${esc(value ?? '')}"></label>`;
   const invoice = Array.isArray(d.invoiceFile) ? d.invoiceFile : [];
-  return `<div class="ds-shell order-dispatch mi-shell"><div class="ds-top"><strong>${doc.rev ? 'Material In' : 'New Material In'}</strong>
+  return `<div class="ds-shell order-dispatch mi-shell"><div class="ds-top"><strong>${doc.rev ? 'Material In/Gate Entry' : 'New Material In/Gate Entry'}</strong>
       <div class="mi-meta"><p><span>Material In No.</span><strong>${esc(doc.number || 'Generated on save')}</strong></p><p><span>Material In Time</span><strong data-mi-time>${esc(clock(doc.rev ? doc.created : '') || 'System time')}</strong></p></div></div><div class="ds-body">
     <section class="ds-section">${head('01', 'Delivery reference')}<div class="order-grid three">
       <div class="mi-location"><label for="mi-location"><span>Site${star}</span></label><div class="mi-location-row">
@@ -36,9 +36,10 @@ export function materialInFields(actor, doc, _meta, rows) {
       <label><span>Selected Delivery Schedule${star}</span><input type="text" readonly tabindex="-1" data-mi="number" data-required="true" placeholder="Selected DS No. will appear here" value="${esc(ds?.number ?? '')}">
         <small class="ds-helper" data-mi-summary>${ds ? 'DS Date: ' + esc(String(ds.day).split('-').reverse().join('-')) : 'No Delivery Schedule selected.'}</small></label>
       <input type="hidden" name="ds" value="${esc(d.ds ?? '')}">
-      ${shown('litres', 'Scheduled Quantity (L)', ds ? figure(ds.litres) : '', '—')}
+      ${shown('litres', 'Dispatched Quantity (L)', ds ? figure(ds.litres) : '', '—')}
       ${shown('party', 'Party Name', ds?.party, 'Fetched from the DS / PO')}
       ${shown('order', 'Purchase Order No.', ds?.order, 'Fetched from the DS')}
+      ${shown('material', 'Material Name', ds?.material, 'Fetched from the DS / PO')}
     </div></section>
     <section class="ds-section">${head('02', 'Invoice details')}
       <div class="mi-scan"><div class="mi-scan-row"><div><strong>Invoice document / QR scanning</strong><small>Attach the invoice PDF or photo, or scan its QR code.</small></div>
@@ -57,11 +58,6 @@ export function materialInFields(actor, doc, _meta, rows) {
       ${text('transporter', 'Transporter', 'Enter / select transporter', 'list="mi-transporters" maxlength="120"')}
       <datalist id="mi-transporters">${accountVendors.map(vendor => `<option value="${esc(vendor.name)}">`).join('')}</datalist>
       ${text('lrNo', 'LR No.', 'Enter LR number', 'maxlength="60"')}${day('lrDate', 'LR Date')}
-    </div></section>
-    <section class="ds-section">${head('04', 'Material received')}<div class="order-grid three">
-      <label class="span-two"><span>Material Name</span><input type="text" readonly tabindex="-1" data-mi="material" placeholder="Fetched from the selected DS / PO" value="${esc(ds?.material ?? '')}"></label>
-      <label><span>Diesel Qty (L)${star}</span><input name="litres" type="number" data-required="true" min="0.01" step="0.01" inputmode="decimal" placeholder="Enter received quantity" value="${esc(d.litres ?? '')}">
-        <small class="ds-helper" data-mi-qty-hint>${ds ? 'Scheduled quantity: ' + esc(figure(ds.litres)) + ' L · change it if the quantity received is different.' : 'Fetched from the Delivery Schedule once one is selected.'}</small></label>
     </div></section></div></div>
     <dialog class="mi-dialog" data-mi-dialog aria-labelledby="mi-dialog-title"><div class="mi-dialog-head"><strong id="mi-dialog-title">Delivery Schedule Selection</strong><button type="button" data-mi-close aria-label="Close">×</button></div>
       <div class="mi-dialog-tools"><label><span>Search DS No., party or vehicle</span><input type="search" form="mi-picker" data-mi-search autocomplete="off" placeholder="Enter Delivery Schedule number"></label></div>
@@ -78,11 +74,9 @@ export function materialInView(doc, link) {
   const shown = value => value === undefined || value === null || value === '' ? '—' : esc(figure(value));
   const list = rows => `<dl class="order-view-list">${rows.map(([label, value]) => `<div><dt>${esc(label)}</dt><dd>${value}</dd></div>`).join('')}</dl>`;
   const files = (Array.isArray(d.invoiceFile) ? d.invoiceFile : []).map(file => `<a href="/entries/file/${esc(file.id)}">${esc(file.name)}</a>`).join(', ');
-  return `<div class="order-view"><div class="ds-shell order-dispatch order-view-record"><div class="ds-top"><strong>Material In</strong><span class="ds-number-inline">${shown(doc.number)}</span></div><div class="ds-body">
+  return `<div class="order-view"><div class="ds-shell order-dispatch order-view-record"><div class="ds-top"><strong>Material In/Gate Entry</strong><span class="ds-number-inline mi-created">${doc.createdBy ? 'Created by ' + esc(doc.createdBy) + ' · ' : ''}${esc(clock(doc.created))}</span></div><div class="ds-body">
     <section class="ds-section"><h2 class="ds-head">Delivery reference</h2>${list([['Site', shown(d.receivingSite ?? r.site ?? d.location ?? doc.site)], ['Date', shown(date(doc.day))], ['Material In No.', shown(doc.number)],
-      ['Material In Time', shown(clock(doc.created))], ['Delivery Schedule No.', link(d.ds) || shown(r.schedule)], ['Scheduled Quantity (L)', shown(r.scheduled)], ['Party Name', shown(r.party)], ['Purchase Order No.', link(r.orderId) || shown(r.order)]])}</section>
+      ['Material In Time', shown(clock(doc.created))], ['Delivery Schedule No.', link(d.ds) || shown(r.schedule)], ['Dispatched Quantity (L)', shown(r.scheduled)], ['Party Name', shown(r.party)], ['Purchase Order No.', link(r.orderId) || shown(r.order)], ['Material Name', shown(r.material)]])}</section>
     <section class="ds-section"><h2 class="ds-head">Invoice details</h2>${list([['Invoice No.', shown(d.invoiceNo)], ['Invoice Date', shown(date(d.invoiceDate))], ['Invoice Amount (₹)', shown(d.invoiceAmount)], ['Invoice document', files || '—']])}</section>
-    <section class="ds-section"><h2 class="ds-head">Transport details</h2>${list([['Vehicle No.', shown(r.vehicle ?? d.vehicleNo)], ['Freight Type', shown(d.freightType)], ['Transporter', shown(d.transporter)], ['LR No.', shown(d.lrNo)], ['LR Date', shown(date(d.lrDate))]])}</section>
-    <section class="ds-section"><h2 class="ds-head">Material received</h2>${list([['Material Name', shown(r.material)], ['Diesel Qty (L)', shown(d.litres)],
-      ['Difference from schedule (L)', shown(r.difference)]])}</section></div></div></div>`;
+    <section class="ds-section"><h2 class="ds-head">Transport details</h2>${list([['Vehicle No.', shown(r.vehicle ?? d.vehicleNo)], ['Freight Type', shown(d.freightType)], ['Transporter', shown(d.transporter)], ['LR No.', shown(d.lrNo)], ['LR Date', shown(date(d.lrDate))]])}</section></div></div></div>`;
 }
