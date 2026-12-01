@@ -23,7 +23,7 @@ const po = link('po','Purchase order','E2');
 
 // The code shown on screen. With the gate entry merged into the goods receipt note, Inspection and the note move up one.
 // Records, links and document numbers keep the entry's own id.
-const shownCodes = { E6:'E5', E7:'E6' };
+const shownCodes = { E6:'E5', E7:'E6', E18:'MI' };
 
 export const entries = [
   ['E1','Diesel indent','Buy','Site In-charge',[number('litres','Quantity'),
@@ -58,6 +58,13 @@ export const entries = [
     text('vehicleNo','Vehicle No.'),pick('transporter','Transporter',accountVendors.map(vendor=>vendor.name))]],
   ['E5','Gate entry','Receive','Site Store',[po,pick('scenario','Receipt scenario',['UG tank','Direct to bowsers']),pick('transporter','Transporter',[review.transporter]),text('truck','Truck registration'),text('driver','Driver name'),text('mobile','Driver mobile'),date('fitness','Fitness valid until'),date('licence','Explosive licence valid until'),text('invoice','Supplier invoice number'),date('invoiceDate','Invoice date'),number('litres','Invoice quantity (L)'),text('eway','E-way bill number'),text('seals','Compartment seal numbers (comma-separated)'),pick('intact','Seals intact',['Yes','No']),photo('sealPhotos','Compartment seal photos'),photo('billPhoto','Bill photo')]],
   ['E6','Inspection','Receive','Site Store',[gate,number('density','Observed density (kg/m³)'),number('temperature','Temperature (°C)'),pick('instrument','Measuring instrument',[review.instrument]),{...tank,optional:true},{...before,optional:true},{...after,optional:true},pick('decision','Decision',['Accept','Accept with shortage','Accept part, reject part','Reject']),number('rejected','Rejected litres sent back with the tanker',true),reason,photo('evidence','Inspection note and dip photos')]],
+  // What arrived against a Delivery Schedule, recorded before the goods receipt note. Party, material and scheduled quantity
+  // come from the schedule and its purchase order, so they are not fields here.
+  ['E18','Material In','Receive','Site Store',[link('ds','Delivery Schedule','E4'),text('location','Location',true),
+    text('invoiceNo','Invoice No.',true),{...date('invoiceDate','Invoice date'),optional:true},number('invoiceAmount','Invoice amount (₹)',true),
+    text('vehicleNo','Vehicle No.',true),pick('freightType','Freight type',['To Pay','Paid','To Be Billed','Included in Invoice'],true),
+    text('transporter','Transporter',true),text('lrNo','LR No.',true),{...date('lrDate','LR date'),optional:true},
+    number('litres','Diesel Qty (L)'),{...photo('invoiceFile','Invoice document'),optional:true}]],
   // Gate entry and goods receipt in one entry, raised by the store. An older note generated from a gate entry keeps its own details.
   ['E7','Goods receipt note','Receive','Site Store',[pick('docType','Doc type',['Inter Unit Transfer Order','Purchase']),
     pick('supplier','Party / vendor name',accountVendors.map(vendor=>vendor.name)),{...po,optional:true},{...link('ds','Delivery schedule','E4'),optional:true},

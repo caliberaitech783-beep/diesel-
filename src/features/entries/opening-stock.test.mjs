@@ -163,6 +163,10 @@ test('site Entry reconciles approved opening stock, purchasing and receipts thro
   const schedulePrefix=order.number.replace('/POD/','/DSD/').replace(/00001$/,'');
   assert.deepEqual([firstSchedule.number,secondSchedule.number],[schedulePrefix+'00001',schedulePrefix+'00002'],
     'site-stock Delivery Schedules use their own site and financial-year sequence');
+  const materialIn=await submit('E18','Site Store',{ds:firstSchedule.id,litres:98.5,invoiceNo:'INV-77',vehicleNo:'MH34BZ4428'});
+  assert.match(materialIn.number,/^CMLL\/MTI\/JOC\/\d{2}-\d{2}\/00001$/);
+  assert.deepEqual([materialIn.status,materialIn.result.schedule,materialIn.result.scheduled,materialIn.result.difference,materialIn.result.order],
+    ['Posted',firstSchedule.number,100,-1.5,order.number]);
   const advice=await approve(await submit('E3','Accounts Executive',{po:order.id,amount:19750}));
   assert.equal(advice.status,'Awaiting Treasury');
   await action(advice,'Treasury','Confirm UTR',{utr:'TEST-UTR-001',paymentDate:last});

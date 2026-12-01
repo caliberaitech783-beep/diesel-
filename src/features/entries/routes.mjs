@@ -30,6 +30,7 @@ import { approvedPolicyReader, siteEntryWorkspace } from './site-entry-workspace
 import { registerOpeningStock } from './opening-stock-routes.mjs';
 import { openingStockSetupPage } from './opening-stock-page.mjs';
 import { isInvoiceImage, readInvoiceImage } from './invoice-ocr.mjs';
+import { materialInSchedules, materialInSelection, materialInSites } from './material-in-schedules.mjs';
 import { createRemoteApproval } from './remote-approval.mjs';
 import { registerRemoteApproval } from './remote-approval-routes.mjs';
 import { registerPaymentAdvice } from '../payment-advice/payment-routes.mjs';
@@ -136,6 +137,20 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     }
     return [...rows.values()];
   };
+  const materialInRecords=actor=>{
+    const rows=new Map();
+    for(const site of materialInSites(actor)) for(const row of store.list(site)) rows.set(row.id,row);
+    return [...rows.values()];
+  };
+  // Delivery Schedules of a location that are waiting to be received, for the Material In form.
+  router.get('/material-in/schedules.json',(req,res)=>{
+    if (!allowedType('E18')) return res.sendStatus(404);
+    const actor=req.dieselActor;
+    if (!mayStartEntry(actor,byId.E18)) return res.sendStatus(403);
+    const rows=materialInRecords(actor), existing=rows.find(row=>row.id===req.query.record&&row.type==='E18');
+    res.set('Cache-Control','no-store').json(materialInSchedules(actor,rows,{location:req.query.location,
+      day:typeof req.query.day==='string'&&req.query.day?req.query.day:actor.businessDay,recordId:existing?.id,savedSite:existing?.site}));
+  });
   router.get('/delivery-schedule/orders.json',(req,res)=>{
     if (!allowedType('E4')) return res.sendStatus(404);
     const actor=req.dieselActor;
@@ -387,6 +402,14 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
           recordId:existing?.id,savedSite:existing?.site,requireSelectable:true});
         if((writer.site!==actor.site||writer.profile!==actor.profile)&&!req.activateEntryContext) throw Error('Open the Delivery Schedule from its permitted site.');
       }
+      // Material In is filed under the site of its Delivery Schedule, and is never saved without one.
+      if(req.body.type==='E18' && ['Submit','Save draft'].includes(req.body.action)) {
+        if(!req.body.data?.ds) throw Error('Choose a Delivery Schedule. Material In cannot be saved without one.');
+        const rows=materialInRecords(actor), existing=rows.find(row=>row.id===req.params.id);
+        if(existing&&existing.type!=='E18') throw Error('Choose a Material In entry.');
+        writer=materialInSelection(actor,rows,{ds:req.body.data.ds,location:req.body.data.location,day:req.body.day,recordId:existing?.id,savedSite:existing?.site});
+        if((writer.site!==actor.site||writer.profile!==actor.profile)&&!req.activateEntryContext) throw Error('Open Material In from the site of its Delivery Schedule.');
+      }
       // A new or draft payment advice is filed under the site of the references chosen for its location.
       if(req.body.type==='E3' && ['Submit','Save draft'].includes(req.body.action) && req.body.data?.location) {
         const places=new Map();
@@ -397,7 +420,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
         if((writer.site!==actor.site||writer.profile!==actor.profile)&&!req.activateEntryContext) throw Error('Open the payment advice from the site of its references.');
       }
       const doc=store.write(req.params.id,writer,req.body);
-      if(['E3','E4'].includes(doc.type)&&(writer.site!==actor.site||writer.profile!==actor.profile)) req.activateEntryContext({site:writer.site,role:writer.profile});
+      if(['E3','E4','E18'].includes(doc.type)&&(writer.site!==actor.site||writer.profile!==actor.profile)) req.activateEntryContext({site:writer.site,role:writer.profile});
       // A saved indent goes to its approvers on Telegram. Delivery never holds up or fails the save.
       if (req.body.action==='Save indent' && doc.type==='E1') indentApproval?.requested(doc);
       // A saved purchase order goes to its own approvers with its PDF. Taking it back to edit withdraws the request.
