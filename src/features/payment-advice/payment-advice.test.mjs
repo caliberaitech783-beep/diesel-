@@ -175,7 +175,7 @@ test('the new form uses the supplied section layout and escapes party and refere
   for(const part of ['Doc type','Is urgent','Reference Module','Amount to Be Paid','Amount to Debit','Net amount','Cash / Bank','UTR number','Narration'])assert.ok(html.includes(part),part);
   // Every Account Master party is offered, the amount to debit may be typed, and surcharge, cess and print name are gone.
   assert.match(html,/<option value="RELIANCE INDUSTRIES LTD\(BG\)">RELIANCE INDUSTRIES LTD\(BG\)<\/option>/);
-  assert.match(html,/<input name="amount" type="number" step="0\.01" min="0\.01" data-payment-amount>/);
+  assert.match(html,/<input name="amount" type="number" step="0\.01" min="0\.01" data-payment-amount value="">/);
   assert.doesNotMatch(html,/Surcharge on TDS|Cess on TDS|Print name|Payment details<\/h2>/);
   assert.match(html,/UTR and payment confirmation<\/h2><div class="advice-grid"><label>Mode<select name="mode"/);
   const fresh=w.store.fresh('E3',a),chosen=detailPage(a,{...fresh,data:{location:'CMPL Madhya Pradesh'}},w.store.list('Jayant'),[],null,w.store.definition('E3','Jayant'));
@@ -266,4 +266,19 @@ test('the party’s bank details come from the Account Master, and the form no l
   const saved=w.submit([w.choose(order,1100)],{location:'CMPL Madhya Pradesh'});
   const view=detailPage(a,saved,w.store.list('Jayant'),[],null,w.store.definition('E3','Jayant'));
   assert.match(view,/<span>Account number<\/span><strong data-payment-account-no>000111222333<\/strong>/);
+});
+
+test('a payment on account needs a party, an amount and a remark, allocates to no order and is marked in lists',t=>{
+  const w=setup(t),order=w.order(1000),pay=data=>w.store.write(randomUUID(),actor(),{type:'E3',action:'Submit',rev:0,day,data});
+  assert.throws(()=>pay({location:'CMPL Madhya Pradesh',party:supplier,amount:500}),/Add a remark saying why/);
+  assert.throws(()=>pay({location:'CMPL Madhya Pradesh',amount:500,remarks:'Advance'}),/Choose the party name/);
+  assert.throws(()=>pay({location:'CMPL Madhya Pradesh',party:supplier,remarks:'Advance'}),/amount/i);
+  const advice=pay({location:'CMPL Madhya Pradesh',party:supplier,amount:500,remarks:'Advance on account',tds:5});
+  assert.deepEqual([advice.result.onAccount,advice.result.supplier,advice.result.amount,advice.result.tds,advice.result.net,advice.result.allocations],[true,supplier,500,5,495,[]]);
+  assert.equal(allocatedToOrder([advice],order.id),0,'it takes nothing off any purchase order');
+  assert.equal(paymentReferences({id:'next',site:'Jayant',day},w.store.list('Jayant')).find(row=>row.id===order.id).balance,1000);
+  const view=detailPage(actor(),advice,w.store.list('Jayant'),[],null,w.store.definition('E3','Jayant'));
+  assert.match(view,/advice-on-account">On account<\/span>/);assert.match(view,/On account · no bill or purchase order/);
+  const done=w.store.write(advice.id,actor('Treasury'),{action:'Confirm UTR',rev:w.approve(advice).rev,utr:'UTR-12345',paymentDate:day});
+  assert.equal(done.status,'Posted');
 });
