@@ -33,9 +33,10 @@ test('choosing a module shows its own entries and existing status drill-downs st
   assert.match(home,/class="ws-card-open" href="\/entries\/type\/E2"/);
   assert.doesNotMatch(home,/TEST-PO-001|TEST-DS-001/);
   const orders=await (await fetch(origin+'/entries/type/E2')).text();
-  assert.match(orders,/TEST-PO-001/); assert.doesNotMatch(orders,/TEST-DS-001/);
+  assert.match(orders,/CMLL\/POD\/JOC\/26-27\/00001/); assert.match(orders,/TEST-PO-001/); assert.doesNotMatch(orders,/TEST-DS-001/);
   const schedules=await (await fetch(origin+'/entries/type/E4')).text();
-  assert.match(schedules,/TEST-DS-001/); assert.doesNotMatch(schedules,/TEST-PO-001/);
+  assert.match(schedules,/CMLL\/DSD\/JOC\/26-27\/00001/); assert.match(schedules,/TEST-DS-001/); assert.doesNotMatch(schedules,/TEST-PO-001/);
   const filtered=await (await fetch(origin+'/entries?status=Posted')).text();
+  assert.match(filtered,/CMLL\/POD\/JOC\/26-27\/00001/); assert.match(filtered,/CMLL\/DSD\/JOC\/26-27\/00001/);
   assert.match(filtered,/TEST-PO-001/); assert.match(filtered,/TEST-DS-001/);
 });

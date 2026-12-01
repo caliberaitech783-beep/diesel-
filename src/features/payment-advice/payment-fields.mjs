@@ -30,7 +30,7 @@ export function paymentAdviceFields(actor,doc,meta,rows,{editable=false,treasury
       day:source.type==='E8'?source.data.billDate:source.day,supplier:source.result.supplier??source.data.supplier}:{};
   };
   const allocations=paymentAllocations(doc);
-  const selected=(editable||!allocations.length)&&Array.isArray(saved)&&saved.length?saved.map(row=>({...sourceInfo(row.reference),...row}))
+  const selected=(editable||!allocations.length)&&Array.isArray(saved)&&saved.length?saved.map(row=>({...row,...sourceInfo(row.reference)}))
     :paymentAllocations(doc).map(row=>({...available.find(source=>source.id===row.reference),...row}));
   const r=['Draft','Returned'].includes(doc.status)?{}:doc.result;
   const supplier=r.supplier??selected[0]?.supplier??rows.find(row=>row.id===doc.data.po)?.data.supplier;

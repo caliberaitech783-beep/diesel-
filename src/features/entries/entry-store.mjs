@@ -9,6 +9,7 @@ import { siteDefinition, siteEntryTypes } from './site-masters.mjs';
 import { siteDocumentSeries } from './site-document-number.mjs';
 import { indentSeries, requiredDays, formatIndentNumber } from './indent-details.mjs';
 import { documentLocationCode, documentNumberLabel } from './document-numbering.mjs';
+import { migrateHistoricalDocumentNumbers } from './historical-document-numbering.mjs';
 import { transferTarget } from './transfer-destination.mjs';
 import { readingMoment } from './entry-calendar.mjs';
 import { entryReasons, reasonError } from './entry-reasons.mjs';
@@ -28,6 +29,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
   const all = () => db.prepare('SELECT document FROM entry_review_docs ORDER BY rowid DESC').all().map(unpack);
   const moves = () => db.prepare('SELECT * FROM entry_review_moves ORDER BY seq').all();
   const get = id => unpack(db.prepare('SELECT document FROM entry_review_docs WHERE id=?').get(id));
+  migrateHistoricalDocumentNumbers(db);
   const dayFor = (site, now = new Date()) => calendarFor?.(site).day(now) ?? businessDay(now);
   function siteConfig(type,site,day) {
     if (!siteFor) return undefined;

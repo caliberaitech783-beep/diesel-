@@ -45,7 +45,7 @@ export function filterRegister(rows, type, filters, sources=rows) {
     const { truck, vehicle } = trace(row);
     if ((filters.truck && filters.truck.toLowerCase() !== truck?.toLowerCase())
       || (filters.vehicle && filters.vehicle.toLowerCase() !== vehicle?.toLowerCase())) return false;
-    return !q || [row.number, row.type, byId[row.type].name, truck, vehicle,
+    return !q || [row.number, ...(row.legacyNumbers ?? []), row.type, byId[row.type].name, truck, vehicle,
       ...Object.values(row.data).filter(value => typeof value === 'string')].join(' ').toLowerCase().includes(q);
   });
 }
@@ -83,6 +83,8 @@ function fieldCell(field, value, numberOf, paymentReferenceNumber = numberOf) {
 export function entryExportRows(rows, sources = rows) {
   const numberOf = id => formatIndentNumber(sources.find(row => row.id === id)?.number ?? '');
   const referenceNumber = id => {const source=sources.find(row=>row.id===id);return source?.type==='E8'?source.data.bill||numberOf(id):numberOf(id);};
+  const hasLegacy = rows.some(row => row.legacyNumbers?.length);
+  const priorNumbers = row => hasLegacy ? [(row.legacyNumbers ?? []).join(' | ')] : [];
   const kinds = new Set(rows.map(row => row.type));
   if (kinds.size === 1) {
     const fields = byId[rows[0].type].fields;
@@ -91,12 +93,12 @@ export function entryExportRows(rows, sources = rows) {
       ['Party',row=>row.result?.supplier],['Gross payment (₹)',row=>row.result?.amount],['TDS retained (₹)',row=>row.result?.tds],['Net bank payment (₹)',row=>row.result?.net],
       ['UTR / bank reference',row=>row.result?.utr],['Payment date',row=>row.result?.paymentDate],['Payment mode',row=>row.result?.paymentMode],
       ['Paying bank',row=>row.result?.paymentBank],['Confirmed by',row=>row.result?.confirmedBy],['Payment evidence',row=>(row.data?.utrEvidence??[]).map(file=>file.name).join(', ')]] : [];
-    return [['Document', 'Date', 'Status', 'Site', ...fields.map(field => field.label), ...extra.map(([label]) => label), 'Creation Date', 'Creation Time', 'Created By'],
-      ...rows.map(row => [formatIndentNumber(row.number), row.day, row.status, row.site, ...fields.map(field => fieldCell(field, row.data?.[field.key], numberOf, referenceNumber)),
+    return [['Document', ...(hasLegacy?['Previous document number']:[]), 'Date', 'Status', 'Site', ...fields.map(field => field.label), ...extra.map(([label]) => label), 'Creation Date', 'Creation Time', 'Created By'],
+      ...rows.map(row => [formatIndentNumber(row.number), ...priorNumbers(row), row.day, row.status, row.site, ...fields.map(field => fieldCell(field, row.data?.[field.key], numberOf, referenceNumber)),
         ...extra.map(([, value]) => value(row)), ...createdCells(row)])];
   }
-  return [['Document', 'Entry', 'Site', 'Date', 'Status', 'Details', 'Creation Date', 'Creation Time', 'Created By'],
-    ...rows.map(row => [formatIndentNumber(row.number), byId[row.type].name, row.site, row.day, row.status,
+  return [['Document', ...(hasLegacy?['Previous document number']:[]), 'Entry', 'Site', 'Date', 'Status', 'Details', 'Creation Date', 'Creation Time', 'Created By'],
+    ...rows.map(row => [formatIndentNumber(row.number), ...priorNumbers(row), byId[row.type].name, row.site, row.day, row.status,
       byId[row.type].fields.map(field => [field.label, fieldCell(field, row.data?.[field.key], numberOf, referenceNumber)]).filter(([, cell]) => cell !== '').map(([label, cell]) => label + ': ' + cell).join('; '),
       ...createdCells(row)])];
 }
@@ -106,17 +108,18 @@ const ist = (value, options) => value ? new Intl.DateTimeFormat('en-IN', { timeZ
 const freightTypes = { Delivered: 'FOR', 'Ex-depot': 'To Pay' };
 export function purchaseOrderExportRows(rows, sources = rows) {
   const numberOf = id => formatIndentNumber(sources.find(row => row.id === id)?.number ?? '');
+  const hasLegacy = rows.some(row => row.legacyNumbers?.length);
   // The columns follow the purchase order form. Each rate component of the breakup has its own column, in ₹ per litre;
   // an order saved with footer heads (excise, VAT, round off) shows them there too.
   const figures = rows.map(row => purchaseOrderFigures(row));
   const components = [...new Set(figures.flatMap(figure => figure.breakup.slice(0, -1).map(part => part.label)))];
-  const head = ['PO No.', 'PO Date', 'Status', 'Location', 'Site', 'Delivery Date', 'Undersigned (Employee)', 'Indent No.', 'Lifting Location', 'Party / Vendor Name',
+  const head = ['PO No.', ...(hasLegacy?['Previous PO No.']:[]), 'PO Date', 'Status', 'Location', 'Site', 'Delivery Date', 'Undersigned (Employee)', 'Indent No.', 'Lifting Location', 'Party / Vendor Name',
     'Transaction Type', 'Supply Nature', 'PO Type', 'Material', 'Diesel Qty (L)', 'Landed Rate', 'P.O. Amount', 'PO Amount in Words',
     ...components.map(label => label + ' (₹/L)'), 'Freight Type', 'Freight Rate (₹/L)', 'Landing on Gross', 'Tolerance (%)', 'Shortage Deduction From', 'Shortage Deduction Method',
     'Freight Deduction Rate', 'Creation Date', 'Creation Time', 'Created By'];
   return [head, ...rows.map((row, index) => {
     const d = row.data ?? {}, figure = figures[index], rates = new Map(figure.breakup.slice(0, -1).map(part => [part.label, part.rate]));
-    return [formatIndentNumber(row.number), row.day, row.status, locationName(row.site), row.site, d.deliveryDate, d.undersigned, numberOf(d.indent), d.depot, d.supplier,
+    return [formatIndentNumber(row.number), ...(hasLegacy?[(row.legacyNumbers??[]).join(' | ')]:[]), row.day, row.status, locationName(row.site), row.site, d.deliveryDate, d.undersigned, numberOf(d.indent), d.depot, d.supplier,
       d.transactionType, d.supplyNature, d.type, review.item, figure.litres || '', figure.landed || '', figure.total, rupeesInWords(figure.total),
       ...components.map(label => rates.get(label) ?? ''), freightTypes[d.basis] ?? d.basis, d.freightRate, d.loadingOnGross, d.tolerance, d.shortageFrom, d.shortageMethod,
       d.freightDeductionRate,
