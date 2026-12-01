@@ -170,6 +170,10 @@ export function registerHostedReview(app, { directory, publicOrigin, getProfile,
         // Its payment section takes the TDS rate from the Tax Master (TDS).
         try { req.dieselActor.tdsRates=readTaxRules ? tdsRateRows(await readTaxRules(profile)) : []; } catch { req.dieselActor.tdsRates=[]; }
       }
+      // A payment advice takes its TDS rate from the Tax Master (TDS) as well.
+      if (readTaxRules && req.path==='/new/E3') {
+        try { req.dieselActor.tdsRates=tdsRateRows(await readTaxRules(profile)); } catch { req.dieselActor.tdsRates=[]; }
+      }
       req.dieselActor.entrySites=directory;
       if (trial) { req.dieselActor.trial = locations.length ? 'role' : 'location'; req.dieselActor.trialReason = trialReason(pulseOutcome,profile,locations); }
       else if (siteStock) req.dieselActor.siteEntryTypes = siteEntryTypes;

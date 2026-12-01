@@ -43,7 +43,7 @@ test('multiple PO and bill references save, approve, confirm UTR and reopen as o
   const w=setup(t),first=w.order(),second=w.order(2000),bill=w.bill(second);
   const advice=w.submit([w.choose(first,300),w.choose(bill,200)],{evidence:[attachment],remarks:'Two references'});
   assert.equal(advice.result.amount,500);assert.equal(advice.result.allocations.length,2);
-  assert.equal(advice.result.valueBeforeVat,undefined,'trial keeps its existing deduction rules');
+  assert.equal(advice.result.valueBeforeVat,454.55,'the value before VAT is kept as the base for the Tax Master (TDS) rate');
   assert.equal(advice.data.evidence[0].name,'payment.pdf');assert.ok(advice.number);
   assert.equal(advice.paymentPreparer.name,'Accounts Executive User');
   const waiting=w.approve(advice);assert.equal(waiting.status,'Awaiting Treasury');
@@ -228,4 +228,16 @@ test('references are listed by location across its sites, and one advice is file
   assert.equal(app.locals.switched.site,'Jayant','the person is taken to the site the advice was filed under');
   const view=detailPage(actor(),saved,w.store.list('Jayant'),[],null,w.store.definition('E3','Jayant'));
   assert.match(view,/<span>Location<\/span><strong >CMPL Madhya Pradesh<\/strong>/);assert.doesNotMatch(view,/<span>Site<\/span>/);
+});
+
+test('each party carries its TDS rate from the Tax Master (TDS), and a saved advice shows the fetched percent and base',t=>{
+  const w=setup(t),order=w.order(1100,'A R PETROLEUM'),a={...actor(),tdsRates:[{names:['TDS ON PURCHASE'],payee:'',rate:0.1}]};
+  const fresh=w.store.fresh('E3',a),form=detailPage(a,{...fresh,data:{location:'CMPL Madhya Pradesh'}},w.store.list('Jayant'),[],null,w.store.definition('E3','Jayant'));
+  const accounts=JSON.parse(form.match(/data-payment-accounts="([^"]*)"/)[1].replaceAll('&quot;','"').replaceAll('&amp;','&'));
+  assert.equal(accounts['A R PETROLEUM'].tdsRate,0.1);
+  assert.match(form,/<input type="hidden" name="tdsPercent" value=""><input type="hidden" name="tdsBase" value="">/);
+  const saved=w.submit([w.choose(order,1100)],{location:'CMPL Madhya Pradesh',tds:1,tdsPercent:0.1,tdsBase:1000});
+  assert.deepEqual([saved.result.valueBeforeVat,saved.result.tds,saved.result.net],[1000,1,1099]);
+  const view=detailPage(actor(),saved,w.store.list('Jayant'),[],null,w.store.definition('E3','Jayant'));
+  assert.match(view,/<td data-payment-rate>0\.1%<\/td><td data-payment-base>1,000\.00<\/td>/);assert.match(view,/TDS at 0\.1% from the Tax Master \(TDS\)\./);
 });

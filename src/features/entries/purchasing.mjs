@@ -129,7 +129,7 @@ export const purchasing = {
     const worked=review.purchaseTdsEligible?money(taxable*review.purchaseTdsPercent/100):0;
     if (d.tds!==undefined) check(d.tds>=0&&d.tds<=amount,'The TDS amount cannot be more than the amount to pay.');
     const tds=d.tds===undefined?worked:money(d.tds);
-    return { ...carried,supplier:supplierCode, bank:review.bank, amount,tds,...(d.tds===undefined?{}:{tdsWorked:worked}),
+    return { ...carried,supplier:supplierCode, bank:review.bank, amount,...(selection?{valueBeforeVat:selection.valueBeforeVat}:{}),tds,...(d.tds===undefined?{}:{tdsWorked:worked}),
       tdsRate:review.purchaseTdsEligible?review.purchaseTdsPercent:0,tdsBase:money(taxable),...onTds(tds),approvals:['Head – Accounts','CFO'] };
   },
 };
