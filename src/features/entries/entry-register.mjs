@@ -1,4 +1,5 @@
 import { byId } from './catalog.mjs';
+import { locations } from './site-locations.mjs';
 import { letterheadRows } from './letterhead.mjs';
 import { validDate } from './entry-rules.mjs';
 import { utils, write } from 'xlsx';
@@ -17,8 +18,12 @@ export const isRegisterRecord = row => row.type!=='E1' || indentStatus(row)==='S
 // payment awaiting Treasury.
 export const waiting = 'Waiting', waitingStates = ['Awaiting approval', 'Saved', 'Awaiting Treasury'];
 
+// A register may be narrowed to one location: the regional office its site sits under, or the location an entry names.
+export const locationFilter = value => locations.some(location => location.name === value) ? value : '';
+export const recordLocation = row => (typeof row.data?.location === 'string' && locationFilter(row.data.location)) || locationName(row.site);
+
 export function registerFilters(query) {
-  return { q: text(query.q), status: text(query.status), from: date(query.from), to: date(query.to),
+  return { q: text(query.q), status: text(query.status), location: locationFilter(query.location), from: date(query.from), to: date(query.to),
     truck: text(query.truck), vehicle: text(query.vehicle) };
 }
 
@@ -36,6 +41,7 @@ export function filterRegister(rows, type, filters, sources=rows) {
     if (!isRegisterRecord(row)) return false;
     if ((type && row.type !== type) || (filters.status && (filters.status===waiting ? !waitingStates.includes(row.status) : (filters.status==='Saved'?indentStatus(row):row.status) !== filters.status))
       || (filters.from && row.day < filters.from) || (filters.to && row.day > filters.to)) return false;
+    if (filters.location && recordLocation(row) !== filters.location) return false;
     const { truck, vehicle } = trace(row);
     if ((filters.truck && filters.truck.toLowerCase() !== truck?.toLowerCase())
       || (filters.vehicle && filters.vehicle.toLowerCase() !== vehicle?.toLowerCase())) return false;
