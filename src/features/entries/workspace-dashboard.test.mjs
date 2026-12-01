@@ -166,7 +166,7 @@ test('a register opened across sites shows the site of each record and carries t
   const wide = registerPage(actor, rows, 'E2', { sites: 'all', from: '2026-11-18' });
   assert.match(wide, /<th>Document<\/th><th>Site<\/th>/);
   assert.match(wide, /<td>Sasti<\/td>/);
-  assert.match(wide, /<input type="hidden" name="sites" value="all"><\/form><p class="register-wide">Showing every site you can open · <a href="\/entries\/type\/E2">Show only Jayant<\/a><\/p>/);
+  assert.match(wide, /<input type="hidden" name="sites" value="all"><\/form><p class="register-wide">Showing every site you can open · <a href="\/entries\/type\/E2\?sites=Jayant">Show only Jayant<\/a><\/p>/);
   assert.match(wide, /href="\/entries\/export\.xlsx\?type=E2&amp;[^"]*sites=all"/);
   assert.match(wide, /<th scope="row" colspan="4">Total · 2 records/);
   const own = registerPage(actor, rows.slice(0, 1), 'E2', { sites: 'Jayant' });
