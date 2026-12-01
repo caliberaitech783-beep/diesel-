@@ -16,7 +16,7 @@ export const receiving = {
     check(!d.vehicleNo || /^[A-Z]{2}\d{1,2}[A-Z]{1,3}\d{4}$/.test(vehicle),'Enter the vehicle number like MH34BZ4428.');
     for (const [key,label] of [['invoiceDate','invoice'],['lrDate','LR']]) check(!d[key] || d[key]<=c.doc.day,'The '+label+' date cannot be after the Material In date.');
     const po=c.all.find(row=>row.id===schedule.data.po&&row.type==='E2');
-    return { litres:d.litres, schedule:schedule.number, scheduled:schedule.result.litres, difference:round(d.litres-schedule.result.litres),
+    return { litres:d.litres, site:d.receivingSite, schedule:schedule.number, scheduled:schedule.result.litres, difference:round(d.litres-schedule.result.litres),
       order:schedule.result.order??po?.number, orderId:po?.id, party:schedule.result.supplier??po?.data.supplier, material:schedule.data.item, vehicle, approvals:[] };
   },
   // The merged gate entry and goods receipt. It records what came in, what was accepted and where it was put.
