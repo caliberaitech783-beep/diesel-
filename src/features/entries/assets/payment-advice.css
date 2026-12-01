@@ -16,3 +16,26 @@ html[data-theme=dark] .payment-workspace{--advice-navy:#bed5ee;--advice-blue:#9e
 /* Fetched values sit level with the boxes beside them. */
 .advice-content .advice-grid>.advice-field>strong{min-height:40px;display:flex;align-items:center}.advice-grid{align-items:start}.advice-tds-top{grid-template-columns:1fr 1fr}.advice-tds-top .advice-field>strong{min-height:40px;display:flex;align-items:center}.advice-tds-table td.number input{width:140px;max-width:100%;text-align:right}
 .advice-status.advice-on-account{color:#8a5a00;background:#fff6e0;border-color:#f0d9a0;margin-left:6px}
+
+/* Compact layout: four fields to a row, amount and TDS on one line, less empty space between sections. */
+.advice-hero{padding:14px 22px;align-items:center}.advice-hero h2{font-size:17px;margin:0 8px 0 0;display:inline-block}.advice-hero>div>p{margin:0 0 4px}.advice-meta .advice-field{padding:7px 12px;gap:2px}
+.advice-content{padding:16px 22px 2px}.payment-workspace .advice-section{margin:0 0 18px}.advice-section>h2{padding-bottom:7px;margin:0 0 11px}
+.advice-grid{gap:10px 16px}.advice-sheet input,.advice-sheet select,.advice-sheet textarea{padding:7px 10px;min-height:36px;margin-top:4px}
+.advice-content .advice-grid>.advice-field>strong,.advice-sheet label.advice-check{min-height:36px}.advice-field{gap:4px}
+.advice-amounts{background:var(--advice-soft);border:1px solid var(--advice-line);border-radius:10px;padding:12px 14px}.advice-amounts input{text-align:right;font-variant-numeric:tabular-nums}
+.advice-helper{margin:6px 0}.advice-summary{margin:0 0 18px}.advice-summary>div{padding:10px 16px;gap:2px}.advice-summary strong{font-size:18px}
+.advice-attach{padding:10px 14px}.advice-two{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}.advice-two .advice-remarks{margin-top:0}.advice-two textarea{min-height:64px}
+.advice-reference-table th,.advice-reference-table td{padding-block:8px}
+@media(min-width:900px){.advice-grid.advice-grid-4{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:760px){.advice-two{grid-template-columns:1fr}}
+
+/* One page: a single heading, the net amount beside the TDS, and payment, UTR and attachments in one section. */
+.payment-workspace .advice-heading{display:none}.advice-hero{padding:10px 20px}.advice-hero>div>p{display:none}.advice-meta .advice-field{padding:5px 12px}
+.advice-content{padding:12px 20px 0}.payment-workspace .advice-section{margin:0 0 12px}.advice-section>h2{padding-bottom:5px;margin:0 0 8px}
+.advice-grid{gap:8px 14px}.advice-sheet input,.advice-sheet select,.advice-sheet textarea{padding:6px 9px;min-height:34px;margin-top:3px}
+.advice-content .advice-grid>.advice-field>strong,.advice-sheet label.advice-check{min-height:34px}
+.advice-amounts{padding:10px 12px}.advice-amounts .advice-net{background:var(--advice-navy);border-radius:8px;padding:6px 12px;margin:-2px 0}.advice-amounts .advice-net>span{color:#d6e4f3}.advice-content .advice-amounts .advice-net>strong{color:#fff;font-size:17px;font-variant-numeric:tabular-nums;min-height:30px}
+.advice-helper{margin:4px 0}.advice-reference-launch{gap:10px}.advice-sheet button{min-height:32px;padding:6px 12px}.advice-reference-table th,.advice-reference-table td{padding-block:6px}
+.advice-two{gap:14px;margin-top:8px}.advice-two textarea{min-height:52px}.advice-sheet input[type=file]{padding:4px 6px}
+.payment-workspace #entry-form>.actions{padding-block:10px}
+@media(min-width:900px){.advice-grid.advice-amounts{grid-template-columns:repeat(5,minmax(0,1fr))}}

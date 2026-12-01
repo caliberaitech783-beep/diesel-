@@ -53,7 +53,7 @@ test('multiple PO and bill references save, approve, confirm UTR and reopen as o
   assert.equal(paid.result.confirmedBy,'Treasury User');assert.ok(paid.result.confirmedAt);
   assert.equal(allocatedToOrder([paid],first.id),300);assert.equal(allocatedToOrder([paid],second.id),200);
   const html=detailPage(actor('Treasury'),paid,w.store.list('Jayant'),w.store.history(paid.id),null,w.store.definition('E3','Jayant'));
-  for(const value of ['Payment information','Reference details','TDS calculation','Attachment details','UTR and payment confirmation',first.number,bill.data.bill,'TEST-MULTI-UTR','Treasury Bank','payment.pdf'])assert.ok(html.includes(value),value);
+  for(const value of ['Payment information','Reference details','Amount and TDS','Payment, UTR and attachments',first.number,bill.data.bill,'TEST-MULTI-UTR','Treasury Bank','payment.pdf'])assert.ok(html.includes(value),value);
   assert.doesNotMatch(html,/name="utr"|data-payment-open/);
   const exportRows=entryExportRows([paid],w.store.list('Jayant'));
   assert.equal(exportRows[1][exportRows[0].indexOf('UTR / bank reference')],'TEST-MULTI-UTR');
@@ -168,7 +168,7 @@ test('the new form uses the supplied section layout and escapes party and refere
   const w=setup(t),order=w.order(1000,'<script>party</script>');
   order.number='<img src=x onerror=alert(1)>';w.db.prepare('UPDATE entry_review_docs SET document=? WHERE id=?').run(JSON.stringify(order),order.id);
   const a=actor(),html=detailPage(a,w.store.fresh('E3',a),w.store.list('Jayant'),[],null,w.store.definition('E3','Jayant'));
-  for(const part of ['payment-advice.css','payment-advice.js','advice-sheet','data-payment-dialog','data-payment-open','TDS calculation','Supporting documents','Generated on submission'])assert.ok(html.includes(part),part);
+  for(const part of ['payment-advice.css','payment-advice.js','advice-sheet','data-payment-dialog','data-payment-open','Amount and TDS','Supporting documents','Generated on submission'])assert.ok(html.includes(part),part);
   // A new advice opens with no location chosen and no site shown, so no party or reference is offered yet.
   assert.match(html,/<select name="location" data-payment-location required><option value="">Select location<\/option><option value="CMPL Chandrapur">CMPL Chandrapur<\/option><option value="CMPL Madhya Pradesh">CMPL Madhya Pradesh<\/option><option value="CMPL Nagpur">CMPL Nagpur<\/option><\/select>/);
   assert.doesNotMatch(html,/<span>Site<\/span>|party&lt;/);
@@ -177,7 +177,7 @@ test('the new form uses the supplied section layout and escapes party and refere
   assert.match(html,/<option value="RELIANCE INDUSTRIES LTD\(BG\)">RELIANCE INDUSTRIES LTD\(BG\)<\/option>/);
   assert.match(html,/<input name="amount" type="number" step="0\.01" min="0\.01" data-payment-amount value="">/);
   assert.doesNotMatch(html,/Surcharge on TDS|Cess on TDS|Print name|Payment details<\/h2>/);
-  assert.match(html,/UTR and payment confirmation<\/h2><div class="advice-grid"><label>Mode<select name="mode"/);
+  assert.match(html,/Payment, UTR and attachments<\/h2><div class="advice-grid advice-grid-4"><label>Mode<select name="mode"/);
   const fresh=w.store.fresh('E3',a),chosen=detailPage(a,{...fresh,data:{location:'CMPL Madhya Pradesh'}},w.store.list('Jayant'),[],null,w.store.definition('E3','Jayant'));
   assert.ok(chosen.includes('&lt;script&gt;party&lt;/script&gt;'));assert.doesNotMatch(chosen,/<script>party|<img src=x/);
   assert.doesNotMatch(html,/PA-2026-0001|ABC Enterprises|name="tdsRate"/);
@@ -249,7 +249,7 @@ test('each party carries its TDS rate from the Tax Master (TDS), and a saved adv
   assert.deepEqual([saved.result.valueBeforeVat,saved.result.tds,saved.result.net],[1000,1,1099]);
   const view=detailPage(actor(),saved,w.store.list('Jayant'),[],null,w.store.definition('E3','Jayant'));
   assert.match(view,/<span>TDS nature<\/span><strong data-payment-nature>Purchase of Goods · Sec 194Q<\/strong>/);
-  assert.match(view,/<td data-payment-rate>0\.1%<\/td><td data-payment-base>1,000\.00<\/td>/);assert.match(view,/TDS at 0\.1% from the Tax Master \(TDS\)\./);
+  assert.match(view,/<strong data-payment-rate>0\.1%<\/strong><\/div>\s*<div class="advice-field"><span>TDS deductible amount \(₹\)<\/span><strong data-payment-base>1,000\.00<\/strong>/);assert.match(view,/TDS at 0\.1% from the Tax Master \(TDS\)\./);
 });
 
 test('the party’s bank details come from the Account Master, and the form no longer shows the value before VAT',async t=>{
