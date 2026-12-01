@@ -172,7 +172,12 @@ test('the new form uses the supplied section layout and escapes party and refere
   // A new advice opens with no location chosen and no site shown, so no party or reference is offered yet.
   assert.match(html,/<select name="location" data-payment-location required><option value="">Select location<\/option><option value="CMPL Chandrapur">CMPL Chandrapur<\/option><option value="CMPL Madhya Pradesh">CMPL Madhya Pradesh<\/option><option value="CMPL Nagpur">CMPL Nagpur<\/option><\/select>/);
   assert.doesNotMatch(html,/<span>Site<\/span>|party&lt;/);
-  for(const part of ['Doc type','Is urgent','Reference Module','Amount to Be Paid','Amount to Debit','Surcharge on TDS','Cess on TDS','Net amount','Cash / Bank','Print name','Narration'])assert.ok(html.includes(part),part);
+  for(const part of ['Doc type','Is urgent','Reference Module','Amount to Be Paid','Amount to Debit','Net amount','Cash / Bank','UTR number','Narration'])assert.ok(html.includes(part),part);
+  // Every Account Master party is offered, the amount to debit may be typed, and surcharge, cess and print name are gone.
+  assert.match(html,/<option value="RELIANCE INDUSTRIES LTD\(BG\)">RELIANCE INDUSTRIES LTD\(BG\)<\/option>/);
+  assert.match(html,/<input name="amount" type="number" step="0\.01" min="0\.01" data-payment-amount>/);
+  assert.doesNotMatch(html,/Surcharge on TDS|Cess on TDS|Print name|Payment details<\/h2>/);
+  assert.match(html,/UTR and payment confirmation<\/h2><div class="advice-grid"><label>Mode<select name="mode"/);
   const fresh=w.store.fresh('E3',a),chosen=detailPage(a,{...fresh,data:{location:'CMPL Madhya Pradesh'}},w.store.list('Jayant'),[],null,w.store.definition('E3','Jayant'));
   assert.ok(chosen.includes('&lt;script&gt;party&lt;/script&gt;'));assert.doesNotMatch(chosen,/<script>party|<img src=x/);
   assert.doesNotMatch(html,/PA-2026-0001|ABC Enterprises|name="tdsRate"/);

@@ -107,6 +107,7 @@ export const purchasing = {
     const amount=selection?.amount??d.amount, supplierCode=selection?.supplier??po.data.supplier;
     if (selection) check(d.amount===undefined || money(d.amount)===amount,'The payment amount must equal the selected reference amounts.');
     else check(amount>0 && amount<=money(po.result.value-allocatedToOrder(c.reserved('E3'),po.id)),'Amount exceeds the unpaid PO balance.');
+    check(d.utrNo===undefined||/^[A-Za-z0-9-]{5,40}$/.test(String(d.utrNo)),'Check the UTR number: 5 to 40 letters, digits or hyphens.');
     const carried=selection?{allocations:selection.allocations,sources:selection.sources}:{};
     // Surcharge and cess on TDS are typed by Accounts and come off the bank payment with the TDS.
     const onTds=tds=>{
