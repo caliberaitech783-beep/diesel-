@@ -19,9 +19,19 @@ export function dieselRateRows(records) {
 }
 
 // The Tax Master (TDS) as the purchase order's payment section reads it: the rate for a nature of payment and payee category.
+// The Tax Master (TDS) as people see it: the records saved in Diesel, and the company workbook's records they do not replace.
+export function taxMasterRecords(saved, company) {
+  const kept = (saved ?? []).filter(record => record?.values), code = record => text(record.code ?? record.values?.TDS_Code).toLowerCase();
+  const codes = new Set(kept.map(code)), sources = new Set(kept.map(record => record.companySourceId).filter(Boolean));
+  return [...kept, ...(company ?? []).filter(record => !sources.has(record.id) && !codes.has(code(record)))];
+}
+
 export function tdsRateRows(records) {
   return (records ?? []).filter(record => record?.values && record.status !== 'deleted').map(({ values: v }) => ({
-    names: [v['Tax Section Code'], v['Tax Section Name'], v['Section of Income-tax Act'], v['Nature of payment']].map(text).filter(Boolean),
-    payee: text(v['Payee category']), rate: amount(v['Rate with PAN (%)']),
-  })).filter(row => row.names.length && row.rate >= 0);
+    // The master's own headings first, then the headings of its earlier layout.
+    names: [v.TDS_Code, v.Nature_of_Payment, v.New_Section_2025, v.Legacy_Section_1961,
+      v['Tax Section Code'], v['Tax Section Name'], v['Section of Income-tax Act'], v['Nature of payment']].map(text).filter(Boolean),
+    payee: text(v.Deductee_Type ?? v['Payee category']), rate: amount(text(v['Standard_Rate_%'] ?? v['Rate with PAN (%)']).replace(/\s*%$/, '')),
+    active: text(v.Status).toLowerCase() !== 'inactive',
+  })).filter(row => row.active && row.names.length && row.rate >= 0).map(({ active, ...row }) => row);
 }
