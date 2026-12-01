@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { paymentData } from './purchase-order-payment.mjs';
 import { byId } from './catalog.mjs';
 import { businessDay,evaluate,validateFields,validDate,requireValue as check,round,money,earliestEntryDay,entryDateWindow } from './entry-rules.mjs';
 import { entryRole, review, roleKey } from './review-masters.mjs';
@@ -381,7 +382,21 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     else return false;
     return true;
   }
-  return {read,write,fresh,openIndent,definition,stockPicture,storageBalances,dayFor,approveIndent,decideOrder,
+  // The payment section of a saved purchase order, kept apart from the order: it may be filled before or after approval
+  // and never changes the order's status, quantity or amount.
+  function savePayment(id,actor,body) {
+    const doc=get(id);
+    check(doc && doc.type==='E2' && visible(doc,actor.site),'Entry unavailable for this site.');
+    check(doc.rev>0 && !['Superseded'].includes(doc.status),'Save the purchase order before entering its payment.');
+    check(Number.isInteger(body?.rev) && body.rev===doc.rev,'This purchase order has changed. Reopen its payment section before saving.');
+    checkLocks(doc);
+    const payment=paymentData(doc,definition('E2',doc.site),body.data);
+    doc.data=payment.data;
+    doc.result={...doc.result,...payment.result};
+    persist(doc,actor.id,'Payment details saved');
+    return doc;
+  }
+  return {read,write,fresh,openIndent,definition,stockPicture,storageBalances,dayFor,approveIndent,decideOrder,savePayment,
     currentShift:(site,now=new Date())=>calendarFor?.(site).shift(now)?.name,list:site=>all().filter(r=>visible(r,site)),history:id=>
     db.prepare('SELECT actor,action,stamp,snapshot FROM entry_review_history WHERE doc=? ORDER BY seq').all(id)
       .map(({snapshot,...row})=>{

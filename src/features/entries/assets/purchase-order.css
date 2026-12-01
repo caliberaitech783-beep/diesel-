@@ -227,3 +227,22 @@
 .po-narration { display:grid; gap:4px; margin-top:12px; font-size:12.5px; font-weight:600; }
 .po-narration textarea { min-height:44px; resize:none; background:var(--order-readonly); color:var(--muted); }
 @media (max-width:900px) { .po-pay-facts { grid-template-columns:repeat(2,minmax(0,1fr)); } .po-layout .order-grid.four, .order-grid.four { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+
+/* The saved order reads in the form's cards and order; Payment is a link to its own page. */
+.po-layout.order-view { gap:10px; }
+.po-layout .order-view-card h2 { margin:0 0 9px; font-size:13px; color:var(--ink); }
+.po-layout .order-view-list { gap:8px 10px; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); }
+.po-layout .order-view-list.po-detail-grid { grid-template-columns:repeat(5,minmax(0,1fr)); }
+.po-layout .order-view-list.two { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.po-layout .order-view-list.three { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.po-layout .order-view-list.four { grid-template-columns:repeat(4,minmax(0,1fr)); }
+.po-layout .order-view-list.order-view-record { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.po-layout .order-view-list dt { font-size:11.5px; }
+.po-layout .order-view-list dd { padding:7px 8px; border-radius:5px; font-size:12.5px; min-height:34px; }
+.po-pay-link { margin:0; font-size:13px; }
+.po-pay-link a { font-weight:700; color:var(--order-accent); }
+.po-pay-link a[aria-disabled=true] { color:var(--muted); text-decoration:none; cursor:not-allowed; }
+.po-pay-link span { margin-left:8px; color:var(--muted); font-size:12px; }
+@media (max-width:900px) { .po-layout .order-view-list:is(.po-detail-grid,.three,.four,.order-view-record) { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media (max-width:520px) { .po-layout .order-view-list:is(.po-detail-grid,.two,.three,.four,.order-view-record) { grid-template-columns:minmax(0,1fr); } }
+@media print { .po-pay-link, .order-view .order-payment { display:none; } }

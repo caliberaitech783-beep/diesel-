@@ -1,7 +1,7 @@
 // A purchase order as a PDF, section by section in the order of the form.
-import { breakupAmounts, paymentAmounts } from './assets/purchase-order-rates.js';
+import { breakupAmounts } from './assets/purchase-order-rates.js';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
-import { footerRowsOf, purchaseOrderTotals, rupeesInWords } from './assets/purchase-order-totals.js';
+import { purchaseOrderTotals, rupeesInWords } from './assets/purchase-order-totals.js';
 import { accountVendor } from './account-vendors.mjs';
 import { formatIndentNumber } from './indent-details.mjs';
 import { review } from './review-masters.mjs';
@@ -16,39 +16,42 @@ const date = value => value ? String(value).split('-').reverse().join('-') : '';
 const ist = (value, options) => value ? new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', ...options }).format(new Date(value)) : '';
 const freightTypes = { Delivered: 'FOR', 'Ex-depot': 'To Pay' };
 
-// What the PDF shows, as sections of label and value pairs, the footer rows and the totals.
+// The figures of an order in today's layout: one Landed Rate, the P.O. Amount and its breakup by rate component.
+// An order saved with footer heads (excise, VAT, round off) keeps its amount; its heads become rows of the breakup.
+export function purchaseOrderFigures(doc) {
+  const d = doc.data ?? {}, totals = purchaseOrderTotals(d), four = value => Math.round((value + Number.EPSILON) * 10000) / 10000;
+  const litres = Number(d.litres ?? (d.kl ? d.kl * 1000 : 0)) || 0;
+  // An order entered in KL carries its amount in what was worked out when it was saved.
+  const total = totals.total || Number(doc.result?.value) || 0;
+  const heads = totals.rows.filter(row => row.head && row.value);
+  const landed = heads.length || !totals.netRate ? (litres > 0 ? four(total / litres) : 0) : totals.netRate;
+  let breakup = breakupAmounts(d.rateBreakup, litres, total).map(row => ({ label: row.total ? 'Landed Rate / P.O. Amount' : row.label, rate: Number(row.rate) || 0, amount: row.amount }));
+  if (!breakup.length && heads.length && litres > 0) breakup = [{ label: 'Basic rate', rate: totals.netRate, amount: totals.amount },
+    ...heads.map(row => ({ label: (row.value < 0 ? 'Less: ' : '') + row.head, rate: four(Math.abs(row.value) / litres), amount: Math.abs(row.value) })),
+    { label: 'Landed Rate / P.O. Amount', rate: landed, amount: total }];
+  return { litres, total, landed, breakup };
+}
+
+// What the saved order and its PDF show, section by section in the order of the form. Payment has its own page.
 export function purchaseOrderSheet(doc, sources = []) {
-  const d = doc.data ?? {}, totals = purchaseOrderTotals(d), vendor = accountVendor(d.supplier);
+  const d = doc.data ?? {}, figures = purchaseOrderFigures(doc), vendor = accountVendor(d.supplier);
   const indent = sources.find(row => row.id === d.indent);
-  const footer = footerRowsOf(d).map((row, index) => ({ row, worked: totals.rows[index] })).filter(({ row }) => row.head)
-    .map(({ row, worked }) => [row.head, row.legend ?? '', row.head === 'Round Off' ? '' : String(row.rate ?? ''),
-      worked?.on == null ? '' : money(worked.on) + (worked.quantity ? ' L' : ''), money(worked?.value)]);
   return {
-    number: doc.number || 'Draft', status: doc.status,
+    number: formatIndentNumber(doc.number) || 'Draft', status: doc.status,
     sections: [
-      ['Purchase Order Details', [['Location', locationName(doc.site)], ['Site', doc.site], ['PO Date', date(doc.day)], ['PO No.', doc.number || 'Draft'], ['Delivery Date', date(d.deliveryDate)],
-        ['Indent No.', formatIndentNumber(indent?.number ?? '')], ['Undersigned (Employee)', d.undersigned]]],
+      ['Purchase Order Details', [['Location', locationName(doc.site)], ['Site', doc.site], ['PO Date', date(doc.day)], ['PO No.', formatIndentNumber(doc.number) || 'Draft'], ['Delivery Date', date(d.deliveryDate)], ['Undersigned (Employee)', d.undersigned]]],
+      ['Indent', [['Indent No.', formatIndentNumber(indent?.number ?? '')], ['Lifting Location', d.depot]]],
       ['Vendor Details', [['Party / Vendor Name', d.supplier], ['Address', vendor?.address], ['Contact', vendor?.contact]]],
       ['Tax & Supply', [['Transaction Type', d.transactionType], ['Supply Nature', d.supplyNature], ['PO Type', d.type]]],
-      ['Freight & Logistics', [['Lifting Location', d.depot], ['Freight Type', freightTypes[d.basis] ?? d.basis],
-        ['Freight Rate (Rs./L)', d.freightRate], ['Landing on Gross', d.loadingOnGross]]],
-      ['Material Details', [['Particular', review.item], ['Diesel Qty (L)', d.litres ?? (d.kl ? d.kl * 1000 : '')], 
-        ['Landed Rate', totals.netRate || ''], ['Amount', money(totals.amount)]]],
+      ['Material Details', [['Particular', review.item], ['Diesel Qty (L)', figures.litres || ''], ['Landed Rate', figures.landed || ''], ['P.O. Amount', money(figures.total)]]],
     ],
-    footer,
-    // An order with no footer heads has one figure: its amount. An earlier order shows how its heads built it up.
-    totals: [...(footer.length ? [['Total (Before Footer Heads)', money(totals.amount)], ['Total Footer Heads', money(totals.footer)]] : []), ['P.O. Amount', money(totals.total)]],
-    words: rupeesInWords(totals.total),
-    // The rate components the order was saved with: label, rate per litre and amount for its quantity.
-    breakup: breakupAmounts(d.rateBreakup, d.litres ?? (d.kl ? d.kl * 1000 : 0), totals.total).map(row => [row.total ? 'Landed Rate / P.O. Amount' : row.label, Number(row.rate).toFixed(4), money(row.amount)]),
+    totals: [['P.O. Amount', money(figures.total)]],
+    words: rupeesInWords(figures.total),
+    // The rate components: label, rate per litre and amount for the order's quantity.
+    breakup: figures.breakup.map(row => [row.label, row.rate.toFixed(4), money(row.amount)]),
     closing: [
+      ['Freight & Logistics', [['Lifting Location', d.depot], ['Freight Type', freightTypes[d.basis] ?? d.basis], ['Freight Rate (Rs./L)', d.freightRate], ['Landing on Gross', d.loadingOnGross]]],
       ['Tolerance & Shortage', [['Tolerance (%)', d.tolerance], ['Shortage Deduction From', d.shortageFrom], ['Shortage Deduction Method', d.shortageMethod], ['Freight Deduction Rate', d.freightDeductionRate]]],
-      ['Payment', [['Is Full Payment as Advance?', d.terms === 'Advance' ? 'Yes' : d.terms === 'Credit' ? 'No' : ''],
-        ...(pay => [['Amount to Pay (Rs.)', money(pay.amount)], ['TDS Nature', d.tdsNature], ['TDS Payee Cat.', d.tdsPayee], ['TDS (%)', d.tdsPercent],
-          ['TDS Deductible Amount (Rs.)', d.tdsPercent == null ? '' : money(pay.tdsBase)], ['TDS Amount (Rs.)', d.tdsPercent == null && d.tdsAmount == null ? '' : money(pay.tds)], ['Net Amount (Rs.)', money(pay.net)],
-          ['Mode', d.paymentMode], ['Cash / Bank', d.paymentBank], ['Ch / Ref No.', d.paymentRef], ['Ch / Ref Date', d.paymentRefDate], ['Is Urgent', d.paymentUrgent],
-          ['Narration', d.paymentNarration]])(paymentAmounts({ amount: d.advanceAmount ?? totals.total, tdsBase: d.tdsBase, tdsPercent: d.tdsPercent, tdsAmount: d.tdsAmount })),
-        ['Payment Advice Location', d.paymentAdviceLocation], ['Payment Advice No.', d.paymentAdviceNo]]],
       ['Record Information', [['Creation Date', ist(doc.created, { day: '2-digit', month: 'short', year: 'numeric' }).replace(/ /g, '-')],
         ['Creation Time', ist(doc.created, { hour: '2-digit', minute: '2-digit', hour12: true }).toUpperCase()], ['Created By', doc.createdBy]]],
     ],
@@ -122,21 +125,6 @@ export async function purchaseOrdersPdf(docs, sources) {
   y -= 20;
   sheet.sections.forEach(section);
 
-  if (sheet.footer.length) {
-    heading('Final Calculation - Footer / Tax');
-    const columns = [['Seq', 30], ['Footer Head', 150], ['Legend', 60], ['Rate / %', 80], ['Calculated On', 100], ['Value (Rs.)', 95]];
-    const tableRow = (cells, font, color) => {
-      room(16);
-      let x = left + 6;
-      cells.forEach((cell, index) => { page.drawText(fit(cell, font, 9.5, columns[index][1] - 6), { x, y, size: 9.5, font, color }); x += columns[index][1]; });
-      y -= 6;
-      page.drawLine({ start: { x: left, y }, end: { x: right, y }, thickness: 0.5, color: line });
-      y -= 12;
-    };
-    tableRow(columns.map(([label]) => label), bold, muted);
-    if (sheet.footer.length) sheet.footer.forEach((row, index) => tableRow([String(index + 1), ...row], regular, ink));
-    else tableRow(['', 'No footer heads', '', '', '', ''], regular, muted);
-  }
   y -= 4;
   for (const [label, value] of sheet.totals) {
     room(16);
