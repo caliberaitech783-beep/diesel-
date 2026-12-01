@@ -22,8 +22,9 @@ import { registerItemDirectoryRoutes } from '../masters/item-directory-routes.mj
 import { pulseProject } from '../masters/pulse-projects.mjs';
 import { DatabaseSync } from 'node:sqlite';
 import { siteContextCookies } from '../entries/site-selection.mjs';
+import { assetFileOptions } from '../page-delivery/response-delivery.mjs';
 
-const styles = fileURLToPath(new URL('./sign-in.css', import.meta.url));
+const stylesDirectory = fileURLToPath(new URL('./', import.meta.url));
 const unavailable = 'Pulse sign-in is temporarily unavailable. Please try again.';
 const expired = 'Your sign-in expired. Please sign in again.';
 function readCookie(request, name) {
@@ -35,7 +36,7 @@ function readCookie(request, name) {
 export function registerSignIn(app, { env, fetcher, itemSubmissions, entryReviewDirectory, siteMasterDb, sharedMasterDb, pulseMasterClock }) {
   const production = Boolean(env.WEBSITE_SITE_NAME);
   const accessMode = production ? 'pulse' : (env.DIESEL_ACCESS_MODE ?? 'guest');
-  app.get('/sign-in.css', (_request, response) => response.sendFile(styles));
+  app.get('/sign-in.css', (_request, response) => response.sendFile('sign-in.css', { ...assetFileOptions, root: stylesDirectory }));
   if (accessMode === 'guest') {
     app.get('/login', (_request, response) => response.type('html').send(loginPage({ guest: true })));
     app.get('/', (request, response) => response.type('html').send(signInPage({ guest: true, master: request.query.master })));

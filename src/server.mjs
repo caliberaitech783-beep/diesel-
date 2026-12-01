@@ -7,12 +7,15 @@ import { registerItemFileAssets } from './features/masters/item-file-assets.mjs'
 import { registerSignIn } from './features/sign-in/routes.mjs';
 import { openHostedMasterDatabase } from './features/masters/hosted-master-storage.mjs';
 import { approvedLocationDirectory } from './features/masters/records.mjs';
+import { registerResponseCompression, staticAssets } from './features/page-delivery/response-delivery.mjs';
+import { entryAssets } from './features/entries/entry-assets.mjs';
 
 export function createApp({ env = process.env, fetcher = fetch, itemSubmissions, entryReviewDirectory,
   siteMasterDb = undefined, sharedMasterDb, pulseMasterClock } = {}) {
   const masterSource = env.DIESEL_SITE_MASTER_DB ? siteMasterDb : siteMasterDb ?? sharedMasterDb;
   const app = express();
   app.disable('x-powered-by');
+  registerResponseCompression(app);
   app.use((_request, response, next) => {
     response.set({
       'Cache-Control': 'no-store',
@@ -36,9 +39,10 @@ export function createApp({ env = process.env, fetcher = fetch, itemSubmissions,
         ...(app.locals.entryLocationRun ? { entryLocationRun: app.locals.entryLocationRun } : {}),
       } : {}) });
   });
-  app.use('/masters/assets', express.static(fileURLToPath(new URL('./features/masters/assets/', import.meta.url))));
-  app.use('/master-data/assets', express.static(fileURLToPath(new URL('./features/master-data/assets/', import.meta.url))));
-  app.use('/theme/assets', express.static(fileURLToPath(new URL('./features/theme/assets/', import.meta.url))));
+  app.use('/masters/assets', staticAssets(fileURLToPath(new URL('./features/masters/assets/', import.meta.url))));
+  app.use('/master-data/assets', staticAssets(fileURLToPath(new URL('./features/master-data/assets/', import.meta.url))));
+  app.use('/theme/assets', staticAssets(fileURLToPath(new URL('./features/theme/assets/', import.meta.url))));
+  app.use('/entries/assets', entryAssets());
   registerItemFileAssets(app);
   registerSignIn(app, { env, fetcher, itemSubmissions, entryReviewDirectory, siteMasterDb:masterSource, sharedMasterDb, pulseMasterClock });
   return app;

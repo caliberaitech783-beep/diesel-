@@ -10,8 +10,7 @@ import { dashboardPage } from './dashboard-page.mjs';
 import { lowStorage } from './storage-levels.mjs';
 import express from 'express';
 import { fileURLToPath } from 'node:url';
-import { createRequire } from 'node:module';
-import { basename, dirname } from 'node:path';
+import { entryAssets } from './entry-assets.mjs';
 import { byId } from './catalog.mjs';
 import { entryRole } from './review-masters.mjs';
 import { createEntryStore } from './entry-store.mjs';
@@ -32,7 +31,6 @@ import { isInvoiceImage, readInvoiceImage } from './invoice-ocr.mjs';
 import { createRemoteApproval } from './remote-approval.mjs';
 import { registerRemoteApproval } from './remote-approval-routes.mjs';
 
-const qrDecoder = createRequire(import.meta.url).resolve('jsqr');
 let readingInvoice = false;
 
 export function registerEntries(app,masterDb,siteDb) {
@@ -92,8 +90,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
   } else if (hosted) {
     router.get('/opening-stock',(req,res)=>res.send(openingStockSetupPage(req.dieselActor)));
   }
-  router.use('/assets',express.static(fileURLToPath(new URL('./assets/',import.meta.url))));
-  router.get('/assets/qr-decoder.js',(_req,res)=>res.type('js').sendFile(basename(qrDecoder),{root:dirname(qrDecoder)}));
+  router.use('/assets', entryAssets());
   if (!assigned||opening) router.post('/invoice-photo', express.raw({ type: 'image/png', limit: '5mb' }), async (req,res) => {
     if (entryRole(req.dieselActor) !== 'Site Store') return res.sendStatus(403);
     if (!isInvoiceImage(req.body)) return res.status(422).json({error:'Choose a clear invoice photo.'});
