@@ -16,22 +16,42 @@ if(sheet?.dataset.editable==='true'&&form) {
   const serialized=()=>[...selected.values()].map(row=>({reference:row.reference,kind:row.kind,amount:row.amount}));
   const metadata=id=>records.find(row=>row.id===id);
   const notice=(value,error=false)=>{message.textContent=value;message.dataset.error=String(error);};
+  // Where the site has no approved deduction rule of its own, the TDS comes from the Tax Master (TDS): the party's
+  // rate on the value before VAT, to the whole rupee. It fills the TDS box until Accounts types another amount.
+  function fromMaster(result) {
+    const box=field('tds'),rate=accounts[party.value]?.tdsRate;
+    if(!box||!result||result.tdsRuleRef||rate===undefined){
+      if(field('tdsPercent')){field('tdsPercent').value='';field('tdsBase').value='';}
+      // A fetched amount does not stay behind for a party the master holds no rate for.
+      if(box&&result&&box.dataset.auto==='true'){box.value='';delete box.dataset.auto;schedule();}
+      return null;
+    }
+    const base=Number(result.valueBeforeVat??result.amount),worked=Math.round(base*rate/100);
+    field('tdsPercent').value=String(rate);field('tdsBase').value=String(base);
+    if(!box.value||box.dataset.auto==='true'){
+      const changed=box.value!==String(worked);box.value=String(worked);box.dataset.auto='true';
+      if(changed)schedule();
+    }
+    return {rate,base,worked};
+  }
   function summary(result) {
+    const master=fromMaster(result);
     text('[data-payment-gross]',result?cash(result.amount):'—');
     const deducted=result?Number(result.tds)+Number(result.surcharge??0)+Number(result.cess??0):0;
     text('[data-payment-summary-tds]',result?cash(deducted):'—');
     text('[data-payment-net]',result?cash(result.net):'—');
     // The TDS box shows the fetched amount until Accounts types one.
-    if(field('tds'))field('tds').placeholder=result?money(result.tdsWorked??result.tds):'Fetched';
+    if(field('tds'))field('tds').placeholder=result?money(master?master.worked:result.tdsWorked??result.tds):'Fetched';
     text('[data-payment-tds-total]',result?cash(deducted):'—');
-    text('[data-payment-rate]',result?.tdsRate===undefined?'—':result.tdsRate+'%');
-    text('[data-payment-base]',result?.tdsBase===undefined?'—':money(result.tdsBase));
+    text('[data-payment-rate]',master?master.rate+'%':result?.tdsRate===undefined?'—':result.tdsRate+'%');
+    text('[data-payment-base]',master?money(master.base):result?.tdsBase===undefined?'—':money(result.tdsBase));
+    summary.master=master;
     text('[data-payment-before-vat]',result?.valueBeforeVat===undefined?'—':money(result.valueBeforeVat));
     text('[data-payment-bank-status]',result?.bank??'—');
   }
   async function preview() {
     clearTimeout(timer);previewRequest?.abort();
-    if(!selected.size){summary(null);notice('Select references to calculate the payment using Diesel’s current rules.');return;}
+    if(!selected.size){if(field('tds')?.dataset.auto==='true'){field('tds').value='';delete field('tds').dataset.auto;}summary(null);notice('Select references to calculate the payment using Diesel’s current rules.');return;}
     const request=new AbortController();previewRequest=request;
     const data={references:serialized(),amount:total(selected)};
     for(const name of ['tds','surcharge','cess'])if(field(name)?.value)data[name]=field(name).value;
@@ -44,7 +64,8 @@ if(sheet?.dataset.editable==='true'&&form) {
       if(request.signal.aborted||previewRequest!==request)return;
       if(!response.ok)throw Error(body.error||'The payment preview is unavailable. Refresh the page or sign in again.');
       summary(body.result);
-      notice(body.result.tdsWorked!==undefined?'TDS amount typed by Accounts. The fetched amount is ₹ '+money(body.result.tdsWorked)+'.':body.result.tdsRuleRef?'Calculated from approved Tax Master (TDS), revision '+body.result.tdsRuleRevision+'.'
+      notice(summary.master?(field('tds').dataset.auto==='true'?'TDS fetched from the Tax Master (TDS) at '+summary.master.rate+'%. Type an amount to change it.':'TDS amount typed by Accounts. The Tax Master (TDS) amount at '+summary.master.rate+'% is ₹ '+money(summary.master.worked)+'.')
+        :body.result.tdsWorked!==undefined?'TDS amount typed by Accounts. The fetched amount is ₹ '+money(body.result.tdsWorked)+'.':body.result.tdsRuleRef?'Calculated from approved Tax Master (TDS), revision '+body.result.tdsRuleRevision+'.'
         :document.body.dataset.hosted==='true'&&!document.body.textContent.includes('sample data')?'Calculated by Diesel. Any manual deduction remains subject to Accounts approval.':'Calculated with this workspace’s configured payment rules.');
     } catch(error) {if(!request.signal.aborted)notice(error.message,true);}
   }
@@ -136,6 +157,7 @@ if(sheet?.dataset.editable==='true'&&form) {
     selected=new Map([...pending].map(([id,row])=>[id,{...row,amount:Number(row.amount)}]));renderSelected();dialog.close();schedule();
   });
   form.elements.namedItem('day').addEventListener('change',()=>refresh());
+  field('tds')?.addEventListener('input',()=>{delete field('tds').dataset.auto;});
   for(const name of ['tds','surcharge','cess'])field(name)?.addEventListener('input',schedule);
   // Choosing the location lists the references of every site under it.
   sheet.querySelector('[data-payment-location]')?.addEventListener('change',()=>{selected.clear();records=[];party.value='';renderSelected();refresh();});

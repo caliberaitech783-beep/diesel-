@@ -3,6 +3,7 @@ import { accountVendors } from '../entries/account-vendors.mjs';
 import { entryDayMin } from '../entries/entry-rules.mjs';
 import { locations } from '../entries/site-locations.mjs';
 import { paymentLocation } from './payment-sites.mjs';
+import { tdsRateFor } from '../entries/assets/purchase-order-rates.js';
 import { formatIndentNumber } from '../entries/indent-details.mjs';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
@@ -18,7 +19,12 @@ export function paymentHeading() {
 }
 
 export function paymentAdviceFields(actor,doc,meta,rows,{editable=false,treasury=false}={}) {
-  const accounts=meta.paymentAccounts??Object.fromEntries(accountVendors.map(row=>[row.name,{name:row.name,tdsNature:row.tdsNature,tdsPayee:row.tdsPayee}]));
+  const listed=meta.paymentAccounts??Object.fromEntries(accountVendors.map(row=>[row.name,{name:row.name,tdsNature:row.tdsNature,tdsPayee:row.tdsPayee}]));
+  // Each party carries its TDS rate from the Tax Master (TDS), found by its TDS nature and payee category.
+  const accounts=Object.fromEntries(Object.entries(listed).map(([key,row])=>{
+    const tdsRate=tdsRateFor(actor.tdsRates,{nature:row.tdsNature,payee:row.tdsPayee});
+    return [key,tdsRate===undefined?row:{...row,tdsRate}];
+  }));
   // A new advice opens with no location chosen, so no references are offered until one is picked.
   const chosenLocation=doc.data.location??(doc.rev?paymentLocation(doc.site):'');
   const available=editable&&chosenLocation?paymentReferences(doc,rows).map(row=>({...row,site:doc.site,siteName:doc.site})):[];
@@ -56,17 +62,18 @@ export function paymentAdviceFields(actor,doc,meta,rows,{editable=false,treasury
   const references=`${editable?'<div class="advice-reference-launch"><button type="button" class="primary" data-payment-open>＋ Select references</button><span data-payment-reference-count role="status"></span><button type="button" data-payment-refresh>Refresh balances</button></div>':''}
     <p class="advice-helper">${editable?'Select posted bills or approved purchase orders for this party and location. One advice holds references of one site. Paid amounts and pending advices reduce the available balance.':'Allocations saved with this advice; the gross amount includes TDS retained from the supplier payment.'}</p>
     <input type="hidden" name="references" value="${esc(JSON.stringify(initial.map(({reference,kind,amount})=>({reference,kind,amount}))))}"${editable?'':' disabled'}>${referenceTable}`;
-  const typed=(name,label)=>editable?`<input type="number" name="${name}" min="0" step="0.01" value="${esc(doc.data[name]??'')}" aria-label="${label}">`:money(Number(name==='tds'?r.tds:r[name]??0));
+  const typed=(name,label)=>editable?`<input type="number" name="${name}" min="0" step="0.01" value="${esc(doc.data[name]??'')}" aria-label="${label}"${name==='tds'&&doc.data.tds!==undefined&&doc.data.tdsPercent!==undefined&&Number(doc.data.tds)===Math.round(Number(doc.data.tdsBase)*Number(doc.data.tdsPercent)/100)?' data-auto="true"':''}>`:money(Number(name==='tds'?r.tds:r[name]??0));
   const deducted=r.tds===undefined?undefined:Number(r.tds)+Number(r.surcharge??0)+Number(r.cess??0);
   const deduction=`<div class="advice-tds"><div class="advice-tds-top">${read('Payment for location',chosenLocation,'data-payment-for')}
     ${editable?'<label>Amount to debit (₹)<input name="amount" type="number" step="0.01" readonly data-payment-amount></label>':read('Amount to debit (₹)',money(amount))}
     ${read('Value before VAT (₹)',money(r.valueBeforeVat),'data-payment-before-vat')}</div>
     <div class="advice-scroll"><table class="advice-tds-table"><thead><tr><th>Tax amount</th><th>%</th><th>TDS deductible amount</th><th class="number">Amount (₹)</th></tr></thead><tbody>
-    <tr><th scope="row">TDS</th><td data-payment-rate>${r.tdsRate===undefined?'—':esc(r.tdsRate)+'%'}</td><td data-payment-base>${money(r.tdsBase)}</td><td class="number" data-payment-tds>${typed('tds','TDS amount')}</td></tr>
+    <tr><th scope="row">TDS</th><td data-payment-rate>${(doc.data.tdsPercent??r.tdsRate)===undefined?'—':esc(doc.data.tdsPercent??r.tdsRate)+'%'}</td><td data-payment-base>${money(Number(doc.data.tdsBase??r.tdsBase))}</td><td class="number" data-payment-tds>${typed('tds','TDS amount')}</td></tr>
     <tr><th scope="row">Surcharge on TDS</th><td>—</td><td>—</td><td class="number">${typed('surcharge','Surcharge on TDS')}</td></tr>
     <tr><th scope="row">Cess on TDS</th><td>—</td><td>—</td><td class="number">${typed('cess','Cess on TDS')}</td></tr></tbody></table></div>
     <div class="advice-tds-total"><span>TDS, surcharge and cess deducted</span><strong data-payment-tds-total>₹ ${money(deducted)}</strong></div></div>
-    <p class="advice-helper" data-payment-calculation role="status">${editable?'Select references to calculate the payment. The TDS amount is fetched; type an amount to change it.':r.tdsWorked!==undefined?'TDS amount typed by Accounts; the worked-out amount was ₹ '+money(r.tdsWorked)+'.':r.tdsRuleRef?'Calculated from the approved Tax Master (TDS) revision '+esc(r.tdsRuleRevision)+'.':'Deduction retained from the saved advice.'}</p>`;
+    ${editable?`<input type="hidden" name="tdsPercent" value="${esc(doc.data.tdsPercent??'')}"><input type="hidden" name="tdsBase" value="${esc(doc.data.tdsBase??'')}">`:''}
+    <p class="advice-helper" data-payment-calculation role="status">${editable?'Select references to calculate the payment. The TDS amount is fetched; type an amount to change it.':doc.data.tdsPercent!==undefined?'TDS at '+esc(doc.data.tdsPercent)+'% from the Tax Master (TDS).':r.tdsWorked!==undefined?'TDS amount typed by Accounts; the worked-out amount was ₹ '+money(r.tdsWorked)+'.':r.tdsRuleRef?'Calculated from the approved Tax Master (TDS) revision '+esc(r.tdsRuleRevision)+'.':'Deduction retained from the saved advice.'}</p>`;
   const printName=doc.data.printName??party?.name??supplier??'';
   const payment=editable?`<div class="advice-grid"><label>Mode<select name="mode" data-payment-mode><option value="">Select…</option>${modes.map(mode=>`<option${mode===doc.data.mode?' selected':''}>${mode}</option>`).join('')}</select></label>
     <label>Cash / Bank<input name="bank" maxlength="160" value="${esc(doc.data.bank??'')}" placeholder="Paying bank account"></label>
