@@ -47,8 +47,8 @@ export function validateFields(type,input) {
     if (field.type === 'number') {
       requireValue(/^-?\d+(\.\d+)?$/.test(value) && Number.isFinite(Number(value)) && Math.abs(Number(value)) <= 1e12,'Enter a valid number for ' + field.label + '.');
       requireValue(field.key === 'temperature' || Number(value) >= 0,field.label + ' cannot be negative.');
-      // A quantity, rate or amount of zero records nothing, so it is refused like a negative one.
-      if (positiveFields.has(field.key)) requireValue(Number(value) > 0,field.label + ' must be more than zero.');
+      // A quantity, rate or amount of zero records nothing, so it is refused like a negative one. A rate component may be zero.
+      if (positiveFields.has(field.key) && !field.zero) requireValue(Number(value) > 0,field.label + ' must be more than zero.');
       if (field.step===1) requireValue(Number.isSafeInteger(Number(value)),field.label+' must be a whole number.');
       if (field.max!==undefined) requireValue(Number(value)<=field.max,field.label+' must be at most '+field.max+'.');
       data[field.key] = Number(value);

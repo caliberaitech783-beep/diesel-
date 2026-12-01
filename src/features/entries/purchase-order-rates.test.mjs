@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
+import { validateFields } from './entry-rules.mjs';
+import { breakupColumns } from './purchase-order.mjs';
 import { breakupAmounts, depotsFor, pickRate, rateBreakup, ratesFor } from './assets/purchase-order-rates.js';
 import { dieselRateRows } from './diesel-rates.mjs';
 import { purchaseOrderTotals } from './assets/purchase-order-totals.js';
@@ -244,4 +246,11 @@ test('the payment section opens from the purchase order and saves on its own pag
   const after = store.read(order.id, 'Jayant');
   assert.deepEqual([after.status, after.data.terms, after.data.advanceAmount, after.data.paymentRef, after.result.netPayable, after.result.value], [order.status, 'Advance', 100000, 'UTR9', 99900, 142650]);
   assert.match(await (await fetch(origin + path + '?saved=1')).text(), /Payment details saved\./);
+});
+
+test('a rate component of zero is saved with the order, and a negative one is refused', () => {
+  const type = { fields: [{ key: 'rateBreakup', label: 'Rate breakup', type: 'rows', columns: breakupColumns, optional: true }] };
+  const rows = [{ label: 'Basic rate', rate: 90 }, { label: 'Discount', rate: 0 }];
+  assert.deepEqual(validateFields(type, { rateBreakup: rows }).rateBreakup, rows);
+  assert.throws(() => validateFields(type, { rateBreakup: [{ label: 'Discount', rate: -1 }] }), /Rate breakup row 1: Rate \(₹\/L\) cannot be negative\./);
 });
