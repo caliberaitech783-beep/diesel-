@@ -37,3 +37,13 @@ export function tdsRateRows(records) {
     active: text(v.Status).toLowerCase() !== 'inactive',
   })).filter(row => row.active && row.names.length && row.rate >= 0).map(({ active, ...row }) => row);
 }
+
+// The Account Master's bank details and TDS answers for each party, as saved in Diesel, by the party's name.
+export function accountBankRows(records) {
+  const one = value => text(Array.isArray(value) ? value.find(item => text(item)) : value);
+  return Object.fromEntries((records ?? []).filter(record => record?.values && record.status !== 'deleted' && one(record.values['A/C Name'])).map(({ values: v }) => {
+    const taxed = one(v['TDS / TCS Applicable']);
+    return [one(v['A/C Name']), { bankName: one(v['Bank Name']), ifsc: one(v['IFSC Code']), accountType: one(v['Account Type']), accountNo: one(v['Account No']),
+      ...(taxed ? { tdsNature: taxed === 'Yes' ? one(v['TDS Nature']) : '', tdsPayee: taxed === 'Yes' ? one(v['TDS Payee Category']) : '' } : {}) }];
+  }));
+}

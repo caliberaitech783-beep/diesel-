@@ -23,7 +23,9 @@ export function paymentAdviceFields(actor,doc,meta,rows,{editable=false,treasury
   // Each party carries its TDS rate from the Tax Master (TDS), found by its TDS nature and payee category.
   // The Tax Master (TDS) records offered under TDS nature, each once by its label.
   const natures=[...new Map((actor.tdsRates??[]).filter(row=>row.label).map(row=>[row.label,row])).values()];
-  const accounts=Object.fromEntries(Object.entries(listed).map(([key,row])=>{
+  const accounts=Object.fromEntries(Object.entries(listed).map(([key,found])=>{
+    // What is saved for the party in the Account Master stands over the company workbook: bank details and TDS answers.
+    const live=actor.accountBanks?.[found.name]??actor.accountBanks?.[key],row=live?{...found,...live}:found;
     const rule=tdsRowFor(actor.tdsRates,{nature:row.tdsNature,payee:row.tdsPayee});
     return [key,rule?{...row,tdsRate:rule.rate,tdsRule:rule.label}:row];
   }));
@@ -57,9 +59,10 @@ export function paymentAdviceFields(actor,doc,meta,rows,{editable=false,treasury
     ${editable?`<label>Date <b class="advice-required">*</b><input name="day" type="date" required value="${esc(doc.day)}" min="${esc(entryDayMin(actor.businessDay??doc.day,doc))}" max="${esc(actor.businessDay??doc.day)}"></label>`:read('Date',date(doc.day))}
     ${read('Doc type','PAYMENT')}
     ${editable?`<label class="advice-wide">Party name <b class="advice-required">*</b><select data-payment-party required><option value="">Select party</option>${parties.map(key=>`<option value="${esc(key)}"${key===supplier?' selected':''}>${esc(accounts[key]?.name??key)}</option>`).join('')}</select></label>`:read('Party name',party?.name??supplier)}
-    ${editable?`<label class="advice-check"><input type="checkbox" data-payment-urgent${doc.data.urgent==='Yes'?' checked':''}> Is urgent</label><input type="hidden" name="urgent" value="${doc.data.urgent==='Yes'?'Yes':''}">`:read('Is urgent',doc.data.urgent==='Yes'?'Yes':'No')}
+    ${editable?`<div class="advice-field"><span>Is urgent</span><label class="advice-check"><input type="checkbox" data-payment-urgent${doc.data.urgent==='Yes'?' checked':''}> Yes</label><input type="hidden" name="urgent" value="${doc.data.urgent==='Yes'?'Yes':''}"></div>`:read('Is urgent',doc.data.urgent==='Yes'?'Yes':'No')}
     ${read('TDS payee category',party?.tdsPayee,'data-payment-payee')}${editable&&natures.length?`<label>TDS nature<select name="tdsNature" data-payment-nature-pick><option value="" data-rate="">Select…</option>${natures.map(row=>`<option value="${esc(row.label)}" data-rate="${esc(row.rate)}"${row.label===(doc.data.tdsNature??accounts[supplier]?.tdsRule)?' selected':''}>${esc(row.label)} · ${esc(row.rate)}%</option>`).join('')}</select></label>`
-      :read('TDS nature',doc.data.tdsNature??party?.tdsNature,'data-payment-nature')}${read('Supplier bank verification',r.bank,'data-payment-bank-status')}
+      :read('TDS nature',doc.data.tdsNature??party?.tdsNature,'data-payment-nature')}${read('Bank name',party?.bankName,'data-payment-bank-name')}
+    ${read('IFSC code',party?.ifsc,'data-payment-ifsc')}${read('Account type',party?.accountType,'data-payment-account-type')}${read('Account number',party?.accountNo,'data-payment-account-no')}
     </div>`;
   const referenceTable=`<div class="advice-scroll"><table class="advice-reference-table"><thead><tr><th>Reference Module</th><th>Reference No.</th><th class="number">Amount to Be Paid (₹)</th><th class="number">Amount to Debit (₹)</th>${editable?'<th><span class="sr-only">Actions</span></th>':''}</tr></thead>
     <tbody data-payment-selected>${initial.map(row=>`<tr><td>${esc(row.module)}</td><td>${shown(row.number??rows.find(source=>source.id===row.reference)?.number)}</td><td class="number">${money(Number(available.find(source=>source.id===row.reference)?.balance??row.amount))}</td><td class="number">${money(Number(row.amount))}</td>${editable?`<td><button type="button" data-payment-remove="${esc(row.reference)}">Remove</button></td>`:''}</tr>`).join('')}</tbody></table></div>`;
@@ -69,8 +72,7 @@ export function paymentAdviceFields(actor,doc,meta,rows,{editable=false,treasury
   const typed=(name,label)=>editable?`<input type="number" name="${name}" min="0" step="0.01" value="${esc(doc.data[name]??'')}" aria-label="${label}"${name==='tds'&&doc.data.tds!==undefined&&doc.data.tdsPercent!==undefined&&Number(doc.data.tds)===Math.round(Number(doc.data.tdsBase)*Number(doc.data.tdsPercent)/100)?' data-auto="true"':''}>`:money(Number(name==='tds'?r.tds:r[name]??0));
   const deducted=r.tds===undefined?undefined:Number(r.tds)+Number(r.surcharge??0)+Number(r.cess??0);
   const deduction=`<div class="advice-tds"><div class="advice-tds-top">${read('Payment for location',chosenLocation,'data-payment-for')}
-    ${editable?'<label>Amount to debit (₹)<input name="amount" type="number" step="0.01" min="0.01" data-payment-amount></label>':read('Amount to debit (₹)',money(amount))}
-    ${read('Value before VAT (₹)',money(r.valueBeforeVat),'data-payment-before-vat')}</div>
+    ${editable?'<label>Amount to debit (₹)<input name="amount" type="number" step="0.01" min="0.01" data-payment-amount></label>':read('Amount to debit (₹)',money(amount))}</div>
     <div class="advice-scroll"><table class="advice-tds-table"><thead><tr><th>Tax amount</th><th>%</th><th>TDS deductible amount</th><th class="number">Amount (₹)</th></tr></thead><tbody>
     <tr><th scope="row">TDS</th><td data-payment-rate>${(doc.data.tdsPercent??r.tdsRate)===undefined?'—':esc(doc.data.tdsPercent??r.tdsRate)+'%'}</td><td data-payment-base>${money(Number(doc.data.tdsBase??r.tdsBase))}</td><td class="number" data-payment-tds>${typed('tds','TDS amount')}</td></tr>
 </tbody></table></div></div>

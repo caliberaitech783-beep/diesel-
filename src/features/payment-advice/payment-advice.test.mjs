@@ -251,3 +251,19 @@ test('each party carries its TDS rate from the Tax Master (TDS), and a saved adv
   assert.match(view,/<span>TDS nature<\/span><strong data-payment-nature>Purchase of Goods · Sec 194Q<\/strong>/);
   assert.match(view,/<td data-payment-rate>0\.1%<\/td><td data-payment-base>1,000\.00<\/td>/);assert.match(view,/TDS at 0\.1% from the Tax Master \(TDS\)\./);
 });
+
+test('the party’s bank details come from the Account Master, and the form no longer shows the value before VAT',async t=>{
+  const { accountBankRows } = await import('../entries/diesel-rates.mjs');
+  const banks=accountBankRows([{status:'saved',values:{'A/C Name':'A R PETROLEUM','Bank Name':'SAMPLE BANK','IFSC Code':'SAMP0001234','Account Type':'Current','Account No':'000111222333','TDS / TCS Applicable':'Yes','TDS Nature':'TDS ON PURCHASE','TDS Payee Category':'Company'}},
+    {status:'deleted',values:{'A/C Name':'GONE','Bank Name':'X'}}]);
+  assert.deepEqual(banks,{'A R PETROLEUM':{bankName:'SAMPLE BANK',ifsc:'SAMP0001234',accountType:'Current',accountNo:'000111222333',tdsNature:'TDS ON PURCHASE',tdsPayee:'Company'}});
+  const w=setup(t),order=w.order(1100,'A R PETROLEUM'),a={...actor(),accountBanks:banks};
+  const form=detailPage(a,{...w.store.fresh('E3',a),data:{location:'CMPL Madhya Pradesh'}},w.store.list('Jayant'),[],null,w.store.definition('E3','Jayant'));
+  const accounts=JSON.parse(form.match(/data-payment-accounts="([^"]*)"/)[1].replaceAll('&quot;','"').replaceAll('&amp;','&'));
+  assert.deepEqual([accounts['A R PETROLEUM'].bankName,accounts['A R PETROLEUM'].accountNo,accounts['A R PETROLEUM'].tdsPayee],['SAMPLE BANK','000111222333','Company']);
+  for(const part of ['Bank name','IFSC code','Account type','Account number','data-payment-account-no'])assert.ok(form.includes(part),part);
+  assert.doesNotMatch(form,/Supplier bank verification|Value before VAT/);
+  const saved=w.submit([w.choose(order,1100)],{location:'CMPL Madhya Pradesh'});
+  const view=detailPage(a,saved,w.store.list('Jayant'),[],null,w.store.definition('E3','Jayant'));
+  assert.match(view,/<span>Account number<\/span><strong data-payment-account-no>000111222333<\/strong>/);
+});

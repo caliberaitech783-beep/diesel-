@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import express from 'express';
 import { supplierDepotRows } from '../masters/supplier-depots.mjs';
-import { dieselRateRows, tdsRateRows } from './diesel-rates.mjs';
+import { dieselRateRows, tdsRateRows, accountBankRows } from './diesel-rates.mjs';
 import { createEntriesRouter } from './routes.mjs';
 import { createEntryStore } from './entry-store.mjs';
 import { businessDay } from './entry-rules.mjs';
@@ -83,7 +83,7 @@ function gatherPrivateTrials(db, directory) {
   }
 }
 
-export function registerHostedReview(app, { directory, publicOrigin, getProfile, startSignIn, assigned = false, siteMasterDb, approvalOptions, readEmployees, readDieselRates, readSupplierDepots, readTaxRules, indentApproval, orderApproval }) {
+export function registerHostedReview(app, { directory, publicOrigin, getProfile, startSignIn, assigned = false, siteMasterDb, approvalOptions, readEmployees, readDieselRates, readSupplierDepots, readTaxRules, readAccounts, indentApproval, orderApproval }) {
   const routers = new Map();
   const secure = new URL(publicOrigin).protocol === 'https:';
   const siteStock = Boolean(siteMasterDb);
@@ -171,6 +171,10 @@ export function registerHostedReview(app, { directory, publicOrigin, getProfile,
         try { req.dieselActor.tdsRates=readTaxRules ? tdsRateRows(await readTaxRules(profile)) : []; } catch { req.dieselActor.tdsRates=[]; }
       }
       // A payment advice takes its TDS rate from the Tax Master (TDS) as well.
+      // It shows the party's bank details from the Account Master, on a new advice and on a saved one.
+      if (readAccounts && (req.path==='/new/E3' || req.path.startsWith('/record/'))) {
+        try { req.dieselActor.accountBanks=accountBankRows(await readAccounts(profile)); } catch { req.dieselActor.accountBanks={}; }
+      }
       if (readTaxRules && req.path==='/new/E3') {
         try { req.dieselActor.tdsRates=tdsRateRows(await readTaxRules(profile)); } catch { req.dieselActor.tdsRates=[]; }
       }
