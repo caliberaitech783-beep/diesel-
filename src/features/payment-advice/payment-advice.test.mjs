@@ -240,9 +240,14 @@ test('each party carries its TDS rate from the Tax Master (TDS), and a saved adv
   const fresh=w.store.fresh('E3',a),form=detailPage(a,{...fresh,data:{location:'CMPL Madhya Pradesh'}},w.store.list('Jayant'),[],null,w.store.definition('E3','Jayant'));
   const accounts=JSON.parse(form.match(/data-payment-accounts="([^"]*)"/)[1].replaceAll('&quot;','"').replaceAll('&amp;','&'));
   assert.equal(accounts['A R PETROLEUM'].tdsRate,0.1);
+  // TDS nature is a list of the Tax Master (TDS) records; the saved choice shows on the advice.
+  const listed={...a,tdsRates:[{names:['Sec 194Q'],label:'Purchase of Goods · Sec 194Q',payee:'',rate:0.1},{names:['Sec 194C'],label:'Transporter · Sec 194C',payee:'',rate:2}]};
+  const picker=detailPage(listed,{...fresh,data:{location:'CMPL Madhya Pradesh',tdsNature:'Transporter · Sec 194C'}},w.store.list('Jayant'),[],null,w.store.definition('E3','Jayant'));
+  assert.match(picker,/<select name="tdsNature" data-payment-nature-pick><option value="" data-rate="">Select…<\/option><option value="Purchase of Goods · Sec 194Q" data-rate="0\.1">Purchase of Goods · Sec 194Q · 0\.1%<\/option><option value="Transporter · Sec 194C" data-rate="2" selected>Transporter · Sec 194C · 2%<\/option><\/select>/);
   assert.match(form,/<input type="hidden" name="tdsPercent" value=""><input type="hidden" name="tdsBase" value="">/);
-  const saved=w.submit([w.choose(order,1100)],{location:'CMPL Madhya Pradesh',tds:1,tdsPercent:0.1,tdsBase:1000});
+  const saved=w.submit([w.choose(order,1100)],{location:'CMPL Madhya Pradesh',tds:1,tdsPercent:0.1,tdsBase:1000,tdsNature:'Purchase of Goods · Sec 194Q'});
   assert.deepEqual([saved.result.valueBeforeVat,saved.result.tds,saved.result.net],[1000,1,1099]);
   const view=detailPage(actor(),saved,w.store.list('Jayant'),[],null,w.store.definition('E3','Jayant'));
+  assert.match(view,/<span>TDS nature<\/span><strong data-payment-nature>Purchase of Goods · Sec 194Q<\/strong>/);
   assert.match(view,/<td data-payment-rate>0\.1%<\/td><td data-payment-base>1,000\.00<\/td>/);assert.match(view,/TDS at 0\.1% from the Tax Master \(TDS\)\./);
 });

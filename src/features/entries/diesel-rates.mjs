@@ -31,6 +31,8 @@ export function tdsRateRows(records) {
     // The master's own headings first, then the headings of its earlier layout.
     names: [v.TDS_Code, v.Nature_of_Payment, v.New_Section_2025, v.Legacy_Section_1961,
       v['Tax Section Code'], v['Tax Section Name'], v['Section of Income-tax Act'], v['Nature of payment']].map(text).filter(Boolean),
+    // How the record reads in a list: its nature of payment, then its section.
+    label: [text(v.Nature_of_Payment ?? v['Nature of payment'] ?? v['Tax Section Name']), text(v.Legacy_Section_1961 ?? v['Section of Income-tax Act'] ?? v['Tax Section Code'])].filter(Boolean).join(' · '),
     payee: text(v.Deductee_Type ?? v['Payee category']), rate: amount(text(v['Standard_Rate_%'] ?? v['Rate with PAN (%)']).replace(/\s*%$/, '')),
     active: text(v.Status).toLowerCase() !== 'inactive',
   })).filter(row => row.active && row.names.length && row.rate >= 0).map(({ active, ...row }) => row);
