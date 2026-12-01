@@ -64,6 +64,12 @@ export const entries = [
     text('invoiceNo','Invoice No.',true),{...date('invoiceDate','Invoice date'),optional:true},number('invoiceAmount','Invoice amount (₹)',true),
     text('vehicleNo','Vehicle No.',true),pick('freightType','Freight type',['To Pay','Paid','To Be Billed','Included in Invoice'],true),
     text('transporter','Transporter',true),text('lrNo','LR No.',true),{...date('lrDate','LR date'),optional:true},
+    // What the supplier's invoice states beyond its number, date and amount; rates are per litre.
+    text('supplierName','Supplier on the invoice',true),text('dcpiNo','DCPI No.',true),number('invoiceKl','Invoice quantity (KL)',true),text('dispatchAt','Dispatch date and time',true),
+    text('deliveryNo','Delivery No.',true),text('shipmentNo','Shipment No.',true),text('sealNos','Seal numbers',true),text('driverName','Driver name',true),text('driverLicence','Driver licence No.',true),
+    number('loadingDensity','Density at 15 °C',true),number('loadingTemperature','Loading temperature (°C)',true),
+    number('rateBasic','Basic rate (₹/L)',true),number('rateExcise','Excise duty (₹/L)',true),number('rateAddlExcise','Additional excise duty (₹/L)',true),
+    number('rateSpecial','Special additional duty (₹/L)',true),number('rateAid','AID cess (₹/L)',true),number('rateCstPercent','CST (%)',true),number('rateCst','CST (₹/L)',true),
     number('litres','Dispatched quantity (L)',true),{...photo('invoiceFile','Invoice document'),optional:true}]],
   // Gate entry and goods receipt in one entry, raised by the store. An older note generated from a gate entry keeps its own details.
   ['E7','Goods receipt note','Receive','Site Store',[pick('docType','Doc type',['Inter Unit Transfer Order','Purchase']),
