@@ -19,7 +19,9 @@ if(sheet?.dataset.editable==='true'&&form) {
   // Where the site has no approved deduction rule of its own, the TDS comes from the Tax Master (TDS): the party's
   // rate on the value before VAT, to the whole rupee. It fills the TDS box until Accounts types another amount.
   function fromMaster(result) {
-    const box=field('tds'),rate=accounts[party.value]?.tdsRate;
+    // The record chosen under TDS nature gives the rate; without that list, the party's own record does.
+    const pick=sheet.querySelector('[data-payment-nature-pick]'),chosen=pick?.selectedOptions[0]?.dataset.rate;
+    const box=field('tds'),rate=pick?(chosen===''||chosen===undefined?undefined:Number(chosen)):accounts[party.value]?.tdsRate;
     if(!box||!result||result.tdsRuleRef||rate===undefined){
       if(field('tdsPercent')){field('tdsPercent').value='';field('tdsBase').value='';}
       // A fetched amount does not stay behind for a party the master holds no rate for.
@@ -128,7 +130,11 @@ if(sheet?.dataset.editable==='true'&&form) {
     } catch(error){if(!request.signal.aborted)notice(error.message,true);}
     finally {if(generation===referenceGeneration){button.disabled=false;refreshButton.disabled=false;}}
   }
+  const naturePick=sheet.querySelector('[data-payment-nature-pick]');
+  naturePick?.addEventListener('change',schedule);
   party.addEventListener('change',()=>{
+    // A newly chosen party brings its own Tax Master (TDS) record; the person may pick another.
+    if(naturePick)naturePick.value=[...naturePick.options].some(option=>option.value===accounts[party.value]?.tdsRule)?accounts[party.value].tdsRule:'';
     const previousSupplier=selected.size?metadata([...selected.keys()][0])?.supplier:null;
     if(selected.size&&party.value!==previousSupplier){selected.clear();}
     renderSelected();schedule();

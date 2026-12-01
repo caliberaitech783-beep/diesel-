@@ -3,7 +3,7 @@ import { accountVendors } from '../entries/account-vendors.mjs';
 import { entryDayMin } from '../entries/entry-rules.mjs';
 import { locations } from '../entries/site-locations.mjs';
 import { paymentLocation } from './payment-sites.mjs';
-import { tdsRateFor } from '../entries/assets/purchase-order-rates.js';
+import { tdsRowFor } from '../entries/assets/purchase-order-rates.js';
 import { formatIndentNumber } from '../entries/indent-details.mjs';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
@@ -21,9 +21,11 @@ export function paymentHeading() {
 export function paymentAdviceFields(actor,doc,meta,rows,{editable=false,treasury=false}={}) {
   const listed=meta.paymentAccounts??Object.fromEntries(accountVendors.map(row=>[row.name,{name:row.name,tdsNature:row.tdsNature,tdsPayee:row.tdsPayee}]));
   // Each party carries its TDS rate from the Tax Master (TDS), found by its TDS nature and payee category.
+  // The Tax Master (TDS) records offered under TDS nature, each once by its label.
+  const natures=[...new Map((actor.tdsRates??[]).filter(row=>row.label).map(row=>[row.label,row])).values()];
   const accounts=Object.fromEntries(Object.entries(listed).map(([key,row])=>{
-    const tdsRate=tdsRateFor(actor.tdsRates,{nature:row.tdsNature,payee:row.tdsPayee});
-    return [key,tdsRate===undefined?row:{...row,tdsRate}];
+    const rule=tdsRowFor(actor.tdsRates,{nature:row.tdsNature,payee:row.tdsPayee});
+    return [key,rule?{...row,tdsRate:rule.rate,tdsRule:rule.label}:row];
   }));
   // A new advice opens with no location chosen, so no references are offered until one is picked.
   const chosenLocation=doc.data.location??(doc.rev?paymentLocation(doc.site):'');
@@ -56,7 +58,8 @@ export function paymentAdviceFields(actor,doc,meta,rows,{editable=false,treasury
     ${read('Doc type','PAYMENT')}
     ${editable?`<label class="advice-wide">Party name <b class="advice-required">*</b><select data-payment-party required><option value="">Select party</option>${parties.map(key=>`<option value="${esc(key)}"${key===supplier?' selected':''}>${esc(accounts[key]?.name??key)}</option>`).join('')}</select></label>`:read('Party name',party?.name??supplier)}
     ${editable?`<label class="advice-check"><input type="checkbox" data-payment-urgent${doc.data.urgent==='Yes'?' checked':''}> Is urgent</label><input type="hidden" name="urgent" value="${doc.data.urgent==='Yes'?'Yes':''}">`:read('Is urgent',doc.data.urgent==='Yes'?'Yes':'No')}
-    ${read('TDS payee category',party?.tdsPayee,'data-payment-payee')}${read('TDS nature',party?.tdsNature,'data-payment-nature')}${read('Supplier bank verification',r.bank,'data-payment-bank-status')}
+    ${read('TDS payee category',party?.tdsPayee,'data-payment-payee')}${editable&&natures.length?`<label>TDS nature<select name="tdsNature" data-payment-nature-pick><option value="" data-rate="">Select…</option>${natures.map(row=>`<option value="${esc(row.label)}" data-rate="${esc(row.rate)}"${row.label===(doc.data.tdsNature??accounts[supplier]?.tdsRule)?' selected':''}>${esc(row.label)} · ${esc(row.rate)}%</option>`).join('')}</select></label>`
+      :read('TDS nature',doc.data.tdsNature??party?.tdsNature,'data-payment-nature')}${read('Supplier bank verification',r.bank,'data-payment-bank-status')}
     </div>`;
   const referenceTable=`<div class="advice-scroll"><table class="advice-reference-table"><thead><tr><th>Reference Module</th><th>Reference No.</th><th class="number">Amount to Be Paid (₹)</th><th class="number">Amount to Debit (₹)</th>${editable?'<th><span class="sr-only">Actions</span></th>':''}</tr></thead>
     <tbody data-payment-selected>${initial.map(row=>`<tr><td>${esc(row.module)}</td><td>${shown(row.number??rows.find(source=>source.id===row.reference)?.number)}</td><td class="number">${money(Number(available.find(source=>source.id===row.reference)?.balance??row.amount))}</td><td class="number">${money(Number(row.amount))}</td>${editable?`<td><button type="button" data-payment-remove="${esc(row.reference)}">Remove</button></td>`:''}</tr>`).join('')}</tbody></table></div>`;
