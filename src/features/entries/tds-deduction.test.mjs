@@ -36,11 +36,11 @@ test('Tax Master (TDS) rows work out purchase and freight deductions from thresh
   assert.throws(() => accountDeduction(context(bills),{...carrier,pan:false},'freight',20000,10000),/exceeds this payment/);
 });
 
-test('an account without an approved rule keeps the Accounts-approved amount, and a rule refuses a typed amount', () => {
+test('an account without an approved rule keeps the Accounts-approved amount; a typed amount stands on a payment advice', () => {
   const unmatched = { ...supplier, tdsNature:'Unlisted' };
   assert.deepEqual(accountDeduction(context([]),unmatched,'purchase',1000,1000,25),{ tds:25 });
   assert.throws(() => accountDeduction(context([]),unmatched,'purchase',1000,1000),/approved by Accounts/);
-  assert.throws(() => accountDeduction(context([]),supplier,'purchase',1000,1000,25),/Leave the deduction blank/);
+  assert.deepEqual((({tds,tdsWorked})=>[tds,tdsWorked])(accountDeduction(context([]),supplier,'purchase',1000,1000,25)),[25,0],'Accounts may type the TDS on a payment advice');
   assert.deepEqual(accountDeduction(context([]),{ code:'NONE', tds:false },'purchase',1000,1000),{ tds:0 });
   assert.equal(accountDeduction(context([]),supplier,'purchase',1000,1000).tds,0);
   const expired = { all:[], doc:{ id:'x', day:'2026-03-01' }, siteConfig:{ tdsRules:rules } };

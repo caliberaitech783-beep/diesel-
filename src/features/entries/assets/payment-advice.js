@@ -6,6 +6,8 @@ if(sheet?.dataset.editable==='true'&&form) {
   let pending=new Map(),kind='Order',timer,previewRequest,referenceRequest,referenceGeneration=0;
   const party=sheet.querySelector('[data-payment-party]'),dialog=sheet.querySelector('[data-payment-dialog]');
   const search=sheet.querySelector('[data-payment-search]'),message=sheet.querySelector('[data-payment-calculation]');
+  const field=name=>form.elements.namedItem(name),place=()=>field('location')?.value??'';
+  const narration=sheet.querySelector('[data-payment-narration]'),printName=sheet.querySelector('[data-payment-print]');
   const money=value=>Number.isFinite(Number(value))?Number(value).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}):'—';
   const cash=value=>'₹ '+money(value),day=value=>value?.split('-').reverse().join('-')??'—';
   const text=(selector,value)=>{const node=sheet.querySelector(selector);if(node)node.textContent=value;};
@@ -16,10 +18,12 @@ if(sheet?.dataset.editable==='true'&&form) {
   const notice=(value,error=false)=>{message.textContent=value;message.dataset.error=String(error);};
   function summary(result) {
     text('[data-payment-gross]',result?cash(result.amount):'—');
-    text('[data-payment-summary-tds]',result?cash(result.tds):'—');
+    const deducted=result?Number(result.tds)+Number(result.surcharge??0)+Number(result.cess??0):0;
+    text('[data-payment-summary-tds]',result?cash(deducted):'—');
     text('[data-payment-net]',result?cash(result.net):'—');
-    text('[data-payment-tds]',result?money(result.tds):'—');
-    text('[data-payment-tds-total]',result?cash(result.tds):'—');
+    // The TDS box shows the fetched amount until Accounts types one.
+    if(field('tds'))field('tds').placeholder=result?money(result.tdsWorked??result.tds):'Fetched';
+    text('[data-payment-tds-total]',result?cash(deducted):'—');
     text('[data-payment-rate]',result?.tdsRate===undefined?'—':result.tdsRate+'%');
     text('[data-payment-base]',result?.tdsBase===undefined?'—':money(result.tdsBase));
     text('[data-payment-before-vat]',result?.valueBeforeVat===undefined?'—':money(result.valueBeforeVat));
@@ -29,17 +33,18 @@ if(sheet?.dataset.editable==='true'&&form) {
     clearTimeout(timer);previewRequest?.abort();
     if(!selected.size){summary(null);notice('Select references to calculate the payment using Diesel’s current rules.');return;}
     const request=new AbortController();previewRequest=request;
-    const data={references:serialized(),amount:total(selected)},tds=form.elements.namedItem('tds');
-    if(tds?.value) data.tds=tds.value;
+    const data={references:serialized(),amount:total(selected)};
+    for(const name of ['tds','surcharge','cess'])if(field(name)?.value)data[name]=field(name).value;
+    const site=metadata([...selected.keys()][0])?.site;
     summary(null);notice('Checking reference balances and calculating deductions…');
     try {
       const response=await fetch('/entries/payment-advice/preview',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},
-        signal:request.signal,body:JSON.stringify({id:form.dataset.id,day:form.elements.namedItem('day').value,data})});
+        signal:request.signal,body:JSON.stringify({id:form.dataset.id,day:form.elements.namedItem('day').value,data,...(site?{site}:{})})});
       const body=await response.json();
       if(request.signal.aborted||previewRequest!==request)return;
       if(!response.ok)throw Error(body.error||'The payment preview is unavailable. Refresh the page or sign in again.');
       summary(body.result);
-      notice(body.result.tdsRuleRef?'Calculated from approved Tax Master (TDS), revision '+body.result.tdsRuleRevision+'.'
+      notice(body.result.tdsWorked!==undefined?'TDS amount typed by Accounts. The fetched amount is ₹ '+money(body.result.tdsWorked)+'.':body.result.tdsRuleRef?'Calculated from approved Tax Master (TDS), revision '+body.result.tdsRuleRevision+'.'
         :document.body.dataset.hosted==='true'&&!document.body.textContent.includes('sample data')?'Calculated by Diesel. Any manual deduction remains subject to Accounts approval.':'Calculated with this workspace’s configured payment rules.');
     } catch(error) {if(!request.signal.aborted)notice(error.message,true);}
   }
@@ -48,7 +53,7 @@ if(sheet?.dataset.editable==='true'&&form) {
     const body=sheet.querySelector('[data-payment-selected]');body.replaceChildren();
     for(const [id,saved] of selected) {
       const source=metadata(id)??saved,row=document.createElement('tr');
-      cell(row,source.number??id);cell(row,source.module??(saved.kind==='Bill'?'Supplier bill':'Purchase order'));cell(row,day(source.day));cell(row,money(saved.amount),'number');
+      cell(row,source.module??(saved.kind==='Bill'?'Supplier bill':'Purchase order'));cell(row,source.number??id);cell(row,money(source.balance??saved.amount),'number');cell(row,money(saved.amount),'number');
       const button=document.createElement('button');button.type='button';button.textContent='Remove';button.setAttribute('aria-label','Remove '+(source.number??'reference'));
       button.addEventListener('click',()=>{selected.delete(id);renderSelected();schedule();});
       const action=document.createElement('td');action.append(button);row.append(action);body.append(row);
@@ -58,6 +63,13 @@ if(sheet?.dataset.editable==='true'&&form) {
     form.elements.namedItem('amount').value=selected.size?total(selected).toFixed(2):'';
     text('[data-payment-reference-count]',selected.size?selected.size+' reference'+(selected.size===1?'':'s')+' · '+cash(total(selected)):'No references selected');
     const account=accounts[party.value];text('[data-payment-payee]',account?.tdsPayee||'—');text('[data-payment-nature]',account?.tdsNature||'—');
+    text('[data-payment-for]',place()||'—');
+    const name=account?.name??party.value;
+    if(printName&&!printName.dataset.edited)printName.value=name;
+    // The narration is written from the choices until the person types their own.
+    if(narration&&!narration.dataset.edited)narration.value=selected.size?'Being amount paid against '+name+' '+[...selected].map(([id,saved])=>{
+      const source=metadata(id)??saved;return (source.module??(saved.kind==='Bill'?'Supplier bill':'Purchase order'))+' No. : '+(source.number??'');
+    }).join(', ')+' Amt : '+total(selected).toFixed(2)+(field('mode')?.value?', vide '+field('mode').value:''):'';
   }
   function modalTotal() {text('[data-payment-dialog-total]',pending.size+' selected · '+cash(total(pending)));}
   function renderOptions() {
@@ -66,7 +78,7 @@ if(sheet?.dataset.editable==='true'&&form) {
     const visible=records.filter(row=>row.kind===kind&&row.supplier===party.value&&(row.balance>0||pending.has(row.id))
       &&(!query||[row.number,row.module].join(' ').toLowerCase().includes(query)));
     for(const source of visible) {
-      const row=document.createElement('tr');cell(row,source.number);cell(row,source.module+' · '+day(source.day));
+      const row=document.createElement('tr');cell(row,source.number);cell(row,source.siteName??source.site??'');cell(row,source.module+' · '+day(source.day));
       for(const key of ['total','paid','reserved','balance'])cell(row,money(source[key]),'number');
       const checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.checked=pending.has(source.id);checkbox.setAttribute('aria-label','Select '+source.number);
       const input=document.createElement('input');input.type='number';input.step='0.01';input.min='0.01';input.max=String(source.balance);input.disabled=!checkbox.checked;
@@ -77,13 +89,14 @@ if(sheet?.dataset.editable==='true'&&form) {
       input.addEventListener('input',keep);
       const choice=document.createElement('td'),amount=document.createElement('td');choice.append(checkbox);amount.append(input);row.append(choice,amount);body.append(row);
     }
-    text('[data-payment-empty]',visible.length?'':'No eligible '+(kind==='Bill'?'bills':'purchase orders')+' for this party, site and date.');modalTotal();
+    text('[data-payment-empty]',visible.length?'':'No eligible '+(kind==='Bill'?'bills':'purchase orders')+' for this party, location and date.');modalTotal();
   }
   async function refresh({open=false}={}) {
+    if(!place()){records=[];party.replaceChildren(new Option('Select party from eligible references',''));renderSelected();schedule();notice('Select a location to see its references.');return;}
     const generation=++referenceGeneration;referenceRequest?.abort();const request=new AbortController();referenceRequest=request;
     const button=sheet.querySelector('[data-payment-open]'),refreshButton=sheet.querySelector('[data-payment-refresh]');button.disabled=true;refreshButton.disabled=true;
     try {
-      const query=new URLSearchParams({id:form.dataset.id,day:form.elements.namedItem('day').value});
+      const query=new URLSearchParams({id:form.dataset.id,day:form.elements.namedItem('day').value,...(place()?{location:place()}:{})});
       const response=await fetch('/entries/payment-advice/references?'+query,{headers:{Accept:'application/json'},signal:request.signal});
       const body=await response.json();if(generation!==referenceGeneration)return;
       if(!response.ok)throw Error(body.error||'Reference balances could not be refreshed.');
@@ -102,6 +115,8 @@ if(sheet?.dataset.editable==='true'&&form) {
     renderSelected();schedule();
   });
   sheet.querySelector('[data-payment-open]').addEventListener('click',()=>{
+    const where=field('location');
+    if(!place()){where.focus?.();where.reportValidity?.();notice('Select a location to see its references.',true);return;}
     if(!party.value){party.focus();party.reportValidity();return;}refresh({open:true});
   });
   sheet.querySelector('[data-payment-refresh]').addEventListener('click',()=>refresh());
@@ -117,10 +132,17 @@ if(sheet?.dataset.editable==='true'&&form) {
       if(!source||source.supplier!==party.value||!Number.isFinite(value)||value<=0||value>source.balance||Math.abs(value*100-Math.round(value*100))>1e-6){text('[data-payment-empty]','Enter a valid amount within each selected reference’s available balance.');return;}
     }
     if(pending.size>50){text('[data-payment-empty]','Select up to 50 references.');return;}
+    if(new Set([...pending.keys()].map(id=>metadata(id)?.site)).size>1){text('[data-payment-empty]','One payment advice can hold references of one site only. Make a separate advice for each site.');return;}
     selected=new Map([...pending].map(([id,row])=>[id,{...row,amount:Number(row.amount)}]));renderSelected();dialog.close();schedule();
   });
   form.elements.namedItem('day').addEventListener('change',()=>refresh());
-  form.elements.namedItem('tds')?.addEventListener('input',schedule);
+  for(const name of ['tds','surcharge','cess'])field(name)?.addEventListener('input',schedule);
+  // Choosing the location lists the references of every site under it.
+  sheet.querySelector('[data-payment-location]')?.addEventListener('change',()=>{selected.clear();records=[];party.value='';renderSelected();refresh();});
+  for(const box of [narration,printName])box?.addEventListener('input',()=>{box.dataset.edited='true';});
+  field('mode')?.addEventListener('change',renderSelected);
+  const urgent=sheet.querySelector('[data-payment-urgent]');
+  urgent?.addEventListener('change',()=>{field('urgent').value=urgent.checked?'Yes':'';});
   form.elements.namedItem('evidence')?.addEventListener('change',event=>text('[data-payment-file-names]',[...event.target.files].map(file=>file.name).join(' · ')));
   // The generic entry handler also sees names inside the dialog. Keep its Enter
   // navigation within the modal instead of advancing through the main form.

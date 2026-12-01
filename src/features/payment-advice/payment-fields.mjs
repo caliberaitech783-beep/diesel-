@@ -1,7 +1,8 @@
 import { paymentAllocations, paymentReferences } from './payment-references.mjs';
 import { accountVendors } from '../entries/account-vendors.mjs';
 import { entryDayMin } from '../entries/entry-rules.mjs';
-import { locationName } from '../entries/site-locations.mjs';
+import { locations } from '../entries/site-locations.mjs';
+import { paymentLocation } from './payment-sites.mjs';
 import { formatIndentNumber } from '../entries/indent-details.mjs';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
@@ -18,7 +19,9 @@ export function paymentHeading() {
 
 export function paymentAdviceFields(actor,doc,meta,rows,{editable=false,treasury=false}={}) {
   const accounts=meta.paymentAccounts??Object.fromEntries(accountVendors.map(row=>[row.name,{name:row.name,tdsNature:row.tdsNature,tdsPayee:row.tdsPayee}]));
-  const available=editable?paymentReferences(doc,rows):[];
+  // A new advice opens with no location chosen, so no references are offered until one is picked.
+  const chosenLocation=doc.data.location??(doc.rev?paymentLocation(doc.site):'');
+  const available=editable&&chosenLocation?paymentReferences(doc,rows).map(row=>({...row,site:doc.site,siteName:doc.site})):[];
   let saved=doc.data.references;
   if(typeof saved==='string'){try{saved=JSON.parse(saved);}catch{saved=[];}}
   const sourceInfo=id=>{
@@ -38,47 +41,60 @@ export function paymentAdviceFields(actor,doc,meta,rows,{editable=false,treasury
   const parties=[...new Set(available.map(row=>row.supplier))];
   if(supplier&&!parties.includes(supplier))parties.push(supplier);
   const state=doc.status==='Posted'?'Paid · UTR confirmed':doc.status;
+  const modes=['RTGS','NEFT','IMPS','Cheque','Cash'];
   const info=`<div class="advice-grid">
-    ${read('Location',locationName(doc.site)||doc.site)}${read('Site',doc.site)}
+    ${!editable?read('Location',chosenLocation):doc.rev?read('Location',chosenLocation)+`<input type="hidden" name="location" value="${esc(chosenLocation)}">`
+      :`<label>Location <b class="advice-required">*</b><select name="location" data-payment-location required><option value="">Select location</option>${locations.map(place=>`<option value="${esc(place.name)}"${place.name===chosenLocation?' selected':''}>${esc(place.name)}</option>`).join('')}</select></label>`}
     ${editable?`<label>Date <b class="advice-required">*</b><input name="day" type="date" required value="${esc(doc.day)}" min="${esc(entryDayMin(actor.businessDay??doc.day,doc))}" max="${esc(actor.businessDay??doc.day)}"></label>`:read('Date',date(doc.day))}
+    ${read('Doc type','PAYMENT')}
     ${editable?`<label class="advice-wide">Party name <b class="advice-required">*</b><select data-payment-party required><option value="">Select party from eligible references</option>${parties.map(key=>`<option value="${esc(key)}"${key===supplier?' selected':''}>${esc(accounts[key]?.name??key)}</option>`).join('')}</select></label>`:read('Party name',party?.name??supplier)}
+    ${editable?`<label class="advice-check"><input type="checkbox" data-payment-urgent${doc.data.urgent==='Yes'?' checked':''}> Is urgent</label><input type="hidden" name="urgent" value="${doc.data.urgent==='Yes'?'Yes':''}">`:read('Is urgent',doc.data.urgent==='Yes'?'Yes':'No')}
     ${read('TDS payee category',party?.tdsPayee,'data-payment-payee')}${read('TDS nature',party?.tdsNature,'data-payment-nature')}${read('Supplier bank verification',r.bank,'data-payment-bank-status')}
     </div>`;
-  const referenceTable=`<div class="advice-scroll"><table class="advice-reference-table"><thead><tr><th>Reference No.</th><th>Module</th><th>Date</th><th class="number">Selected amount (₹)</th>${editable?'<th><span class="sr-only">Actions</span></th>':''}</tr></thead>
-    <tbody data-payment-selected>${initial.map(row=>`<tr><td>${shown(row.number??rows.find(source=>source.id===row.reference)?.number)}</td><td>${esc(row.module)}</td><td>${date(row.day??rows.find(source=>source.id===row.reference)?.day)}</td><td class="number">${money(Number(row.amount))}</td>${editable?`<td><button type="button" data-payment-remove="${esc(row.reference)}">Remove</button></td>`:''}</tr>`).join('')}</tbody></table></div>`;
+  const referenceTable=`<div class="advice-scroll"><table class="advice-reference-table"><thead><tr><th>Reference Module</th><th>Reference No.</th><th class="number">Amount to Be Paid (₹)</th><th class="number">Amount to Debit (₹)</th>${editable?'<th><span class="sr-only">Actions</span></th>':''}</tr></thead>
+    <tbody data-payment-selected>${initial.map(row=>`<tr><td>${esc(row.module)}</td><td>${shown(row.number??rows.find(source=>source.id===row.reference)?.number)}</td><td class="number">${money(Number(available.find(source=>source.id===row.reference)?.balance??row.amount))}</td><td class="number">${money(Number(row.amount))}</td>${editable?`<td><button type="button" data-payment-remove="${esc(row.reference)}">Remove</button></td>`:''}</tr>`).join('')}</tbody></table></div>`;
   const references=`${editable?'<div class="advice-reference-launch"><button type="button" class="primary" data-payment-open>＋ Select references</button><span data-payment-reference-count role="status"></span><button type="button" data-payment-refresh>Refresh balances</button></div>':''}
-    <p class="advice-helper">${editable?'Select posted bills or approved purchase orders for this party and site. Paid amounts and pending advices reduce the available balance.':'Allocations saved with this advice; the gross amount includes TDS retained from the supplier payment.'}</p>
+    <p class="advice-helper">${editable?'Select posted bills or approved purchase orders for this party and location. One advice holds references of one site. Paid amounts and pending advices reduce the available balance.':'Allocations saved with this advice; the gross amount includes TDS retained from the supplier payment.'}</p>
     <input type="hidden" name="references" value="${esc(JSON.stringify(initial.map(({reference,kind,amount})=>({reference,kind,amount}))))}"${editable?'':' disabled'}>${referenceTable}`;
-  const deduction=`<div class="advice-tds"><div class="advice-tds-top">${read('Payment for location',locationName(doc.site)||doc.site)}
-    ${editable?'<label>Gross amount (₹)<input name="amount" type="number" step="0.01" readonly data-payment-amount></label>':read('Gross amount (₹)',money(amount))}
+  const typed=(name,label)=>editable?`<input type="number" name="${name}" min="0" step="0.01" value="${esc(doc.data[name]??'')}" aria-label="${label}">`:money(Number(name==='tds'?r.tds:r[name]??0));
+  const deducted=r.tds===undefined?undefined:Number(r.tds)+Number(r.surcharge??0)+Number(r.cess??0);
+  const deduction=`<div class="advice-tds"><div class="advice-tds-top">${read('Payment for location',chosenLocation,'data-payment-for')}
+    ${editable?'<label>Amount to debit (₹)<input name="amount" type="number" step="0.01" readonly data-payment-amount></label>':read('Amount to debit (₹)',money(amount))}
     ${read('Value before VAT (₹)',money(r.valueBeforeVat),'data-payment-before-vat')}</div>
-    <div class="advice-scroll"><table class="advice-tds-table"><thead><tr><th>TDS component</th><th>Rate</th><th>Calculation base</th><th class="number">Amount (₹)</th></tr></thead><tbody>
-    <tr><th scope="row">TDS</th><td data-payment-rate>${r.tdsRate===undefined?'—':esc(r.tdsRate)+'%'}</td><td data-payment-base>${money(r.tdsBase)}</td><td class="number" data-payment-tds>${money(r.tds)}</td></tr>
-    <tr><th scope="row">Surcharge / cess / adjustment</th><td colspan="3">Not configured in the current Diesel deduction rules</td></tr></tbody></table></div>
-    <div class="advice-tds-total"><span>TDS deductible amount</span><strong data-payment-tds-total>₹ ${money(r.tds)}</strong></div></div>
-    ${editable&&meta.fields.some(field=>field.key==='tds')?`<label class="advice-manual">Accounts-approved deduction (₹)<input type="number" name="tds" min="0" step="0.01" value="${esc(doc.data.tds??'')}"><small>Use only when no approved Tax Master rule applies. Leave blank when Diesel calculates TDS.</small></label>`:''}
-    <p class="advice-helper" data-payment-calculation role="status">${editable?'Select references to calculate the payment using Diesel’s current rules.':r.tdsRuleRef?'Calculated from the approved Tax Master (TDS) revision '+esc(r.tdsRuleRevision)+'.':'Deduction retained from the saved advice.'}</p>`;
+    <div class="advice-scroll"><table class="advice-tds-table"><thead><tr><th>Tax amount</th><th>%</th><th>TDS deductible amount</th><th class="number">Amount (₹)</th></tr></thead><tbody>
+    <tr><th scope="row">TDS</th><td data-payment-rate>${r.tdsRate===undefined?'—':esc(r.tdsRate)+'%'}</td><td data-payment-base>${money(r.tdsBase)}</td><td class="number" data-payment-tds>${typed('tds','TDS amount')}</td></tr>
+    <tr><th scope="row">Surcharge on TDS</th><td>—</td><td>—</td><td class="number">${typed('surcharge','Surcharge on TDS')}</td></tr>
+    <tr><th scope="row">Cess on TDS</th><td>—</td><td>—</td><td class="number">${typed('cess','Cess on TDS')}</td></tr></tbody></table></div>
+    <div class="advice-tds-total"><span>TDS, surcharge and cess deducted</span><strong data-payment-tds-total>₹ ${money(deducted)}</strong></div></div>
+    <p class="advice-helper" data-payment-calculation role="status">${editable?'Select references to calculate the payment. The TDS amount is fetched; type an amount to change it.':r.tdsWorked!==undefined?'TDS amount typed by Accounts; the worked-out amount was ₹ '+money(r.tdsWorked)+'.':r.tdsRuleRef?'Calculated from the approved Tax Master (TDS) revision '+esc(r.tdsRuleRevision)+'.':'Deduction retained from the saved advice.'}</p>`;
+  const printName=doc.data.printName??party?.name??supplier??'';
+  const payment=editable?`<div class="advice-grid"><label>Mode<select name="mode" data-payment-mode><option value="">Select…</option>${modes.map(mode=>`<option${mode===doc.data.mode?' selected':''}>${mode}</option>`).join('')}</select></label>
+    <label>Cash / Bank<input name="bank" maxlength="160" value="${esc(doc.data.bank??'')}" placeholder="Paying bank account"></label>
+    <label>Print name<input name="printName" maxlength="200" value="${esc(doc.data.printName??'')}" data-payment-print${doc.data.printName?' data-edited="true"':''}></label></div>
+    <label class="advice-remarks">Narration<textarea name="narration" maxlength="2000" rows="2" data-payment-narration${doc.data.narration?' data-edited="true"':''}>${esc(doc.data.narration??'')}</textarea></label>
+    <p class="advice-helper">Ch/Ref No. and Ch/Ref date are entered by Treasury when the payment is made.</p>`
+    :`<div class="advice-grid">${read('Mode',r.paymentMode??doc.data.mode)}${read('Cash / Bank',r.paymentBank??doc.data.bank)}${read('Print name',printName)}${read('Ch/Ref No.',r.utr)}${read('Ch/Ref date',r.paymentDate?date(r.paymentDate):'')}</div>${read('Narration',doc.data.narration)}`;
   const attachments=editable?`<div class="advice-attach"><div><strong>Supporting documents</strong><p>Bill, approval or tax working · PDF, PNG or JPEG · up to 5 MB each</p></div>
     <input name="evidence" type="file" accept="application/pdf,image/png,image/jpeg" multiple data-saved="${esc(JSON.stringify(doc.data.evidence??[]))}" aria-label="Supporting documents"></div>
     ${files(doc.data.evidence)}<output data-payment-file-names></output><label class="advice-remarks">Remarks<textarea name="remarks" maxlength="2000" rows="3" placeholder="Add relevant payment advice notes">${esc(doc.data.remarks??'')}</textarea></label>`
     :files(doc.data.evidence)+read('Remarks',doc.data.remarks);
   const utrForm=treasury?`<p class="advice-helper">Record the bank reference after making the approved payment of ₹ ${money(r.net)}. Confirming records the payment in Diesel.</p>
-    <div class="advice-grid"><label>Bank UTR / reference <b class="advice-required">*</b><input name="utr" required minlength="5" maxlength="40" pattern="[A-Za-z0-9-]{5,40}" autocomplete="off" placeholder="Enter bank reference"></label>
-    <label>Payment date <b class="advice-required">*</b><input name="paymentDate" required type="date" min="${esc(doc.day)}" max="${esc(actor.businessDay??doc.day)}" value="${esc(actor.businessDay??doc.day)}"></label>
-    <label>Payment mode <b class="advice-required">*</b><select name="paymentMode" required><option value="">Select bank payment mode</option>${['RTGS','NEFT','IMPS','Cheque'].map(mode=>`<option>${mode}</option>`).join('')}</select></label>
-    <label class="advice-wide">Paying bank / account reference<input name="paymentBank" maxlength="160" placeholder="Bank name or internal account reference"></label></div>
+    <div class="advice-grid"><label>Ch/Ref No. (bank UTR) <b class="advice-required">*</b><input name="utr" required minlength="5" maxlength="40" pattern="[A-Za-z0-9-]{5,40}" autocomplete="off" placeholder="Enter bank reference"></label>
+    <label>Ch/Ref date <b class="advice-required">*</b><input name="paymentDate" required type="date" min="${esc(doc.day)}" max="${esc(actor.businessDay??doc.day)}" value="${esc(actor.businessDay??doc.day)}"></label>
+    <label>Payment mode <b class="advice-required">*</b><select name="paymentMode" required><option value="">Select bank payment mode</option>${['RTGS','NEFT','IMPS','Cheque'].map(mode=>`<option${mode===doc.data.mode?' selected':''}>${mode}</option>`).join('')}</select></label>
+    <label class="advice-wide">Paying bank / account reference<input name="paymentBank" maxlength="160" value="${esc(doc.data.bank??'')}" placeholder="Bank name or internal account reference"></label></div>
     <label class="advice-remarks">Payment evidence<input name="utrEvidence" type="file" multiple accept="application/pdf,image/png,image/jpeg"><small>PDF, PNG or JPEG · up to 5 MB each</small></label>
     <label class="advice-remarks">Treasury notes<textarea name="paymentNotes" maxlength="2000" rows="2"></textarea></label>
     <label class="advice-remarks">Reason to return to Accounts<input name="reason" maxlength="2000" placeholder="Required only when returning an unpaid advice"></label>`
     :r.utr?`<div class="advice-grid">${read('Bank UTR / reference',r.utr)}${read('Payment date',date(r.paymentDate))}${read('Payment mode',r.paymentMode)}${read('Paying bank / account reference',r.paymentBank)}${read('Confirmed by',r.confirmedBy)}${read('Confirmed at',r.confirmedAt?new Date(r.confirmedAt).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})+' IST':'')}</div>${files(doc.data.utrEvidence)}${read('Treasury notes',r.paymentNotes)}`
     :`<p class="advice-helper">${doc.status==='Awaiting Treasury'?'Approved and awaiting Treasury confirmation.':'UTR is recorded by Treasury after the advice is approved.'}</p>`;
-  const summary=`<div class="advice-summary" aria-live="polite"><div><span>Gross payment</span><strong data-payment-gross>₹ ${money(amount)}</strong></div><div><span>TDS retained</span><strong data-payment-summary-tds>₹ ${money(r.tds)}</strong></div><div class="advice-net"><span>Net bank payment</span><strong data-payment-net>₹ ${money(r.net)}</strong></div></div>`;
+  const summary=`<div class="advice-summary" aria-live="polite"><div><span>Amount to debit</span><strong data-payment-gross>₹ ${money(amount)}</strong></div><div><span>TDS, surcharge and cess</span><strong data-payment-summary-tds>₹ ${money(deducted)}</strong></div><div class="advice-net"><span>Net amount</span><strong data-payment-net>₹ ${money(r.net)}</strong></div></div>`;
   const dialog=editable?`<dialog class="advice-reference-dialog" data-payment-dialog aria-labelledby="payment-reference-title"><header><h2 id="payment-reference-title">Reference selection</h2><button type="button" data-payment-close aria-label="Close reference selection">×</button></header>
     <div class="advice-dialog-toolbar"><div class="advice-segmented" aria-label="Reference module"><button type="button" data-payment-kind="Bill" aria-pressed="false">Bill</button><button type="button" data-payment-kind="Order" aria-pressed="true">Purchase order</button></div><label>Search references<input type="search" data-payment-search placeholder="Reference number or module"></label></div>
-    <div class="advice-scroll"><table class="advice-reference-table"><thead><tr><th>Reference No.</th><th>Module / date</th><th class="number">Amount (₹)</th><th class="number">Paid / adjusted (₹)</th><th class="number">Pending advice (₹)</th><th class="number">Available balance (₹)</th><th>Select</th><th class="number">Selected amount (₹)</th></tr></thead><tbody data-payment-options></tbody></table></div>
+    <div class="advice-scroll"><table class="advice-reference-table"><thead><tr><th>Reference No.</th><th>Site</th><th>Module / date</th><th class="number">Amount (₹)</th><th class="number">Paid / adjusted (₹)</th><th class="number">Pending advice (₹)</th><th class="number">Available balance (₹)</th><th>Select</th><th class="number">Selected amount (₹)</th></tr></thead><tbody data-payment-options></tbody></table></div>
     <p class="advice-helper" data-payment-empty role="status"></p><footer><span data-payment-dialog-total aria-live="polite"></span><div><button type="button" data-payment-close>Cancel</button><button type="button" class="primary" data-payment-apply>Add selected</button></div></footer></dialog>`:'';
   return `<div class="advice-sheet" data-payment-advice data-editable="${editable}"${editable?` data-payment-records="${esc(JSON.stringify(available))}" data-payment-accounts="${esc(JSON.stringify(accounts))}" data-payment-initial="${esc(JSON.stringify(initial))}"`:''}>
     <header class="advice-hero"><div><p>Finance &amp; Accounts</p><h2>Payment advice details</h2><span class="advice-status">${esc(state)}</span></div><div class="advice-meta">${read('Payment advice No.',formatIndentNumber(doc.number)||'Generated on submission')}${read('Prepared by',prepared+(employeeId?' · '+employeeId:''))}</div></header>
-    <div class="advice-content">${section('01','Payment information',info)}${section('02','Reference details',references)}${section('03','TDS calculation',deduction)}${summary}${section('04','Attachment details',attachments)}${section('05','UTR and payment confirmation',utrForm)}</div>
+    <div class="advice-content">${section('01','Payment information',info)}${section('02','Reference details',references)}${section('03','TDS calculation',deduction)}${summary}${section('04','Payment details',payment)}${section('05','Attachment details',attachments)}${section('06','UTR and payment confirmation',utrForm)}</div>
     ${dialog}</div>`;
 }

@@ -1,6 +1,7 @@
 import express from 'express';
 import { byId } from '../entries/catalog.mjs';
 import { mayStartEntry } from '../entries/entry-creation.mjs';
+import { paymentActor, paymentSites } from './payment-sites.mjs';
 
 export function registerPaymentAdvice(router, { store, enabled }) {
   const gate = (request, response, next) => {
@@ -10,11 +11,28 @@ export function registerPaymentAdvice(router, { store, enabled }) {
     next();
   };
   router.get('/payment-advice/references', gate, (request, response) => {
-    try { response.json({references:store.paymentReferences(request.dieselActor,request.query)}); }
+    try {
+      const actor = request.dieselActor, { location, ...query } = request.query;
+      if (typeof location !== 'string' || !location) return response.json({references:store.paymentReferences(actor,query)});
+      // A location lists the references of every site under it. A saved advice answers only at its own site.
+      const references = [];
+      let failure;
+      for (const place of paymentSites(actor, location)) {
+        try { references.push(...store.paymentReferences(paymentActor(actor, place.site), query).map(row => ({ ...row, site: place.site, siteName: place.name }))); }
+        catch (error) { failure ??= error; }
+      }
+      if (!references.length && failure && query.id) throw failure;
+      response.json({references});
+    }
     catch(error) { response.status(422).json({error:error.message}); }
   });
   router.post('/payment-advice/preview', gate, express.json({limit:'32kb'}), (request, response) => {
-    try { response.json({result:store.previewPayment(request.dieselActor,request.body)}); }
+    try {
+      const { site, ...body } = request.body ?? {};
+      const writer = typeof site === 'string' && site ? paymentActor(request.dieselActor, site) : request.dieselActor;
+      if (!writer) throw Error('Choose references from a site you may prepare payments for.');
+      response.json({result:store.previewPayment(writer,body)});
+    }
     catch(error) { response.status(422).json({error:error.message}); }
   });
 }

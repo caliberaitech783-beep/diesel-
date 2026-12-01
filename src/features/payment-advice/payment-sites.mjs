@@ -1,0 +1,34 @@
+import { canChooseRole } from '../entries/entry-access.mjs';
+import { entrySiteDirectory } from '../entries/entry-sites.mjs';
+import { locationName } from '../entries/site-locations.mjs';
+import { roleKey } from '../entries/review-masters.mjs';
+
+const accounts = roleKey('Accounts Executive');
+export const paymentLocation = site => locationName(site) || site;
+
+// The same person working as Accounts at another site they may open.
+export function paymentActor(actor, site) {
+  if (site === actor.site && actor.profile === accounts) return actor;
+  if (!canChooseRole(actor, site, accounts)) return null;
+  return { ...actor, site, profile: accounts, id: actor.assignments ? actor.id : site + '-' + accounts };
+}
+
+// Every site under a location where this person may prepare a payment advice, with the name shown for it.
+export function paymentSites(actor, location) {
+  const seen = new Set();
+  return entrySiteDirectory(actor).filter(row => row.allowed !== false && paymentLocation(row.site) === location && paymentActor(actor, row.site))
+    .filter(row => !seen.has(row.site) && seen.add(row.site)).map(row => ({ site: row.site, name: row.name }));
+}
+
+// An advice is filed under the site of its references, so one advice holds references of one site only.
+export function paymentWriter(actor, { location, references, siteOf }) {
+  let chosen = references;
+  if (typeof chosen === 'string') { try { chosen = JSON.parse(chosen); } catch { chosen = []; } }
+  const sites = new Set((Array.isArray(chosen) ? chosen : []).map(row => siteOf(row?.reference)).filter(Boolean));
+  if (sites.size > 1) throw Error('One payment advice can hold references of one site only. Make a separate advice for each site.');
+  const site = [...sites][0] ?? (location ? paymentSites(actor, location)[0]?.site : undefined) ?? actor.site;
+  if (location && paymentLocation(site) !== location) throw Error('Choose references under ' + location + '.');
+  const writer = paymentActor(actor, site);
+  if (!writer) throw Error('Choose references from a site you may prepare payments for.');
+  return writer;
+}
