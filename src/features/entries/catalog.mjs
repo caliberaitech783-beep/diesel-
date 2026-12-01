@@ -60,7 +60,7 @@ export const entries = [
   ['E6','Inspection','Receive','Site Store',[gate,number('density','Observed density (kg/m³)'),number('temperature','Temperature (°C)'),pick('instrument','Measuring instrument',[review.instrument]),{...tank,optional:true},{...before,optional:true},{...after,optional:true},pick('decision','Decision',['Accept','Accept with shortage','Accept part, reject part','Reject']),number('rejected','Rejected litres sent back with the tanker',true),reason,photo('evidence','Inspection note and dip photos')]],
   // What arrived against a Delivery Schedule, recorded before the goods receipt note. Party, material and scheduled quantity
   // come from the schedule and its purchase order, so they are not fields here.
-  ['E18','Material In','Receive','Site Store',[link('ds','Delivery Schedule','E4'),text('location','Location',true),
+  ['E18','Material In','Receive','Site Store',[link('ds','Delivery Schedule','E4'),text('receivingSite','Site',true),text('location','Location',true),
     text('invoiceNo','Invoice No.',true),{...date('invoiceDate','Invoice date'),optional:true},number('invoiceAmount','Invoice amount (₹)',true),
     text('vehicleNo','Vehicle No.',true),pick('freightType','Freight type',['To Pay','Paid','To Be Billed','Included in Invoice'],true),
     text('transporter','Transporter',true),text('lrNo','LR No.',true),{...date('lrDate','LR date'),optional:true},

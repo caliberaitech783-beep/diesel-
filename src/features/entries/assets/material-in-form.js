@@ -1,4 +1,4 @@
-// The Material In form: pick a Delivery Schedule of the chosen location, take over what the schedule already knows,
+// The Material In form: pick a Delivery Schedule of the chosen site, take over what the schedule already knows,
 // and attach or scan the invoice.
 {
   const form=document.querySelector('#entry-form[data-type="E18"]'), dialog=form?.querySelector('[data-mi-dialog]');
@@ -15,7 +15,7 @@
     function clear() {
       fill(ds,''); for(const name of ['number','litres','party','order','material']) shown(name).value='';
       summary.textContent='No Delivery Schedule selected.'; day.disabled=true;
-      dateHint.textContent='Select a Delivery Schedule to enable the date.'; qtyHint.textContent='Enter the quantity actually received.';
+      dateHint.textContent='Select a Delivery Schedule to enable the date.'; fill(quantity,''); qtyHint.textContent='Fetched from the Delivery Schedule once one is selected.';
     }
     function apply(schedule) {
       fill(ds,schedule.id);
@@ -24,7 +24,9 @@
       summary.textContent='DS Date: '+indian(schedule.day)+(schedule.deliveryLocation?' · '+schedule.deliveryLocation:'');
       // Transport details are suggested from the schedule and its purchase order; each can be changed.
       for(const [name,value] of [['vehicleNo',schedule.vehicle],['transporter',schedule.transporter],['freightType',schedule.freightType]]) if(value) fill(named(name),value);
-      qtyHint.textContent='Scheduled quantity: '+figure(schedule.litres)+' L · enter the quantity actually received.';
+      // The diesel quantity is the schedule's own; it can be corrected to what was actually received.
+      fill(quantity,String(schedule.litres));
+      qtyHint.textContent='Scheduled quantity: '+figure(schedule.litres)+' L · change it if the quantity received is different.';
       day.disabled=false; dateHint.textContent='Type the date as DD-MM-YYYY, or pick it.';
       shown('number').dispatchEvent(new Event('change',{bubbles:true}));
       dialog.close(); day.focus();
@@ -45,14 +47,14 @@
         return line;
       }));
       empty.hidden=Boolean(list.length);
-      empty.textContent=schedules.length?'No Delivery Schedule matches that search.':'No Delivery Schedule is waiting to be received at this location.';
+      empty.textContent=schedules.length?'No Delivery Schedule matches that search.':'No Delivery Schedule is waiting to be received at this site.';
     }
     async function open() {
-      if(!location.value) { location.focus(); location.reportValidity?.(); summary.textContent='Select a location first.'; return; }
+      if(!location.value) { location.focus(); location.reportValidity?.(); summary.textContent='Select a site first.'; return; }
       picked=ds.value; search.value=''; schedules=[]; draw(); empty.hidden=false; empty.textContent='Loading Delivery Schedules…';
       dialog.showModal();
       try {
-        const response=await fetch('/entries/material-in/schedules.json?'+new URLSearchParams({location:location.value,day:day.value,record:form.dataset.id}),{headers:{Accept:'application/json'}});
+        const response=await fetch('/entries/material-in/schedules.json?'+new URLSearchParams({site:location.value,day:day.value,record:form.dataset.id}),{headers:{Accept:'application/json'}});
         if(!response.ok) throw Error('Could not load Delivery Schedules. Try again.');
         schedules=(await response.json()).filter(row=>row.selectable); draw(); search.focus();
       } catch(error) { empty.hidden=false; empty.textContent=error.message; }
