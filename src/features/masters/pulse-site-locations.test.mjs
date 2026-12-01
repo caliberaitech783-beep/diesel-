@@ -161,6 +161,6 @@ test('a location added in Diesel, such as a CMPL office, can be chosen for a die
   const saved = await request('/entries/record/' + id, JSON.stringify({ actor: 'CMPL Nagpur-' + roleKey('Site In-charge'), type: 'E1', action: 'Save indent', rev, site: 'CMPL Nagpur',
     day: businessDay(), data: { litres: 500, requiredBy: 0, priority: 'Normal', reason, remarks: '' } }), cookie, true);
   assert.equal(saved.status, 200, await saved.clone().text());
-  assert.match(await (await request('/entries/type/E1', null, cookie)).text(), /CMLL\/[A-Z]+\/IND\//);
+  assert.match(await (await request('/entries/type/E1', null, cookie)).text(), /CMLL\/IND\/[A-Z0-9]+\/\d{2}-\d{2}\/\d{5}/);
   assert.equal((await request('/workspace/role', new URLSearchParams({ site: 'Nowhere', role: roleKey('Site In-charge') }))).status, 400);
 });
