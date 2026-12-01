@@ -70,6 +70,6 @@ export function registerLocalSession(app) {
     response.cookie('diesel_local', value + '.' + signature(value), {httpOnly:true,sameSite:'strict',path:'/'});
     const back = request.body.returnTo;
     const target=typeof back==='string' && /^\/entries(?:\/[a-zA-Z0-9-]+)*$/.test(back) ? back : '/records';
-    response.redirect(303,target+(target==='/entries/new/E1'&&request.body.indentSite==='1'?'?site='+encodeURIComponent(site):''));
+    response.redirect(303,target+((target==='/entries/new/E1'&&request.body.indentSite==='1')||(target==='/entries/new/E2'&&request.body.orderSite==='1')?'?site='+encodeURIComponent(site):''));
   });
 }

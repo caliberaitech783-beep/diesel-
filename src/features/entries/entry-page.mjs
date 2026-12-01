@@ -157,7 +157,9 @@ function fieldControl(f,d,rows,actor) {
   const fuelIssues = d.type==='E11' && actor.siteEntryTypes && ['vehicle','bowser'].includes(f.key)
     ? rows.filter(row=>row.type==='E11'&&row.status==='Posted'&&row.day<=d.day) : [];
   const required=f.optional?'':' data-required="true"';
-  if (opts) return `<label>${label}<select name="${f.key}"${required}>${option('','Select…',!value&&opts.length!==1)}${opts.map(([v,n])=>{
+  // A new entry opens with nothing chosen, even where a list offers one choice; a saved one keeps the single choice.
+  const single=d.rev>0&&!value&&opts?.length===1;
+  if (opts) return `<label>${label}<select name="${f.key}"${required}>${option('','Select…',!value&&!single)}${opts.map(([v,n])=>{
     const tag=f.optionTags?.get(v);
     const vehicle=f.vehicleDetails?.get(v);
     const reading=vehicle ? fuelIssues.find(row=>row.data.vehicle===v)?.data.reading??vehicle.firstReading : null;
@@ -165,7 +167,7 @@ function fieldControl(f,d,rows,actor) {
     const context = vehicle ? ` data-capacity="${esc(vehicle.capacity)}" data-vehicle-type="${esc(vehicle.vehicleType)}"
       data-owner="${esc(vehicle.owner)}" data-cost-centre="${esc(vehicle.costCentre)}" data-last-reading="${esc(reading)}"` : '';
     const homeTank=f.homeTanks?.get(v);
-    return `<option value="${esc(v)}"${tag?` data-tag="${esc(tag)}"`:''}${homeTank?` data-home-tank="${esc(homeTank)}"`:''}${context}${meterEnd===undefined?'':` data-last-end="${esc(meterEnd)}"`}${v===value || (!value&&opts.length===1&&!f.optional)?' selected':''}>${esc(f.optionLabels?.get(v)??n)}</option>`;
+    return `<option value="${esc(v)}"${tag?` data-tag="${esc(tag)}"`:''}${homeTank?` data-home-tank="${esc(homeTank)}"`:''}${context}${meterEnd===undefined?'':` data-last-end="${esc(meterEnd)}"`}${v===value || (single&&!f.optional)?' selected':''}>${esc(f.optionLabels?.get(v)??n)}</option>`;
   }).join('')}</select>${f.vehicleDetails ? '<output data-vehicle-info aria-live="polite"></output>' : ''}</label>`;
   if (f.type==='file') return `<label>${label}<input type="file" name="${f.key}" accept="image/png,image/jpeg,application/pdf" multiple data-saved="${esc(JSON.stringify(Array.isArray(value)?value:[]))}">${Array.isArray(value)?value.map(file=>esc(file.name)).join(', '):''}</label>
     ${f.key==='billPhoto' ? '<button type="button" id="read-invoice">Read invoice photo</button>' : ''}`;

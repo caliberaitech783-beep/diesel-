@@ -83,7 +83,8 @@ export function purchaseOrderFields(actor, doc, meta, rows) {
   // A purchase order belongs to a location, the office that buys, and is raised for one site under it.
   // A new order chooses both; choosing the site opens that site's indents. A saved order keeps its site.
   const directory = entrySiteDirectory(actor).filter(row => row.allowed);
-  const selectedSite=doc.rev?doc.site:actor.selectedSite??doc.site;
+  // A new order opens with no site chosen; the site appears once the person picks it.
+  const selectedSite=doc.rev?doc.site:doc.selectedSite??'';
   const current = locationOf(selectedSite);
   const placeFields = doc.rev ? readOnly('Location', locationName(doc.site)) + readOnly('Site', directory.find(row => row.site === doc.site)?.name ?? doc.site)
     : `<label><span>Location${star}</span><select data-order-location data-required="true"><option value="">Select location</option>${locations.map(location =>
