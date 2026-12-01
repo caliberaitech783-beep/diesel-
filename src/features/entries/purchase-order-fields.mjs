@@ -34,7 +34,7 @@ const undersigned = (doc, actor) => doc.data.undersigned || (actor.employee ? ac
 export function purchaseOrderHeading(doc, actor = {}) {
   return `<div class="order-heading po-heading"><span class="order-heading-icon" aria-hidden="true">${icons.order}</span>
     <div><h1>Diesel Purchase Order</h1><p>${doc.rev ? 'Edit this PO for diesel purchase' : 'Create a new PO for diesel purchase'}</p></div>
-    <div class="po-employee"><span>Prepared by</span><strong>${esc(undersigned(doc, actor) || 'Employee details unavailable')}</strong></div></div>`;
+    <div class="po-employee"><span>Prepared by</span><strong>${doc.rev ? esc(undersigned(doc, actor) || 'Employee details unavailable') : ''}</strong></div></div>`;
 }
 
 export function purchaseOrderFields(actor, doc, meta, rows) {
@@ -151,5 +151,5 @@ export function purchaseOrderFields(actor, doc, meta, rows) {
     <div class="order-record">${icons.layers}<strong>Record Information</strong>
       <span>Creation Date <b>${esc(stamp({ day: '2-digit', month: 'short', year: 'numeric' }).replace(/ /g, '-'))}</b></span>
       <span>Creation Time <b>${esc(stamp({ hour: '2-digit', minute: '2-digit', hour12: true }).toUpperCase())}</b></span>
-      <span>Created By <b>${esc(doc.createdBy ?? actor.employee?.name ?? actor.requestedBy ?? doc.role ?? '')}</b></span></div></div>`;
+      <span>Created By <b>${doc.rev ? esc(doc.createdBy ?? actor.employee?.name ?? actor.requestedBy ?? doc.role ?? '') : ''}</b></span></div></div>`;
 }

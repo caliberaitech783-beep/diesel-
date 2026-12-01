@@ -36,7 +36,7 @@ export function indentFields(actor,doc,meta,render) {
   return `<fieldset class="indent-card"><legend>Request details</legend><div class="indent-details-grid">
     <label>Indent number<input type="text" readonly value="${esc(formatIndentNumber(doc.number)||'')}" placeholder="Generated after saving"></label>
     <label>Indent date<input name="day" type="date" data-required="true" min="${esc(entryDayMin(actor.businessDay??doc.day,doc))}" max="${esc(actor.businessDay??doc.day)}" value="${esc(doc.day)}"></label>
-    ${indentLocationControl(actor,selectedSite)}</div><div class="indent-requester"><span>Requested by</span><strong>${esc(requestedBy)}</strong></div></fieldset>
+    ${indentLocationControl(actor,selectedSite)}</div><div class="indent-requester"><span>Requested by</span><strong>${doc.rev?esc(requestedBy):''}</strong></div></fieldset>
     <fieldset class="indent-card"><legend>Fuel item</legend><div class="indent-item-grid">
       ${readOnly('Item name',selectedSite?(item?.name??review.item):'Select a location first')}
     </div></fieldset>
