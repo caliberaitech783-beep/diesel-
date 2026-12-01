@@ -113,7 +113,7 @@ if(sheet?.dataset.editable==='true'&&form) {
     text('[data-payment-empty]',visible.length?'':'No eligible '+(kind==='Bill'?'bills':'purchase orders')+' for this party, location and date.');modalTotal();
   }
   async function refresh({open=false}={}) {
-    if(!place()){records=[];party.replaceChildren(new Option('Select party from eligible references',''));renderSelected();schedule();notice('Select a location to see its references.');return;}
+    if(!place()){records=[];renderSelected();schedule();notice('Select a location to see its references.');return;}
     const generation=++referenceGeneration;referenceRequest?.abort();const request=new AbortController();referenceRequest=request;
     const button=sheet.querySelector('[data-payment-open]'),refreshButton=sheet.querySelector('[data-payment-refresh]');button.disabled=true;refreshButton.disabled=true;
     try {
@@ -122,8 +122,6 @@ if(sheet?.dataset.editable==='true'&&form) {
       const body=await response.json();if(generation!==referenceGeneration)return;
       if(!response.ok)throw Error(body.error||'Reference balances could not be refreshed.');
       records=body.references;
-      const choices=[...new Set(records.map(row=>row.supplier))];if(party.value&&!choices.includes(party.value))choices.push(party.value);
-      const previous=party.value;party.replaceChildren(new Option('Select party from eligible references',''),...choices.map(key=>new Option(accounts[key]?.name??key,key)));party.value=previous;
       renderSelected();schedule();
       if(open) {pending=new Map([...selected].map(([id,row])=>[id,{...row}]));renderOptions();dialog.showModal();}
       else notice('Reference balances refreshed. Select references or review the current amounts.');
@@ -160,7 +158,21 @@ if(sheet?.dataset.editable==='true'&&form) {
   field('tds')?.addEventListener('input',()=>{delete field('tds').dataset.auto;});
   for(const name of ['tds','surcharge','cess'])field(name)?.addEventListener('input',schedule);
   // Choosing the location lists the references of every site under it.
-  sheet.querySelector('[data-payment-location]')?.addEventListener('change',()=>{selected.clear();records=[];party.value='';renderSelected();refresh();});
+  sheet.querySelector('[data-payment-location]')?.addEventListener('change',()=>{selected.clear();records=[];renderSelected();refresh();});
+  // A smaller amount typed in "Amount to debit" is spread over the selected references, oldest first.
+  field('amount').addEventListener('change',()=>{
+    const box=field('amount'),typed=Math.round(Number(box.value)*100)/100;
+    if(!selected.size||!Number.isFinite(typed)||typed<=0){renderSelected();return;}
+    const rows=[...selected.entries()].map(([id,row])=>({id,row,source:metadata(id)})).sort((first,second)=>String(first.source?.day??'').localeCompare(String(second.source?.day??'')));
+    let left=typed;
+    for(const {id,row,source} of rows) {
+      const share=Math.round(Math.min(left,Number(source?.balance??row.amount))*100)/100;
+      if(share>0)selected.set(id,{...row,amount:share});else selected.delete(id);
+      left=Math.round((left-share)*100)/100;
+    }
+    renderSelected();schedule();
+    if(left>0)notice('The amount is more than the unpaid balance of the selected references, so it is set to '+money(total(selected))+'.',true);
+  });
   for(const box of [narration,printName])box?.addEventListener('input',()=>{box.dataset.edited='true';});
   field('mode')?.addEventListener('change',renderSelected);
   const urgent=sheet.querySelector('[data-payment-urgent]');
