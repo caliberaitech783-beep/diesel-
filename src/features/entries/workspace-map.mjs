@@ -30,7 +30,7 @@ const purposes = {
   E8: 'Book supplier bills against receipts', E9: 'Debit notes and transporter freight bills', E13: 'Recover diesel issued to contractors',
   E10A: 'Fill a bowser from the underground tank', E10B: 'Fill a bowser from the tank truck', E10C: 'Confirm the tank truck is empty',
   E11: 'Diesel issued to a vehicle or machine', E12: 'Transfer diesel from one site to another', E14: 'Diesel bought at a retail pump',
-  E18: 'Record the tanker, invoice and quantity that arrived',
+  E18: 'Record the tanker and invoice at the gate',
   E15: 'Daily dip count against book stock', E16: 'Ask for a posted entry to be corrected', E17: 'Close the month for a site',
 };
 

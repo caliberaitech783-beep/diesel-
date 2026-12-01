@@ -4,9 +4,9 @@
   const form=document.querySelector('#entry-form[data-type="E18"]'), dialog=form?.querySelector('[data-mi-dialog]');
   if(dialog) {
     const named=name=>form.elements.namedItem(name), shown=name=>form.querySelector('[data-mi="'+name+'"]');
-    const location=form.querySelector('[data-mi-location]'), ds=named('ds'), day=named('day'), quantity=named('litres');
+    const location=form.querySelector('[data-mi-location]'), ds=named('ds'), day=named('day');
     const rows=dialog.querySelector('[data-mi-rows]'), empty=dialog.querySelector('[data-mi-empty]'), search=dialog.querySelector('[data-mi-search]');
-    const summary=form.querySelector('[data-mi-summary]'), dateHint=form.querySelector('[data-mi-date-hint]'), qtyHint=form.querySelector('[data-mi-qty-hint]');
+    const summary=form.querySelector('[data-mi-summary]'), dateHint=form.querySelector('[data-mi-date-hint]');
     const figure=value=>Number(value).toLocaleString('en-IN',{maximumFractionDigits:2});
     const indian=value=>/^\d{4}-\d{2}-\d{2}$/.test(value??'')?value.split('-').reverse().join('-'):value??'';
     const fill=(control,value)=>{ control.value=value??''; control.dispatchEvent(new Event('input',{bubbles:true})); control.dispatchEvent(new Event('change',{bubbles:true})); };
@@ -15,7 +15,7 @@
     function clear() {
       fill(ds,''); for(const name of ['number','litres','party','order','material']) shown(name).value='';
       summary.textContent='No Delivery Schedule selected.'; day.disabled=true;
-      dateHint.textContent='Select a Delivery Schedule to enable the date.'; fill(quantity,''); qtyHint.textContent='Fetched from the Delivery Schedule once one is selected.';
+      dateHint.textContent='Select a Delivery Schedule to enable the date.';
     }
     function apply(schedule) {
       fill(ds,schedule.id);
@@ -24,9 +24,6 @@
       summary.textContent='DS Date: '+indian(schedule.day)+(schedule.deliveryLocation?' · '+schedule.deliveryLocation:'');
       // Transport details are suggested from the schedule and its purchase order; each can be changed.
       for(const [name,value] of [['vehicleNo',schedule.vehicle],['transporter',schedule.transporter],['freightType',schedule.freightType]]) if(value) fill(named(name),value);
-      // The diesel quantity is the schedule's own; it can be corrected to what was actually received.
-      fill(quantity,String(schedule.litres));
-      qtyHint.textContent='Scheduled quantity: '+figure(schedule.litres)+' L · change it if the quantity received is different.';
       day.disabled=false; dateHint.textContent='Type the date as DD-MM-YYYY, or pick it.';
       shown('number').dispatchEvent(new Event('change',{bubbles:true}));
       dialog.close(); day.focus();

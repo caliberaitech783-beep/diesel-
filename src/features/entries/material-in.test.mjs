@@ -28,7 +28,7 @@ function seed(store) {
 
 test('Material In sits before the goods receipt note under Receive',()=>{
   const receive=workspaceFor({site:'Jayant',profile:keeper,id:'x'}).find(category=>category.id==='receive');
-  assert.deepEqual(receive.modules.map(module=>module.name),['Material In','Goods receipt note']);
+  assert.deepEqual(receive.modules.map(module=>module.name),['Material In/Gate Entry','Goods receipt note']);
 });
 
 test('Material In takes party, material, quantity and order from its Delivery Schedule and is recorded once',t=>{
@@ -45,16 +45,15 @@ test('Material In takes party, material, quantity and order from its Delivery Sc
   assert.throws(()=>materialInSelection(actor,rows,{ds:jay.order.id,site,day}),/permitted site/);
 
   const write=data=>store.write(randomUUID(),actor,{type:'E18',action:'Submit',day,rev:0,data});
-  assert.throws(()=>write({ds:jay.schedule.id}),/Diesel Qty/);
-  assert.throws(()=>write({ds:jay.schedule.id,litres:480,vehicleNo:'TRUCK'}),/vehicle number/);
-  assert.throws(()=>write({ds:jay.schedule.id,litres:480,invoiceDate:'2099-01-01'}),/invoice date cannot be after/);
-  assert.throws(()=>write({ds:dudh.schedule.id,litres:480}),/posted E4/,'a schedule of another site is not received here');
-  const saved=write({ds:jay.schedule.id,receivingSite:site,litres:480.5,invoiceNo:'INV-1',invoiceDate:day,invoiceAmount:51000,freightType:'To Pay',transporter:'SANDEEP GASOLENES',lrNo:'LR-9',lrDate:day});
+  assert.throws(()=>write({ds:jay.schedule.id,vehicleNo:'TRUCK'}),/vehicle number/);
+  assert.throws(()=>write({ds:jay.schedule.id,invoiceDate:'2099-01-01'}),/invoice date cannot be after/);
+  assert.throws(()=>write({ds:dudh.schedule.id}),/posted E4/,'a schedule of another site is not received here');
+  const saved=write({ds:jay.schedule.id,receivingSite:site,invoiceNo:'INV-1',invoiceDate:day,invoiceAmount:51000,freightType:'To Pay',transporter:'SANDEEP GASOLENES',lrNo:'LR-9',lrDate:day});
   assert.equal(saved.status,'Posted');
   assert.match(saved.number,/^CMLL\/MTI\/JOC\/\d{2}-\d{2}\/00001$/);
-  assert.deepEqual(saved.result,{litres:480.5,site,schedule:jay.schedule.number,scheduled:500,difference:-19.5,order:jay.order.number,orderId:jay.order.id,
+  assert.deepEqual(saved.result,{litres:500,site,schedule:jay.schedule.number,scheduled:500,order:jay.order.number,orderId:jay.order.id,
     party:review.supplier,material:review.item,vehicle:'MH34BZ4428',approvals:[]});
-  assert.throws(()=>write({ds:jay.schedule.id,litres:10}),/already recorded/);
+  assert.throws(()=>write({ds:jay.schedule.id}),/already recorded/);
   const after=materialInSchedules(actor,store.list('Jayant'),{site,day}).find(row=>row.id===jay.schedule.id);
   assert.deepEqual([after.selectable,after.reason],[false,'Material In is already recorded for this Delivery Schedule.']);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM entry_review_moves WHERE doc=?').get(saved.id).n,0,'Material In books no stock');
@@ -69,13 +68,15 @@ test('the Material In form lists the site\'s schedules and saves under the sched
   const cookie=signIn.headers.get('set-cookie').split(';')[0];
   const get=path=>fetch(origin+path,{headers:{Cookie:cookie}});
   const form=await (await get('/entries/new/E18')).text();
-  for (const text of ['<h1>Material In</h1>','Delivery reference','Invoice details','Transport details','Material received','data-mi-open>Next →','Delivery Schedule Selection',
+  for (const text of ['<h1>Material In/Gate Entry</h1>','Delivery reference','Invoice details','Transport details','Dispatched Quantity (L)','data-mi="material"','data-mi-open>Next →','Delivery Schedule Selection',
     'name="ds" value=""','name="invoiceFile"','Scan QR Code','material-in-form.js','material-in.css','value="Submit">Save<']) assert.ok(form.includes(text),text);
   assert.match(form,/<span>Site <b class="req"/);
   assert.match(form,/<select id="mi-location" name="receivingSite" data-mi-location data-required="true"><option value="">Select site<\/option>/);
   for (const name of ['Jayant OC','Sasti OC','Majri OC','Dhoptala OC (2nd)','Gauri Pauni OC (2nd)','Lalpeth OC','Dudhichua OC','Dudhichua East OC']) assert.ok(form.includes('<option value="'+name+'">'),name+' is offered');
   assert.doesNotMatch(form,/<option value="CMPL|name="location"|<option value="[^"]+" selected>[^<]*OC/,'sites, not locations, and none chosen on a new entry');
   assert.doesNotMatch(form,/value="Save draft"/);
+  assert.doesNotMatch(form,/Material received|Scheduled Quantity|name="litres"|Diesel Qty/,'the quantity is the dispatched quantity of the schedule, not typed');
+  assert.ok(form.indexOf('Purchase Order No.')<form.indexOf('Material Name')&&form.indexOf('Material Name')<form.indexOf('Invoice details'),'Material Name sits in Delivery reference after the PO number');
   assert.deepEqual(await (await get('/entries/material-in/schedules.json?'+new URLSearchParams({site:'Sasti OC',day}))).json().then(rows=>rows.map(row=>row.id)),[sasti.schedule.id]);
   const list=await (await get('/entries/material-in/schedules.json?'+new URLSearchParams({site,day}))).json();
   assert.deepEqual(new Set(list.map(row=>row.id)),new Set([jay.schedule.id,dudh.schedule.id]));
@@ -84,14 +85,20 @@ test('the Material In form lists the site\'s schedules and saves under the sched
     body:JSON.stringify({actor:'Jayant-'+keeper,type:'E18',action:'Submit',day,rev:0,data})});
   assert.equal((await write(randomUUID(),{receivingSite:site,litres:10})).status,422,'no Delivery Schedule, no Material In');
   assert.equal((await write(randomUUID(),{ds:sasti.schedule.id,receivingSite:site,litres:10})).status,422,'a schedule delivering to another site is rejected');
-  const id=randomUUID(), saved=await write(id,{ds:dudh.schedule.id,receivingSite:site,litres:'740',invoiceNo:'INV-88',vehicleNo:'mh 34 bz 5172'});
+  const id=randomUUID(), saved=await write(id,{ds:dudh.schedule.id,receivingSite:site,invoiceNo:'INV-88',vehicleNo:'mh 34 bz 5172'});
   assert.equal(saved.status,200);
   const doc=store.list('Dudhichua OC').find(row=>row.id===id);
-  assert.deepEqual([doc.site,doc.status,doc.result.scheduled,doc.result.difference,doc.result.vehicle],['Dudhichua OC','Posted',750,-10,'MH34BZ5172']);
+  assert.deepEqual([doc.site,doc.status,doc.result.scheduled,doc.result.difference,doc.result.vehicle],['Dudhichua OC','Posted',750,undefined,'MH34BZ5172']);
   // Saving moved this session to the schedule's site.
   const moved=saved.headers.get('set-cookie')?.split(';')[0]??cookie;
   const view=await (await fetch(origin+'/entries/record/'+id,{headers:{Cookie:moved}})).text();
-  for (const text of ['Material In No.','Delivery Schedule No.','INV-88','MH34BZ5172','Difference from schedule (L)']) assert.ok(view.includes(text),text);
+  for (const text of ['Material In No.','Delivery Schedule No.','INV-88','MH34BZ5172','Dispatched Quantity (L)','Material Name']) assert.ok(view.includes(text),text);
+  // On screen the number shows once, in its own block; the top right carries who made the entry and when.
+  const screen=view.slice(view.indexOf('class="bar"'));
+  assert.equal(screen.split(doc.number).length-1,1,'the number shows in one place');
+  assert.match(view,/<div class="bar"><strong>Posted<\/strong>/);
+  assert.match(view,/<span class="ds-number-inline mi-created">(Created by [^<]+ · )?\d{2} \w{3} \d{4}, \d{2}:\d{2} [ap]m<\/span>/);
+  assert.doesNotMatch(view,/Material received|Difference from schedule|Diesel Qty/);
   const register=await (await fetch(origin+'/entries/type/E18',{headers:{Cookie:moved}})).text();
   assert.ok(register.includes(doc.number));
 });
