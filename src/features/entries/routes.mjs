@@ -158,8 +158,9 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     const places=openSites(actor).map(([value])=>value);
     // A location filter lists every site this person may open under that location.
     const under=locationFilter(query.location);
-    const chosen=under ? places.filter(site=>locationName(site)===under) : query.sites==='all' ? places : places.includes(query.sites) ? [query.sites] : null;
-    return withApproval(chosen ? recordsOf(actor,chosen) : store.list(actor.site),actor);
+    // With no location chosen ("All locations") the list holds every site this person may open, unless a link names one site.
+    const chosen=under ? places.filter(site=>locationName(site)===under) : places.includes(query.sites) ? [query.sites] : [...new Set([actor.site,...places])];
+    return withApproval(recordsOf(actor,chosen),actor);
   };
   // The dashboard reads the saved entries of one site, or of every site this person may open.
   router.get('/dashboard',(req,res)=>{

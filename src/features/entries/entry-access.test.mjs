@@ -20,6 +20,7 @@ test('verified Pulse role grants share pilot entries by site and require a diffe
     h: { login: 'ProcurementHead', dieselEntryAccess: [jay('Head of Procurement')] },
     p: { login: 'ProcurementMaker', dieselEntryAccess: [jay('Procurement Executive')] },
     o: { login: 'OtherSiteManager', dieselEntryAccess: [sasti('Project Manager')] },
+    w: { login: 'TwoSiteBuyer', dieselEntryAccess: [jay('Procurement Executive'), sasti('Procurement Executive')] },
     l: { login: 'legacy' },
   };
   const env = { DIESEL_ACCESS_MODE: 'pulse', DIESEL_PUBLIC_ORIGIN: origin,
@@ -127,6 +128,9 @@ test('verified Pulse role grants share pilot entries by site and require a diffe
   assert.equal((await write(po, 'p', 'Jayant', 'Procurement Executive', purchase)).status, 200);
   const approvedPo = await write(po, 'h', 'Jayant', 'Head – Procurement', { action: 'Approve', rev: 1 });
   assert.equal((await approvedPo.json()).status, 'Posted');
+  // "All locations" on a records list holds every site the person may open, not only the site they are working at.
+  const elsewhere = await request('/entries/type/E2', 'w', { context: 'Sasti.' + roleKey('Procurement Executive') });
+  assert.match(await elsewhere.text(), new RegExp('/entries/record/' + po), 'a Jayant order is listed while working at Sasti');
   profiles.h.dieselEntryAccess = [];
   assert.equal((await request('/entries/record/' + po, 'h')).status, 403);
 });
