@@ -19,6 +19,7 @@ import { mayViewEntry, mayViewEntryType } from './entry-visibility.mjs';
 import { indentFields, indentReadDetails, indentHeading } from './indent-fields.mjs';
 import { purchaseOrderFields, purchaseOrderHeading } from './purchase-order-fields.mjs';
 import { dispatchFields, dispatchHeading, dispatchView } from './dispatch-fields.mjs';
+import { materialInFields, materialInHeading, materialInView } from './material-in-fields.mjs';
 import { grnFields, grnHeading } from './grn-fields.mjs';
 import { purchaseOrderView } from './purchase-order-view.mjs';
 import { indentStatus, formatIndentNumber, formatIndentDate, indentFormData } from './indent-details.mjs';
@@ -186,6 +187,7 @@ function editableFields(meta, doc, rows, actor) {
   if (doc.type==='E2') return purchaseOrderFields(actor,doc,meta,rows);
   if (doc.type==='E4') return dispatchFields(actor,doc,meta,rows);
   if (doc.type==='E7') return grnFields(actor,doc,meta,rows);
+  if (doc.type==='E18') return materialInFields(actor,doc,meta,rows);
   const readingControl = actor.siteEntryTypes && ['E11','E15'].includes(doc.type)
     ? `<label>Reading time (IST)<input name="readingTime" type="datetime-local" value="${localReadingTime(doc.readingAt)}"></label>` : '';
   const dateControl = `<label>Business day<input name="day" type="date" min="${entryDayMin(actor.businessDay??businessDay(),doc)}" max="${actor.businessDay??businessDay()}" value="${doc.day}"></label>`+readingControl;
@@ -228,8 +230,8 @@ export function detailPage(actor,d,rows,history,picture,meta=byId[d.type],remote
     if(!receipt||role!==needed) switchForm=switchTo(roleKey(needed),d.result.destination,back,'Open at '+d.result.destination+' as '+needed);
   }
   // The purchase order and the delivery schedule have their own one-page forms.
-  const order=['E2','E4','E7'].includes(d.type)&&editable;
-  const orderLabels={'Save draft':'Save as Draft',Submit:d.type==='E4'?'Save':d.type==='E7'?'✓ Save &amp; Generate GRN':'Save PO',Edit:'Edit PO'};
+  const order=['E2','E4','E7','E18'].includes(d.type)&&editable;
+  const orderLabels={'Save draft':'Save as Draft',Submit:['E4','E18'].includes(d.type)?'Save':d.type==='E7'?'✓ Save &amp; Generate GRN':'Save PO',Edit:'Edit PO'};
   const submitButton=name=>`<button class="${(indent||order)&&name==='Save draft'?'secondary':'primary'}" type="submit" value="${name}"${indent&&name==='Save draft'?' formnovalidate':''}>${order||name==='Edit'?orderLabels[name]??name:name}</button>`;
   const displayValue=v=>{
     const source = typeof v==='string' && rows.find(row=>row.id===v);
@@ -269,9 +271,9 @@ export function detailPage(actor,d,rows,history,picture,meta=byId[d.type],remote
     ${payment?paymentAdviceFields(actor,d,meta,rows,{editable,treasury:d.status==='Awaiting Treasury'&&role==='Treasury'}):editable?`<section${indent?' class="indent-form-panel"':order?' class="order-form-panel"':''}><h2${indent||order?' class="sr-only"':''}>Entry details</h2>${editableFields(meta,d,rows,actor)}
     ${d.type==='E12'&&!actor.siteEntryTypes?`<p>Receiving site · ${otherSite(d.site)}</p>`:''}
     ${['E5','E6','E10A','E10B','E10C','E11','E12','E14','E15'].includes(d.type)?'<div class="actions gps"><output id="gps-status" aria-live="polite">GPS is stamped automatically when location is allowed.</output><button type="button" id="record-position">Refresh GPS</button></div>':''}
-    ${meta.fields.some(f=>['bowser','vehicle','tank'].includes(f.key))?'<details><summary>Scan storage or vehicle tag</summary><div class="camera-scan"><button type="button" id="scan-camera" hidden>Scan with camera</button><video id="scan-video" playsinline muted hidden></video></div><label>Take a QR photo or choose an image<input id="tag-photo" type="file" accept="image/*" capture="environment"></label><label>QR / barcode scanner input<input id="tag-input" autocomplete="off"></label><button type="button" id="use-tag">Use scanned tag</button></details>':''}</section>`:d.type==='E2'&&d.rev>0?purchaseOrderView(d,rows):d.type==='E4'&&d.rev>0?dispatchView(d,d.data.po?displayValue(d.data.po):''):inputRows?`<section><h2>Entry details</h2>${recordDetails}</section>`:''}
+    ${meta.fields.some(f=>['bowser','vehicle','tank'].includes(f.key))?'<details><summary>Scan storage or vehicle tag</summary><div class="camera-scan"><button type="button" id="scan-camera" hidden>Scan with camera</button><video id="scan-video" playsinline muted hidden></video></div><label>Take a QR photo or choose an image<input id="tag-photo" type="file" accept="image/*" capture="environment"></label><label>QR / barcode scanner input<input id="tag-input" autocomplete="off"></label><button type="button" id="use-tag">Use scanned tag</button></details>':''}</section>`:d.type==='E2'&&d.rev>0?purchaseOrderView(d,rows):d.type==='E4'&&d.rev>0?dispatchView(d,d.data.po?displayValue(d.data.po):''):d.type==='E18'&&d.rev>0?materialInView(d,id=>id&&rows.some(row=>row.id===id)?displayValue(id):''):inputRows?`<section><h2>Entry details</h2>${recordDetails}</section>`:''}
     ${indent?`<details class="indent-secondary" open><summary>Site stock</summary>${picture&&Object.keys(picture).length?stock:`<p>${d.rev||d.selectedSite?'Site stock is currently unavailable.':'Select a location to see its stock.'}</p>`}</details>`:''}
-    ${resultRows&&!indent&&!order&&!payment&&!['E2','E4'].includes(d.type)?`<section class="worked-out"><h2>Calculated and carried forward</h2><dl>${resultRows}</dl></section>`:''}
+    ${resultRows&&!indent&&!order&&!payment&&!['E2','E4','E18'].includes(d.type)?`<section class="worked-out"><h2>Calculated and carried forward</h2><dl>${resultRows}</dl></section>`:''}
     ${d.type==='E17'&&d.status==='Posted'&&['Head – Accounts','CFO'].includes(role)?`<p><a href="/entries/accounting/${d.id}.csv">Download month-end journal</a></p>`:''}
     ${next&&d.status==='Awaiting approval'&&!listed?`<p>Awaiting ${esc(next)} · step ${d.stage+1} of ${d.result.approvals.length}</p>`:''}
     ${reviewable?'<label>Reason for return<input name="reason"></label>':''}
@@ -279,7 +281,7 @@ export function detailPage(actor,d,rows,history,picture,meta=byId[d.type],remote
     ${creditOpen?`<section><h2>Post-sale discount credit note</h2><p>₹${esc(money(pending))} of ₹${esc(money(d.result.expectedPostSaleDiscount))} is still awaiting a credit note.</p>
       <div class="fields"><label>Credit note number<input name="creditNote" autocomplete="off"></label><label>Amount (₹)<input type="number" step="0.01" min="0.01" name="creditAmount"></label><label>Credit note date<input type="date" name="creditDate"></label></div></section>`:''}
     ${receipt&&d.status==='In transit'&&role==='Site Store'?`<div class="fields"><label>Received litres<input type="number" step="any" name="received"></label><label>Receipt evidence<input type="file" name="evidence" multiple accept="image/jpeg,image/png,application/pdf"></label><label>Variance reason<select name="reason">${option('','Select…',true)}${(meta.receiptReasons??review.reasons.map(value=>[value,value])).map(([value,label])=>option(value,label,false)).join('')}</select></label></div>`:''}
-    <div class="actions${order?' order-actions':''}">${order?`<a class="order-cancel" href="/entries/type/${d.type}">${d.type==='E4'?'Cancel':'✕ Cancel'}</a>`:''}${editable?(['Draft','Returned'].includes(d.status)&&d.type!=='E4'?submitButton('Save draft'):'')+submitButton(indent?'Save indent':'Submit'):''}${mayReopen?submitButton('Edit'):''}${reviewable?submitButton('Approve')+submitButton('Return'):''}${d.status==='Awaiting Treasury'&&role==='Treasury'?submitButton('Confirm UTR'):''}${creditOpen?submitButton('Record credit note'):''}${receipt&&d.status==='In transit'&&role==='Site Store'?submitButton('Confirm receipt'):''}${receipt&&d.status==='Receipt review'&&role==='Project Manager'?submitButton('Approve transfer variance'):''}</div>
+    <div class="actions${order?' order-actions':''}">${order?`<a class="order-cancel" href="/entries/type/${d.type}">${['E4','E18'].includes(d.type)?'Cancel':'✕ Cancel'}</a>`:''}${editable?(['Draft','Returned'].includes(d.status)&&!['E4','E18'].includes(d.type)?submitButton('Save draft'):'')+submitButton(indent?'Save indent':'Submit'):''}${mayReopen?submitButton('Edit'):''}${reviewable?submitButton('Approve')+submitButton('Return'):''}${d.status==='Awaiting Treasury'&&role==='Treasury'?submitButton('Confirm UTR'):''}${creditOpen?submitButton('Record credit note'):''}${receipt&&d.status==='In transit'&&role==='Site Store'?submitButton('Confirm receipt'):''}${receipt&&d.status==='Receipt review'&&role==='Project Manager'?submitButton('Approve transfer variance'):''}</div>
     ${payment&&d.status==='Awaiting Treasury'&&role==='Treasury'?'<div class="actions"><button type="submit" value="Return to Accounts" formnovalidate>Return to Accounts</button></div>':''}
     <output id="entry-message" role="status"></output></form>${switchForm}
     ${d.type==='E2'&&d.decide?`<section class="indent-decision-panel" id="indent-decision"><h2>Approve this purchase order</h2><p>Select Approve, or select Decline with an optional reason. The first decision stands.</p>${decisionForm(d.decide,recordPath(d),orderKind)}</section>`:''}
@@ -288,5 +290,5 @@ export function detailPage(actor,d,rows,history,picture,meta=byId[d.type],remote
     ${reviewable&&!actor.assignments&&!actor.siteEntryTypes&&d.result.telegramAllowed!==false?`<details class="inbox"><summary>Test Telegram approval locally</summary><button type="button" id="request-otp">Request test SMS</button><output id="sms-code"></output><label>Six-digit code<input id="otp" inputmode="numeric" maxlength="6"></label><button type="button" id="confirm-otp">Confirm approval</button></details>`:''}
     ${!indent&&history.length?`<section class="record-history"><h2>History</h2><ol>${history.map(h=>`<li>${esc(h.action)} · ${esc(h.actor)} · <time>${esc(h.stamp)}</time>
       ${h.meta ? `<details><summary>Action details</summary><dl>${Object.entries(h.meta).map(([key,value])=>`<dt>${esc(key)}</dt><dd>${display(value)}</dd>`).join('')}</dl></details>` : ''}
-      </li>`).join('')}</ol></section>`:''}`, payment?paymentHeading():indent?indentHeading(d):order?(d.type==='E4'?dispatchHeading(d):d.type==='E7'?grnHeading(d):purchaseOrderHeading(d,actor)):undefined, remoteApproval,indent&&editable);
+      </li>`).join('')}</ol></section>`:''}`, payment?paymentHeading():indent?indentHeading(d):order?(d.type==='E4'?dispatchHeading(d):d.type==='E18'?materialInHeading(d):d.type==='E7'?grnHeading(d):purchaseOrderHeading(d,actor)):undefined, remoteApproval,indent&&editable);
 }

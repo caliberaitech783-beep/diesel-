@@ -7,6 +7,18 @@ export function gateContext(d,c) {
   return { gate, po:c.posted('E2').find(row=>row.id===gate.data.po) };
 }
 export const receiving = {
+  // What came in against one Delivery Schedule. It books no stock; the goods receipt note does that.
+  E18(d,c) {
+    const schedule=c.linked('ds','E4');
+    check(!c.reserved('E18').some(row=>row.data.ds===schedule.id),'Material In is already recorded for this Delivery Schedule.');
+    check(d.litres>0,'Enter the diesel quantity received.');
+    const vehicle=d.vehicleNo?String(d.vehicleNo).toUpperCase().replace(/[\s-]/g,''):schedule.result.vehicle;
+    check(!d.vehicleNo || /^[A-Z]{2}\d{1,2}[A-Z]{1,3}\d{4}$/.test(vehicle),'Enter the vehicle number like MH34BZ4428.');
+    for (const [key,label] of [['invoiceDate','invoice'],['lrDate','LR']]) check(!d[key] || d[key]<=c.doc.day,'The '+label+' date cannot be after the Material In date.');
+    const po=c.all.find(row=>row.id===schedule.data.po&&row.type==='E2');
+    return { litres:d.litres, schedule:schedule.number, scheduled:schedule.result.litres, difference:round(d.litres-schedule.result.litres),
+      order:schedule.result.order??po?.number, orderId:po?.id, party:schedule.result.supplier??po?.data.supplier, material:schedule.data.item, vehicle, approvals:[] };
+  },
   // The merged gate entry and goods receipt. It records what came in, what was accepted and where it was put.
   E7(d,c) {
     const po=d.po?c.linked('po','E2'):null;

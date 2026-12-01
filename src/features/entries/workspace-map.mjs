@@ -30,12 +30,13 @@ const purposes = {
   E8: 'Book supplier bills against receipts', E9: 'Debit notes and transporter freight bills', E13: 'Recover diesel issued to contractors',
   E10A: 'Fill a bowser from the underground tank', E10B: 'Fill a bowser from the tank truck', E10C: 'Confirm the tank truck is empty',
   E11: 'Diesel issued to a vehicle or machine', E12: 'Transfer diesel from one site to another', E14: 'Diesel bought at a retail pump',
+  E18: 'Record the tanker, invoice and quantity that arrived',
   E15: 'Daily dip count against book stock', E16: 'Ask for a posted entry to be corrected', E17: 'Close the month for a site',
 };
 
 export const categories = [
   { id: 'buy', name: 'BUY', icon: 'buy', about: 'Requirement, ordering, payment and tanker allocation', types: ['E1', 'E2', 'E3', 'E4'] },
-  { id: 'receive', name: 'RECEIVE', icon: 'receive', about: 'Gate entry, inspection details and goods receipt', types: ['E7'] },
+  { id: 'receive', name: 'RECEIVE', icon: 'receive', about: 'Gate entry, inspection details and goods receipt', types: ['E18', 'E7'] },
   { id: 'stock', name: 'STOCK STORAGE MANAGEMENT', icon: 'stock', about: 'Movement of diesel between sites and storages', types: ['E12', 'E10A', 'E10B', 'E10C', 'E14'] },
   { id: 'vehicle-fuel', name: 'VEHICLE FUEL ENTRY', icon: 'fuel', about: 'Diesel issued to vehicles and equipment', types: ['E11'] },
   { id: 'accounts', name: 'ACCOUNTS & BILLING', icon: 'accounts', about: 'Supplier bills, debit notes and recoveries', types: ['E8', 'E9', 'E13'] },

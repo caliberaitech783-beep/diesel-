@@ -1,0 +1,53 @@
+/* Material In (E18): built on the Delivery Schedule card styles. */
+.mi-shell .ds-top { flex-wrap:wrap; }
+.mi-meta { display:flex; flex-wrap:wrap; gap:8px; }
+.mi-meta p { margin:0; padding:6px 12px; border:1px solid var(--border); border-radius:9px; background:var(--surface); }
+.mi-meta span { display:block; font-size:10px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
+.mi-meta strong { font-size:13px; color:var(--order-accent); font-variant-numeric:tabular-nums; }
+.mi-head { text-transform:uppercase; letter-spacing:.05em; font-size:12px; }
+.mi-head::before { display:none; }
+.mi-num { display:grid; place-items:center; width:24px; height:22px; border-radius:7px; background:var(--order-soft); color:var(--order-accent); font-size:11px; }
+.mi-location { display:grid; align-content:start; gap:5px; min-width:0; }
+.mi-location > label { margin:0; }
+.mi-location-row { display:flex; gap:8px; min-width:0; }
+.mi-location-row select { flex:1; min-width:0; }
+.mi-next { padding:0 14px; border:1px solid var(--order-accent); border-radius:7px; background:var(--order-accent); color:#fff; font-size:12.5px; font-weight:700; white-space:nowrap; cursor:pointer; }
+.mi-gap { margin-top:14px; }
+.mi-scan { padding:14px 16px; border:1px dashed var(--control-border,var(--border)); border-radius:11px; background:var(--readonly-bg,var(--order-soft)); }
+.mi-scan-row { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; }
+.mi-scan-row strong { display:block; font-size:13px; }
+.mi-scan-row small, .mi-scan-note { font-size:11.5px; color:var(--muted); }
+.mi-scan-note { margin:9px 0 0; }
+.mi-scan-buttons { display:flex; flex-wrap:wrap; gap:8px; }
+.order-workspace .order-form-panel .mi-scan-buttons :is(button,.mi-upload) { display:inline-flex; align-items:center; margin:0; min-height:36px; padding:0 13px; border:1px solid var(--control-border,var(--border)); border-radius:7px; background:var(--surface); color:var(--order-accent); font-size:12.5px; font-weight:700; cursor:pointer; }
+.mi-upload { position:relative; overflow:hidden; }
+.mi-upload input { position:absolute; left:0; top:0; width:1px; height:1px; opacity:0; }
+.mi-upload:focus-within { outline:2px solid var(--order-accent); outline-offset:2px; }
+.mi-file { margin:10px 0 0; padding:8px 11px; border:1px solid var(--border); border-radius:8px; background:var(--surface); font-size:12.5px; font-weight:600; overflow-wrap:anywhere; }
+.mi-camera { margin-top:10px; }
+.mi-camera video { width:min(100%,420px); aspect-ratio:4/3; object-fit:cover; border-radius:10px; background:#000; }
+.mi-dialog { width:min(880px,calc(100vw - 24px)); max-height:88vh; padding:0; border:1px solid var(--border); border-radius:12px; background:var(--surface); color:var(--ink); box-shadow:0 24px 70px rgba(13,29,47,.35); }
+.mi-dialog[open] { display:flex; flex-direction:column; }
+.mi-dialog::backdrop { background:rgba(13,29,47,.55); }
+.mi-dialog-head, .mi-dialog-foot { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; padding:13px 18px; }
+.mi-dialog-head { border-bottom:1px solid var(--border); background:var(--readonly-bg,var(--order-soft)); font-size:14px; }
+.mi-dialog-head button { border:0; background:none; color:inherit; font-size:22px; line-height:1; cursor:pointer; }
+.mi-dialog-tools { padding:13px 18px 10px; }
+.mi-dialog-tools label { display:grid; gap:5px; margin:0; font-size:12.5px; font-weight:600; }
+.mi-dialog-tools input { width:100%; min-height:36px; }
+.mi-dialog-table { flex:1; overflow:auto; padding:0 18px; }
+.mi-dialog table { width:100%; min-width:560px; border-collapse:collapse; font-size:12.5px; }
+.mi-dialog th { position:sticky; top:0; padding:9px 10px; border:1px solid var(--border); background:var(--order-soft); text-align:left; white-space:nowrap; }
+.mi-dialog td { padding:8px 10px; border:1px solid var(--border); }
+.mi-dialog :is(th,td).num { text-align:right; font-variant-numeric:tabular-nums; }
+.mi-dialog tbody tr { cursor:pointer; }
+.mi-dialog tbody tr:hover { background:var(--order-soft); }
+.mi-empty { margin:0; padding:24px; text-align:center; color:var(--muted); font-size:12.5px; }
+.mi-dialog-foot { border-top:1px solid var(--border); }
+.mi-dialog-foot small { color:var(--muted); font-size:11.5px; }
+.mi-dialog-foot div { display:flex; gap:8px; }
+.mi-dialog-foot button { min-height:36px; padding:0 15px; border:1px solid var(--control-border,var(--border)); border-radius:7px; background:var(--surface); color:var(--ink); font-size:12.5px; font-weight:700; cursor:pointer; }
+.mi-dialog-foot button.primary { border-color:var(--order-accent); background:var(--order-accent); color:#fff; }
+@media (max-width:520px) { .mi-location-row { flex-wrap:wrap; } .mi-next { min-height:36px; } }
+@media print { .mi-scan-buttons, .mi-next, .mi-dialog { display:none!important; } }
+.mi-dialog input[type=radio] { width:16px; height:16px; min-height:16px; margin:0; accent-color:var(--order-accent); }
