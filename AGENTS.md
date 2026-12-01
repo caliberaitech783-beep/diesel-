@@ -21,7 +21,7 @@ Every merge restarts the live site for about a minute, so the number of merges m
 - One release per request. When the owner asks for several changes in one message, build them on one branch and merge once. Do not merge follow-up tidy-ups one at a time.
 - Do not build or merge for an explanation-only request ("just tell me"). Wait for a clear go-ahead, and settle open choices in that answer so the change is built once.
 - If a request is unclear enough that a wrong guess means a second release, ask one short question first.
-- Never skip the tests or the live check to save time; together they take about a minute. A broken release costs far more. Tests run locally and again on `main` before the deploy; the pull-request run in between is the one not to wait for.
+- Never skip the tests or the live check to save time; together they take about a minute. A broken release costs far more.
 - A change to documentation only (this file, the README) does not need a release: put `[skip ci]` in the merge commit message so the site is not restarted.
 - If the site misbehaves after a merge, fix forward in one further merge or revert that merge. Do not start the workflow by hand as well.
 
@@ -29,7 +29,7 @@ Every merge restarts the live site for about a minute, so the number of merges m
 
 Measured on 1 December 2026: from merge to live is about 75 seconds (tests 10 s, deploy 20 s, live check 15 s), and the pull-request check before it about 45 seconds. Everything else in a request is building it. So:
 
-- Run `npm test` and `npm run build` locally, open the pull request and merge it straight away. Do not wait for the pull-request check: the run on `main` repeats the same tests and deploys only if they pass.
+- Run `npm test` and `npm run build` locally, open the pull request, and merge the moment its "Test and build" check passes. `main` requires that check, so it cannot be skipped; poll it every few seconds rather than every 15.
 - Do not read the whole app before a change. Use the map below, read the nearest existing example, and copy its shape.
 - Check a new or reshaped screen in a browser once, at the end. A rule or wording change is covered by its tests.
 - Report as soon as the `main` run's "Verify deployed commit and Diesel access" step passes. Do not redeploy when asked to "deploy it" after that; confirm the live commit at `/healthz`.
