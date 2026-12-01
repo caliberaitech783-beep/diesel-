@@ -178,15 +178,70 @@ test('the payment section fetches TDS from the masters, works out the net amount
   // The same details are accepted when the full payment is not an advance, and a typed TDS amount is kept.
   const later = store.write(randomUUID(), buyer, { type: 'E2', rev: 0, day, action: 'Submit', data: { ...order.data, terms: 'Credit', litres: 500, advanceAmount: 50000, tdsAmount: 60, paymentAdviceNo: 'PA/9' } });
   assert.deepEqual([later.data.terms, later.result.payAmount, later.result.tdsAmount, later.result.netPayable, later.data.paymentAdviceNo], ['Credit', 50000, 60, 49940, 'PA/9']);
-  const boxes = [...detailPage(buyer, store.fresh('E2', buyer), store.list('Jayant'), [], null).matchAll(/name="(advanceAmount|tdsPercent|tdsBase|tdsAmount)"/g)].map(match => match[1]);
+  // The payment section has its own page, opened from the link on the order; the order form no longer shows it.
+  const { paymentPage, paymentPath } = await import('./purchase-order-payment.mjs');
+  const orderForm = detailPage(buyer, store.fresh('E2', buyer), store.list('Jayant'), [], null);
+  for (const gone of ['<dt>Party Name</dt>', 'Is Full Payment as Advance?', 'data-pay-urgent', 'data-terms=']) assert.ok(!orderForm.includes(gone), gone);
+  assert.match(orderForm, /<a aria-disabled="true">Payment section<\/a> <span>Save the purchase order first/);
+  assert.match(orderForm, /<input type="hidden" name="terms" value=""><input type="hidden" name="advanceAmount" value="">/, 'a saved order carries its payment details through an edit');
+  const saved = detailPage(buyer, order, store.list('Jayant'), []);
+  assert.ok(saved.includes('<a href="' + paymentPath(order) + '">Open the payment section →</a>'));
+  const form = paymentPage(buyer, order);
+  const boxes = [...form.matchAll(/name="(advanceAmount|tdsPercent|tdsBase|tdsAmount)"/g)].map(match => match[1]);
   assert.deepEqual(boxes, ['advanceAmount', 'tdsPercent', 'tdsBase', 'tdsAmount'], 'TDS percent comes before the deductible amount, then the TDS amount');
-
-  const form = detailPage(buyer, store.fresh('E2', buyer), store.list('Jayant'), [], null);
-  for (const part of ['<dt>Party Name</dt>', '<dt>Amount to Be Paid</dt>', '<dt>TDS Payee Cat.</dt>', 'href="/master-data?master=tax-master-tds"', 'name="tdsBase"', 'name="tdsPercent"', 'data-pay="net"',
-    '<select name="paymentMode"', '<option value="RTGS">RTGS</option>', 'name="paymentBank"', 'name="paymentRef"', 'name="paymentRefDate" type="date"', 'data-pay-urgent', 'name="paymentNarration" readonly',
+  for (const part of ['<dt>Party Name</dt>', '<dt>Amount to Be Paid</dt><dd>₹ 1,42,650.00</dd>', '<dt>TDS Payee Cat.</dt>', 'href="/master-data?master=tax-master-tds"', 'data-pay="net"',
+    '<select name="paymentMode"', '<option value="RTGS" selected>RTGS</option>', 'name="paymentBank"', 'name="paymentRef"', 'name="paymentRefDate" type="date"', 'data-pay-urgent checked', 'name="paymentNarration" readonly',
+    'data-terms="Advance" aria-pressed="true"', 'purchase-order-payment.js', 'Save payment',
     'data-tds-rates="[{&quot;names&quot;:[&quot;194Q&quot;,&quot;TDS ON PURCHASE&quot;]']) assert.ok(form.includes(part), part);
   for (const gone of ['EMI', 'WCT', 'Sur Charge', 'Manual Rounding', 'Print Cheque']) assert.ok(!form.includes(gone), gone);
+
+  // Saving the payment section changes the payment details only: the order keeps its status, quantity and amount.
+  const paid = store.savePayment(order.id, buyer, { rev: order.rev, data: { terms: 'Credit', advanceAmount: 50000, tdsPercent: 0.1, tdsAmount: 60, paymentMode: 'NEFT', paymentAdviceNo: 'PA/9' } });
+  assert.deepEqual([paid.status, paid.data.litres, paid.result.value, paid.data.terms, paid.data.paymentMode, paid.data.paymentAdviceNo, paid.data.paymentRef], [order.status, 1000, 142650, 'Credit', 'NEFT', 'PA/9', undefined]);
+  assert.deepEqual([paid.result.payAmount, paid.result.tdsAmount, paid.result.netPayable], [50000, 60, 49940]);
+  assert.throws(() => store.savePayment(order.id, buyer, { rev: order.rev, data: { terms: 'Credit' } }), /has changed/);
+  assert.throws(() => store.savePayment(order.id, buyer, { rev: paid.rev, data: {} }), /Choose Yes or No/);
+  assert.throws(() => store.savePayment(order.id, buyer, { rev: paid.rev, data: { terms: 'Advance', advanceAmount: 200000 } }), /cannot be more than the PO amount/);
+  assert.throws(() => store.savePayment(order.id, buyer, { rev: paid.rev, data: { terms: 'Advance', paymentMode: 'Barter' } }), /Choose a listed/);
+  // A purchase order can now be saved without the payment answer.
+  const { terms, tdsNature, tdsPayee, tdsPercent, paymentMode, paymentRef, paymentRefDate, paymentUrgent, paymentNarration: narration, ...plain } = order.data;
+  const bare = store.write(randomUUID(), buyer, { type: 'E2', rev: 0, day, action: 'Submit', data: { ...plain, litres: 500 } });
+  assert.deepEqual([bare.data.terms, bare.result.value], [undefined, 71325]);
+  // The purchase order itself, on screen and as a PDF, has no payment section.
   const { purchaseOrderSheet } = await import('./purchase-order-pdf.mjs');
-  const payment = Object.fromEntries(purchaseOrderSheet(order, store.list('Jayant')).closing[1][1]);
-  assert.deepEqual([payment['TDS (%)'], payment['TDS Amount (Rs.)'], payment['Net Amount (Rs.)'], payment.Mode, payment['Is Urgent']], [0.1, '143.00', '1,42,507.00', 'RTGS', 'Yes']);
+  assert.ok(!purchaseOrderSheet(paid, store.list('Jayant')).closing.some(([title]) => title === 'Payment'));
+});
+
+test('the payment section opens from the purchase order and saves on its own page', async t => {
+  const { once } = await import('node:events');
+  const { createLocalWorkspace } = await import('../local-workspace/app.mjs');
+  const db = openDieselDatabase(':memory:');
+  const server = createLocalWorkspace(db).listen(0, '127.0.0.1'); await once(server, 'listening');
+  t.after(async () => { await new Promise(resolve => server.close(resolve)); db.close(); });
+  const origin = 'http://127.0.0.1:' + server.address().port, store = createEntryStore(db), day = businessDay();
+  const actor = role => ({ site: 'Jayant', profile: roleKey(role), id: 'Jayant-' + roleKey(role), name: role });
+  let indent = store.write(randomUUID(), actor(byId.E1.maker), { type: 'E1', rev: 0, day, action: 'Submit', data: { litres: 5000, requiredBy: 0, reason: review.reasons[0] } });
+  while (indent.status === 'Awaiting approval') indent = store.write(indent.id, actor(indent.result.approvals[indent.stage]), { action: 'Approve', rev: indent.rev });
+  const order = store.write(randomUUID(), actor(byId.E2.maker), { type: 'E2', rev: 0, day, action: 'Submit', data: { indent: indent.id, supplier: review.supplier, depot: 'HAZIRA', basis: 'Delivered',
+    undersigned: 'Buyer', transactionType: 'Inter State', supplyNature: 'Non-GST Supplies', loadingOnGross: 'Yes', litres: 1000, rateAfter: 142.65, tolerance: 0, shortageFrom: 'Vendor', shortageMethod: 'None' } });
+
+  const path = '/entries/record/' + order.id + '/payment';
+  assert.ok((await (await fetch(origin + '/entries/record/' + order.id)).text()).includes('<a href="' + path + '">Open the payment section →</a>'));
+  const page = await fetch(origin + path);
+  assert.equal(page.status, 200);
+  const html = await page.text();
+  for (const part of ['<h1>Payment</h1>', 'Is Full Payment as Advance?', 'data-total="142650"', 'Save payment']) assert.ok(html.includes(part), part);
+  assert.equal((await fetch(origin + '/entries/record/' + randomUUID() + '/payment')).status, 404);
+  assert.equal((await fetch(origin + '/entries/record/' + indent.id + '/payment')).status, 404, 'only a purchase order has a payment section');
+
+  const post = body => fetch(origin + path, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: origin }, body: JSON.stringify(body) });
+  const who = html.match(/data-actor="([^"]*)"/)[1];
+  assert.equal((await post({ actor: 'someone-else', rev: order.rev, data: { terms: 'Advance' } })).status, 403);
+  const refused = await post({ actor: who, rev: order.rev, data: { advanceAmount: 500 } });
+  assert.deepEqual([refused.status, (await refused.json()).error], [422, 'Choose Yes or No for "Is Full Payment as Advance?".']);
+  const saved = await post({ actor: who, rev: order.rev, data: { terms: 'Advance', advanceAmount: 100000, tdsPercent: 0.1, paymentMode: 'RTGS', paymentRef: 'UTR9' } });
+  assert.deepEqual([saved.status, (await saved.json()).url], [200, path + '?saved=1']);
+  const after = store.read(order.id, 'Jayant');
+  assert.deepEqual([after.status, after.data.terms, after.data.advanceAmount, after.data.paymentRef, after.result.netPayable, after.result.value], [order.status, 'Advance', 100000, 'UTR9', 99900, 142650]);
+  assert.match(await (await fetch(origin + path + '?saved=1')).text(), /Payment details saved\./);
 });

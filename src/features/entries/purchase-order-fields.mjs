@@ -1,5 +1,5 @@
 // The Diesel Purchase Order form (E2): one page with order details, vendor, tax, material, freight,
-// tolerance and shortage, payment and, last, the record information.
+// tolerance and shortage, a link to the payment section and, last, the record information.
 import { entryDayMin } from './entry-rules.mjs';
 import { esc } from './entry-shell.mjs';
 import { purchaseOrderIndents } from './purchase-order-indents.mjs';
@@ -10,6 +10,7 @@ import { entrySiteDirectory } from './entry-sites.mjs';
 import { locations, locationOf, locationName } from './site-locations.mjs';
 import { footerRowsOf, purchaseOrderTotals, rupeesInWords } from './assets/purchase-order-totals.js';
 import { breakupAmounts, breakupOf } from './assets/purchase-order-rates.js';
+import { paymentKeys, paymentPath } from './purchase-order-payment.mjs';
 
 // The breakup of the P.O. Amount: each rate component per litre and for the order's quantity.
 export const breakupRows = (rows, litres, total) => breakupAmounts(rows, litres, total).map(row =>
@@ -79,8 +80,6 @@ export function purchaseOrderFields(actor, doc, meta, rows) {
   // Footer heads are no longer entered: the Landed Rate already carries duties and tax. An order saved earlier with
   // footer heads keeps them, so its amount does not change when it is reopened.
   const saved = d.footerRows?.length || d.exciseRate !== undefined || d.vatPercent !== undefined ? footerRowsOf(d) : [];
-  // Payment is answered Yes or No by the person; a new order has neither pressed.
-  const terms = d.terms ?? (doc.rev ? 'Advance' : ''), advance = terms === 'Advance';
   // A purchase order belongs to a location, the office that buys, and is raised for one site under it.
   // A new order chooses both; choosing the site opens that site's indents. A saved order keeps its site.
   const directory = entrySiteDirectory(actor).filter(row => row.allowed);
@@ -144,27 +143,8 @@ export function purchaseOrderFields(actor, doc, meta, rows) {
       ${select('shortageFrom', 'Shortage Deduction From', { required: true })}${select('shortageMethod', 'Shortage Deduction Method', { required: true, offer: ['None', 'Fixed'] })}
       ${input('freightDeductionRate', 'Freight Deduction Rate', { attrs: 'placeholder="Not required"' })}</div>
       <p class="order-hint">Rate is required only for a Fixed deduction, and comes from the Rate Master.</p>`, 'truck')}
-    ${card('payment', 'Payment', `<div class="order-toggle" role="group" aria-label="Is full payment as advance?"><span>Is Full Payment as Advance?${star}</span>
-      <input type="hidden" name="terms" data-required="true" value="${esc(terms)}">
-      <button type="button" data-terms="Advance" aria-pressed="${advance}">Yes</button><button type="button" data-terms="Credit" aria-pressed="${terms === 'Credit'}">No</button><strong class="order-answer" data-terms-error role="alert" hidden>Choose Yes or No.</strong></div>
-      <div class="po-pay" data-pay data-tds-rates="${esc(JSON.stringify(actor.tdsRates ?? []))}" data-number="${esc(formatIndentNumber(doc.number) || '')}">
-      <dl class="po-pay-facts">
-        <div><dt>Party Name</dt><dd><a data-pay="party" target="_blank" rel="noopener" href="/master-data?master=account-master">${esc(d.supplier ?? '—')}</a></dd></div>
-        <div><dt>Location</dt><dd data-pay="location">${esc(locationName(doc.site) || '—')}</dd></div>
-        <div><dt>Reference</dt><dd>Purchase Order · ${esc(formatIndentNumber(doc.number) || 'numbered on save')}</dd></div>
-        <div><dt>Amount to Be Paid</dt><dd data-pay="amount">${rupee(totals.total)}</dd></div>
-        <div><dt>TDS Payee Cat.</dt><dd data-pay="payee">${esc(d.tdsPayee ?? '—')}</dd></div>
-        <div><dt>TDS Nature</dt><dd><a data-pay="nature" target="_blank" rel="noopener" href="/master-data?master=tax-master-tds">${esc(d.tdsNature ?? '—')}</a></dd></div>
-      </dl>
-      <input type="hidden" name="tdsNature" value="${esc(d.tdsNature ?? '')}"><input type="hidden" name="tdsPayee" value="${esc(d.tdsPayee ?? '')}">
-      <div class="order-grid four">${input('advanceAmount', 'Amount to Pay (₹)', { attrs: 'placeholder="Full P.O. Amount"' })}${input('tdsPercent', 'TDS (%)')}
-        ${input('tdsBase', 'TDS Deductible Amount (₹)', { attrs: 'placeholder="Same as amount to pay"' })}${input('tdsAmount', 'TDS Amount (₹)', { attrs: 'placeholder="Deductible × TDS %"' })}
-        <label class="po-net">Net Amount (₹)<input type="text" readonly tabindex="-1" data-pay="net" value=""></label>
-        ${select('paymentMode', 'Mode')}${input('paymentBank', 'Cash / Bank', { attrs: 'maxlength="100"' })}
-        ${input('paymentRef', 'Ch / Ref No.', { attrs: 'maxlength="100"' })}${input('paymentRefDate', 'Ch / Ref Date')}
-        ${input('paymentAdviceLocation', 'Payment Advice Location', { attrs: 'maxlength="100"' })}${input('paymentAdviceNo', 'Payment Advice No.', { attrs: 'maxlength="100" placeholder="Enter advice number"' })}
-        <label class="order-check"><input type="checkbox" data-pay-urgent${d.paymentUrgent === 'Yes' ? ' checked' : ''}><input type="hidden" name="paymentUrgent" value="${d.paymentUrgent === 'Yes' ? 'Yes' : ''}">Is Urgent</label></div>
-      <label class="po-narration">Narration<textarea name="paymentNarration" readonly tabindex="-1" rows="2">${esc(d.paymentNarration ?? '')}</textarea></label></div>`, 'pay')}
+    ${card('payment', 'Payment', `<p class="po-pay-link">${doc.rev ? `<a href="${esc(paymentPath(doc))}">Open the payment section →</a>` : '<a aria-disabled="true">Payment section</a> <span>Save the purchase order first. Its payment section then opens from this link.</span>'}</p>
+      ${paymentKeys.map(key => `<input type="hidden" name="${key}" value="${esc(d[key] ?? '')}">`).join('')}`, 'pay')}
     </div>
 <input type="hidden" name="deliveries" value="${esc(JSON.stringify(deliveries))}">
     <div class="order-record">${icons.layers}<strong>Record Information</strong>

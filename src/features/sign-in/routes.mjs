@@ -21,6 +21,7 @@ import { createItemDirectory } from '../masters/item-directory.mjs';
 import { registerItemDirectoryRoutes } from '../masters/item-directory-routes.mjs';
 import { pulseProject } from '../masters/pulse-projects.mjs';
 import { DatabaseSync } from 'node:sqlite';
+import { fullAccessLogins } from './full-access.mjs';
 import { siteContextCookies } from '../entries/site-selection.mjs';
 
 const styles = fileURLToPath(new URL('./sign-in.css', import.meta.url));
@@ -44,8 +45,9 @@ export function registerSignIn(app, { env, fetcher, itemSubmissions, entryReview
   }
   if (accessMode !== 'pulse') throw new Error('DIESEL_ACCESS_MODE must be guest or pulse.');
 
-  const allowedLogins = new Set((env.DIESEL_ALLOWED_PULSE_LOGINS ?? '')
-    .split(',').map(login => login.trim().toLowerCase()).filter(Boolean));
+  // The administrators: the logins the app setting lists, and the Pulse usernames the owner gave full access to.
+  const allowedLogins = new Set([...(env.DIESEL_ALLOWED_PULSE_LOGINS ?? '').split(','), ...fullAccessLogins]
+    .map(login => login.trim().toLowerCase()).filter(Boolean));
   // Every signed-in Pulse user may open Diesel. DIESEL_PULSE_ACCESS=listed limits it to the listed logins and assigned roles again.
   const everyPulseUser = env.DIESEL_PULSE_ACCESS !== 'listed';
   // A Pulse user with a Diesel site role or Entry assignment keeps exactly that; everyone else gets the listed-login access.
