@@ -1,22 +1,38 @@
-// Live behaviour for the GRN form: material and storage rows, discrepancy, amounts and totals.
+// Live behaviour for the GRN & Department Inspection form: compartment, material and storage rows with their totals.
 const form = document.querySelector('#entry-form');
 const tables = form ? [...form.querySelectorAll('[data-grn-rows]')] : [];
 if (tables.length) {
   const number = value => Number(value) || 0;
   const two = value => value.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const show = (name, value) => { const out = form.querySelector('[data-grn="' + name + '"]'); if (out) out.textContent = two(value); };
+  const show = (name, value) => { for (const out of form.querySelectorAll('[data-grn="' + name + '"]')) out.textContent = two(value); };
   const cell = (row, name) => row.querySelector('[data-col="' + name + '"]');
+  const body = name => tables.find(table => table.dataset.grnRows === name)?.tBodies[0];
+  const tag = (kind, text) => { const mark = document.createElement('span'); mark.className = 'grn-tag ' + kind; mark.textContent = text; return mark; };
   function refresh() {
-    let quantity = 0, amount = 0, allocated = 0;
+    let loaded = 0, tanked = 0, shortLitres = 0, shortMm = 0, invoiced = 0, quantity = 0, amount = 0, allocated = 0;
+    // The first material row takes its received quantity from the compartments until the person types their own.
+    const tanks = body('compartments'), firstReceived = body('materials')?.rows[0] && cell(body('materials').rows[0], 'receivedQty');
+    if (tanks && firstReceived && firstReceived.dataset.typed !== 'true') {
+      const sum = [...tanks.rows].reduce((total, row) => total + number(cell(row, 'recvQty').value), 0);
+      firstReceived.value = sum ? sum.toFixed(2) : '';
+    }
     for (const table of tables) {
-      const rows = [...table.tBodies[0].rows], store = form.querySelector('[name="' + table.dataset.grnRows + '"]');
+      const rows = [...table.tBodies[0].rows], store = form.querySelector('[name="' + table.dataset.grnRows + '"]'), kind = table.dataset.grnRows;
       rows.forEach((row, index) => { row.cells[0].textContent = index + 1; });
-      if (table.dataset.grnRows === 'materials') {
+      if (kind === 'compartments') {
+        store.value = JSON.stringify(rows.map(row => {
+          loaded += number(cell(row, 'loadQty').value); tanked += number(cell(row, 'recvQty').value);
+          shortLitres += number(cell(row, 'shortLitres').value); shortMm += number(cell(row, 'shortMm').value);
+          return Object.fromEntries(['compartment', 'loadQty', 'recvQty', 'dipLevel', 'shortMm', 'shortLitres', 'remark'].map(name => [name, cell(row, name).value.trim()]).filter(([, value]) => value !== ''));
+        }).filter(row => Object.keys(row).length));
+      } else if (kind === 'materials') {
         store.value = JSON.stringify(rows.map(row => {
           const invoice = number(cell(row, 'invoiceQty').value), received = number(cell(row, 'receivedQty').value), rate = number(cell(row, 'rate').value);
-          cell(row, 'discrepancy').textContent = !invoice && !received ? '' : received > invoice ? 'Excess' : received < invoice ? 'Shortage' : 'No Discrepancy';
-          cell(row, 'amount').textContent = received * rate ? two(received * rate) : '';
-          quantity += received; amount += received * rate;
+          const blank = cell(row, 'invoiceQty').value === '' || cell(row, 'receivedQty').value === '';
+          cell(row, 'discrepancy').replaceChildren(blank ? tag('none', '—') : Math.abs(invoice - received) < 0.005 ? tag('ok', 'No Discrepancy')
+            : received < invoice ? tag('short', 'Shortage · ' + two(invoice - received) + ' L') : tag('excess', 'Excess · ' + two(received - invoice) + ' L'));
+          cell(row, 'amount').textContent = two(received * rate);
+          invoiced += invoice; quantity += received; amount += received * rate;
           return { material: cell(row, 'material').value, invoiceQty: cell(row, 'invoiceQty').value, receivedQty: cell(row, 'receivedQty').value, rate: cell(row, 'rate').value };
         }).filter(row => row.invoiceQty !== '' || row.receivedQty !== '' || row.rate !== ''));
       } else {
@@ -26,7 +42,14 @@ if (tables.length) {
         }).filter(row => row.storage || row.litres !== ''));
       }
     }
-    show('totalQty', quantity); show('totalAmount', amount); show('allocatedQty', allocated);
+    show('totalLoading', loaded); show('loadingTotal', loaded); show('totalReceived', tanked); show('receivedTotal', tanked); show('finalDieselQty', tanked);
+    show('totalShortage', shortLitres); show('ltrTotal', shortLitres); show('totalMM', shortMm); show('mmTotal', shortMm);
+    show('invoiceTotal', invoiced); show('totalQty', quantity); show('totalAmount', amount); show('allocatedQty', allocated); show('allocNeed', quantity);
+    const status = form.querySelector('[data-grn-status]'), pending = quantity - allocated;
+    if (status) {
+      status.textContent = !quantity && !allocated ? '' : Math.abs(pending) < 0.005 ? 'Fully allocated' : pending > 0 ? two(pending) + ' L pending' : two(-pending) + ' L over';
+      status.className = 'grn-st' + (!quantity && !allocated ? '' : Math.abs(pending) < 0.005 ? ' ok' : ' bad');
+    }
   }
   form.addEventListener('click', event => {
     const add = event.target.closest('[data-add-row]'), remove = event.target.closest('[data-remove-row]');
@@ -34,14 +57,27 @@ if (tables.length) {
       const table = tables.find(item => item.dataset.grnRows === add.dataset.addRow);
       table.tBodies[0].append(table.parentElement.querySelector('template').content.cloneNode(true));
     } else if (remove) {
-      const body = remove.closest('tbody');
-      if (body.rows.length > 1) remove.closest('tr').remove();
-      else for (const control of remove.closest('tr').querySelectorAll('input')) control.value = '';
+      const rows = remove.closest('tbody');
+      if (rows.rows.length > 1) remove.closest('tr').remove();
+      else for (const control of remove.closest('tr').querySelectorAll('input,select')) { if (control.dataset.col !== 'material') control.value = ''; delete control.dataset.typed; }
     } else return;
     refresh();
   });
-  form.addEventListener('input', refresh);
+  form.addEventListener('input', event => {
+    // Typing a received quantity on the first material row stops it following the compartments; clearing it lets it follow again.
+    const first = body('materials')?.rows[0];
+    if (event.isTrusted && first && event.target === cell(first, 'receivedQty')) { if (event.target.value === '') delete event.target.dataset.typed; else event.target.dataset.typed = 'true'; }
+    refresh();
+  });
   form.addEventListener('change', refresh);
+  const freight = form.querySelector('[data-grn-freight-bill]');
+  freight?.addEventListener('change', () => { form.elements.namedItem('freightInBill').value = freight.checked ? 'Yes' : ''; });
+  // A saved receipt whose first material row differs from its compartments keeps what was typed.
+  const savedFirst = body('materials')?.rows[0] && cell(body('materials').rows[0], 'receivedQty');
+  if (savedFirst?.value) {
+    const sum = [...(body('compartments')?.rows ?? [])].reduce((total, row) => total + number(cell(row, 'recvQty').value), 0);
+    if (Math.abs(sum - number(savedFirst.value)) >= 0.005) savedFirst.dataset.typed = 'true';
+  }
   // The hidden row fields must be current before the shared form script reads them on submit.
   form.addEventListener('submit', refresh, true);
   refresh();

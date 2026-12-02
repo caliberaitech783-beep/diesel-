@@ -18,7 +18,7 @@ const vehicle = pick('vehicle','Vehicle or fleet number',Object.keys(review.vehi
 const driver = pick('driver','Driver',[review.driver]);
 const start = number('start','Bowser meter start (L)'), end = number('end','Bowser meter end (L)');
 const before = number('before','Dip before (cm)'), after = number('after','Dip after (cm)');
-const gate = link('gate','Tanker gate entry','E5'), grn = link('grn','Goods receipt note','E7');
+const gate = link('gate','Tanker gate entry','E5'), grn = link('grn','GRN & Department Inspection','E7');
 const po = link('po','Purchase order','E2');
 
 // The code shown on screen. With the gate entry merged into the goods receipt note, Inspection and the note move up one.
@@ -72,15 +72,23 @@ export const entries = [
     number('rateSpecial','Special additional duty (₹/L)',true),number('rateAid','AID cess (₹/L)',true),number('rateCstPercent','CST (%)',true),number('rateCst','CST (₹/L)',true),
     number('litres','Dispatched quantity (L)',true),{...photo('invoiceFile','Invoice document'),optional:true}]],
   // Gate entry and goods receipt in one entry, raised by the store. An older note generated from a gate entry keeps its own details.
-  ['E7','Goods receipt note','Receive','Site Store',[pick('docType','Doc type',['Inter Unit Transfer Order','Purchase']),
-    pick('supplier','Party / vendor name',accountVendors.map(vendor=>vendor.name)),{...po,optional:true},{...link('ds','Delivery schedule','E4'),optional:true},
-    pick('refDocType','Ref doc type',['Invoice','Delivery Challan','LR','Other'],true),text('refDocNo','Ref doc No.',true),{...date('refDocDate','Ref doc date'),optional:true},
-    pick('transporter','Transporter',accountVendors.map(vendor=>vendor.name)),text('vehicleNo','Vehicle No.'),pick('vehicleType','Vehicle type',['Tanker','Truck','Other']),
-    text('lrNo','LR No.',true),{...date('lrDate','LR date'),optional:true},pick('freightType','Freight type',['FOR','To Pay','To Bill'],true),
-    text('freightContract','Freight contract',true),number('freightRate','Freight rate',true),
+  // The form asks for more than the rule insists on: what the form marks as required is checked there, so receipts saved before these boxes existed stay valid.
+  ['E7','GRN & Department Inspection','Receive','Site Store',[text('location','Location',true),pick('docType','Document type',['Purchase','Other','Inter Unit Transfer Order']),
+    pick('supplier','Party name',accountVendors.map(vendor=>vendor.name)),{...po,optional:true},{...link('ds','Delivery schedule','E4'),optional:true},
+    pick('transporter','Transporter name',accountVendors.map(vendor=>vendor.name)),text('vehicleNo','Vehicle No.'),pick('vehicleType','Vehicle type',['Tanker','Truck','Other'],true),
+    text('driverName','Driver name',true),text('lrNo','LR No.',true),{...date('lrDate','LR date'),optional:true},pick('freightType','Freight type',['FOR','To Pay','To Bill'],true),
+    text('freightContract','Freight contract',true),number('freightRate','Freight rate',true),pick('freightInBill','Freight include in bill',['Yes'],true),
+    pick('unloadedBy','Unloaded by',['Required','Not Required'],true),text('unloader','Unloader',true),
+    pick('refDocType','Reference document type',['Bill','Purchase Order','Invoice','Delivery Challan','LR','Other'],true),text('refDocNo','Invoice / reference document No.',true),
+    {...date('refDocDate','Invoice / reference date'),optional:true},number('refAmount','Invoice / reference amount (₹)',true),text('freightEntryNo','Freight entry No.',true),
+    text('freightVoucherNo','Freight voucher No.',true),pick('otherSubstance','Other substance',['No','Yes'],true),
+    {...date('loadingDate','Loading date'),optional:true},text('loadingTime','Loading time',true),number('loadingDensity','Loading density',true),number('loadingTemperature','Loading temperature (°C)',true),
+    {...date('receiveDate','Receiving date'),optional:true},text('receiveTime','Receiving time',true),number('unloadingDensity','Receiving density',true),number('unloadingTemperature','Receiving temperature (°C)',true),text('dipTime','Dip time',true),
+    {key:'compartments',label:'Diesel compartment details',type:'rows',optional:true,columns:[text('compartment','Compartment',true),number('loadQty','Loading qty (L)',true),number('recvQty','Received qty (L)',true),
+      pick('dipLevel','Dip level',['OK','Not OK','Not Applicable'],true),number('shortMm','Shortage (MM)',true),number('shortLitres','Shortage (L)',true),text('remark','Remark',true)]},
     {key:'materials',label:'Material details',type:'rows',columns:[text('material','Material name'),number('invoiceQty','Diesel invoice qty (L)'),number('receivedQty','Diesel received qty (L)'),number('rate','Diesel rate (₹/L)')]},
     {key:'storage',label:'Storage allocation',type:'rows',columns:[text('storage','Storage location'),number('litres','Diesel qty (L)')]},
-    text('inspectionNo','Inspection No.',true),{...date('inspectionDate','Inspection date'),optional:true},number('acceptedQty','Accepted qty (L)'),text('inspector','Inspector'),
+    text('inspectionNo','Inspection No.',true),{...date('inspectionDate','Inspection date'),optional:true},number('acceptedQty','Accepted qty (L)',true),text('inspector','Inspector',true),
     photo('unloadingSlip','Unloading slip'),photo('invoiceFile','Invoice')]],
   ['E8','Supplier bill match','Money','Accounts Executive',[grn,text('bill','Supplier bill number'),date('billDate','Bill date'),number('litres','Bill quantity (L)'),number('rate','Bill rate (₹/KL)'),number('vat','VAT (%)'),number('discount','Invoice discount (₹/KL)',true)]],
   ['E9','Debit note and freight bill','Money','Accounts Executive',[grn,text('bill','Freight bill number',true),{...date('billDate','Freight bill date'),optional:true}]],

@@ -231,7 +231,7 @@ export function detailPage(actor,d,rows,history,picture,meta=byId[d.type],remote
   }
   // The purchase order and the delivery schedule have their own one-page forms.
   const order=['E2','E4','E7','E18'].includes(d.type)&&editable;
-  const orderLabels={'Save draft':'Save as Draft',Submit:['E4','E18'].includes(d.type)?'Save':d.type==='E7'?'✓ Save &amp; Generate GRN':'Save PO',Edit:'Edit PO'};
+  const orderLabels={'Save draft':'Save as Draft',Submit:['E4','E18'].includes(d.type)?'Save':d.type==='E7'?'✓ Save &amp; Submit':'Save PO',Edit:'Edit PO'};
   const submitButton=name=>`<button class="${(indent||order)&&name==='Save draft'?'secondary':'primary'}" type="submit" value="${name}"${indent&&name==='Save draft'?' formnovalidate':''}>${order||name==='Edit'?orderLabels[name]??name:name}</button>`;
   const displayValue=v=>{
     const source = typeof v==='string' && rows.find(row=>row.id===v);
