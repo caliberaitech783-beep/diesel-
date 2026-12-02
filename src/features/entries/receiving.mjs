@@ -22,13 +22,16 @@ export const receiving = {
   },
   // The merged gate entry and goods receipt. It records what came in, what was accepted and where it was put.
   E7(d,c) {
-    const po=d.po?c.linked('po','E2'):null;
+    // A GRN made against a Material In/Gate Entry takes that entry's purchase order, whichever site the order is filed under.
+    const inward=d.materialIn?c.all.find(row=>row.type==='E18'&&row.status==='Posted'&&row.number===d.materialIn):null;
+    check(!inward || !d.po || !inward.result.orderId || d.po===inward.result.orderId,'Choose the purchase order of the selected Material In No.');
+    const po=d.po?(inward?.result.orderId===d.po?c.all.find(row=>row.id===d.po&&row.type==='E2'&&row.status==='Posted'):null)??c.linked('po','E2'):null;
     if (d.ds) check(!po || c.linked('ds','E4').data.po===po.id,'Choose a delivery schedule of the selected purchase order.');
     const vehicle=String(d.vehicleNo).toUpperCase().replace(/[\s-]/g,'');
     check(/^[A-Z]{2}\d{1,2}[A-Z]{1,3}\d{4}$/.test(vehicle),'Enter the vehicle number like MH34BZ4428.');
     // A Material In/Gate Entry is received once.
     if (d.materialIn) {
-      check(c.all.some(row=>row.type==='E18'&&row.status==='Posted'&&row.number===d.materialIn),'Choose a saved Material In No. of the selected site.');
+      check(inward,'Choose a saved Material In No. of the selected site.');
       check(!c.all.some(row=>row.type==='E7'&&row.id!==c.doc.id&&row.data.materialIn===d.materialIn&&!['Draft','Returned','Superseded'].includes(row.status)),'A GRN is already recorded for this Material In No.');
     }
     const materials=d.materials??[];
@@ -45,11 +48,8 @@ export const receiving = {
     for (const [key,label] of [['refDocDate','invoice / reference'],['lrDate','LR'],['loadingDate','loading'],['receiveDate','receiving']]) check(!d[key] || d[key]<=c.doc.day,'The '+label+' date cannot be after the GRN date.');
     check(!d.loadingDate || !d.receiveDate || d.loadingDate<=d.receiveDate,'The receiving date cannot be before the loading date.');
     const tanks=d.compartments??[], tankTotal=key=>round(tanks.reduce((sum,row)=>sum+(row[key]??0),0));
-    // A receipt made on the inspection form states its compartments, each with a dip level.
-    if (d.receiveDate||d.dipTime) {
-      check(tanks.some(row=>row.recvQty>0),'Add the compartment details: the loading and received quantity of at least one compartment.');
-      for (const [index,row] of tanks.entries()) check(row.dipLevel,'Compartment row '+(index+1)+': choose the dip level.');
-    }
+    // The form no longer asks for compartments. A receipt that states them gives each a dip level.
+    for (const [index,row] of tanks.entries()) check(row.dipLevel,'Compartment row '+(index+1)+': choose the dip level.');
     const allocation=d.storage??[];
     check(allocation.length && allocation.every(row=>row.storage && row.litres>0),'Choose a storage location and quantity on every storage row.');
     check(new Set(allocation.map(row=>row.storage)).size===allocation.length,'Each storage location can appear once.');

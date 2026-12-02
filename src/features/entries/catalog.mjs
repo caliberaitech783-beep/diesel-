@@ -78,7 +78,7 @@ export const entries = [
     pick('transporter','Transporter name',accountVendors.map(vendor=>vendor.name)),text('vehicleNo','Vehicle No.'),pick('vehicleType','Vehicle type',['Tanker','Truck','Other'],true),
     text('driverName','Driver name',true),text('lrNo','LR No.',true),{...date('lrDate','LR date'),optional:true},pick('freightType','Freight type',['FOR','To Pay','To Bill'],true),
     text('freightContract','Freight contract',true),number('freightRate','Freight rate',true),pick('freightInBill','Freight include in bill',['Yes'],true),
-    pick('unloadedBy','Unloaded by',['Required','Not Required'],true),text('unloader','Unloader',true),
+    text('unloadedBy','Unloaded by',true),text('unloader','Unloader',true),
     pick('refDocType','Reference document type',['Bill','Purchase Order','Invoice','Delivery Challan','LR','Other'],true),text('refDocNo','Invoice / reference document No.',true),
     {...date('refDocDate','Invoice / reference date'),optional:true},number('refAmount','Invoice / reference amount (₹)',true),text('freightEntryNo','Freight entry No.',true),
     text('freightVoucherNo','Freight voucher No.',true),pick('otherSubstance','Other substance',['No','Yes'],true),

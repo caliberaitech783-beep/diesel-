@@ -105,6 +105,9 @@ test('the Material In form lists the site\'s schedules and saves under the sched
   // The GRN's Material In No. list: this site's Material In numbers that no GRN has received yet.
   const numbers=path=>fetch(origin+'/entries/material-in/numbers.json?'+new URLSearchParams(path),{headers:{Cookie:moved}}).then(response=>response.json());
   assert.deepEqual((await numbers({site})).map(row=>[row.number,row.vehicle]),[[doc.number,'MH34BZ5172']]);
+  // The GRN takes the purchase order and the gate details from the chosen Material In.
+  const [fetched]=await numbers({site});
+  assert.deepEqual([fetched.orderId,fetched.order,fetched.party,fetched.freightType,fetched.invoiceNo,fetched.invoiceLitres],[dudh.order.id,dudh.order.number,review.supplier,'To Pay','INV-88',750]);
   assert.deepEqual(await numbers({site:'Sasti OC'}),[]);
   const everything=[...store.list('Dudhichua OC'),{id:'g1',type:'E7',site:'Dudhichua OC',status:'Posted',data:{materialIn:doc.number}}];
   const receiver=account('Dudhichua OC','Site Store');

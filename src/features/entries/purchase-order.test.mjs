@@ -407,17 +407,19 @@ test('E7 Goods receipt note is the merged gate entry and GRN form, and Gate entr
   const keeper={...actor('Site Store'),businessDay:day};
   const form=detailPage(keeper,store.fresh('E7',keeper),store.list('Jayant'),[],null,store.definition('E7','Jayant'));
   for (const label of ['<h1>GRN &amp; Department Inspection</h1>','Diesel Department · Goods Receipt','GRN &amp; Document Details','<span>Site <b','Select site','Jayant OC','Sasti OC','Document Type','GRN Date','<p class="grn-number"><span>GRN No.</span><strong>Auto-generated</strong></p>','name="materialIn" data-grn-material-in','Purchase Order No.',
-    'Supplier &amp; Vehicle Details','Party Name','Transporter Name','Vehicle No.','Driver Name','LR No.','LR Date','Freight Type','Freight Contract','Freight Rate','Freight Include in Bill','Unloaded By','Unloader',
-    'Invoice &amp; Reference Details','Reference Document Type','Invoice / Reference Document No.','Invoice / Reference Date','Invoice / Reference Amount (₹)','Freight Entry No.','Freight Voucher No.','Other Substance',
-    'Inspection &amp; Measurement Details','At supplier depot','Unloading at site','Temperature (°C)','Dip Time','Diesel Compartment Details','Total Loading Qty (LTR)','Final Diesel Qty Received','＋ Add Compartment',
-    'Loading Qty (LTR)','Received Qty (LTR)','Dip Level','Shortage (MM)','Shortage (LTR)','Material Details','Material Name','Diesel Invoice Qty (L)','Diesel Received Qty (L)','Discrepancy Type','Diesel Rate (₹/L)','Amount (₹)',
+    'Supplier &amp; Vehicle Details','Party Name','Transporter Name','Vehicle No.','Driver Name','LR No.','LR Date','Freight Type','Freight Contract','Freight Rate','Unloaded By',
+    'Invoice &amp; Reference Details','Invoice / Reference Document No.','Invoice / Reference Date','Invoice / Reference Amount (₹)','Freight Voucher No.',
+    'Inspection &amp; Measurement Details','At supplier depot','Unloading at site','Temperature (°C)','Dip Time',
+    'Material Details','Material Name','Diesel Invoice Qty (L)','Diesel Received Qty (L)','Discrepancy Type','Diesel Rate (₹/L)','Amount (₹)',
     '＋ Add Material','Storage Allocation','Storage Location','Diesel Qty (L)','＋ Add Allocation','Attachments','Unloading Slip','Invoice','Save as Draft','✓ Save &amp; Submit','✕ Cancel',
-    '<option>Purchase</option><option>Other</option>','<option>Bill</option><option>Purchase Order</option>','<option value="Required">Required</option>','name="compartments"']) {
+    '<option>Purchase</option><option>Other</option>','name="unloadedBy" type="text"','data-grn-fetch-note']) {
     assert.ok(form.includes(label),label);
   }
   // A new receipt opens with no location chosen, six empty compartment rows, and none of the earlier inspection boxes.
   assert.match(form,/<select name="receivingSite" data-grn-site data-required="true"><option value="" selected>Select site<\/option>/);
-  assert.equal(form.split('data-col="recvQty"').length-1,7,'six compartment rows and the template row');
+  assert.doesNotMatch(form,/Unloader|Freight Include in Bill|Reference Document Type|Freight Entry No\.|Other Substance|Diesel Compartment Details|Add Compartment|name="compartments"|name="unloader"|name="freightInBill"|name="refDocType"|name="otherSubstance"/,'the removed boxes and the compartment block are gone');
+  // Unloaded By carries the name of the employee filling the form.
+  assert.match(detailPage({...keeper,employee:{name:'Ravi Kumar',empId:'E7'}},store.fresh('E7',keeper),store.list('Jayant'),[],null,store.definition('E7','Jayant')),/name="unloadedBy" type="text"[^>]*value="Ravi Kumar"/);
   assert.doesNotMatch(form,/Inspection No\.|Accepted Qty|name="inspector"|Vehicle Type|DS No\./);
   assert.match(form,new RegExp('<option value="'+po.id+'">'),'an approved purchase order can be chosen');
   assert.match(form,/<option value="JCS 1">JCS 1 · JAYANT CAMP STORAGE 1<\/option>/,'storage comes from the Storage Location Master for the site');
@@ -444,13 +446,15 @@ test('E7 Goods receipt note is the merged gate entry and GRN form, and Gate entr
     compartments:JSON.stringify([{compartment:'C1',loadQty:6000,recvQty:5980,dipLevel:'OK',shortMm:2,shortLitres:20},{compartment:'C2',loadQty:6000,recvQty:5970,dipLevel:'Not OK',shortLitres:30,remark:'Seal loose'}]),
     storage:JSON.stringify([{storage:'JCS 1',litres:7000},{storage:'JCS 2',litres:4950}])};
   assert.throws(()=>save({...inspected,storage:JSON.stringify([{storage:'JCS 1',litres:7000}])}),/They must total the received quantity of 11,950 L/);
-  assert.throws(()=>save({...inspected,compartments:''}),/Add the compartment details/);
+  // The form no longer has a compartment block, so a receipt saves without one.
+  const plain=save({...inspected,compartments:'',vehicleNo:'MH34BZ7001',refDocNo:'INV-80',storage:JSON.stringify([{storage:'JCS 3',litres:11950}])});
+  assert.deepEqual([plain.status,plain.result.compartments,plain.result.accepted],['Posted',undefined,11950]);
   assert.throws(()=>save({...inspected,compartments:JSON.stringify([{compartment:'C1',loadQty:6000,recvQty:5980}])}),/Compartment row 1: choose the dip level/);
   assert.throws(()=>save({...inspected,loadingDate:day,receiveDate:'2026-01-01'}),/receiving date cannot be before the loading date/);
   const done=save(inspected);
   assert.deepEqual([done.status,done.result.accepted,done.result.compartments,done.result.tankLoaded,done.result.tankReceived,done.result.tankShortage,done.data.freightInBill,done.data.dipTime],['Posted',11950,2,12000,11950,50,'Yes','14:25']);
   // GRN numbers follow the purchase order pattern, and a Material In No. must be a saved Material In/Gate Entry.
-  assert.match(done.number,/^CMLL\/GRN\/JOC\/\d{2}-\d{2}\/00002$/);
+  assert.match(done.number,/^CMLL\/GRN\/JOC\/\d{2}-\d{2}\/00003$/);
   assert.match(po.number,/^CMLL\/POD\/JOC\/\d{2}-\d{2}\/\d{5}$/);
   assert.throws(()=>save({...inspected,vehicleNo:'MH34BZ9999',refDocNo:'INV-79',receivingSite:'Jayant OC',materialIn:'CMLL/MTI/JOC/26-27/00009'}),/Choose a saved Material In No\. of the selected site/);
   const { correctionTypes }=await import('./catalog.mjs');
