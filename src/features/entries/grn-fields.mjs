@@ -6,7 +6,7 @@ import { canonicalSite } from '../pulse-masters/site-names.mjs';
 import { entrySites } from './entry-sites.mjs';
 import storageLocations from '../company-records/storage-location-master-data.mjs';
 import { review } from './review-masters.mjs';
-import { locationName, locations } from './site-locations.mjs';
+import { materialInSiteNames } from './material-in-schedules.mjs';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const star = ' <b class="req" aria-hidden="true">*</b>';
@@ -18,9 +18,10 @@ export function grnStorages(site) {
   return (here.length ? here : active).map(row => ({ code: String(row['Storage Loc Code']), name: String(row['Storage Loc. Name'] ?? '') }));
 }
 
-export function grnHeading() {
+export function grnHeading(doc) {
   return `<div class="order-heading grn-heading"><span class="grn-mark" aria-hidden="true">GRN</span>
-    <div><p class="grn-eyebrow">Diesel Department · Goods Receipt</p><h1>GRN &amp; Department Inspection</h1></div></div>`;
+    <div><p class="grn-eyebrow">Diesel Department · Goods Receipt</p><h1>GRN &amp; Department Inspection</h1></div>
+    <p class="grn-number"><span>GRN No.</span><strong>${esc(doc?.number || 'Auto-generated')}</strong></p></div>`;
 }
 
 const rowsOf = value => {
@@ -62,8 +63,8 @@ export function grnFields(actor, doc, meta, rows) {
 
   const panel = (number, title, note, body, action = '') => `<section class="grn-panel"><div class="grn-panel-head"><span class="grn-num">${number}</span><h2>${title}</h2>
       <div class="grn-head-actions"><span class="grn-sub">${note}</span>${action}</div></div><div class="grn-panel-body">${body}</div></section>`;
-  // A new receipt opens with no location chosen; a saved one shows its own.
-  const place = d.location ?? (doc.rev ? locationName(doc.site) : '');
+  // A new receipt opens with no site chosen; a saved one shows its own.
+  const sites = materialInSiteNames(actor), place = d.receivingSite ?? (doc.rev ? entrySites.find(row => row.site === doc.site)?.name ?? doc.site : '');
   const plain = (key, type, label, attrs = '') => `<input name="${key}" type="${type}" data-required="true" aria-label="${esc(label)}" ${attrs} value="${esc(d[key] ?? '')}">`;
   const tanks = rowsOf(d.compartments);
   const tankRow = (row = {}) => `<tr><td class="num"></td>
@@ -79,11 +80,10 @@ export function grnFields(actor, doc, meta, rows) {
 
   return `<div class="grn-sheet">
     ${panel('01', 'GRN &amp; Document Details', 'Document identification and purchase references', `<div class="grn-grid">
-      <label><span>Location${star}</span><select name="location" data-required="true"><option value=""${place ? '' : ' selected'}>Select location</option>${locations.map(row => `<option${row.name === place ? ' selected' : ''}>${esc(row.name)}</option>`).join('')}</select></label>
+      <label><span>Site${star}</span><select name="receivingSite" data-grn-site data-required="true"><option value=""${place ? '' : ' selected'}>Select site</option>${[...new Set([...sites, ...(place ? [place] : [])])].map(name => `<option${name === place ? ' selected' : ''}>${esc(name)}</option>`).join('')}</select></label>
       <label><span>Document Type${star}</span><select name="docType" data-required="true"><option value=""${d.docType ? '' : ' selected'}>Select type</option>${[...new Set(['Purchase', 'Other', ...(d.docType ? [d.docType] : [])])].map(kind => `<option${kind === d.docType ? ' selected' : ''}>${esc(kind)}</option>`).join('')}</select></label>
       <label><span>GRN Date${star}</span><input name="day" type="date" data-required="true" min="${esc(entryDayMin(actor.businessDay ?? doc.day, doc))}" max="${esc(actor.businessDay ?? doc.day)}" value="${esc(doc.day)}"></label>
-      <label><span>GRN No.</span><input type="text" readonly tabindex="-1" placeholder="Auto-generated" value="${esc(doc.number ?? '')}"></label>
-      <label><span>Material In No.</span><input type="text" readonly tabindex="-1" placeholder="Auto-generated" value=""></label>
+      <label><span>Material In No.</span><select name="materialIn" data-grn-material-in data-record="${esc(doc.id)}"><option value="">${place ? 'Select Material In No.' : 'Select a site first'}</option>${d.materialIn ? `<option selected>${esc(d.materialIn)}</option>` : ''}</select></label>
       ${select('po', 'Purchase Order No.', 'Select PO No.', { choices: linked('po') })}</div>`)}
     ${panel('02', 'Supplier &amp; Vehicle Details', 'Supplier, tanker and unloading information', `<div class="grn-grid">
       ${select('supplier', 'Party Name', 'Select party / vendor', { required: true })}${select('transporter', 'Transporter Name', 'Select transporter', { required: true })}

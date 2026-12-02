@@ -80,3 +80,14 @@ export function materialInSelection(actor, rows, {ds,site,day,recordId,savedSite
   if (!selected.selectable) throw Error(selected.reason);
   return materialInActor(actor,schedule.site);
 }
+
+// Material In/Gate Entry numbers of a site that no GRN has received yet, for the GRN's Material In No. list.
+export function materialInNumbers(actor, rows, {site,recordId}={}) {
+  const sites=new Set(materialInSites(actor)), key=canonicalSite(site??'');
+  const used=new Set(rows.filter(row=>row.type==='E7'&&row.id!==recordId&&row.data?.materialIn&&open(row)).map(row=>row.data.materialIn));
+  return rows.filter(row=>row.type==='E18'&&row.status==='Posted'&&sites.has(row.site)&&!used.has(row.number)).filter(row=>{
+    const schedule=rows.find(item=>item.id===row.data?.ds&&item.type==='E4');
+    return canonicalSite(row.result?.site??row.data?.receivingSite??(schedule?receivingSite(schedule,actor):row.site))===key;
+  }).map(row=>({number:row.number,day:row.day,schedule:row.result?.schedule??'',party:row.result?.party??'',vehicle:row.result?.vehicle??''}))
+    .sort((a,b)=>b.number.localeCompare(a.number));
+}
