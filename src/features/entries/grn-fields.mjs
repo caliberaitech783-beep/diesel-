@@ -6,7 +6,7 @@ import { canonicalSite } from '../pulse-masters/site-names.mjs';
 import { entrySites } from './entry-sites.mjs';
 import storageLocations from '../company-records/storage-location-master-data.mjs';
 import { review } from './review-masters.mjs';
-import { materialInSiteNames } from './material-in-schedules.mjs';
+import { materialInSiteNames, orderLandedRate } from './material-in-schedules.mjs';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const star = ' <b class="req" aria-hidden="true">*</b>';
@@ -73,7 +73,8 @@ export function grnFields(actor, doc, meta, rows) {
       <label><span>Document Type${star}</span><select name="docType" data-required="true"><option value=""${d.docType ? '' : ' selected'}>Select type</option>${[...new Set(['Purchase', 'Other', ...(d.docType ? [d.docType] : [])])].map(kind => `<option${kind === d.docType ? ' selected' : ''}>${esc(kind)}</option>`).join('')}</select></label>
       <label><span>GRN Date${star}</span><input name="day" type="date" data-required="true" min="${esc(entryDayMin(actor.businessDay ?? doc.day, doc))}" max="${esc(actor.businessDay ?? doc.day)}" value="${esc(doc.day)}"></label>
       <label><span>Material In No.</span><select name="materialIn" data-grn-material-in data-record="${esc(doc.id)}"><option value="">${place ? 'Select Material In No.' : 'Select a site first'}</option>${d.materialIn ? `<option selected>${esc(d.materialIn)}</option>` : ''}</select></label>
-      ${select('po', 'Purchase Order No.', 'Select PO No.', { choices: linked('po') })}</div>
+      <label><span>Purchase Order No.</span><select name="po" data-grn-order><option value=""${d.po ? '' : ' selected'}>Select PO No.</option>${sourceChoices(field('po'), doc, rows, actor).map(row =>
+        `<option value="${esc(row.id)}" data-rate="${esc(orderLandedRate(row))}"${row.id === d.po ? ' selected' : ''}>${esc(formatIndentNumber(row.number) + (row.data.supplier ? ' · ' + row.data.supplier : ''))}</option>`).join('')}</select></label></div>
       <p class="grn-fetch-note" data-grn-fetch-note role="status" hidden></p>`)}
     ${panel('02', 'Supplier &amp; Vehicle Details', 'Supplier, tanker and unloading information', `<div class="grn-grid">
       ${select('supplier', 'Party Name', 'Select party / vendor', { required: true })}${select('transporter', 'Transporter Name', 'Select transporter', { required: true })}
@@ -93,7 +94,7 @@ export function grnFields(actor, doc, meta, rows) {
       ${plain('loadingDensity', 'number', 'Loading density', 'min="0" step="0.001" inputmode="decimal" placeholder="0.000"')}${plain('loadingTemperature', 'number', 'Loading temperature', 'min="0" step="0.1" inputmode="decimal" placeholder="0.0"')}<div class="grn-na">—</div>
       <div class="grn-rl">Receiving<small>Unloading at site</small></div>${plain('receiveDate', 'date', 'Receiving date')}${plain('receiveTime', 'time', 'Receiving time')}
       ${plain('unloadingDensity', 'number', 'Receiving density', 'min="0" step="0.001" inputmode="decimal" placeholder="0.000"')}${plain('unloadingTemperature', 'number', 'Receiving temperature', 'min="0" step="0.1" inputmode="decimal" placeholder="0.0"')}${plain('dipTime', 'time', 'Dip time')}</div>`)}
-    ${panel('05', 'Material Details', 'Invoice and received quantity, with the rate', `<div class="grn-table"><table data-grn-rows="materials"><thead><tr><th>#</th><th>Material Name${star}</th><th class="n">Diesel Invoice Qty (L)${star}</th>
+    ${panel('05', 'Material Details', 'Diesel rate is the Landed Rate of the purchase order', `<div class="grn-table"><table data-grn-rows="materials"><thead><tr><th>#</th><th>Material Name${star}</th><th class="n">Diesel Invoice Qty (L)${star}</th>
       <th class="n">Diesel Received Qty (L)${star}</th><th>Discrepancy Type</th><th class="n">Diesel Rate (₹/L)${star}</th><th class="n">Amount (₹)</th><th></th></tr></thead>
       <tbody>${(materials.length ? materials : [{}]).map(materialRow).join('')}</tbody>
       <tfoot><tr><td></td><td>Total</td><td class="n" data-grn="invoiceTotal">0.00</td><td class="n" data-grn="totalQty">0.00</td><td></td><td></td><td class="n" data-grn="totalAmount">0.00</td><td></td></tr></tfoot>
