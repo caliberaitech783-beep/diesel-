@@ -73,7 +73,7 @@ export const entries = [
     number('litres','Dispatched quantity (L)',true),{...photo('invoiceFile','Invoice document'),optional:true}]],
   // Gate entry and goods receipt in one entry, raised by the store. An older note generated from a gate entry keeps its own details.
   // The form asks for more than the rule insists on: what the form marks as required is checked there, so receipts saved before these boxes existed stay valid.
-  ['E7','GRN & Department Inspection','Receive','Site Store',[text('location','Location',true),pick('docType','Document type',['Purchase','Other','Inter Unit Transfer Order']),
+  ['E7','GRN & Department Inspection','Receive','Site Store',[text('receivingSite','Site',true),text('materialIn','Material In No.',true),text('location','Location',true),pick('docType','Document type',['Purchase','Other','Inter Unit Transfer Order']),
     pick('supplier','Party name',accountVendors.map(vendor=>vendor.name)),{...po,optional:true},{...link('ds','Delivery schedule','E4'),optional:true},
     pick('transporter','Transporter name',accountVendors.map(vendor=>vendor.name)),text('vehicleNo','Vehicle No.'),pick('vehicleType','Vehicle type',['Tanker','Truck','Other'],true),
     text('driverName','Driver name',true),text('lrNo','LR No.',true),{...date('lrDate','LR date'),optional:true},pick('freightType','Freight type',['FOR','To Pay','To Bill'],true),

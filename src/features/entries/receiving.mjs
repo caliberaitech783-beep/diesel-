@@ -26,6 +26,11 @@ export const receiving = {
     if (d.ds) check(!po || c.linked('ds','E4').data.po===po.id,'Choose a delivery schedule of the selected purchase order.');
     const vehicle=String(d.vehicleNo).toUpperCase().replace(/[\s-]/g,'');
     check(/^[A-Z]{2}\d{1,2}[A-Z]{1,3}\d{4}$/.test(vehicle),'Enter the vehicle number like MH34BZ4428.');
+    // A Material In/Gate Entry is received once.
+    if (d.materialIn) {
+      check(c.all.some(row=>row.type==='E18'&&row.status==='Posted'&&row.number===d.materialIn),'Choose a saved Material In No. of the selected site.');
+      check(!c.all.some(row=>row.type==='E7'&&row.id!==c.doc.id&&row.data.materialIn===d.materialIn&&!['Draft','Returned','Superseded'].includes(row.status)),'A GRN is already recorded for this Material In No.');
+    }
     const materials=d.materials??[];
     check(materials.length,'Add at least one material row.');
     for (const [index,row] of materials.entries()) {

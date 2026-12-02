@@ -82,3 +82,26 @@ if (tables.length) {
   form.addEventListener('submit', refresh, true);
   refresh();
 }
+
+// Material In No.: the Material In/Gate Entry numbers of the chosen site that no GRN has received yet.
+{
+  const site = form?.querySelector('[data-grn-site]'), list = form?.querySelector('[data-grn-material-in]');
+  if (site && list) {
+    const option = (value, text) => Object.assign(document.createElement('option'), { value, textContent: text });
+    async function load(keep) {
+      list.replaceChildren(option('', site.value ? 'Loading…' : 'Select a site first'));
+      if (!site.value) return;
+      try {
+        const response = await fetch('/entries/material-in/numbers.json?' + new URLSearchParams({ site: site.value, record: list.dataset.record }), { headers: { Accept: 'application/json' } });
+        if (!response.ok) throw Error();
+        const rows = await response.json();
+        list.replaceChildren(option('', rows.length ? 'Select Material In No.' : 'No Material In waiting at this site'),
+          ...rows.map(row => option(row.number, row.number + (row.vehicle ? ' · ' + row.vehicle : ''))));
+        if (keep && !rows.some(row => row.number === keep)) list.append(option(keep, keep));
+        list.value = keep || '';
+      } catch { list.replaceChildren(option('', 'Could not load Material In numbers')); }
+    }
+    site.addEventListener('change', () => load(''));
+    load(list.value);
+  }
+}

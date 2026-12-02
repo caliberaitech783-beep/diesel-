@@ -30,7 +30,7 @@ import { approvedPolicyReader, siteEntryWorkspace } from './site-entry-workspace
 import { registerOpeningStock } from './opening-stock-routes.mjs';
 import { openingStockSetupPage } from './opening-stock-page.mjs';
 import { isInvoiceImage, readInvoiceImage } from './invoice-ocr.mjs';
-import { materialInMatches, materialInSchedules, materialInSelection, materialInSites } from './material-in-schedules.mjs';
+import { materialInNumbers, materialInMatches, materialInSchedules, materialInSelection, materialInSites } from './material-in-schedules.mjs';
 import { readInvoiceFile } from './invoice-pdf.mjs';
 import { createRemoteApproval } from './remote-approval.mjs';
 import { registerRemoteApproval } from './remote-approval-routes.mjs';
@@ -144,6 +144,13 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     return [...rows.values()];
   };
   // Delivery Schedules for a site that are waiting to be received, for the Material In form.
+  // Material In/Gate Entry numbers of a site still to be received, for the GRN form.
+  router.get('/material-in/numbers.json',(req,res)=>{
+    if (!allowedType('E7')) return res.sendStatus(404);
+    const actor=req.dieselActor;
+    if (!mayStartEntry(actor,byId.E7)) return res.sendStatus(403);
+    res.set('Cache-Control','no-store').json(materialInNumbers(actor,materialInRecords(actor),{site:req.query.site,recordId:req.query.record}));
+  });
   router.get('/material-in/schedules.json',(req,res)=>{
     if (!allowedType('E18')) return res.sendStatus(404);
     const actor=req.dieselActor;

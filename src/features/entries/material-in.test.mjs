@@ -7,7 +7,7 @@ import { createLocalWorkspace } from '../local-workspace/app.mjs';
 import { createEntryStore } from './entry-store.mjs';
 import { businessDay } from './entry-rules.mjs';
 import { review, roleKey } from './review-masters.mjs';
-import { materialInSchedules, materialInSelection } from './material-in-schedules.mjs';
+import { materialInNumbers, materialInSchedules, materialInSelection } from './material-in-schedules.mjs';
 import { workspaceFor } from './workspace-map.mjs';
 
 const day=businessDay(), location='CMPL Madhya Pradesh', site='Jayant OC', keeper=roleKey('Site Store');
@@ -102,6 +102,14 @@ test('the Material In form lists the site\'s schedules and saves under the sched
   assert.match(view,/<div class="bar"><strong>Posted<\/strong>/);
   assert.match(view,/<span class="ds-number-inline mi-created">(Created by [^<]+ · )?\d{2} \w{3} \d{4}, \d{2}:\d{2} [ap]m<\/span>/);
   assert.doesNotMatch(view,/Material received|Difference from schedule|Diesel Qty/);
+  // The GRN's Material In No. list: this site's Material In numbers that no GRN has received yet.
+  const numbers=path=>fetch(origin+'/entries/material-in/numbers.json?'+new URLSearchParams(path),{headers:{Cookie:moved}}).then(response=>response.json());
+  assert.deepEqual((await numbers({site})).map(row=>[row.number,row.vehicle]),[[doc.number,'MH34BZ5172']]);
+  assert.deepEqual(await numbers({site:'Sasti OC'}),[]);
+  const everything=[...store.list('Dudhichua OC'),{id:'g1',type:'E7',site:'Dudhichua OC',status:'Posted',data:{materialIn:doc.number}}];
+  const receiver=account('Dudhichua OC','Site Store');
+  assert.deepEqual(materialInNumbers(receiver,everything,{site}),[],'a Material In already on a GRN is not offered again');
+  assert.equal(materialInNumbers(receiver,everything,{site,recordId:'g1'}).length,1,'the GRN that holds it still sees it');
   const register=await (await fetch(origin+'/entries/type/E18',{headers:{Cookie:moved}})).text();
   assert.ok(register.includes(doc.number));
 });
