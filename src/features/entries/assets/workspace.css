@@ -346,3 +346,4 @@ section.ws-group { margin: 0 0 22px; padding: 0; border: 0; background: none; bo
 html[data-theme=dark] .record-locked :disabled { background-color: #1c2a3a; }
 @media print { .record-locked-panel { display: none; } }
 .record-locked .req, .record-locked .grn-hint, .record-locked [data-required] + .required-mark { display: none; }
+.record-bar .record-number { font-size: 1.05em; font-variant-numeric: tabular-nums; }

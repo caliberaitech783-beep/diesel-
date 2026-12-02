@@ -409,19 +409,23 @@ test('E7 Goods receipt note is the merged gate entry and GRN form, and Gate entr
   const keeper={...actor('Site Store'),businessDay:day};
   const form=detailPage(keeper,store.fresh('E7',keeper),store.list('Jayant'),[],null,store.definition('E7','Jayant'));
   for (const label of ['<h1>GRN &amp; Department Inspection</h1>','Diesel Department · Goods Receipt','GRN &amp; Document Details','<span>Site <b','Select site','Jayant OC','Sasti OC','Document Type','GRN Date','<p class="grn-number"><span>GRN No.</span><strong>Auto-generated</strong></p>','name="materialIn" data-grn-material-in','Purchase Order No.',
-    'Supplier &amp; Vehicle Details','Party Name','Transporter Name','Vehicle No.','Driver Name','LR No.','LR Date','Freight Type','Freight Contract','Freight Rate','Unloaded By',
+    'Supplier &amp; Vehicle Details','Party Name','Transporter Name','Vehicle No.','Driver Name','LR No.','LR Date','Freight Type','Freight Rate','Unloaded By',
     'Invoice &amp; Reference Details','Invoice / Reference Document No.','Invoice / Reference Date','Invoice / Reference Amount (₹)','Freight Voucher No.',
     'Inspection &amp; Measurement Details','At supplier depot','Unloading at site','Temperature (°C)','Dip Time',
     'Material Details','Material Name','Diesel Invoice Qty (L)','Diesel Received Qty (L)','Discrepancy Type','Diesel Rate (₹/L)','Amount (₹)',
     '＋ Add Material','Storage Allocation','Storage Location','Diesel Qty (L)','＋ Add Allocation','Attachments','Unloading Slip','Invoice','Save as Draft','✓ Save &amp; Submit','✕ Cancel',
-    '<option>Purchase</option><option>Other</option>','name="unloadedBy" type="text"','data-grn-fetch-note']) {
+    '<option>Purchase</option><option>Other</option>','name="unloadedBy" data-grn-unloaded','data-grn-fetch-note']) {
     assert.ok(form.includes(label),label);
   }
   // A new receipt opens with no location chosen, six empty compartment rows, and none of the earlier inspection boxes.
   assert.match(form,/<select name="receivingSite" data-grn-site data-required="true"><option value="" selected>Select site<\/option>/);
   assert.doesNotMatch(form,/Unloader|Freight Include in Bill|Reference Document Type|Freight Entry No\.|Other Substance|Diesel Compartment Details|Add Compartment|name="compartments"|name="unloader"|name="freightInBill"|name="refDocType"|name="otherSubstance"/,'the removed boxes and the compartment block are gone');
-  // Unloaded By carries the name of the employee filling the form.
-  assert.match(detailPage({...keeper,employee:{name:'Ravi Kumar',empId:'E7'}},store.fresh('E7',keeper),store.list('Jayant'),[],null,store.definition('E7','Jayant')),/name="unloadedBy" type="text"[^>]*value="Ravi Kumar"/);
+  // Unloaded By is a list of the Employee Master's people, by site; nobody is chosen on a new receipt. Freight Contract is gone,
+  // the attachments are optional, and a figure may carry as many decimals as are typed.
+  const crewed=detailPage({...keeper,siteEmployees:[{name:'Ravi Kumar',site:'Jayant OB'},{name:'Asha Rao',site:'JAYANT OC'},{name:'Far Away',site:'Sasti'}]},store.fresh('E7',keeper),store.list('Jayant'),[],null,store.definition('E7','Jayant'));
+  assert.match(crewed,/<select name="unloadedBy" data-grn-unloaded data-employees="\{&quot;jayant ob&quot;:\[&quot;Asha Rao&quot;,&quot;Ravi Kumar&quot;\],&quot;sasti ob&quot;:\[&quot;Far Away&quot;\]\}"><option value="">Select a site first<\/option><\/select>/,'names by site, each site under one spelling');
+  assert.doesNotMatch(form,/Freight Contract|step="0\.01"|step="0\.001"|Unloading Slip<span class="req"|Invoice<span class="req"/);
+  assert.match(form,/data-col="rate" type="number" min="0" step="any"/);
   assert.doesNotMatch(form,/Inspection No\.|Accepted Qty|name="inspector"|Vehicle Type|DS No\./);
   assert.match(form,new RegExp('<option value="'+po.id+'" data-rate="'+String(po.data.rateAfter??po.result.landedRate??po.result.rate/1000).replace('.','\\.')+'">'),'an approved purchase order can be chosen, and carries its Landed Rate for the Diesel Rate');
   assert.match(form,/<option value="JCS 1">JCS 1 · JAYANT CAMP STORAGE 1<\/option>/,'storage comes from the Storage Location Master for the site');
@@ -436,7 +440,6 @@ test('E7 Goods receipt note is the merged gate entry and GRN form, and Gate entr
   assert.throws(()=>save({...grn,acceptedQty:12000,storage:JSON.stringify([{storage:'JCS 1',litres:12000}])}),/accepted quantity cannot be more than the 11,950 L received/);
   assert.throws(()=>save({...grn,storage:JSON.stringify([{storage:'JCS 1',litres:7000}])}),/Storage rows total 7,000 L\. They must total the accepted quantity of 11,900 L/);
   assert.throws(()=>save({...grn,vehicleNo:'TANKER'}),/vehicle number like MH34BZ4428/);
-  assert.throws(()=>save({...grn,invoiceFile:undefined}),/Add invoice/);
   const saved=save(grn);
   assert.deepEqual([saved.status,saved.number,saved.result.invoiceLitres,saved.result.received,saved.result.accepted,saved.result.shortage,saved.result.discrepancy,saved.result.rate,saved.result.freight,saved.result.landed,saved.result.value,saved.result.vehicle,saved.result.basis],
     ['Posted','CMLL/GRN/JOC/26-27/00001',12000,11950,11900,100,'Shortage',92500,1500,94000,1105375,'MH34BZ4428',po.data.basis]);
@@ -457,6 +460,15 @@ test('E7 Goods receipt note is the merged gate entry and GRN form, and Gate entr
   // A saved receipt opens in the layout of its form, every box locked; attached files are links, and what an older
   // receipt holds that the form has no box for is listed below, so nothing saved is hidden.
   const opened=detailPage(keeper,done,store.list('Jayant'),[],null,store.definition('E7','Jayant'));
+  // The document number sits at the top right with the site, and dates read as DD/MM/YY.
+  const short=day.replace(/^\d{2}(\d{2})-(\d{2})-(\d{2})$/,'$3/$2/$1');
+  assert.ok(opened.includes('<strong class="record-number">'+done.number.replaceAll('&','&amp;')+'</strong> · Jayant · '+short+'</span>'),'number, site and date at the right');
+  assert.ok(opened.includes('<div class="bar record-bar"><strong>Posted</strong>'));
+  assert.match(opened,new RegExp('<input name="day" type="text" data-required="true" value="'+short+'">'));
+  assert.doesNotMatch(opened.match(/<fieldset class="record-locked"[\s\S]*?<\/fieldset>/)[0],/type="date"/);
+  // A receipt saves without its attachments.
+  const {unloadingSlip:_slip,invoiceFile:_bill,...bare}=inspected;
+  assert.equal(save({...bare,vehicleNo:'MH34BZ3283',refDocNo:'INV-79'}).status,'Posted');
   assert.match(opened,/<fieldset class="record-locked" data-locked disabled><div class="grn-sheet">/);
   for (const part of ['Supplier &amp; Vehicle Details','Material Details','value="LR-9"','Attached files','>slip.pdf</a>','<section class="print-only"><h2>Entry details</h2>'])assert.ok(opened.includes(part),part);
   assert.doesNotMatch(opened,/value="Submit"|value="Save draft"/,'a saved receipt has no save buttons');

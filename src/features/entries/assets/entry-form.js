@@ -215,6 +215,11 @@ async function imageCanvas(file, maxSide) {
     return {canvas,ctx};
   } finally { bitmap.close(); }
 }
+// A figure typed without its leading zero (.82) is shown as 0.82 once the box is left.
+document.addEventListener('change',event=>{
+  const box=event.target;
+  if(box instanceof HTMLInputElement&&box.type==='number'&&/^-?\./.test(box.value)) box.value=box.value.replace('.','0.');
+});
 form?.addEventListener('submit',async event=>{
   event.preventDefault();
   const status=document.querySelector('#entry-message'), action=event.submitter?.value;
