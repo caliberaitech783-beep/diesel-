@@ -421,7 +421,7 @@ test('E7 Goods receipt note is the merged gate entry and GRN form, and Gate entr
   // Unloaded By carries the name of the employee filling the form.
   assert.match(detailPage({...keeper,employee:{name:'Ravi Kumar',empId:'E7'}},store.fresh('E7',keeper),store.list('Jayant'),[],null,store.definition('E7','Jayant')),/name="unloadedBy" type="text"[^>]*value="Ravi Kumar"/);
   assert.doesNotMatch(form,/Inspection No\.|Accepted Qty|name="inspector"|Vehicle Type|DS No\./);
-  assert.match(form,new RegExp('<option value="'+po.id+'">'),'an approved purchase order can be chosen');
+  assert.match(form,new RegExp('<option value="'+po.id+'" data-rate="'+String(po.data.rateAfter??po.result.landedRate??po.result.rate/1000).replace('.','\\.')+'">'),'an approved purchase order can be chosen, and carries its Landed Rate for the Diesel Rate');
   assert.match(form,/<option value="JCS 1">JCS 1 · JAYANT CAMP STORAGE 1<\/option>/,'storage comes from the Storage Location Master for the site');
   assert.doesNotMatch(form,/href="\/entries\/type\/E5"/);
   assert.match(form,/href="\/entries\/type\/E7"/);

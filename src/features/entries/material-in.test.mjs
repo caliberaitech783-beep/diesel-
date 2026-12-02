@@ -7,7 +7,7 @@ import { createLocalWorkspace } from '../local-workspace/app.mjs';
 import { createEntryStore } from './entry-store.mjs';
 import { businessDay } from './entry-rules.mjs';
 import { review, roleKey } from './review-masters.mjs';
-import { materialInNumbers, materialInSchedules, materialInSelection } from './material-in-schedules.mjs';
+import { materialInNumbers, materialInSchedules, materialInSelection, orderLandedRate } from './material-in-schedules.mjs';
 import { workspaceFor } from './workspace-map.mjs';
 
 const day=businessDay(), location='CMPL Madhya Pradesh', site='Jayant OC', keeper=roleKey('Site Store');
@@ -108,6 +108,9 @@ test('the Material In form lists the site\'s schedules and saves under the sched
   // The GRN takes the purchase order and the gate details from the chosen Material In.
   const [fetched]=await numbers({site});
   assert.deepEqual([fetched.orderId,fetched.order,fetched.party,fetched.freightType,fetched.invoiceNo,fetched.invoiceLitres],[dudh.order.id,dudh.order.number,review.supplier,'To Pay','INV-88',750]);
+  assert.equal(fetched.landedRate,orderLandedRate(dudh.order),'the Diesel Rate the GRN takes is the Landed Rate of the purchase order');
+  assert.ok(fetched.landedRate>0);
+  assert.deepEqual([orderLandedRate({data:{rateAfter:107.95274}}),orderLandedRate({result:{landedRate:132.9999}}),orderLandedRate({result:{rate:92500}}),orderLandedRate({})],[107.95274,132.9999,92.5,'']);
   assert.deepEqual(await numbers({site:'Sasti OC'}),[]);
   const everything=[...store.list('Dudhichua OC'),{id:'g1',type:'E7',site:'Dudhichua OC',status:'Posted',data:{materialIn:doc.number}}];
   const receiver=account('Dudhichua OC','Site Store');
