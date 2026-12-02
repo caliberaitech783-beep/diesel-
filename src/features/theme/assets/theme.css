@@ -142,3 +142,7 @@
 @view-transition { navigation: auto; }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .18s; }
 @media (prefers-reduced-motion: reduce) { ::view-transition-old(root), ::view-transition-new(root) { animation: none; } }
+
+#go-back { min-height: 32px; padding: 4px 12px; margin-right: 8px; border: 1px solid var(--control-border, #c6d3df); border-radius: 6px; background: transparent; color: inherit; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+#go-back:hover { background: rgba(127, 127, 127, .12); }
+@media print { #go-back { display: none !important; } }

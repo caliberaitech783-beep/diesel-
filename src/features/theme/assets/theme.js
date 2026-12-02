@@ -34,3 +34,33 @@
     });
   });
 })();
+
+// One Back button on every page: it returns to the screen the person came from, with its filters and place kept.
+// A page that has none in its own bar gets one at the start of its heading. Opened directly, it goes to the page's list.
+// A box too narrow for what it holds shows the whole of it on hover.
+(() => {
+  document.addEventListener('DOMContentLoaded', () => {
+    let back = document.querySelector('#go-back');
+    if (!back && location.pathname !== '/') {
+      const heading = document.querySelector('main .workspace-heading, main .editor-heading, main .item-form-header');
+      if (heading) {
+        back = Object.assign(document.createElement('button'), { type: 'button', id: 'go-back', textContent: '← Back', title: 'Back to the screen you came from' });
+        heading.prepend(back);
+      }
+    }
+    back?.addEventListener('click', () => {
+      let within = false;
+      try { within = Boolean(document.referrer) && new URL(document.referrer).origin === location.origin; } catch { /* no usable referrer */ }
+      if (within && history.length > 1) history.back(); else location.href = back.dataset.fallback || '/';
+    });
+  });
+  document.addEventListener('mouseover', event => {
+    const box = event.target;
+    if (box instanceof HTMLSelectElement) box.title = box.selectedOptions[0]?.value ? box.selectedOptions[0].textContent.trim() : '';
+    else if (box instanceof HTMLInputElement && ['text', 'search', 'number', ''].includes(box.type) && !box.dataset.ownTitle) {
+      if (box.title && box.dataset.shownTitle !== 'true') { box.dataset.ownTitle = 'true'; return; }
+      const cut = box.value && box.scrollWidth > box.clientWidth + 1;
+      box.title = cut ? box.value : ''; box.dataset.shownTitle = 'true';
+    }
+  });
+})();
