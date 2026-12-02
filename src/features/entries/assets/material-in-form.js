@@ -150,6 +150,17 @@
       location.value=found[0].receivingSite; apply(found[0]);
       return 'Delivery Schedule '+found[0].number+' matched by vehicle '+vehicle+'.';
     }
+    // A phone photo is far larger than reading needs: it is brought down to a clear, light JPEG before it is sent and attached.
+    async function lighter(chosen) {
+      if(!/^image\//.test(chosen.type)||chosen.size<1500000||!window.createImageBitmap) return chosen;
+      try {
+        const picture=await createImageBitmap(chosen), scale=Math.min(1,2200/Math.max(picture.width,picture.height));
+        const canvas=document.createElement('canvas'); canvas.width=Math.round(picture.width*scale); canvas.height=Math.round(picture.height*scale);
+        canvas.getContext('2d').drawImage(picture,0,0,canvas.width,canvas.height);
+        const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',0.85));
+        return blob&&blob.size<chosen.size?new File([blob],chosen.name.replace(/\.[^.]*$/,'')+'.jpg',{type:'image/jpeg'}):chosen;
+      } catch { return chosen; }
+    }
     async function readInvoice(chosen,busy) {
       if(chosen.size>5*1024*1024) { busy.textContent='Choose a file up to 5 MB.'; return false; }
       busy.textContent='Reading the invoice…';
@@ -159,23 +170,26 @@
         result=response.ok?await response.json():{read:false,reason:'unreadable'};
       } catch { result={read:false,reason:'unreadable'}; }
       busy.textContent='';
-      if(!result.read) { reveal(result.reason==='photo'?'The photo is attached. Details cannot be read from a photo yet, so enter them by hand.':'The file is attached, but its details could not be read. Enter them by hand.'); return true; }
+      if(!result.read) { reveal(result.reason==='photo'?'The photo is attached. Photo reading is switched off on this server, so enter the details by hand.':'The file is attached, but its details could not be read. Enter them by hand.'); return true; }
       let matched='';
       try { if(result.details.vehicleNo) matched=' '+await matchSchedule(result.details.vehicleNo); } catch { /* the person picks the schedule */ }
       // The invoice's own details stand over what the schedule suggested.
       let count=0;
       for(const [key,value] of Object.entries(result.details)) { const box=named(key); if(box) { fill(box,String(value)); box.classList.add('mi-filled'); count++; } }
       showLitres(); compareRates();
-      reveal(count+' details filled from the invoice and highlighted. Check each one before saving.'+matched);
+      reveal(count+' details filled from the invoice and highlighted. Read by '+(result.by==='gemini'?'Gemini':'the built-in reader')+'. Check each one before saving.'+matched);
       return true;
     }
     const upload=form.querySelector('[data-mi-start-upload]'), snap=form.querySelector('[data-mi-start-camera]');
-    upload?.addEventListener('change',async()=>{ const chosen=upload.files[0]; if(!chosen) return; if(await readInvoice(chosen,startNote)) attach(chosen); });
-    snap?.addEventListener('change',()=>{ const chosen=snap.files[0]; if(!chosen) return;
-      if(chosen.size>5*1024*1024) { startNote.textContent='The photo is over 5 MB. Take it again at a lower size, or upload the invoice.'; return; }
-      attach(chosen); reveal('The photo is attached. Details cannot be read from a photo yet, so enter them by hand.'); });
+    // Uploading and photographing work the same way: the file is read, attached, and the form opens.
+    for(const picker of [upload,snap]) picker?.addEventListener('change',async()=>{
+      const taken=picker.files[0]; if(!taken) return;
+      startNote.textContent='Preparing the file…';
+      const chosen=await lighter(taken);
+      if(await readInvoice(chosen,startNote)) attach(chosen);
+    });
     form.querySelector('[data-mi-start-manual]')?.addEventListener('click',()=>reveal(''));
     // An invoice PDF attached inside the form is read the same way.
-    file.addEventListener('change',event=>{ const chosen=file.files[0]; if(event.isTrusted&&chosen&&/pdf$/i.test(chosen.type||chosen.name)) readInvoice(chosen,readNote); });
+    file.addEventListener('change',event=>{ const chosen=file.files[0]; if(event.isTrusted&&chosen&&chosen.size<=5*1024*1024) readInvoice(chosen,readNote); });
   }
 }
