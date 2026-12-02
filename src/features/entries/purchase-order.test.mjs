@@ -263,6 +263,8 @@ test('E4 Delivery Schedule dispatches an approved purchase order within its quan
 
   const buyer={...actor('Procurement Executive'),businessDay:day};
   const form=detailPage(buyer,store.fresh('E4',buyer),store.list('Jayant'),[],null,store.definition('E4','Jayant'));
+  // The only item to deliver is already in the Item Name box on a new schedule; nothing else is chosen in advance.
+  assert.match(form,/<select name="item" data-required="true"><option value="">Select item<\/option><option value="[^"]+" selected>/);
   for (const label of ['<h1>Delivery Schedule</h1>','Create a new Diesel Delivery Schedule','New Delivery Schedule','Schedule Information','Delivery Details','Location','Entry Date','Purchase Order No.','Delivery Schedule No.',
     'Delivery Date','Delivery Location','☷&nbsp; List','Item Name','DSL Quantity (L)','Vehicle No.','Transporter','value="Submit">Save<','>Cancel</a>']) assert.ok(form.includes(label),label);
   assert.doesNotMatch(form,/Delivery Address|name="deliveryAddress"/);
