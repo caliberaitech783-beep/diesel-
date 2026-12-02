@@ -352,7 +352,7 @@ test('PO numbering skips existing site numbers and keeps each site and financial
   assert.equal(store.read(first.id,'Jayant').number,first.number,'an assigned PO number is retained');
 });
 
-test('an indent approved on Telegram or in Diesel can be ordered against, up to the sanctioned quantity', t => {
+test('an indent approved on Telegram or in Diesel can be ordered against, up to the sanctioned quantity', async t => {
   const {store,order}=setup(t);
   const inCharge=actor('Site In-charge'), buyer=actor('Procurement Executive');
   const indent=store.write(randomUUID(),inCharge,{type:'E1',action:'Save indent',rev:0,day,data:{litres:900,requiredBy:0,reason:review.reasons[0],remarks:'Approved on Telegram'}});
@@ -366,14 +366,14 @@ test('an indent approved on Telegram or in Diesel can be ordered against, up to 
   assert.ok(choices().includes(indent.id));
   const raise=litres=>store.write(randomUUID(),buyer,{type:'E2',action:'Submit',rev:0,day,data:{...order,indent:indent.id,litres,deliveries:'',advanceAmount:undefined}});
   assert.throws(()=>raise(700),/exceeds the remaining indent balance/);
-  // Until an order uses it, the approved indent can be changed and sent for approval again.
-  const again=store.write(indent.id,inCharge,{type:'E1',action:'Save indent',rev:approved.rev,day,data:{litres:800,requiredBy:0,reason:review.reasons[0],remarks:'Changed'}});
-  assert.equal(again.status,'Saved');
-  store.approveIndent(indent.id,{sanctioned:800,by:'Siddharth'});
-  assert.equal(raise(800).status,'Awaiting approval');
+  // Once approved, the indent is final: it cannot be changed, before or after an order uses it.
+  assert.throws(()=>store.write(indent.id,inCharge,{type:'E1',action:'Save indent',rev:approved.rev,day,data:{litres:800,requiredBy:0,reason:review.reasons[0],remarks:'Changed'}}),
+    /The Diesel indent \S+ is approved and cannot be edited\./);
+  const { detailPage }=await import('./entry-page.mjs');
+  const opened=detailPage({...inCharge,businessDay:day},store.read(indent.id,'Jayant'),store.list('Jayant'),[],null,store.definition('E1','Jayant'));
+  assert.doesNotMatch(opened,/value="Save indent"|<summary>Site stock<\/summary>/,'an approved indent shows no save button and no site stock');
+  assert.equal(raise(600).status,'Awaiting approval');
   assert.ok(!choices().includes(indent.id),'fully ordered');
-  const used=store.read(indent.id,'Jayant');
-  assert.throws(()=>store.write(indent.id,inCharge,{type:'E1',action:'Save indent',rev:used.rev,day,data:{litres:900,requiredBy:0,reason:review.reasons[0],remarks:'x'}}),/purchase order already uses this indent/);
 });
 
 test('location and site are separate: indents go by site, purchase orders by the site’s location', async t => {
@@ -415,7 +415,7 @@ test('E7 Goods receipt note is the merged gate entry and GRN form, and Gate entr
     'Inspection &amp; Measurement Details','At supplier depot','Unloading at site','Temperature (°C)','Dip Time',
     'Material Details','Material Name','Diesel Invoice Qty (L)','Diesel Received Qty (L)','Discrepancy Type','Diesel Rate (₹/L)','Amount (₹)',
     '＋ Add Material','Storage Allocation','Storage Location','Diesel Qty (L)','＋ Add Allocation','Attachments','Unloading Slip','Invoice','Save as Draft','✓ Save &amp; Submit','✕ Cancel',
-    '<option>Purchase</option><option>Other</option>','name="unloadedBy" data-grn-unloaded','data-grn-fetch-note']) {
+    '<option>Purchase</option></select>','name="unloadedBy" data-grn-unloaded','data-grn-fetch-note']) {
     assert.ok(form.includes(label),label);
   }
   // A new receipt opens with no location chosen, six empty compartment rows, and none of the earlier inspection boxes.
@@ -426,7 +426,9 @@ test('E7 Goods receipt note is the merged gate entry and GRN form, and Gate entr
   const crewed=detailPage({...keeper,siteEmployees:[{name:'Ravi Kumar',site:'Jayant OB'},{name:'Asha Rao',site:'JAYANT OC'},{name:'Far Away',site:'Sasti'}]},store.fresh('E7',keeper),store.list('Jayant'),[],null,store.definition('E7','Jayant'));
   assert.match(crewed,/<select name="unloadedBy" data-grn-unloaded data-employees="\{&quot;jayant ob&quot;:\[&quot;Asha Rao&quot;,&quot;Ravi Kumar&quot;\],&quot;sasti ob&quot;:\[&quot;Far Away&quot;\]\}"><option value="">Select a site first<\/option><\/select>/,'names by site, each site under one spelling');
   assert.doesNotMatch(form,/Freight Contract|step="0\.01"|step="0\.001"|Unloading Slip<span class="req"|Invoice<span class="req"/);
-  assert.match(form,/data-col="rate" type="number" min="0" step="any"/);
+  // The Diesel Rate is fetched from the purchase order and cannot be typed; the purchase order must be chosen.
+  assert.match(form,/data-col="rate" type="number" min="0" step="any" readonly tabindex="-1"/);
+  assert.match(form,/<select name="po" data-grn-order data-required="true">/);
   assert.doesNotMatch(form,/Inspection No\.|Accepted Qty|name="inspector"|Vehicle Type|DS No\./);
   assert.match(form,new RegExp('<option value="'+po.id+'" data-rate="'+String(po.data.rateAfter??po.result.landedRate??po.result.rate/1000).replace('.','\\.')+'">'),'an approved purchase order can be chosen, and carries its Landed Rate for the Diesel Rate');
   assert.match(form,/<option value="JCS 1">JCS 1 · JAYANT CAMP STORAGE 1<\/option>/,'storage comes from the Storage Location Master for the site');

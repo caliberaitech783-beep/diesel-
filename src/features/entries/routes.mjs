@@ -73,7 +73,8 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     for (const doc of docs) if (doc.type==='E1') {
       doc.approval=indentApproval.decision(doc.id);
       // Once a purchase order uses an approved indent it can no longer be changed.
-      doc.canEdit=doc.maker===actor.id && !(doc.status==='Posted' && docs.some(row=>row.type==='E2'&&row.data?.indent===doc.id&&!['Draft','Superseded','Returned'].includes(row.status)));
+      // Once approved, an indent is final: it is no longer offered for editing.
+      doc.canEdit=doc.maker===actor.id && doc.status!=='Posted';
       if (approver && doc.approval?.status==='pending') doc.decide=indentApproval.waiting(doc.id);
     }
     return docs;

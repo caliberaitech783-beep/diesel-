@@ -273,11 +273,9 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
           check(action==='Submit' || !actor.hosted || actor.employee,'Could not read your employee details from Pulse. Refresh the page and try again.');
           if (actor.employee) doc.requester={empId:actor.employee.empId,name:actor.employee.name};
         }
-        // An approved indent may still be changed and sent for approval again, until a purchase order uses it.
-        const approvedIndent=saveIndent && doc.status==='Posted' && doc.result?.sanctioned!==undefined;
-        if (approvedIndent) check(!all().some(row=>row.type==='E2' && row.data?.indent===doc.id && !['Draft','Superseded','Returned'].includes(row.status)),
-          'A purchase order already uses this indent, so it cannot be changed.');
-        check((saveIndent?['Draft','Returned','Saved','Awaiting approval']:['Draft','Returned']).includes(doc.status) || approvedIndent,'This entry is already submitted.');
+        // Once approved, an entry is final: nobody can change it, whichever entry it is.
+        check(!(doc.status==='Posted' && doc.rev>0),'The '+byId[doc.type].name+(doc.number?' '+formatIndentNumber(doc.number):'')+' is approved and cannot be edited.');
+        check((saveIndent?['Draft','Returned','Saved','Awaiting approval']:['Draft','Returned']).includes(doc.status),(doc.number?'The '+byId[doc.type].name+' '+formatIndentNumber(doc.number):'This entry')+' is already submitted and cannot be changed.');
         check(validDate(body.day) && body.day<=dayFor(doc.site,now),'Choose today’s business date or an earlier date.');
         // A new entry, or a changed date, must fall within the last three days. A saved entry keeps the date it has.
         check((doc.rev>0 && body.day===doc.day) || body.day>=earliestEntryDay(dayFor(doc.site,now)),'Choose a date within the last '+entryDateWindow()+' days. Older dates are not allowed.');

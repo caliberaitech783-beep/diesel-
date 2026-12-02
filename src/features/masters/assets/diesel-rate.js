@@ -2,8 +2,8 @@ import { rateSheet } from './diesel-rate-formula.mjs';
 
 const control = key => document.querySelector('[data-field-key="' + key + '"]');
 const inputs = { basic: control('basic-rate'), discount: control('rate-discount'), excise: control('excise-duty'), additionalExcise: control('additional-excise'),
-  specialExcise: control('special-excise'), aid: control('aid'), cst: control('cst'), discountType: control('rate-discount-type'), postSaleDiscount: control('post-sale-discount'), freight: control('transport-rate') };
-const outputs = { landed: control('worked-out-rate'), gross: control('landed-cost'), net: control('net-landed-cost') };
+  specialExcise: control('special-excise'), aid: control('aid'), discountType: control('rate-discount-type'), postSaleDiscount: control('post-sale-discount'), freight: control('transport-rate') };
+const outputs = { cst: control('cst'), landed: control('worked-out-rate'), gross: control('landed-cost'), net: control('net-landed-cost') };
 const note = document.getElementById(outputs.landed.getAttribute('aria-describedby'));
 const instruction = note.textContent;
 const format = new Intl.NumberFormat('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 4});
