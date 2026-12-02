@@ -78,6 +78,13 @@ if (tables.length) {
     const sum = [...(body('compartments')?.rows ?? [])].reduce((total, row) => total + number(cell(row, 'recvQty').value), 0);
     if (Math.abs(sum - number(savedFirst.value)) >= 0.005) savedFirst.dataset.typed = 'true';
   }
+  // Material In No. lists only the Material In/Gate Entries of the chosen site.
+  const site = form.querySelector('[data-grn-site]'), materialIn = form.querySelector('[data-grn-material-in]');
+  site?.addEventListener('change', () => {
+    if (!materialIn) return;
+    for (const option of [...materialIn.options].slice(1)) { const other = !site.value || option.dataset.site !== site.value; option.hidden = other; option.disabled = other; }
+    if (materialIn.selectedOptions[0]?.disabled) materialIn.value = '';
+  });
   // The hidden row fields must be current before the shared form script reads them on submit.
   form.addEventListener('submit', refresh, true);
   refresh();

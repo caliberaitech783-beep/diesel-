@@ -1,7 +1,10 @@
 /* GRN & Department Inspection: numbered panels, an inspection matrix and grid tables, after the department's own form design. */
 .grn-sheet{--g-navy:#173452;--g-blue:#286494;--g-line:#dbe3ec;--g-line2:#e9eef4;--g-ink:#1f3245;--g-label:#4a5f73;--g-muted:#738597;--g-red:#d24350;--g-ro:#f3f6f9;--g-head:#f8fafc;--g-focus:#3d7ab3;--g-card:#fff;--g-tile:#eaf2fa;color:var(--g-ink)}
 html[data-theme=dark] .grn-sheet{--g-navy:#cfe0f1;--g-blue:#8fbfe8;--g-line:#33455a;--g-line2:#2a3a4d;--g-ink:#e3ecf5;--g-label:#b3c3d3;--g-muted:#8ea0b3;--g-ro:#1c2a3a;--g-head:#1a2838;--g-card:#15212f;--g-tile:#1f3246}
-.grn-heading{display:flex;align-items:center;gap:12px}.grn-mark{width:40px;height:40px;border-radius:9px;background:#173452;color:#fff;display:grid;place-items:center;font-weight:700;font-size:12px;letter-spacing:.5px}
+.grn-heading{display:flex;align-items:center;gap:12px;flex:1 1 auto;flex-wrap:wrap}
+.order-heading .grn-number{margin:0 0 0 auto;padding:5px 12px;border:1px solid var(--border,#dbe3ec);border-radius:9px;background:var(--surface,#fff);text-align:right}
+.order-heading .grn-number span{display:block;font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted,#738597)}
+.grn-number strong{font-size:13.5px;color:#286494;font-variant-numeric:tabular-nums}html[data-theme=dark] .grn-number strong{color:#8fbfe8}.grn-mark{width:40px;height:40px;border-radius:9px;background:#173452;color:#fff;display:grid;place-items:center;font-weight:700;font-size:12px;letter-spacing:.5px}
 .grn-eyebrow{margin:0;font-size:11px;letter-spacing:.9px;color:var(--muted,#738597);font-weight:700;text-transform:uppercase}.grn-heading h1{margin:2px 0 0;font-size:20px;line-height:1.2}
 .grn-panel{background:var(--g-card);border:1px solid var(--g-line);border-radius:10px;margin:0 0 12px}
 .grn-panel-head{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--g-line2)}

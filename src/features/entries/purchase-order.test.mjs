@@ -411,12 +411,16 @@ test('E7 Goods receipt note is the merged gate entry and GRN form, and Gate entr
     'Invoice &amp; Reference Details','Reference Document Type','Invoice / Reference Document No.','Invoice / Reference Date','Invoice / Reference Amount (₹)','Freight Entry No.','Freight Voucher No.','Other Substance',
     'Inspection &amp; Measurement Details','At supplier depot','Unloading at site','Temperature (°C)','Dip Time','Diesel Compartment Details','Total Loading Qty (LTR)','Final Diesel Qty Received','＋ Add Compartment',
     'Loading Qty (LTR)','Received Qty (LTR)','Dip Level','Shortage (MM)','Shortage (LTR)','Material Details','Material Name','Diesel Invoice Qty (L)','Diesel Received Qty (L)','Discrepancy Type','Diesel Rate (₹/L)','Amount (₹)',
-    '＋ Add Material','Storage Allocation','Storage Location','Diesel Qty (L)','＋ Add Allocation','Attachments','Unloading Slip','Invoice','Save as Draft','✓ Save &amp; Submit','✕ Cancel','placeholder="Auto-generated"',
+    '＋ Add Material','Storage Allocation','Storage Location','Diesel Qty (L)','＋ Add Allocation','Attachments','Unloading Slip','Invoice','Save as Draft','✓ Save &amp; Submit','✕ Cancel','Site Name',
     '<option>Purchase</option><option>Other</option>','<option>Bill</option><option>Purchase Order</option>','<option value="Required">Required</option>','name="compartments"']) {
     assert.ok(form.includes(label),label);
   }
-  // A new receipt opens with no location chosen, six empty compartment rows, and none of the earlier inspection boxes.
-  assert.match(form,/<select name="location" data-required="true"><option value="" selected>Select location<\/option>/);
+  // A new receipt opens with no site chosen, six empty compartment rows, and none of the earlier inspection boxes.
+  assert.match(form,/<select name="location" data-required="true" data-grn-site><option value="" selected>Select site<\/option>/);
+  assert.match(form,/<option>Jayant OC<\/option>/,'the site list holds site names, not company locations');
+  assert.doesNotMatch(form,/<option>CMPL Madhya Pradesh<\/option>/);
+  assert.match(form,/<select name="materialIn" data-grn-material-in>/);
+  assert.match(form,/<p class="grn-number"><span>GRN No\.<\/span><strong>Auto-generated on save<\/strong><\/p>/,'the GRN No. sits in the heading');
   assert.equal(form.split('data-col="recvQty"').length-1,7,'six compartment rows and the template row');
   assert.doesNotMatch(form,/Inspection No\.|Accepted Qty|name="inspector"|Vehicle Type|DS No\./);
   assert.match(form,new RegExp('<option value="'+po.id+'">'),'an approved purchase order can be chosen');

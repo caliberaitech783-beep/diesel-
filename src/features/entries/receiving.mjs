@@ -1,6 +1,7 @@
 import { review, litresAtDip } from './review-masters.mjs';
 import { requireValue as check, round } from './entry-rules.mjs';
 import { allocatedToOrder } from '../payment-advice/payment-references.mjs';
+import { canonicalSite } from '../pulse-masters/site-names.mjs';
 
 export function gateContext(d,c) {
   const gate=c.linked('gate','E5');
@@ -23,6 +24,12 @@ export const receiving = {
   // The merged gate entry and goods receipt. It records what came in, what was accepted and where it was put.
   E7(d,c) {
     const po=d.po?c.linked('po','E2'):null;
+    if (d.materialIn) {
+      // The Material In comes from the chosen site, and one Material In is received on one GRN.
+      const materialIn=c.linked('materialIn','E18'), inSite=materialIn.data.receivingSite??materialIn.result.site;
+      check(!d.location || !inSite || canonicalSite(inSite)===canonicalSite(d.location),'Choose a Material In No. of the selected site.');
+      check(!c.reserved('E7').some(row=>row.data.materialIn===materialIn.id),'A GRN is already recorded for this Material In No.');
+    }
     if (d.ds) check(!po || c.linked('ds','E4').data.po===po.id,'Choose a delivery schedule of the selected purchase order.');
     const vehicle=String(d.vehicleNo).toUpperCase().replace(/[\s-]/g,'');
     check(/^[A-Z]{2}\d{1,2}[A-Z]{1,3}\d{4}$/.test(vehicle),'Enter the vehicle number like MH34BZ4428.');

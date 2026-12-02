@@ -59,6 +59,26 @@ test('Material In takes party, material, quantity and order from its Delivery Sc
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM entry_review_moves WHERE doc=?').get(saved.id).n,0,'Material In books no stock');
 });
 
+test('a GRN picks its Material In No. from the chosen site, once, and is numbered like the purchase order',async t=>{
+  const { grnFields, grnHeading } = await import('./grn-fields.mjs');
+  const db=openDieselDatabase(':memory:'), store=createEntryStore(db); t.after(()=>db.close());
+  const {jay}=seed(store), actor={...account('Jayant','Site Store'),businessDay:day};
+  const materialIn=store.write(randomUUID(),actor,{type:'E18',action:'Submit',day,rev:0,data:{ds:jay.schedule.id,receivingSite:site,invoiceNo:'INV-1'}});
+  const fresh=store.fresh('E7',actor), form=grnFields(actor,fresh,store.definition('E7','Jayant'),store.list('Jayant'));
+  assert.match(form,new RegExp('<option value="'+materialIn.id+'" data-site="Jayant OC">'+materialIn.number.replace(/\//g,'\\/')+' · '));
+  const file=name=>[{name,base64:Buffer.from('%PDF-1.4\n%%EOF').toString('base64')}];
+  const grn={location:site,materialIn:materialIn.id,docType:'Purchase',supplier:'SANDEEP GASOLENES',transporter:'SANDEEP GASOLENES',vehicleNo:'MH34BZ4428',
+    materials:JSON.stringify([{material:review.item,invoiceQty:500,receivedQty:500,rate:92.5}]),storage:JSON.stringify([{storage:'JCS 1',litres:500}]),unloadingSlip:file('slip.pdf'),invoiceFile:file('invoice.pdf')};
+  const save=data=>store.write(randomUUID(),actor,{type:'E7',action:'Submit',day,rev:0,data});
+  assert.throws(()=>save({...grn,location:'Dudhichua OC'}),/Material In No\. of the selected site/);
+  const saved=save(grn);
+  assert.match(saved.number,/^CMLL\/GRN\/JOC\/\d{2}-\d{2}\/00001$/,'the same scheme as CMLL/POD/JOC/<year>/<sequence>');
+  assert.match(jay.order.number,/^CMLL\/POD\/JOC\/\d{2}-\d{2}\/\d{5}$/);
+  assert.throws(()=>save(grn),/already recorded for this Material In No\./);
+  assert.doesNotMatch(grnFields(actor,store.fresh('E7',actor),store.definition('E7','Jayant'),store.list('Jayant')),new RegExp(materialIn.id),'a received Material In is not offered again');
+  assert.match(grnHeading(saved),new RegExp('<strong>'+saved.number.replace(/\//g,'\\/')+'</strong>'));
+});
+
 test('the Material In form lists the site\'s schedules and saves under the schedule\'s site',async t=>{
   const db=openDieselDatabase(':memory:'), store=createEntryStore(db), {jay,dudh,sasti}=seed(store);
   const server=createLocalWorkspace(db).listen(0,'127.0.0.1'); await once(server,'listening');
