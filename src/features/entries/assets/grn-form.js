@@ -99,9 +99,30 @@ if (tables.length) {
           ...rows.map(row => option(row.number, row.number + (row.vehicle ? ' · ' + row.vehicle : ''))));
         if (keep && !rows.some(row => row.number === keep)) list.append(option(keep, keep));
         list.value = keep || '';
+        known = rows;
       } catch { list.replaceChildren(option('', 'Could not load Material In numbers')); }
     }
-    site.addEventListener('change', () => load(''));
+    // Choosing a Material In No. brings its purchase order and whatever the gate entry already recorded. Each box stays editable.
+    let known = [];
+    const note = form.querySelector('[data-grn-fetch-note]'), named = name => form.elements.namedItem(name);
+    function put(name, value) {
+      const control = named(name);
+      if (!control || value === '' || value === undefined || value === null) return false;
+      if (control.tagName === 'SELECT' && ![...control.options].some(item => item.value === String(value))) return false;
+      control.value = value; control.dispatchEvent(new Event('change', { bubbles: true })); return true;
+    }
+    list.addEventListener('change', () => {
+      const row = known.find(item => item.number === list.value), order = named('po');
+      if (!row) { if (note) note.hidden = true; return; }
+      if (row.orderId && ![...order.options].some(item => item.value === row.orderId)) order.append(option(row.orderId, row.order || 'Purchase order'));
+      const filled = [['po', row.orderId], ['supplier', row.party], ['transporter', row.transporter], ['vehicleNo', row.vehicle], ['driverName', row.driverName], ['lrNo', row.lrNo], ['lrDate', row.lrDate],
+        ['freightType', row.freightType], ['freightRate', row.freightRate], ['refDocNo', row.invoiceNo], ['refDocDate', row.invoiceDate], ['refAmount', row.invoiceAmount],
+        ['loadingDensity', row.loadingDensity], ['loadingTemperature', row.loadingTemperature]].filter(([name, value]) => put(name, value)).length;
+      const first = form.querySelector('[data-grn-rows="materials"] tbody tr [data-col="invoiceQty"]');
+      if (first && row.invoiceLitres) { first.value = row.invoiceLitres; first.dispatchEvent(new Event('input', { bubbles: true })); }
+      if (note) { note.hidden = false; note.textContent = 'Fetched from ' + row.number + (row.order ? ' and purchase order ' + row.order : '') + ': ' + filled + ' boxes filled. Check them before saving.'; }
+    });
+    site.addEventListener('change', () => { known = []; load(''); });
     load(list.value);
   }
 }

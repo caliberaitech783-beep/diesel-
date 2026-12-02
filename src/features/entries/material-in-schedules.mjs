@@ -88,6 +88,14 @@ export function materialInNumbers(actor, rows, {site,recordId}={}) {
   return rows.filter(row=>row.type==='E18'&&row.status==='Posted'&&sites.has(row.site)&&!used.has(row.number)).filter(row=>{
     const schedule=rows.find(item=>item.id===row.data?.ds&&item.type==='E4');
     return canonicalSite(row.result?.site??row.data?.receivingSite??(schedule?receivingSite(schedule,actor):row.site))===key;
-  }).map(row=>({number:row.number,day:row.day,schedule:row.result?.schedule??'',party:row.result?.party??'',vehicle:row.result?.vehicle??''}))
+  }).map(row=>{
+    const d=row.data??{}, r=row.result??{}, order=rows.find(item=>item.id===r.orderId&&item.type==='E2');
+    // What a GRN can take over from the Material In/Gate Entry and its purchase order.
+    return {number:row.number,day:row.day,schedule:r.schedule??'',party:r.party??'',vehicle:r.vehicle??'',
+      orderId:r.orderId??'',order:r.order??'',transporter:d.transporter??order?.data?.transporter??'',driverName:d.driverName??'',lrNo:d.lrNo??'',lrDate:d.lrDate??'',
+      freightType:({'To Pay':'To Pay',Paid:'FOR','To Be Billed':'To Bill'})[d.freightType]??({'Ex-depot':'To Pay',Delivered:'FOR','To Bill':'To Bill'})[order?.data?.basis]??'',
+      freightRate:order?.data?.freightRate??'',invoiceNo:d.invoiceNo??'',invoiceDate:d.invoiceDate??'',invoiceAmount:d.invoiceAmount??'',
+      invoiceLitres:d.invoiceKl?Math.round(d.invoiceKl*100000)/100:r.litres??'',loadingDensity:d.loadingDensity??'',loadingTemperature:d.loadingTemperature??''};
+  })
     .sort((a,b)=>b.number.localeCompare(a.number));
 }

@@ -66,17 +66,6 @@ export function grnFields(actor, doc, meta, rows) {
   // A new receipt opens with no site chosen; a saved one shows its own.
   const sites = materialInSiteNames(actor), place = d.receivingSite ?? (doc.rev ? entrySites.find(row => row.site === doc.site)?.name ?? doc.site : '');
   const plain = (key, type, label, attrs = '') => `<input name="${key}" type="${type}" data-required="true" aria-label="${esc(label)}" ${attrs} value="${esc(d[key] ?? '')}">`;
-  const tanks = rowsOf(d.compartments);
-  const tankRow = (row = {}) => `<tr><td class="num"></td>
-      <td><input data-col="compartment" maxlength="60" placeholder="Compartment" aria-label="Compartment" value="${esc(row.compartment ?? '')}"></td>
-      <td><input data-col="loadQty" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" aria-label="Loading quantity" value="${esc(row.loadQty ?? '')}"></td>
-      <td><input data-col="recvQty" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" aria-label="Received quantity" value="${esc(row.recvQty ?? '')}"></td>
-      <td><select data-col="dipLevel" aria-label="Dip level"><option value="">Select</option>${['OK', 'Not OK', 'Not Applicable'].map(level => `<option${level === row.dipLevel ? ' selected' : ''}>${level}</option>`).join('')}</select></td>
-      <td><input data-col="shortMm" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" aria-label="Shortage in millimetres" value="${esc(row.shortMm ?? '')}"></td>
-      <td><input data-col="shortLitres" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" aria-label="Shortage in litres" value="${esc(row.shortLitres ?? '')}"></td>
-      <td><input data-col="remark" maxlength="200" placeholder="Remark" aria-label="Remark" value="${esc(row.remark ?? '')}"></td>
-      <td><button type="button" class="grn-remove" data-remove-row aria-label="Delete compartment">×</button></td></tr>`;
-  const total = (name, label) => `<div><span>${label}</span><strong data-grn="${name}">0.00</strong></div>`;
 
   return `<div class="grn-sheet">
     ${panel('01', 'GRN &amp; Document Details', 'Document identification and purchase references', `<div class="grn-grid">
@@ -84,7 +73,8 @@ export function grnFields(actor, doc, meta, rows) {
       <label><span>Document Type${star}</span><select name="docType" data-required="true"><option value=""${d.docType ? '' : ' selected'}>Select type</option>${[...new Set(['Purchase', 'Other', ...(d.docType ? [d.docType] : [])])].map(kind => `<option${kind === d.docType ? ' selected' : ''}>${esc(kind)}</option>`).join('')}</select></label>
       <label><span>GRN Date${star}</span><input name="day" type="date" data-required="true" min="${esc(entryDayMin(actor.businessDay ?? doc.day, doc))}" max="${esc(actor.businessDay ?? doc.day)}" value="${esc(doc.day)}"></label>
       <label><span>Material In No.</span><select name="materialIn" data-grn-material-in data-record="${esc(doc.id)}"><option value="">${place ? 'Select Material In No.' : 'Select a site first'}</option>${d.materialIn ? `<option selected>${esc(d.materialIn)}</option>` : ''}</select></label>
-      ${select('po', 'Purchase Order No.', 'Select PO No.', { choices: linked('po') })}</div>`)}
+      ${select('po', 'Purchase Order No.', 'Select PO No.', { choices: linked('po') })}</div>
+      <p class="grn-fetch-note" data-grn-fetch-note role="status" hidden></p>`)}
     ${panel('02', 'Supplier &amp; Vehicle Details', 'Supplier, tanker and unloading information', `<div class="grn-grid">
       ${select('supplier', 'Party Name', 'Select party / vendor', { required: true })}${select('transporter', 'Transporter Name', 'Select transporter', { required: true })}
       ${input('vehicleNo', 'Vehicle No.', 'e.g. MH34BZ4428', { required: true, attrs: 'maxlength="13" autocomplete="off" autocapitalize="characters"' })}
@@ -92,41 +82,29 @@ export function grnFields(actor, doc, meta, rows) {
       ${input('lrNo', 'LR No.', 'LR number', { required: true, attrs: 'maxlength="100" autocomplete="off"' })}${input('lrDate', 'LR Date', '', { required: true, type: 'date' })}
       ${select('freightType', 'Freight Type', 'Select')}${input('freightContract', 'Freight Contract', 'Freight contract', { attrs: 'maxlength="100" autocomplete="off"' })}
       ${input('freightRate', 'Freight Rate', '0.00', { type: 'number' })}
-      <div class="grn-field"><span>Freight Include in Bill</span><label class="grn-check"><input type="checkbox" data-grn-freight-bill${d.freightInBill === 'Yes' ? ' checked' : ''}>Include in bill</label><input type="hidden" name="freightInBill" value="${d.freightInBill === 'Yes' ? 'Yes' : ''}"></div>
-      ${select('unloadedBy', 'Unloaded By', 'Select')}${input('unloader', 'Unloader', 'Unloader name', { attrs: 'maxlength="120" autocomplete="off"' })}</div>`)}
+      <label><span>Unloaded By</span><input name="unloadedBy" type="text" maxlength="120" autocomplete="off" placeholder="Employee name" value="${esc(d.unloadedBy ?? (doc.rev ? '' : actor.employee?.name ?? actor.requestedBy ?? ''))}"></label></div>`)}
     ${panel('03', 'Invoice &amp; Reference Details', 'Single invoice reference to avoid duplicate entries', `<div class="grn-grid grn-g4">
-      <label><span>Reference Document Type${star}</span><select name="refDocType" data-required="true"><option value=""${d.refDocType ? '' : ' selected'}>Select type</option>${[...new Set(['Bill', 'Purchase Order', ...(d.refDocType ? [d.refDocType] : [])])].map(kind => `<option${kind === d.refDocType ? ' selected' : ''}>${esc(kind)}</option>`).join('')}</select></label>
       ${input('refDocNo', 'Invoice / Reference Document No.', 'Invoice / reference no.', { required: true, attrs: 'maxlength="100" autocomplete="off"' })}
       ${input('refDocDate', 'Invoice / Reference Date', '', { required: true, type: 'date' })}${input('refAmount', 'Invoice / Reference Amount (₹)', '0.00', { required: true, type: 'number' })}
-      ${input('freightEntryNo', 'Freight Entry No.', 'Freight entry no.', { attrs: 'maxlength="60" autocomplete="off"' })}${input('freightVoucherNo', 'Freight Voucher No.', 'Freight voucher no.', { attrs: 'maxlength="60" autocomplete="off"' })}
-      ${select('otherSubstance', 'Other Substance', 'Select', { required: true })}</div>`)}
+      ${input('freightVoucherNo', 'Freight Voucher No.', 'Freight voucher no.', { attrs: 'maxlength="60" autocomplete="off"' })}</div>`)}
     ${panel('04', 'Inspection &amp; Measurement Details', 'Density, temperature and unloading checks', `<div class="grn-matrix">
       <span></span><span class="grn-mh">Date${star}</span><span class="grn-mh">Time${star}</span><span class="grn-mh">Density${star}</span><span class="grn-mh">Temperature (°C)${star}</span><span class="grn-mh">Dip Time${star}</span>
       <div class="grn-rl">Loading<small>At supplier depot</small></div>${plain('loadingDate', 'date', 'Loading date')}${plain('loadingTime', 'time', 'Loading time')}
       ${plain('loadingDensity', 'number', 'Loading density', 'min="0" step="0.001" inputmode="decimal" placeholder="0.000"')}${plain('loadingTemperature', 'number', 'Loading temperature', 'min="0" step="0.1" inputmode="decimal" placeholder="0.0"')}<div class="grn-na">—</div>
       <div class="grn-rl">Receiving<small>Unloading at site</small></div>${plain('receiveDate', 'date', 'Receiving date')}${plain('receiveTime', 'time', 'Receiving time')}
       ${plain('unloadingDensity', 'number', 'Receiving density', 'min="0" step="0.001" inputmode="decimal" placeholder="0.000"')}${plain('unloadingTemperature', 'number', 'Receiving temperature', 'min="0" step="0.1" inputmode="decimal" placeholder="0.0"')}${plain('dipTime', 'time', 'Dip time')}</div>`)}
-    ${panel('05', 'Diesel Compartment Details', 'Diesel quantity is calculated from compartment entries', `<div class="grn-totals"><div><span>Material</span><strong>Diesel</strong></div>
-      ${total('totalLoading', 'Total Loading Qty (LTR)')}${total('totalReceived', 'Total Received Qty (LTR)')}${total('totalShortage', 'Total Shortage (LTR)')}${total('totalMM', 'Total Shortage (MM)')}
-      <div><span>Final Diesel Qty Received</span><strong><b data-grn="finalDieselQty">0.00</b> LTR</strong></div></div>
-      <div class="grn-table"><table data-grn-rows="compartments"><thead><tr><th>#</th><th>Compartment</th><th class="n">Loading Qty (LTR)${star}</th><th class="n">Received Qty (LTR)${star}</th><th>Dip Level${star}</th>
-        <th class="n">Shortage (MM)</th><th class="n">Shortage (LTR)</th><th>Remark</th><th></th></tr></thead>
-      <tbody>${(tanks.length ? tanks : Array.from({ length: 6 }, () => ({}))).map(tankRow).join('')}</tbody>
-      <tfoot><tr><td></td><td>Total</td><td class="n" data-grn="loadingTotal">0.00</td><td class="n" data-grn="receivedTotal">0.00</td><td>—</td><td class="n" data-grn="mmTotal">0.00</td><td class="n" data-grn="ltrTotal">0.00</td><td colspan="2"></td></tr></tfoot>
-      </table><template>${tankRow()}</template></div>
-      <input type="hidden" name="compartments" value="${esc(JSON.stringify(tanks))}">`, '<button type="button" class="grn-btn" data-add-row="compartments">＋ Add Compartment</button>')}
-    ${panel('06', 'Material Details', 'Received quantity is taken from the compartment total', `<div class="grn-table"><table data-grn-rows="materials"><thead><tr><th>#</th><th>Material Name${star}</th><th class="n">Diesel Invoice Qty (L)${star}</th>
+    ${panel('05', 'Material Details', 'Invoice and received quantity, with the rate', `<div class="grn-table"><table data-grn-rows="materials"><thead><tr><th>#</th><th>Material Name${star}</th><th class="n">Diesel Invoice Qty (L)${star}</th>
       <th class="n">Diesel Received Qty (L)${star}</th><th>Discrepancy Type</th><th class="n">Diesel Rate (₹/L)${star}</th><th class="n">Amount (₹)</th><th></th></tr></thead>
       <tbody>${(materials.length ? materials : [{}]).map(materialRow).join('')}</tbody>
       <tfoot><tr><td></td><td>Total</td><td class="n" data-grn="invoiceTotal">0.00</td><td class="n" data-grn="totalQty">0.00</td><td></td><td></td><td class="n" data-grn="totalAmount">0.00</td><td></td></tr></tfoot>
       </table><template>${materialRow()}</template></div>
       <input type="hidden" name="materials" value="${esc(JSON.stringify(materials))}">`, '<button type="button" class="grn-btn" data-add-row="materials">＋ Add Material</button>')}
     <div class="grn-two">
-    ${panel('07', 'Storage Allocation', 'Where the received diesel is stored', `<div class="grn-table"><table data-grn-rows="storage"><thead><tr><th>#</th><th>Storage Location${star}</th><th class="n">Diesel Qty (L)${star}</th><th></th></tr></thead>
+    ${panel('06', 'Storage Allocation', 'Where the received diesel is stored', `<div class="grn-table"><table data-grn-rows="storage"><thead><tr><th>#</th><th>Storage Location${star}</th><th class="n">Diesel Qty (L)${star}</th><th></th></tr></thead>
       <tbody>${(allocations.length ? allocations : [{}]).map(storageRow).join('')}</tbody></table><template>${storageRow()}</template></div>
       <div class="grn-tbl-foot"><button type="button" class="grn-btn" data-add-row="storage">＋ Add Allocation</button>
         <output class="grn-alloc">Allocated <b data-grn="allocatedQty">0.00</b> of <b data-grn="allocNeed">0.00</b> L <span class="grn-st" data-grn-status></span></output></div>
       <input type="hidden" name="storage" value="${esc(JSON.stringify(allocations))}">`)}
-    ${panel('08', 'Attachments', 'PDF, JPG, PNG · up to 5 MB each', `<div class="grn-drops">${file('unloadingSlip', 'Unloading Slip')}${file('invoiceFile', 'Invoice')}</div>`)}
+    ${panel('07', 'Attachments', 'PDF, JPG, PNG · up to 5 MB each', `<div class="grn-drops">${file('unloadingSlip', 'Unloading Slip')}${file('invoiceFile', 'Invoice')}</div>`)}
     </div><p class="grn-hint">Fields marked ${star} are required</p></div>`;
 }

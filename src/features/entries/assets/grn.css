@@ -59,3 +59,4 @@ html[data-theme=dark] .grn-sheet input,html[data-theme=dark] .grn-sheet select{b
 .grn-heading .grn-number{margin:0 0 0 auto;padding:6px 14px;border:1px solid var(--border,#dbe3ec);border-radius:9px;background:var(--surface,#fff);text-align:right}
 .grn-number span{display:block;font-size:10px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--muted,#738597)}.grn-number strong{font-size:14px;color:#286494;font-variant-numeric:tabular-nums}
 html[data-theme=dark] .grn-number strong{color:#8fbfe8}
+.grn-fetch-note{margin:10px 0 0;padding:7px 12px;border-radius:7px;background:#eaf3fb;color:#1f5a8a;font-size:12px;font-weight:600}html[data-theme=dark] .grn-fetch-note{background:#1c2f44;color:#a9cdee}
