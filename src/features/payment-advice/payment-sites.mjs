@@ -13,22 +13,24 @@ export function paymentActor(actor, site) {
   return { ...actor, site, profile: accounts, id: actor.assignments ? actor.id : site + '-' + accounts };
 }
 
-// Every site under a location where this person may prepare a payment advice, with the name shown for it.
+// Every site where this person may prepare a payment advice, with the name shown for it and its location;
+// only the sites under one location when a location is given.
 export function paymentSites(actor, location) {
   const seen = new Set();
-  return entrySiteDirectory(actor).filter(row => row.allowed !== false && paymentLocation(row.site) === location && paymentActor(actor, row.site))
-    .filter(row => !seen.has(row.site) && seen.add(row.site)).map(row => ({ site: row.site, name: row.name }));
+  return entrySiteDirectory(actor).filter(row => row.allowed !== false && (location === undefined || paymentLocation(row.site) === location) && paymentActor(actor, row.site))
+    .filter(row => !seen.has(row.site) && seen.add(row.site)).map(row => ({ site: row.site, name: row.name, location: paymentLocation(row.site) }));
 }
 
 // An advice is filed under the site of its references, so one advice holds references of one site only.
+// The references may be of any location: the advice then takes that site's location. With no reference
+// (a payment on account) it is filed under the first site of the location chosen on the form.
 export function paymentWriter(actor, { location, references, siteOf }) {
   let chosen = references;
   if (typeof chosen === 'string') { try { chosen = JSON.parse(chosen); } catch { chosen = []; } }
   const sites = new Set((Array.isArray(chosen) ? chosen : []).map(row => siteOf(row?.reference)).filter(Boolean));
   if (sites.size > 1) throw Error('One payment advice can hold references of one site only. Make a separate advice for each site.');
   const site = [...sites][0] ?? (location ? paymentSites(actor, location)[0]?.site : undefined) ?? actor.site;
-  if (location && paymentLocation(site) !== location) throw Error('Choose references under ' + location + '.');
   const writer = paymentActor(actor, site);
   if (!writer) throw Error('Choose references from a site you may prepare payments for.');
-  return writer;
+  return { writer, location: sites.size ? paymentLocation(site) : location };
 }

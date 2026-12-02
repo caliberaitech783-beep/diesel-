@@ -214,19 +214,23 @@ test('references are listed by location across its sites, and one advice is file
   const person={...actor('Accounts Executive','Dudhichua OC'),entrySites:[{site:'Jayant',name:'Jayant OC'},{site:'Dudhichua OC',name:'Dudhichua OC'},{site:'Sasti',name:'Sasti OC'}]};
   assert.deepEqual(paymentSites(person,'CMPL Madhya Pradesh').map(row=>row.site),['Jayant','Dudhichua OC']);
   const siteOf=id=>({[order.id]:'Jayant',[other.id]:'Dudhichua OC'})[id];
-  assert.equal(paymentWriter(person,{location:'CMPL Madhya Pradesh',references:JSON.stringify([w.choose(order,100)]),siteOf}).site,'Jayant');
+  assert.equal(paymentWriter(person,{location:'CMPL Madhya Pradesh',references:JSON.stringify([w.choose(order,100)]),siteOf}).writer.site,'Jayant');
   assert.throws(()=>paymentWriter(person,{location:'CMPL Madhya Pradesh',references:[w.choose(order,100),w.choose(other,100)],siteOf}),/one site only/);
-  assert.throws(()=>paymentWriter(person,{location:'CMPL Nagpur',references:[w.choose(order,100)],siteOf}),/Choose references under CMPL Nagpur/);
+  // References of any location may be paid: the advice is filed under their site and takes its location.
+  const moved=paymentWriter(person,{location:'CMPL Nagpur',references:[w.choose(order,100)],siteOf});
+  assert.deepEqual([moved.writer.site,moved.location],['Jayant','CMPL Madhya Pradesh']);
+  assert.deepEqual((({writer,location})=>[writer.site,location])(paymentWriter(person,{location:'CMPL Nagpur',references:'',siteOf})),['Sasti','CMPL Nagpur'],'on account, the first site of the chosen location');
+  assert.deepEqual(paymentSites(person).map(row=>[row.site,row.location]),[['Jayant','CMPL Madhya Pradesh'],['Dudhichua OC','CMPL Madhya Pradesh'],['Sasti','CMPL Nagpur']]);
   const app=express();app.use(express.json());app.use((req,res,next)=>{req.dieselActor=person;req.activateEntryContext=context=>{app.locals.switched=context;return true;};next();});
   app.use('/entries',createEntriesRouter(w.db));
   const server=app.listen(0,'127.0.0.1');await once(server,'listening');t.after(()=>new Promise(resolve=>server.close(resolve)));
   const base='http://127.0.0.1:'+server.address().port;
-  const listed=(await (await fetch(base+'/entries/payment-advice/references?'+new URLSearchParams({day,location:'CMPL Madhya Pradesh'}))).json()).references;
-  assert.deepEqual(listed.map(row=>[row.id,row.siteName]).sort(),[[order.id,'Jayant OC'],[other.id,'Dudhichua OC']].sort());
+  const listed=(await (await fetch(base+'/entries/payment-advice/references?'+new URLSearchParams({day,location:'CMPL Nagpur'}))).json()).references;
+  assert.deepEqual(listed.map(row=>[row.id,row.siteName,row.location]).sort(),[[order.id,'Jayant OC','CMPL Madhya Pradesh'],[other.id,'Dudhichua OC','CMPL Madhya Pradesh']].sort(),'every location\'s references are listed, whatever location is chosen');
   const preview=await fetch(base+'/entries/payment-advice/preview',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({day,site:'Jayant',data:{references:[w.choose(order,100)]}})});
   assert.equal((await preview.json()).result.amount,100);
   const id=randomUUID(),save=await fetch(base+'/entries/record/'+id,{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({actor:person.id,type:'E3',action:'Submit',rev:0,day,data:{location:'CMPL Madhya Pradesh',references:JSON.stringify([w.choose(order,100)]),urgent:'Yes',mode:'RTGS',narration:'Being amount paid'}})});
+    body:JSON.stringify({actor:person.id,type:'E3',action:'Submit',rev:0,day,data:{location:'CMPL Nagpur',references:JSON.stringify([w.choose(order,100)]),urgent:'Yes',mode:'RTGS',narration:'Being amount paid'}})});
   assert.equal(save.status,200,JSON.stringify(await save.clone().json()));
   const saved=w.store.list('Jayant').find(row=>row.id===id);
   assert.deepEqual([saved.site,saved.data.location,saved.data.urgent,saved.data.mode,saved.result.amount],['Jayant','CMPL Madhya Pradesh','Yes','RTGS',100]);

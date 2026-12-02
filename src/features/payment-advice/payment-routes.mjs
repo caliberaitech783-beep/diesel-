@@ -14,11 +14,11 @@ export function registerPaymentAdvice(router, { store, enabled }) {
     try {
       const actor = request.dieselActor, { location, ...query } = request.query;
       if (typeof location !== 'string' || !location) return response.json({references:store.paymentReferences(actor,query)});
-      // A location lists the references of every site under it. A saved advice answers only at its own site.
+      // Whatever location is chosen, the references of every site the person may pay for are listed, each with its site and location. A saved advice answers only at its own site.
       const references = [];
       let failure;
-      for (const place of paymentSites(actor, location)) {
-        try { references.push(...store.paymentReferences(paymentActor(actor, place.site), query).map(row => ({ ...row, site: place.site, siteName: place.name }))); }
+      for (const place of paymentSites(actor)) {
+        try { references.push(...store.paymentReferences(paymentActor(actor, place.site), query).map(row => ({ ...row, site: place.site, siteName: place.name, location: place.location }))); }
         catch (error) { failure ??= error; }
       }
       if (!references.length && failure && query.id) throw failure;
