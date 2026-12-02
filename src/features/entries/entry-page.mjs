@@ -57,9 +57,17 @@ function table(rows, sources = rows, transport = true, figures = false, listed =
   const sum = pick => rows.filter(r => !['Draft', 'Returned'].includes(r.status)).reduce((total, r) => total + (pick(r) ?? 0), 0);
   const totals = quantity || amount ? `<tfoot><tr><th scope="row" colspan="${(transport ? 3 : 2) + (sites ? 1 : 0)}">Total · ${rows.length} record${rows.length === 1 ? '' : 's'} <small>drafts and returned entries not added</small></th>${quantity ? `<td class="number">${figure(sum(quantityOf))}</td>` : ''}${amount ? `<td class="number">${figure(sum(amountOf))}</td>` : ''}<td colspan="2"></td></tr></tfoot>` : '';
   return `<div class="scroll" role="region" aria-label="Entry records" tabindex="0"><table class="register-table"><thead><tr><th>Entry</th><th>Document</th>${sites?'<th>Site</th>':''}${transport?'<th>Truck / vehicle</th>':''}${quantity?'<th class="number">Quantity (L)</th>':''}${amount?'<th class="number">Amount (₹)</th>':''}<th>Business day</th><th>Status</th></tr></thead>${totals}<tbody>${listed.map(r=>
-    `<tr><td><a class="record-link" href="${recordPath(r)}"><span>${esc(byId[r.type].name)}</span></a></td>
+    `<tr data-record="${esc(r.id)}" data-kind="${esc(r.type)}" data-number="${esc(formatIndentNumber(r.number||'Draft'))}"><td><a class="record-link" href="${recordPath(r)}"><span>${esc(byId[r.type].name)}</span></a></td>
     <td class="doc-number">${esc(formatIndentNumber(r.number||'Draft'))}${r.legacyNumbers?.length?`<small>Former: ${r.legacyNumbers.map(number=>esc(formatIndentNumber(number))).join(', ')}</small>`:''}</td>${sites?`<td>${esc(r.site)}</td>`:''}${transport?`<td>${traceLinks(trace(r)) || '—'}</td>`:''}${quantity?`<td class="number">${figure(quantityOf(r))}</td>`:''}${amount?`<td class="number">${figure(amountOf(r))}</td>`:''}<td><time datetime="${esc(r.day)}">${formatDay.format(new Date(r.day+'T00:00:00Z'))}</time></td><td>${statusCell(r)}</td></tr>`).join('')}</tbody></table></div>`;
 }
+// Clicking a Delivery Schedule in its records list opens this small window over the list, with Edit and Delete.
+const scheduleActions=`<dialog class="ds-actions" id="schedule-actions" aria-labelledby="schedule-actions-title">
+    <div class="ds-actions-head"><strong id="schedule-actions-title">Delivery Schedule</strong><button type="button" data-schedule-close aria-label="Close">×</button></div>
+    <p class="ds-actions-number" data-schedule-number></p>
+    <div class="ds-actions-buttons" data-schedule-choose><a class="secondary" data-schedule-open href="#">Open</a><button type="button" class="primary" data-schedule-edit>Edit</button><button type="button" class="danger" data-schedule-delete>Delete</button></div>
+    <div class="ds-actions-confirm" data-schedule-confirm hidden><p>Delete this Delivery Schedule? It is removed completely and cannot be brought back.</p>
+      <div class="ds-actions-buttons"><button type="button" class="danger" data-schedule-delete-yes>Yes, delete</button><button type="button" class="secondary" data-schedule-delete-no>No, keep it</button></div></div>
+    <output data-schedule-message role="status"></output></dialog>`;
 export function approvalsPage(actor, rows, type) {
   const module=typeof type==='string'&&Object.hasOwn(byId,type)?byId[type]:null;
   const waiting = rows.filter(doc => doc.type!=='E1'&&(!module||doc.type===type)&&mayApproveEntry(doc, actor));
@@ -151,6 +159,7 @@ export function registerPage(actor,rows,type,query={},sources=rows) {
     ${truck ? `<input type="hidden" name="truck" value="${esc(truck)}"><span>Truck · ${esc(truck)}</span>` : ''}
     ${vehicle ? `<input type="hidden" name="vehicle" value="${esc(vehicle)}"><span>Vehicle · ${esc(vehicle)}</span>` : ''}
     ${type==='E1'?'<button>Filter</button>':''}${Object.values(filters).some(Boolean)?`<a href="${path}">Clear filters</a>`:''}${wide?`<input type="hidden" name="sites" value="${esc(wide)}">`:''}${kind?`<input type="hidden" name="kind" value="${esc(kind)}">`:''}</form>${wide?`<p class="register-wide">Showing ${wide==='all'?'every site you can open':esc(wide)} · <a href="${esc(path+'?'+new URLSearchParams({sites:actor.site}))}">Show only ${esc(actor.site)}</a></p>`:''}${table(relevant,sources,(type??kind)!=='E1',Boolean(type??kind),relevant.slice(0,limit),Boolean(wide))}${more}</section>
+    ${type==='E4'?scheduleActions:''}
     ${!meta&&!actor.hosted&&!actor.siteEntryTypes?'<a class="legacy-link" href="/entries/indents">Open existing master-linked indent drafts <span aria-hidden="true">→</span></a>':''}`,heading);
 }
 function fieldControl(f,d,rows,actor) {

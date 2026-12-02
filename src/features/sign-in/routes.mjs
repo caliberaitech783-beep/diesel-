@@ -193,6 +193,7 @@ export function registerSignIn(app, { env, fetcher, itemSubmissions, entryReview
       isAdmin: profile => typeof profile?.login === 'string' && allowedLogins.has(profile.login.trim().toLowerCase()),
     }, orderKind) : undefined;
     registerHostedReview(app,{directory:entryReviewDirectory,publicOrigin:publicUrl.origin,assigned,indentApproval,orderApproval,
+      isAdmin: profile => typeof profile?.login === 'string' && allowedLogins.has(profile.login.trim().toLowerCase()),
       siteMasterDb:siteStock ? siteMasterDb : undefined,startSignIn,
       readDieselRates:itemSubmissions?profile=>itemSubmissions.list({id:profile.login.trim().toLowerCase()},'diesel-rate-master',{search:'',offset:0}):undefined,
       readSupplierDepots:itemSubmissions?profile=>itemSubmissions.list({id:profile.login.trim().toLowerCase()},'supplier-depot-master',{search:'',offset:0}):undefined,
