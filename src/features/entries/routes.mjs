@@ -448,7 +448,9 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
         const places=new Map();
         for(const [site] of openSites(actor)) for(const row of store.list(site)) places.set(row.id,row.site);
         const saved=places.get(req.params.id);
-        writer=paymentWriter(actor,{location:req.body.data.location,references:req.body.data.references,siteOf:id=>places.get(id)});
+        const filed=paymentWriter(actor,{location:req.body.data.location,references:req.body.data.references,siteOf:id=>places.get(id)});
+        // The advice shows the location of what it pays, whatever was chosen before the references were picked.
+        writer=filed.writer; req.body.data.location=filed.location;
         if(saved&&saved!==writer.site) throw Error('A saved payment advice keeps the site of its references. Choose references of '+saved+'.');
         if((writer.site!==actor.site||writer.profile!==actor.profile)&&!req.activateEntryContext) throw Error('Open the payment advice from the site of its references.');
       }

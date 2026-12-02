@@ -112,7 +112,7 @@ if(sheet?.dataset.editable==='true'&&form) {
     const visible=records.filter(row=>row.kind===kind&&row.supplier===party.value&&(row.balance>0||pending.has(row.id))
       &&(!query||[row.number,row.module].join(' ').toLowerCase().includes(query)));
     for(const source of visible) {
-      const row=document.createElement('tr');cell(row,source.number);cell(row,source.siteName??source.site??'');cell(row,source.module+' · '+day(source.day));
+      const row=document.createElement('tr');cell(row,source.number);cell(row,source.location??'');cell(row,source.siteName??source.site??'');cell(row,source.module+' · '+day(source.day));
       for(const key of ['total','paid','reserved','balance'])cell(row,money(source[key]),'number');
       const checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.checked=pending.has(source.id);checkbox.setAttribute('aria-label','Select '+source.number);
       const input=document.createElement('input');input.type='number';input.step='0.01';input.min='0.01';input.max=String(source.balance);input.disabled=!checkbox.checked;
@@ -169,13 +169,29 @@ if(sheet?.dataset.editable==='true'&&form) {
     }
     if(pending.size>50){text('[data-payment-empty]','Select up to 50 references.');return;}
     if(new Set([...pending.keys()].map(id=>metadata(id)?.site)).size>1){text('[data-payment-empty]','One payment advice can hold references of one site only. Make a separate advice for each site.');return;}
-    selected=new Map([...pending].map(([id,row])=>[id,{...row,amount:Number(row.amount)}]));renderSelected();dialog.close();schedule();
+    selected=new Map([...pending].map(([id,row])=>[id,{...row,amount:Number(row.amount)}]));followLocation();renderSelected();dialog.close();schedule();
   });
   form.elements.namedItem('day').addEventListener('change',()=>refresh());
   field('tds')?.addEventListener('input',()=>{delete field('tds').dataset.auto;});
   for(const name of ['tds','surcharge','cess'])field(name)?.addEventListener('input',schedule);
   // Choosing the location lists the references of every site under it.
-  sheet.querySelector('[data-payment-location]')?.addEventListener('change',()=>{selected.clear();records=[];renderSelected();refresh();});
+  // The advice takes the location of the references it pays: picking references of another location moves the Location box there.
+  const locationBox=sheet.querySelector('[data-payment-location]'),locationNote=sheet.querySelector('[data-payment-location-note]');
+  const paidLocation=()=>metadata([...selected.keys()][0])?.location??'';
+  function followLocation() {
+    const paid=paidLocation();
+    if(!locationBox||!paid){if(locationNote&&!selected.size)locationNote.textContent='';return;}
+    if(locationBox.value!==paid){
+      locationBox.value=paid;text('[data-payment-for]',paid);
+      if(locationNote)locationNote.textContent='Location set to '+paid+', the location of the selected reference.';
+    }
+  }
+  locationBox?.addEventListener('change',()=>{
+    const paid=paidLocation();
+    if(paid&&locationBox.value!==paid){locationBox.value=paid;if(locationNote)locationNote.textContent='The location follows the selected reference ('+paid+'). Remove the references to choose another location.';return;}
+    if(locationNote)locationNote.textContent='';
+    renderSelected();refresh();
+  });
   // A smaller amount typed in "Amount to debit" is spread over the selected references, oldest first.
   field('amount').addEventListener('change',()=>{
     const box=field('amount'),typed=Math.round(Number(box.value)*100)/100;
