@@ -301,6 +301,16 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
           } else if (doc.result.approvals.length) doc.status='Awaiting approval'; else finish(doc);
         }
         if (doc.type==='E1') assignNumber(doc);
+      } else if (action==='Edit' && doc.type==='E4') {
+        // The maker takes a saved Delivery Schedule back to change it. It keeps its number, and saving it posts it again.
+        const name='The Delivery Schedule '+formatIndentNumber(doc.number);
+        check(doc.status==='Posted',name+' is already open for editing. Open it and change it there.');
+        const user=usedBy(doc);
+        check(!user,name+' was not opened for editing because '+named(user??doc)+' uses it. Delete that entry first, then edit this schedule.');
+        check(doc.site===actor.site && doc.maker===actor.id,name+' was not opened for editing because only the person who made it can edit it. Ask '+(doc.createdBy||'that person')+' to edit it.');
+        check(byId.E4.maker===role,name+' was not opened for editing because it is edited in the '+byId.E4.maker+' role. Switch to that role and try again.');
+        checkLocks(doc);
+        doc.status='Draft';doc.stage=0;log='Reopened for editing';
       } else if (action==='Edit') {
         // The maker takes a purchase order back to change it while it still awaits approval. Saving it again asks for approval afresh.
         // An approved purchase order is final and cannot be edited.
@@ -392,6 +402,37 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
       commit();return doc;
     } catch(e) { db.exec(nested ? 'ROLLBACK TO entry_write; RELEASE entry_write' : 'ROLLBACK');throw e; }
   }
+  // The entry that is made against this one, if any. A superseded entry no longer counts.
+  const usedBy = doc => all().find(row=>row.id!==doc.id && row.status!=='Superseded'
+    && (Object.values(row.data??{}).includes(doc.id) || row.result?.sources?.includes(doc.id)));
+  const named = row => row.number ? 'the '+byId[row.type].name+' '+formatIndentNumber(row.number) : 'a draft '+byId[row.type].name;
+  // A Delivery Schedule is deleted outright, with its history, by the person who made it or a Diesel administrator.
+  // Its quantity goes back to the purchase order. The last number given out is given again to the next schedule.
+  function remove(id,actor,{admin=false}={}) {
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const doc=get(id);
+      check(doc && visible(doc,actor.site),'Entry unavailable for this site.');
+      check(doc.type==='E4','Only a Delivery Schedule can be deleted. Other entries are changed with a correction request.');
+      const name=doc.number?'The Delivery Schedule '+formatIndentNumber(doc.number):'This draft Delivery Schedule';
+      check(admin || doc.maker===actor.id,name+' was not deleted because only the person who made it, or a Diesel administrator, can delete it. Ask '+(doc.createdBy||'that person')+' or an administrator to delete it.');
+      const user=usedBy(doc);
+      check(!user,name+' was not deleted because '+named(user??doc)+' uses it. Delete that entry first, then delete this schedule.');
+      check(!closed(doc.site,doc.day),name+' was not deleted because the month of its date is closed. A closed month cannot be changed.');
+      check(!db.prepare('SELECT 1 FROM entry_review_moves WHERE doc=?').get(id),name+' was not deleted because stock has been booked against it.');
+      if (doc.number) {
+        const series=indentSeries(doc);
+        const last=db.prepare('SELECT n FROM entry_review_numbers WHERE site=? AND type=? AND year=?').get(series.scope,'E4',series.year);
+        if (last && doc.number===series.label+'/'+String(last.n).padStart(5,'0')) {
+          db.prepare('UPDATE entry_review_numbers SET n=n-1 WHERE site=? AND type=? AND year=?').run(series.scope,'E4',series.year);
+        }
+      }
+      for (const table of ['entry_review_history','entry_review_requests','entry_review_files']) db.prepare('DELETE FROM '+table+' WHERE doc=?').run(id);
+      db.prepare('DELETE FROM entry_review_docs WHERE id=?').run(id);
+      db.exec('COMMIT');
+      return doc;
+    } catch(e) { db.exec('ROLLBACK');throw e; }
+  }
   function stockPicture(site,day=dayFor(site)) {
     const summary=calculate({id:'preview',type:'E1',site,day,data:{litres:1,reason:review.reasons[0],requiredBy:0}});
     return {Project:site,Item:summary.item,'Tank and bowser stock (L)':summary.stock,'In transit (L)':summary.inTransit,
@@ -435,7 +476,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     persist(doc,actor.id,'Payment details saved');
     return doc;
   }
-  return {read,write,fresh,openIndent,definition,stockPicture,storageBalances,dayFor,approveIndent,decideOrder,savePayment,previewPayment,
+  return {read,write,remove,fresh,openIndent,definition,stockPicture,storageBalances,dayFor,approveIndent,decideOrder,savePayment,previewPayment,
     paymentReferences:(actor,query)=>paymentReferences(paymentContext(actor,query),all()),
     currentShift:(site,now=new Date())=>calendarFor?.(site).shift(now)?.name,list:site=>all().filter(r=>visible(r,site)),history:id=>
     db.prepare('SELECT actor,action,stamp,snapshot FROM entry_review_history WHERE doc=? ORDER BY seq').all(id)

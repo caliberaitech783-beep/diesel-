@@ -83,7 +83,7 @@ function gatherPrivateTrials(db, directory) {
   }
 }
 
-export function registerHostedReview(app, { directory, publicOrigin, getProfile, startSignIn, assigned = false, siteMasterDb, approvalOptions, readEmployees, readDieselRates, readSupplierDepots, readTaxRules, readAccounts, indentApproval, orderApproval }) {
+export function registerHostedReview(app, { directory, publicOrigin, getProfile, startSignIn, assigned = false, siteMasterDb, approvalOptions, readEmployees, readDieselRates, readSupplierDepots, readTaxRules, readAccounts, indentApproval, orderApproval, isAdmin }) {
   const routers = new Map();
   const secure = new URL(publicOrigin).protocol === 'https:';
   const siteStock = Boolean(siteMasterDb);
@@ -158,6 +158,8 @@ export function registerHostedReview(app, { directory, publicOrigin, getProfile,
       req.dieselActor.offlineScope = owner;
       req.dieselActor.requestedBy=profile.name||profile.login;
       req.dieselActor.login=profile.login.trim().toLowerCase();
+      // A Diesel administrator may delete any Delivery Schedule, not only their own.
+      req.dieselActor.admin=isAdmin?.(profile)===true;
       if (['/new/E1','/new/E2','/new/E3'].includes(req.path) || req.path.startsWith('/record/')) {
         const employees=readEmployees?await readEmployees(req):siteMasterDb?createPulseMasterStore(siteMasterDb).read('employee').records:[];
         req.dieselActor.employee=indentRequester(profile,employees);

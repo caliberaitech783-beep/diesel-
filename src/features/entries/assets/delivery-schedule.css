@@ -30,3 +30,19 @@
 .ds-shell .order-view-list { margin:0; }
 @media (max-width:760px) { .ds-po { grid-column:span 1; } .ds-po-menu { width:100%; min-width:0; } }
 @media print { .ds-po-menu, .ds-po-list, .ds-po-chevron, .ds-helper { display:none!important; } .ds-shell { box-shadow:none; } }
+
+/* The small window that opens over the records list when a Delivery Schedule is clicked. */
+.register-table tr[data-kind="E4"] { cursor:pointer; }
+.ds-actions { width:min(380px,calc(100vw - 24px)); padding:0; border:1px solid var(--border); border-radius:12px; background:var(--surface); color:var(--ink); box-shadow:0 24px 70px rgba(13,29,47,.35); }
+.ds-actions::backdrop { background:rgba(13,29,47,.55); }
+.ds-actions-head { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:12px 16px; border-bottom:1px solid var(--border); font-size:14px; }
+.ds-actions-head button { border:0; background:none; color:inherit; font-size:22px; line-height:1; cursor:pointer; }
+.ds-actions-number { margin:14px 16px 4px; font-weight:700; }
+.ds-actions-buttons { display:flex; flex-wrap:wrap; gap:8px; padding:10px 16px 14px; }
+.ds-actions-buttons > * { flex:1; min-height:38px; display:inline-flex; align-items:center; justify-content:center; border-radius:8px; border:1px solid var(--border); background:var(--surface); color:var(--ink); font:inherit; font-weight:600; text-decoration:none; cursor:pointer; }
+.ds-actions-buttons .primary { background:var(--primary-bg); border-color:transparent; color:#fff; }
+.ds-actions-buttons .danger { background:#b42318; border-color:#b42318; color:#fff; }
+.ds-actions-buttons button:disabled { opacity:.6; cursor:default; }
+.ds-actions-confirm p { margin:10px 16px 0; }
+.ds-actions output { display:block; padding:0 16px 14px; font-size:13px; }
+.ds-actions output:empty { display:none; }

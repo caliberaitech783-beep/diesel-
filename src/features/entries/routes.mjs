@@ -4,7 +4,7 @@ import { entrySiteDirectory } from './entry-sites.mjs';
 import { workspacePage } from './workspace-page.mjs';
 import { allEntriesPage } from './all-entries-page.mjs';
 import { entryCreationContext, mayStartEntry } from './entry-creation.mjs';
-import { deliveryScheduleSites, deliveryScheduleOrders, deliveryScheduleSelection, scheduleLocation } from './delivery-schedule-orders.mjs';
+import { deliveryScheduleSites, deliveryScheduleOrders, deliveryScheduleSelection, deliveryScheduleActor, scheduleLocation } from './delivery-schedule-orders.mjs';
 import { shellParts } from './entry-shell.mjs';
 import { pendingWork, searchRecords } from './record-search.mjs';
 import { dashboardPage } from './dashboard-page.mjs';
@@ -408,6 +408,29 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     try { close=store.read(req.params.id,actor.site); } catch { return res.sendStatus(404); }
     if (close.type !== 'E17' || close.status !== 'Posted') return res.sendStatus(404);
     res.attachment(close.number+'-review-journal.csv').type('text/csv').send(closeJournalCsv(close));
+  });
+  // Edit and Delete, offered when a Delivery Schedule is clicked in its records list.
+  const scheduleFor=(actor,id)=>{
+    const doc=[...scheduleRecords(actor),...store.list(actor.site)].find(row=>row.id===id&&row.type==='E4');
+    return doc&&canRead(doc,{...actor,site:doc.site})?doc:null;
+  };
+  for (const step of ['edit','delete']) router.post('/delivery-schedule/:id/'+step,express.json({limit:'2kb'}),(req,res)=>{
+    const actor=req.dieselActor;
+    if (req.body?.actor!==(actor.actionContext ?? actor.id)) return res.status(403).json({error:'This page was opened under another site or role. Refresh the page and try again.'});
+    const doc=scheduleFor(actor,req.params.id);
+    if (!doc) return res.status(404).json({error:'This Delivery Schedule is no longer there. It may already have been deleted. Refresh the list.'});
+    try {
+      if (step==='delete') {
+        store.remove(doc.id,{...actor,site:doc.site},{admin:actor.admin===true});
+        return res.json({url:'/entries/type/E4'});
+      }
+      // A schedule is edited from the site it is filed under, in the role that makes schedules.
+      const writer=deliveryScheduleActor(actor,doc.site)??{...actor,site:doc.site};
+      if (doc.status==='Posted') store.write(doc.id,writer,{action:'Edit',rev:doc.rev});
+      if (writer.site!==actor.site||writer.profile!==actor.profile) req.activateEntryContext?.({site:writer.site,role:writer.profile});
+      res.json({url:'/entries/record/'+doc.id});
+    }
+    catch (e) { res.status(422).json({error:e.message}); }
   });
   router.post('/record/:id',express.json({limit:'40mb'}),(req,res)=>{
     const actor=req.dieselActor;
