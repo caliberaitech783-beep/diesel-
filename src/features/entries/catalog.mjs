@@ -89,7 +89,7 @@ export const entries = [
     {key:'materials',label:'Material details',type:'rows',columns:[text('material','Material name'),number('invoiceQty','Diesel invoice qty (L)'),number('receivedQty','Diesel received qty (L)'),number('rate','Diesel rate (₹/L)')]},
     {key:'storage',label:'Storage allocation',type:'rows',columns:[text('storage','Storage location'),number('litres','Diesel qty (L)')]},
     text('inspectionNo','Inspection No.',true),{...date('inspectionDate','Inspection date'),optional:true},number('acceptedQty','Accepted qty (L)',true),text('inspector','Inspector',true),
-    photo('unloadingSlip','Unloading slip'),photo('invoiceFile','Invoice')]],
+    {...photo('unloadingSlip','Unloading slip'),optional:true},{...photo('invoiceFile','Invoice'),optional:true}]],
   ['E8','Supplier bill match','Money','Accounts Executive',[grn,text('bill','Supplier bill number'),date('billDate','Bill date'),number('litres','Bill quantity (L)'),number('rate','Bill rate (₹/KL)'),number('vat','VAT (%)'),number('discount','Invoice discount (₹/KL)',true)]],
   ['E9','Debit note and freight bill','Money','Accounts Executive',[grn,text('bill','Freight bill number',true),{...date('billDate','Freight bill date'),optional:true}]],
   ['E10A','UG tank to bowser','Store and issue','Point operator',[tank,bowser,before,after,start,end,photo('evidence','Meter photos'),reason]],

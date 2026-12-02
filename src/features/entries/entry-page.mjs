@@ -262,7 +262,9 @@ export function detailPage(actor,d,rows,history,picture,meta=byId[d.type],remote
   // listed as links, and anything saved that the form has no box for is listed below it, so nothing is hidden.
   let lockedForm='';
   if (!editable&&!payment&&!indent&&d.rev>0&&!['E2','E4','E18'].includes(d.type)) { try {
-    const boxes=editableFields(meta,d,rows,actor);
+    // Dates on a saved record read as DD/MM/YY, whatever the browser's own date style.
+    const boxes=editableFields(meta,d,rows,actor).replace(/<input\b[^>]*\btype="date"[^>]*>/g,tag=>tag.replace('type="date"','type="text"')
+      .replace(/\bvalue="(\d{2})(\d{2})-(\d{2})-(\d{2})"/,'value="$4/$3/$2"').replace(/\s(?:min|max)="[^"]*"/g,''));
     const kept=meta.fields.filter(f=>d.data[f.key]!==undefined&&d.data[f.key]!=='');
     const pair=f=>`<dt>${esc(f.label)}</dt><dd>${displayValue(d.data[f.key])}</dd>`;
     const files=kept.filter(f=>Array.isArray(d.data[f.key])&&d.data[f.key].some(item=>item?.id&&item?.name)), other=kept.filter(f=>!files.includes(f)&&!boxes.includes('name="'+f.key+'"'));
@@ -279,7 +281,7 @@ export function detailPage(actor,d,rows,history,picture,meta=byId[d.type],remote
   const recordDetails=indent?`<div class="indent-record-fields">${inputRows}</div>`:`<dl>${inputRows}</dl>`;
   const recordHeading=indent?`<div class="entry-record-heading"><a href="/entries/type/E1">← All indents</a><span class="indent-state ${state==='Saved'?'is-saved':''}">${esc(state)}</span>${d.approval?`<span class="indent-approval is-${d.approval.status}"><strong>${esc(d.approval.label)}</strong> ${esc(d.approval.detail)}</span>`:''}${indentEntryActions(actor,meta)}</div>`
     : `<p class="record-back"><a href="/entries/type/${d.type}">← ${meta.code} register</a>${d.type==='E2'&&d.rev>0?` <a class="export pdf-button" href="${recordPath(d)}/purchase-order.pdf">⬇ Download PDF</a>`:''}</p>
-      <div class="bar"><strong>${d.type==='E18'?'':esc(formatIndentNumber(d.number||'New draft'))+' · '}${esc(listed&&d.approval.status!=='pending'?d.approval.label:d.status)}</strong>${listed?`<span class="indent-approval is-${d.approval.status}"><strong>${esc(d.approval.label)}</strong> ${esc(d.approval.detail)}</span>`:''}<span>${esc(d.site)} · ${esc(d.day)}${d.shift ? ' · '+esc(d.shift.name) : ''}</span></div>`;
+      <div class="bar${lockedForm?' record-bar':''}"><strong>${d.type==='E18'||lockedForm?'':esc(formatIndentNumber(d.number||'New draft'))+' · '}${esc(listed&&d.approval.status!=='pending'?d.approval.label:d.status)}</strong>${listed?`<span class="indent-approval is-${d.approval.status}"><strong>${esc(d.approval.label)}</strong> ${esc(d.approval.detail)}</span>`:''}<span>${lockedForm?`<strong class="record-number">${esc(formatIndentNumber(d.number||''))}</strong> · `:''}${esc(d.site)} · ${esc(lockedForm?String(d.day).replace(/^\d{2}(\d{2})-(\d{2})-(\d{2})$/,'$3/$2/$1'):d.day)}${d.shift ? ' · '+esc(d.shift.name) : ''}</span></div>`;
   // On paper a record is one page: its form's details, when it was made, and who approved it. The page's heading, status
   // badges, site stock, worked-out figures and history are for the screen only.
   const stamp=value=>value?new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:true}).format(new Date(value))+' IST':'';

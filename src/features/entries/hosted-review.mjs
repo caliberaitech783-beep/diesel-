@@ -164,6 +164,13 @@ export function registerHostedReview(app, { directory, publicOrigin, getProfile,
         const employees=readEmployees?await readEmployees(req):siteMasterDb?createPulseMasterStore(siteMasterDb).read('employee').records:[];
         req.dieselActor.employee=indentRequester(profile,employees);
       }
+      // A GRN lists the Employee Master's people of the chosen site under Unloaded By.
+      if (req.path==='/new/E7' || req.path.startsWith('/record/')) {
+        try {
+          const people=readEmployees?await readEmployees(req):siteMasterDb?createPulseMasterStore(siteMasterDb).read('employee').records:[];
+          req.dieselActor.siteEmployees=people.map(person=>({name:person.name,site:person.site}));
+        } catch { req.dieselActor.siteEmployees=[]; }
+      }
       // A purchase order takes its rates from the Rate Master.
       if (readDieselRates && (req.path==='/new/E2' || req.path.startsWith('/record/'))) {
         try { req.dieselActor.dieselRates=dieselRateRows(await readDieselRates(profile)); } catch { req.dieselActor.dieselRates=[]; }

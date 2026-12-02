@@ -144,3 +144,18 @@ if (tables.length) {
     form.querySelector('[data-add-row="materials"]')?.addEventListener('click', () => setTimeout(applyRate));
   }
 }
+
+// Unloaded By: the Employee Master's people of the chosen site.
+{
+  const site = form?.querySelector('[data-grn-site]'), list = form?.querySelector('[data-grn-unloaded]');
+  if (site && list && !list.closest('[data-locked]')) {
+    const crew = JSON.parse(list.dataset.employees || '{}');
+    // The same site however it is spelt: "OC" and "OB" are one pit, and brackets and case do not matter.
+    const same = value => String(value ?? '').trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').replace(/\boc\b/g, 'ob').trim().replace(/\s+/g, ' ');
+    const option = (value, text) => Object.assign(document.createElement('option'), { value, textContent: text });
+    site.addEventListener('change', () => {
+      const key = Object.keys(crew).find(name => same(name) === same(site.value)), people = key ? crew[key] : [];
+      list.replaceChildren(option('', !site.value ? 'Select a site first' : people.length ? 'Select employee' : 'No employees listed for this site'), ...people.map(name => option(name, name)));
+    });
+  }
+}

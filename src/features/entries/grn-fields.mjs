@@ -40,33 +40,40 @@ export function grnFields(actor, doc, meta, rows) {
       options.map(([v, n]) => `<option value="${esc(v)}"${v === value ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`;
   };
   const input = (key, label, placeholder, { required = false, type = 'text', attrs = '' } = {}) =>
-    `<label><span>${esc(label)}${required ? star : ''}</span><input name="${key}" type="${type}"${required ? ' data-required="true"' : ''}${type === 'number' ? ' min="0" step="0.01" inputmode="decimal"' : ''} ${attrs} placeholder="${esc(placeholder)}" value="${esc(d[key] ?? '')}"></label>`;
+    `<label><span>${esc(label)}${required ? star : ''}</span><input name="${key}" type="${type}"${required ? ' data-required="true"' : ''}${type === 'number' ? ' min="0" step="any" inputmode="decimal"' : ''} ${attrs} placeholder="${esc(placeholder)}" value="${esc(d[key] ?? '')}"></label>`;
   const linked = key => sourceChoices(field(key), doc, rows, actor).map(row => [row.id, formatIndentNumber(row.number) + (row.data.supplier ? ' · ' + row.data.supplier : '')]);
   const file = (key, label) => {
     const saved = Array.isArray(d[key]) ? d[key] : [];
-    return `<label class="grn-upload"><span>${esc(label)}${star}</span><input type="file" name="${key}" accept="image/png,image/jpeg,application/pdf" multiple data-saved="${esc(JSON.stringify(saved))}">
+    return `<label class="grn-upload"><span>${esc(label)}</span><input type="file" name="${key}" accept="image/png,image/jpeg,application/pdf" multiple data-saved="${esc(JSON.stringify(saved))}">
       <small>${saved.length ? esc(saved.map(item => item.name).join(', ')) : 'PDF, JPG, PNG · up to 5 MB each'}</small></label>`;
   };
   const storages = grnStorages(doc.site);
   const materials = rowsOf(d.materials), allocations = rowsOf(d.storage);
   const materialRow = (row = {}) => `<tr><td class="num"></td>
       <td><select data-col="material"><option${row.material && row.material !== review.item ? '' : ' selected'}>${esc(review.item)}</option>${row.material && row.material !== review.item ? `<option selected>${esc(row.material)}</option>` : ''}</select></td>
-      <td><input data-col="invoiceQty" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" value="${esc(row.invoiceQty ?? '')}"></td>
-      <td><input data-col="receivedQty" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" value="${esc(row.receivedQty ?? '')}"></td>
+      <td><input data-col="invoiceQty" type="number" min="0" step="any" inputmode="decimal" placeholder="0.00" value="${esc(row.invoiceQty ?? '')}"></td>
+      <td><input data-col="receivedQty" type="number" min="0" step="any" inputmode="decimal" placeholder="0.00" value="${esc(row.receivedQty ?? '')}"></td>
       <td><output data-col="discrepancy"></output></td>
-      <td><input data-col="rate" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" value="${esc(row.rate ?? '')}"></td>
+      <td><input data-col="rate" type="number" min="0" step="any" inputmode="decimal" placeholder="0.00" value="${esc(row.rate ?? '')}"></td>
       <td><output data-col="amount"></output></td><td><button type="button" class="grn-remove" data-remove-row aria-label="Delete row">×</button></td></tr>`;
   const storageRow = (row = {}) => `<tr><td class="num"></td>
       <td><select data-col="storage"><option value="">Select Storage Location</option>${storages.map(place =>
         `<option value="${esc(place.code)}"${place.code === row.storage ? ' selected' : ''}>${esc(place.code + (place.name && place.name !== place.code ? ' · ' + place.name : ''))}</option>`).join('')}${
         row.storage && !storages.some(place => place.code === row.storage) ? `<option selected>${esc(row.storage)}</option>` : ''}</select></td>
-      <td><input data-col="litres" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" value="${esc(row.litres ?? '')}"></td>
+      <td><input data-col="litres" type="number" min="0" step="any" inputmode="decimal" placeholder="0.00" value="${esc(row.litres ?? '')}"></td>
       <td><button type="button" class="grn-remove" data-remove-row aria-label="Delete row">×</button></td></tr>`;
 
   const panel = (number, title, note, body, action = '') => `<section class="grn-panel"><div class="grn-panel-head"><span class="grn-num">${number}</span><h2>${title}</h2>
       <div class="grn-head-actions"><span class="grn-sub">${note}</span>${action}</div></div><div class="grn-panel-body">${body}</div></section>`;
   // A new receipt opens with no site chosen; a saved one shows its own.
   const sites = materialInSiteNames(actor), place = d.receivingSite ?? (doc.rev ? entrySites.find(row => row.site === doc.site)?.name ?? doc.site : '');
+  // Unloaded By lists the Employee Master's people of the chosen site: names by site, for the sites this person may receive at.
+  const open = new Set([...sites, ...(place ? [place] : [])].map(canonicalSite)), crew = {};
+  for (const person of actor.siteEmployees ?? []) {
+    const at = canonicalSite(person.site), name = String(person.name ?? '').trim();
+    if (name && open.has(at)) (crew[at] ??= []).push(name);
+  }
+  for (const at of Object.keys(crew)) crew[at] = [...new Set(crew[at])].sort((first, second) => first.localeCompare(second));
   // The number of a saved Material In or purchase order, for a box that still holds it after it is no longer on offer.
   const numberOf = id => { const source = rows.find(row => row.id === id); return source?.number ? formatIndentNumber(source.number) : String(id); };
   const plain = (key, type, label, attrs = '') => `<input name="${key}" type="${type}" data-required="true" aria-label="${esc(label)}" ${attrs} value="${esc(d[key] ?? '')}">`;
@@ -85,9 +92,10 @@ export function grnFields(actor, doc, meta, rows) {
       ${input('vehicleNo', 'Vehicle No.', 'e.g. MH34BZ4428', { required: true, attrs: 'maxlength="13" autocomplete="off" autocapitalize="characters"' })}
       ${input('driverName', 'Driver Name', 'Driver name', { required: true, attrs: 'maxlength="120" autocomplete="off"' })}
       ${input('lrNo', 'LR No.', 'LR number', { required: true, attrs: 'maxlength="100" autocomplete="off"' })}${input('lrDate', 'LR Date', '', { required: true, type: 'date' })}
-      ${select('freightType', 'Freight Type', 'Select')}${input('freightContract', 'Freight Contract', 'Freight contract', { attrs: 'maxlength="100" autocomplete="off"' })}
+      ${select('freightType', 'Freight Type', 'Select')}
       ${input('freightRate', 'Freight Rate', '0.00', { type: 'number' })}
-      <label><span>Unloaded By</span><input name="unloadedBy" type="text" maxlength="120" autocomplete="off" placeholder="Employee name" value="${esc(d.unloadedBy ?? (doc.rev ? '' : actor.employee?.name ?? actor.requestedBy ?? ''))}"></label></div>`)}
+      <label><span>Unloaded By</span><select name="unloadedBy" data-grn-unloaded data-employees="${esc(JSON.stringify(crew))}"><option value="">${place ? 'Select employee' : 'Select a site first'}</option>${
+        [...new Set([...(crew[canonicalSite(place)] ?? []), ...(d.unloadedBy ? [d.unloadedBy] : [])])].map(name => `<option${name === d.unloadedBy ? ' selected' : ''}>${esc(name)}</option>`).join('')}</select></label></div>`)}
     ${panel('03', 'Invoice &amp; Reference Details', 'Single invoice reference to avoid duplicate entries', `<div class="grn-grid grn-g4">
       ${input('refDocNo', 'Invoice / Reference Document No.', 'Invoice / reference no.', { required: true, attrs: 'maxlength="100" autocomplete="off"' })}
       ${input('refDocDate', 'Invoice / Reference Date', '', { required: true, type: 'date' })}${input('refAmount', 'Invoice / Reference Amount (₹)', '0.00', { required: true, type: 'number' })}
@@ -95,9 +103,9 @@ export function grnFields(actor, doc, meta, rows) {
     ${panel('04', 'Inspection &amp; Measurement Details', 'Density, temperature and unloading checks', `<div class="grn-matrix">
       <span></span><span class="grn-mh">Date${star}</span><span class="grn-mh">Time${star}</span><span class="grn-mh">Density${star}</span><span class="grn-mh">Temperature (°C)${star}</span><span class="grn-mh">Dip Time${star}</span>
       <div class="grn-rl">Loading<small>At supplier depot</small></div>${plain('loadingDate', 'date', 'Loading date')}${plain('loadingTime', 'time', 'Loading time')}
-      ${plain('loadingDensity', 'number', 'Loading density', 'min="0" step="0.001" inputmode="decimal" placeholder="0.000"')}${plain('loadingTemperature', 'number', 'Loading temperature', 'min="0" step="0.1" inputmode="decimal" placeholder="0.0"')}<div class="grn-na">—</div>
+      ${plain('loadingDensity', 'number', 'Loading density', 'min="0" step="any" inputmode="decimal" placeholder="0.000"')}${plain('loadingTemperature', 'number', 'Loading temperature', 'min="0" step="any" inputmode="decimal" placeholder="0.0"')}<div class="grn-na">—</div>
       <div class="grn-rl">Receiving<small>Unloading at site</small></div>${plain('receiveDate', 'date', 'Receiving date')}${plain('receiveTime', 'time', 'Receiving time')}
-      ${plain('unloadingDensity', 'number', 'Receiving density', 'min="0" step="0.001" inputmode="decimal" placeholder="0.000"')}${plain('unloadingTemperature', 'number', 'Receiving temperature', 'min="0" step="0.1" inputmode="decimal" placeholder="0.0"')}${plain('dipTime', 'time', 'Dip time')}</div>`)}
+      ${plain('unloadingDensity', 'number', 'Receiving density', 'min="0" step="any" inputmode="decimal" placeholder="0.000"')}${plain('unloadingTemperature', 'number', 'Receiving temperature', 'min="0" step="any" inputmode="decimal" placeholder="0.0"')}${plain('dipTime', 'time', 'Dip time')}</div>`)}
     ${panel('05', 'Material Details', 'Diesel rate is the Landed Rate of the purchase order', `<div class="grn-table"><table data-grn-rows="materials"><thead><tr><th>#</th><th>Material Name${star}</th><th class="n">Diesel Invoice Qty (L)${star}</th>
       <th class="n">Diesel Received Qty (L)${star}</th><th>Discrepancy Type</th><th class="n">Diesel Rate (₹/L)${star}</th><th class="n">Amount (₹)</th><th></th></tr></thead>
       <tbody>${(materials.length ? materials : [{}]).map(materialRow).join('')}</tbody>

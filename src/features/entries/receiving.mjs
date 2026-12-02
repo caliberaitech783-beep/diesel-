@@ -55,7 +55,6 @@ export const receiving = {
     check(new Set(allocation.map(row=>row.storage)).size===allocation.length,'Each storage location can appear once.');
     const allocated=round(allocation.reduce((sum,row)=>sum+row.litres,0));
     check(allocated===accepted,'Storage rows total '+allocated.toLocaleString('en-IN')+' L. They must total the '+(d.acceptedQty===undefined?'received':'accepted')+' quantity of '+accepted.toLocaleString('en-IN')+' L.');
-    check((d.unloadingSlip??[]).length && (d.invoiceFile??[]).length,'Attach the unloading slip and the invoice.');
     // Later entries work in ₹ per KL.
     const rate=Math.round(value/received*1000*100)/100, freight=d.freightRate?Math.round(d.freightRate*1000*100)/100:0;
     const shortage=Math.max(0,round(invoiceLitres-accepted)), excess=Math.max(0,round(received-invoiceLitres));
