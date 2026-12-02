@@ -32,6 +32,7 @@ import { openingStockSetupPage } from './opening-stock-page.mjs';
 import { isInvoiceImage, readInvoiceImage } from './invoice-ocr.mjs';
 import { materialInMatches, materialInSchedules, materialInSelection, materialInSites } from './material-in-schedules.mjs';
 import { readInvoiceFile } from './invoice-pdf.mjs';
+import { createInvoiceAi, invoiceKind } from './invoice-ai.mjs';
 import { createRemoteApproval } from './remote-approval.mjs';
 import { registerRemoteApproval } from './remote-approval-routes.mjs';
 import { registerPaymentAdvice } from '../payment-advice/payment-routes.mjs';
@@ -45,7 +46,7 @@ export function registerEntries(app,masterDb,siteDb) {
   app.use('/entries',createEntriesRouter(siteDb??masterDb,options));
 }
 
-export function createEntriesRouter(db, { hosted = false, assigned = false, policyFor = () => entryPolicy(),siteFor,opening,mastersFor,calendarFor,approvalOptions,indentApproval,orderApproval } = {}) {
+export function createEntriesRouter(db, { hosted = false, assigned = false, policyFor = () => entryPolicy(),siteFor,opening,mastersFor,calendarFor,approvalOptions,indentApproval,orderApproval,invoiceAi = createInvoiceAi() } = {}) {
   const store=createEntryStore(db,{policyFor,siteFor,calendarFor});
   // Telegram notices were withdrawn. Remove the chat IDs they stored.
   db.exec('DROP TABLE IF EXISTS entry_notice_contacts');
@@ -155,13 +156,25 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     res.set('Cache-Control','no-store').json(materialInSchedules(actor,rows,{site:req.query.site,...scope}));
   });
   // An uploaded invoice is read for the details the Material In form holds. Nothing is saved by reading it.
-  router.post('/material-in/invoice.json',express.json({limit:'8mb'}),(req,res)=>{
+  // The built-in reader comes first and sends nothing outside. Gemini is asked only when that reader
+  // does not find the invoice number, date, amount and vehicle, as with a photo or a scanned page.
+  router.post('/material-in/invoice.json',express.json({limit:'8mb'}),async (req,res)=>{
     if (!allowedType('E18')) return res.sendStatus(404);
     if (!mayStartEntry(req.dieselActor,byId.E18)) return res.sendStatus(403);
     res.set('Cache-Control','no-store');
     const data=req.body?.data;
     if (typeof data!=='string'||data.length>7_200_000||!/^[A-Za-z0-9+/]*={0,2}$/.test(data)) return res.status(422).json({error:'Choose a PDF, JPG or PNG up to 5 MB.'});
-    try { res.json(readInvoiceFile(Buffer.from(data,'base64'))); }
+    try {
+      const bytes=Buffer.from(data,'base64'), own=readInvoiceFile(bytes), kind=invoiceKind(bytes);
+      if (!kind) return res.json({read:false,reason:'unreadable'});
+      if (own.read && ['invoiceNo','invoiceDate','invoiceAmount','vehicleNo'].every(key=>own.details[key]!==undefined)) return res.json({...own,by:'reader'});
+      const asked=invoiceAi.enabled?await invoiceAi.read(bytes):null;
+      // What the built-in reader did find is exact, so it stands over the service's reading.
+      const details={...asked,...(own.read?own.details:{})};
+      if (asked && Object.keys(details).length>=3) return res.json({read:true,details,by:'gemini'});
+      if (own.read) return res.json({...own,by:'reader'});
+      res.json({read:false,reason:kind==='application/pdf'||invoiceAi.enabled?'unreadable':'photo'});
+    }
     catch { res.json({read:false,reason:'unreadable'}); }
   });
   router.get('/delivery-schedule/orders.json',(req,res)=>{

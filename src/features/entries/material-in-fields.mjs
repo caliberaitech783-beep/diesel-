@@ -26,12 +26,15 @@ export function materialInFields(actor, doc, _meta, rows) {
   const invoice = Array.isArray(d.invoiceFile) ? d.invoiceFile : [];
   const amount = (key, label, step = '0.00001', extra = '') => `<label><span>${esc(label)}</span><input name="${key}" type="number" min="0" step="${step}" inputmode="decimal" value="${esc(d[key] ?? '')}">${extra}</label>`;
   const rate = (key, label) => amount(key, label, '0.00001', `<small class="ds-helper mi-po-rate" data-mi-po="${key}"></small>`);
+  // Whether the server holds a key for reading photos; the key itself never reaches the page.
+  const reading = Boolean(String(process.env.INVOICE_READER_API_KEY ?? '').trim());
   // A new entry begins with how the invoice comes in; the form follows once that is chosen.
   const start = `<section class="mi-start" data-mi-start><h2>How do you want to start this entry?</h2><div class="mi-start-choices">
-      <label class="mi-choice"><input type="file" form="mi-picker" data-mi-start-upload accept="application/pdf,image/png,image/jpeg"><strong>Upload invoice</strong><small>Choose the invoice PDF, JPG or PNG (up to 5 MB). Its details are read and filled in.</small></label>
-      <label class="mi-choice"><input type="file" form="mi-picker" data-mi-start-camera accept="image/*" capture="environment"><strong>Scan live</strong><small>Open the camera and photograph the invoice. The photo is attached to the entry.</small></label>
+      <label class="mi-choice"><input type="file" form="mi-picker" data-mi-start-upload accept="application/pdf,image/png,image/jpeg"><strong>Upload invoice</strong><small>Choose the invoice PDF, JPG or PNG. Its details are read and filled in.</small></label>
+      <label class="mi-choice"><input type="file" form="mi-picker" data-mi-start-camera accept="image/*" capture="environment"><strong>Scan live</strong><small>${reading ? 'Open the camera and photograph the invoice. Its details are read and filled in.' : 'Open the camera and photograph the invoice. The photo is attached to the entry.'}</small></label>
       <button type="button" class="mi-choice" data-mi-start-manual><strong>Enter manually</strong><small>Open the empty form and type the details.</small></button></div>
-      <p class="mi-scan-note" data-mi-start-note role="status"></p></section>`;
+      <p class="mi-scan-note" data-mi-start-note role="status"></p>
+      <p class="ds-helper mi-reading">System PDFs are read by the built-in reader. Photo and scan reading by Gemini: <b>${reading ? 'on' : 'off'}</b></p></section>`;
   return `<div class="ds-shell order-dispatch mi-shell" data-mi-stage="${doc.rev ? 'form' : 'start'}" data-mi-order-rates="${esc(JSON.stringify(ds?.rates ?? null))}"><div class="ds-top"><strong>${doc.rev ? 'Material In/Gate Entry' : 'New Material In/Gate Entry'}</strong>
       <div class="mi-meta"><p><span>Material In No.</span><strong>${esc(doc.number || 'Generated on save')}</strong></p><p><span>Material In Time</span><strong data-mi-time>${esc(clock(doc.rev ? doc.created : '') || 'System time')}</strong></p></div></div><div class="ds-body">${doc.rev ? '' : start}
     <p class="mi-scan-note mi-read-note" data-mi-read-note role="status"></p>
