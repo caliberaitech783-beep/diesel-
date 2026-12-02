@@ -22,8 +22,8 @@ export function dispatchHeading(doc) {
 export function dispatchFields(actor, doc, meta, rows) {
   const d = doc.data, field = key => meta.fields.find(f => f.key === key);
   const select = (key, label, choices, placeholder) => {
-    // A new schedule opens with nothing chosen; a saved one shows what it holds.
-    const value = d[key] ?? (doc.rev ? field(key).default : undefined) ?? '', only = Boolean(doc.rev) && !value && choices.length === 1 && key === 'item';
+    // A new schedule opens with nothing chosen, except the item: with one item to deliver it is already in the box.
+    const value = d[key] ?? (doc.rev || key === 'item' ? field(key).default : undefined) ?? '', only = !value && choices.length === 1 && key === 'item';
     return `<label><span>${esc(label)}${star}</span><select name="${key}" data-required="true"${key === 'deliveryLocation' ? ' data-dispatch-delivery' : ''}><option value=""${value || only ? '' : ' selected'}>${esc(placeholder)}</option>${
       choices.map(([v, n]) => `<option value="${esc(v)}"${key === 'deliveryLocation' ? ` data-location="${esc(scheduleLocation(v))}"` : ''}${v === value || only ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`;
   };
