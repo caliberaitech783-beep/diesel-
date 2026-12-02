@@ -5,6 +5,8 @@ import { stockEntries } from './stock-entries.mjs';
 import { accountsAndClose } from './accounts-and-close.mjs';
 import { entryPolicy } from './entry-policy.mjs';
 import { siteAverageRate } from './site-valuation.mjs';
+import { byId } from './catalog.mjs';
+import { formatIndentNumber } from './indent-details.mjs';
 
 export const round = value => Math.round((value + Number.EPSILON) * 10000) / 10000;
 export const money = value => Math.round((value + Number.EPSILON) * 100) / 100;
@@ -70,8 +72,21 @@ export function evaluate(doc, all, moves, policy = entryPolicy(), siteConfig) {
   const reserved = type => all.filter(row => row.site === site && row.id !== id && row.type === type && !['Draft','Returned','Superseded'].includes(row.status));
   function linked(key,type) {
     const found = posted(type).find(row => row.id === doc.data[key]);
-    requireValue(found,'Choose a posted ' + type + ' for this site and date.');
-    return found;
+    if (found) return found;
+    // The entry this one is made against cannot be used: say which entry, and exactly why.
+    const name = byId[type]?.name ?? 'entry', chosen = all.find(row => row.id === doc.data[key] && row.type === type);
+    const shown = value => String(value ?? '').replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$3-$2-$1');
+    requireValue(doc.data[key],'Choose the ' + name + ' this entry is made against.');
+    requireValue(chosen,'The chosen ' + name + ' could not be found. It may have been deleted. Choose it again.');
+    const which = name + (chosen.number ? ' ' + formatIndentNumber(chosen.number) : '');
+    requireValue(chosen.site === site,'The ' + which + ' belongs to another site (' + chosen.site + '). Choose one of this site, or change the site of this entry.');
+    requireValue(chosen.status !== 'Draft','The ' + which + ' is still a draft. Save it before using it here.');
+    requireValue(chosen.status !== 'Saved','The ' + which + ' is saved but not yet approved. It can be used once it is approved.');
+    requireValue(chosen.status !== 'Awaiting approval','The ' + which + ' is awaiting approval. It can be used once it is approved.');
+    requireValue(chosen.status !== 'Returned','The ' + which + ' was returned for correction. It can be used once it is corrected and approved.');
+    requireValue(chosen.status === 'Posted','The ' + which + ' is ' + String(chosen.status).toLowerCase() + ' and cannot be used. Choose another.');
+    requireValue(chosen.day <= day,'This entry is dated ' + shown(day) + ', before the ' + which + ' dated ' + shown(chosen.day) + '. Choose ' + shown(chosen.day) + ' or a later date.');
+    requireValue(false,'The ' + which + ' cannot be used here. Choose it again.');
   }
   const location = code => siteConfig?.storage.find(row=>row.code===code);
   const balance = (storage, atSite = site) => round((siteConfig ? location(storage)?.opening : (storage === review.tank.label ? review.tank.opening : review.bowser.opening))

@@ -24,7 +24,7 @@ export function paymentData(doc, definition, input = {}) {
   for (const field of fields) {
     const value = input[field.key];
     if (value === undefined || value === null || value === '') continue;
-    check(['string', 'number'].includes(typeof value) && String(value).length <= 2000, 'Invalid value for ' + field.label);
+    check(['string', 'number'].includes(typeof value) && String(value).length <= 2000, field.label + ': enter text of up to 2,000 characters.');
     typed[field.key] = value;
   }
   const d = validateFields({ fields }, typed), total = orderTotal(doc);

@@ -137,9 +137,9 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
         const saved=doc.data[field]?.find(file=>file.id===f.id);
         check(saved,'Choose an attachment already on this entry.'); return saved;
       }
-      check(typeof f?.base64==='string' && f.base64.length<=6990508 && /^[A-Za-z0-9+/]+={0,2}$/.test(f.base64),'Invalid attachment or file over 5 MB.');
+      check(typeof f?.base64==='string' && f.base64.length<=6990508 && /^[A-Za-z0-9+/]+={0,2}$/.test(f.base64),'An attached file could not be read or is over 5 MB. Attach a PDF, JPG or PNG of up to 5 MB.');
       const bytes=Buffer.from(f.base64,'base64');
-      check(bytes.length<=5242880 && bytes.toString('base64')===f.base64,'Invalid file size or encoding.');
+      check(bytes.length<=5242880 && bytes.toString('base64')===f.base64,'An attached file is over 5 MB or was damaged while uploading. Attach it again.');
       const mime=bytes.subarray(0,8).toString('hex')==='89504e470d0a1a0a'?'image/png':bytes.subarray(0,3).toString('hex')==='ffd8ff'?'image/jpeg':bytes.subarray(0,5).toString()==='%PDF-'?'application/pdf':null;
       check(mime,'Use a JPEG, PNG or PDF file.');
       check(typeof f.name==='string' && f.name.length<=160 && !/[\\/\x00-\x1f]/.test(f.name),'Use a valid filename.');
@@ -161,7 +161,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
         check(typeof text==='string' && text.length<=20000,'Choose up to 50 payment references.');
         data[field.key]=text;
       }
-      else { check(['string','number'].includes(typeof value) && String(value).length<=2000,'Invalid value for '+field.label); data[field.key]=value; }
+      else { check(['string','number'].includes(typeof value) && String(value).length<=2000,field.label+': enter text of up to 2,000 characters.'); data[field.key]=value; }
     }
     return data;
   }
@@ -333,7 +333,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
         }
         const utr=String(body.utr??'').trim().toUpperCase();
         check(/^[A-Z0-9-]{5,40}$/.test(utr) && !all().some(r=>r.result.utr===utr),'Enter a valid unique UTR.');
-        check(validDate(body.paymentDate) && body.paymentDate>=doc.day && body.paymentDate<=dayFor(doc.site,now),'Check the payment date.');
+        check(validDate(body.paymentDate) && body.paymentDate>=doc.day && body.paymentDate<=dayFor(doc.site,now),'The Ch/Ref date must be on or after the advice date and cannot be in the future.');
         const paymentMode=String(body.paymentMode??'').trim(),paymentBank=String(body.paymentBank??'').trim(),paymentNotes=String(body.paymentNotes??'').trim();
         check(!paymentMode || ['RTGS','NEFT','IMPS','Cheque'].includes(paymentMode),'Choose a listed bank payment mode.');
         check(paymentBank.length<=160 && paymentNotes.length<=2000,'Payment bank or notes are too long.');
@@ -351,7 +351,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
         check(/^[A-Za-z0-9/_.-]{2,40}$/.test(number),'Enter the credit note number.');
         check(!all().some(r=>r.type==='E8' && (r.result.creditNotes??[]).some(note=>note.number.toLowerCase()===number.toLowerCase())),'This credit note is already recorded.');
         check(Number.isFinite(amount) && amount>0 && money(received+amount)<=expected,'Enter an amount up to the ₹'+money(expected-received)+' still outstanding.');
-        check(validDate(body.creditDate) && body.creditDate>=doc.day && body.creditDate<=dayFor(doc.site,now),'Check the credit note date.');
+        check(validDate(body.creditDate) && body.creditDate>=doc.day && body.creditDate<=dayFor(doc.site,now),'The credit note date must be on or after the date of this entry and cannot be in the future.');
         const total=money(received+amount);
         Object.assign(doc.result,{creditNotes:[...notes,{number,amount:money(amount),date:body.creditDate,by:actor.id}],
           creditReceived:total,creditPending:money(expected-total)});
