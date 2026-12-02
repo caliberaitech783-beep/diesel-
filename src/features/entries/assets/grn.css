@@ -60,3 +60,11 @@ html[data-theme=dark] .grn-sheet input,html[data-theme=dark] .grn-sheet select{b
 .grn-number span{display:block;font-size:10px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--muted,#738597)}.grn-number strong{font-size:14px;color:#286494;font-variant-numeric:tabular-nums}
 html[data-theme=dark] .grn-number strong{color:#8fbfe8}
 .grn-fetch-note{margin:10px 0 0;padding:7px 12px;border-radius:7px;background:#eaf3fb;color:#1f5a8a;font-size:12px;font-weight:600}html[data-theme=dark] .grn-fetch-note{background:#1c2f44;color:#a9cdee}
+
+/* Landed cost under the materials: freight on what was received, and the cost and rate of the diesel landed. All worked out, none typed. */
+.grn-landed{display:grid;grid-template-columns:auto 180px auto 200px;gap:10px 12px;align-items:center;justify-content:end;margin-top:12px}
+.grn-landed span{font-size:12.5px;font-weight:600;color:var(--g-label);text-align:right}
+.grn-landed output{display:flex;align-items:center;justify-content:flex-end;height:36px;padding:0 12px;border:1px solid var(--g-line);border-radius:6px;background:var(--g-ro);color:var(--g-navy);font-weight:700;font-variant-numeric:tabular-nums}
+.grn-landed output.grn-landed-total{background:var(--g-tile);border-color:#bcd3ea;font-size:15px}
+.grn-sheet input[readonly][name=freightRate]{background:var(--g-ro)}
+@media(max-width:700px){.grn-landed{grid-template-columns:auto 1fr;justify-content:stretch}}

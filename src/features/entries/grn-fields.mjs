@@ -111,6 +111,9 @@ export function grnFields(actor, doc, meta, rows) {
       <tbody>${(materials.length ? materials : [{}]).map(materialRow).join('')}</tbody>
       <tfoot><tr><td></td><td>Total</td><td class="n" data-grn="invoiceTotal">0.00</td><td class="n" data-grn="totalQty">0.00</td><td></td><td></td><td class="n" data-grn="totalAmount">0.00</td><td></td></tr></tfoot>
       </table><template>${materialRow()}</template></div>
+      <div class="grn-landed" aria-live="polite">
+        <span>Freight Rate (₹/L)</span><output data-grn-rate="freightRateShown">0.00</output><span>Freight Cost (₹)</span><output data-grn="freightCost">0.00</output>
+        <span>Landed Rate (₹/L)</span><output data-grn-rate="landedRate">0.00</output><span>Landed Cost (₹)</span><output class="grn-landed-total" data-grn="landedCost">0.00</output></div>
       <input type="hidden" name="materials" value="${esc(JSON.stringify(materials))}">`, '<button type="button" class="grn-btn" data-add-row="materials">＋ Add Material</button>')}
     <div class="grn-two">
     ${panel('06', 'Storage Allocation', 'Where the received diesel is stored', `<div class="grn-table"><table data-grn-rows="storage"><thead><tr><th>#</th><th>Storage Location${star}</th><th class="n">Diesel Qty (L)${star}</th><th></th></tr></thead>
