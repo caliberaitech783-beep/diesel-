@@ -178,6 +178,7 @@ export function createMasterStore(db, enabledMasters = ['item-master']) {
         discountType: values['Discount type'], postSaleDiscount: values['Discount amount (₹/Ltr)'], freight: values['Freight rate (₹/Ltr)'] });
       if (!rate) throw new MasterRecordError('Enter a positive basic rate, and choose the discount type for any discount amount. Discounts, other duties, CST and the freight rate cannot be negative or more than the rate.');
       // The worked-out boxes are always set here, so a typed or stale figure never reaches the record.
+      values['CST (₹/Ltr)'] = String(rate.cst);
       values['Landed Rate (₹/Ltr)'] = String(rate.landed);
       values['Gross landed cost (₹/Ltr)'] = String(rate.gross);
       values['Net landed cost (₹/Ltr)'] = String(rate.net);

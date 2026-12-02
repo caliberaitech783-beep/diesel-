@@ -22,13 +22,18 @@
       }
     }
     function clear() {
+      // Rates that came from the purchase order go with it; a typed or invoice-read rate stays.
+      for(const box of form.querySelectorAll('[data-from-order]')) { box.value=''; delete box.dataset.fromOrder; }
       orderRates=null; compareRates();
       fill(ds,''); for(const name of ['number','litres','party','order','material']) shown(name).value='';
       summary.textContent='No Delivery Schedule selected.'; day.disabled=true;
       dateHint.textContent='Select a Delivery Schedule to enable the date.';
     }
     function apply(schedule) {
-      fill(ds,schedule.id); orderRates=schedule.rates??null; compareRates();
+      fill(ds,schedule.id); orderRates=schedule.rates??null;
+      // The purchase order's rates fill the invoice rate boxes that are empty; the invoice, once read or typed, stands over them.
+      for(const [key,value] of Object.entries(orderRates??{})) { const box=named(key); if(box&&(box.value===''||box.dataset.fromOrder==='true')) { box.value=String(value); box.dataset.fromOrder='true'; } }
+      compareRates();
       shown('number').value=schedule.number; shown('litres').value=figure(schedule.litres); shown('party').value=schedule.party;
       shown('order').value=schedule.order; shown('material').value=schedule.material;
       summary.textContent='DS Date: '+indian(schedule.day)+(schedule.deliveryLocation?' · '+schedule.deliveryLocation:'');
@@ -139,7 +144,7 @@
     for(const hint of form.querySelectorAll('[data-mi-po]')) named(hint.dataset.miPo).addEventListener('input',compareRates);
     compareRates();
     // A box filled from the invoice stays marked until the person changes it.
-    form.addEventListener('input',event=>{ if(event.isTrusted) event.target.classList?.remove('mi-filled'); });
+    form.addEventListener('input',event=>{ if(event.isTrusted) { event.target.classList?.remove('mi-filled'); delete event.target.dataset?.fromOrder; } });
     const reveal=message=>{ stage.dataset.miStage='form'; readNote.textContent=message??''; };
     const attach=chosen=>{ const list=new DataTransfer(); list.items.add(chosen); file.files=list.files; file.dispatchEvent(new Event('change',{bubbles:true})); };
     const encoded=chosen=>new Promise((resolve,reject)=>{ const reader=new FileReader(); reader.onload=()=>resolve(String(reader.result).split(',')[1]??''); reader.onerror=()=>reject(reader.error); reader.readAsDataURL(chosen); });
@@ -175,7 +180,7 @@
       try { if(result.details.vehicleNo) matched=' '+await matchSchedule(result.details.vehicleNo); } catch { /* the person picks the schedule */ }
       // The invoice's own details stand over what the schedule suggested.
       let count=0;
-      for(const [key,value] of Object.entries(result.details)) { const box=named(key); if(box) { fill(box,String(value)); box.classList.add('mi-filled'); count++; } }
+      for(const [key,value] of Object.entries(result.details)) { const box=named(key); if(box) { fill(box,String(value)); box.classList.add('mi-filled'); delete box.dataset.fromOrder; count++; } }
       showLitres(); compareRates();
       reveal(count+' details filled from the invoice and highlighted. Read by '+(result.by==='gemini'?'Gemini':'the built-in reader')+'. Check each one before saving.'+matched);
       return true;

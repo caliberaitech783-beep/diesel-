@@ -197,7 +197,7 @@ test('Azure Item Master saves to app storage and every signed-in Pulse account s
           assert.deepEqual(Buffer.from(await (await restarted(path, other)).arrayBuffer()), pdf);
         }
       }
-      if (slug === 'diesel-rate-master') assert.deepEqual([submitted.values['Landed Rate (₹/Ltr)'], submitted.values['Gross landed cost (₹/Ltr)'], submitted.values['Net landed cost (₹/Ltr)']], ['100', '100', '100']);
+      if (slug === 'diesel-rate-master') assert.deepEqual([submitted.values['Landed Rate (₹/Ltr)'], submitted.values['Gross landed cost (₹/Ltr)'], submitted.values['Net landed cost (₹/Ltr)']], ['114.9', '114.9', '114.9']);
     }
     const exportUrl = '/api/master-data/records?master=item-master';
     const exported = await (await restarted(exportUrl, maker)).json();

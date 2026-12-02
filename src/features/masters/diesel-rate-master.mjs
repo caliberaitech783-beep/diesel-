@@ -12,7 +12,7 @@ export const dieselRateMaster = [
   },
   {
     name: 'Rate components',
-    // The owner's rate sheet, column for column. CST is typed; Landed Rate and both landed costs are worked out, never typed.
+    // The owner's rate sheet, column for column. CST, Landed Rate and both landed costs are worked out, never typed.
     fields: [
       { label: 'Basic rate (₹/Ltr)', required: true, type: 'number', key: 'basic-rate' },
       { label: 'Discount (₹/Ltr) on Basic price', required: false, type: 'number', key: 'rate-discount', aliases: ['Discount (₹/Ltr) on Basisc price'] },
@@ -20,7 +20,7 @@ export const dieselRateMaster = [
       { label: 'Additional Excise duty (₹/Ltr)', required: false, type: 'number', key: 'additional-excise' },
       { label: 'Special Additional Excise duty (₹/Ltr)', required: false, type: 'number', key: 'special-excise' },
       { label: 'AID (₹/Ltr)', required: false, type: 'number', key: 'aid' },
-      { label: 'CST (₹/Ltr)', required: false, type: 'number', key: 'cst', aliases: ['CST'] },
+      { label: 'CST (₹/Ltr)', required: false, type: 'number', readOnly: true, key: 'cst', aliases: ['CST'], hint: '14.9% of the basic rate, excise, additional excise, special additional excise and AID together.' },
       {
         label: 'Landed Rate (₹/Ltr)',
         required: true,

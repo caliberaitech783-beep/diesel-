@@ -54,7 +54,7 @@ export function grnFields(actor, doc, meta, rows) {
       <td><input data-col="invoiceQty" type="number" min="0" step="any" inputmode="decimal" placeholder="0.00" value="${esc(row.invoiceQty ?? '')}"></td>
       <td><input data-col="receivedQty" type="number" min="0" step="any" inputmode="decimal" placeholder="0.00" value="${esc(row.receivedQty ?? '')}"></td>
       <td><output data-col="discrepancy"></output></td>
-      <td><input data-col="rate" type="number" min="0" step="any" inputmode="decimal" placeholder="0.00" value="${esc(row.rate ?? '')}"></td>
+      <td><input data-col="rate" type="number" min="0" step="any" readonly tabindex="-1" placeholder="0.00" title="Fetched from the Landed Rate of the purchase order" value="${esc(row.rate ?? '')}"></td>
       <td><output data-col="amount"></output></td><td><button type="button" class="grn-remove" data-remove-row aria-label="Delete row">×</button></td></tr>`;
   const storageRow = (row = {}) => `<tr><td class="num"></td>
       <td><select data-col="storage"><option value="">Select Storage Location</option>${storages.map(place =>
@@ -81,10 +81,10 @@ export function grnFields(actor, doc, meta, rows) {
   return `<div class="grn-sheet">
     ${panel('01', 'GRN &amp; Document Details', 'Document identification and purchase references', `<div class="grn-grid">
       <label><span>Site${star}</span><select name="receivingSite" data-grn-site data-required="true"><option value=""${place ? '' : ' selected'}>Select site</option>${[...new Set([...sites, ...(place ? [place] : [])])].map(name => `<option${name === place ? ' selected' : ''}>${esc(name)}</option>`).join('')}</select></label>
-      <label><span>Document Type${star}</span><select name="docType" data-required="true"><option value=""${d.docType ? '' : ' selected'}>Select type</option>${[...new Set(['Purchase', 'Other', ...(d.docType ? [d.docType] : [])])].map(kind => `<option${kind === d.docType ? ' selected' : ''}>${esc(kind)}</option>`).join('')}</select></label>
+      <label><span>Document Type${star}</span><select name="docType" data-required="true"><option value=""${d.docType ? '' : ' selected'}>Select type</option>${[...new Set(['Purchase', ...(d.docType ? [d.docType] : [])])].map(kind => `<option${kind === d.docType ? ' selected' : ''}>${esc(kind)}</option>`).join('')}</select></label>
       <label><span>GRN Date${star}</span><input name="day" type="date" data-required="true" min="${esc(entryDayMin(actor.businessDay ?? doc.day, doc))}" max="${esc(actor.businessDay ?? doc.day)}" value="${esc(doc.day)}"></label>
       <label><span>Material In No.</span><select name="materialIn" data-grn-material-in data-record="${esc(doc.id)}"><option value="">${doc.status === 'Posted' ? '' : place ? 'Select Material In No.' : 'Select a site first'}</option>${d.materialIn ? `<option value="${esc(d.materialIn)}" selected>${esc(numberOf(d.materialIn))}</option>` : ''}</select></label>
-      <label><span>Purchase Order No.</span><select name="po" data-grn-order><option value=""${d.po ? '' : ' selected'}>Select PO No.</option>${sourceChoices(field('po'), doc, rows, actor).map(row =>
+      <label><span>Purchase Order No.${star}</span><select name="po" data-grn-order data-required="true"><option value=""${d.po ? '' : ' selected'}>Select PO No.</option>${sourceChoices(field('po'), doc, rows, actor).map(row =>
         `<option value="${esc(row.id)}" data-rate="${esc(orderLandedRate(row))}"${row.id === d.po ? ' selected' : ''}>${esc(formatIndentNumber(row.number) + (row.data.supplier ? ' · ' + row.data.supplier : ''))}</option>`).join('')}${d.po && !sourceChoices(field('po'), doc, rows, actor).some(row => row.id === d.po) ? `<option value="${esc(d.po)}" selected>${esc(numberOf(d.po))}</option>` : ''}</select></label></div>
       <p class="grn-fetch-note" data-grn-fetch-note role="status" hidden></p>`)}
     ${panel('02', 'Supplier &amp; Vehicle Details', 'Supplier, tanker and unloading information', `<div class="grn-grid">
