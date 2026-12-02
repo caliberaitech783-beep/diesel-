@@ -228,6 +228,8 @@ form?.addEventListener('submit',async event=>{
     const values={};
     for(const input of form.querySelectorAll('[name]')) {
       if(input.form!==form) continue;
+      // The locked boxes of a saved record are for reading; they are never sent with an approval, a return or an edit.
+      if(input.closest('[data-locked]')) continue;
       if(input.type==='file') {
         const saved=JSON.parse(input.dataset.saved||'[]');
         values[input.name]=input.files.length?await Promise.all([...input.files].map(fileData)):saved;

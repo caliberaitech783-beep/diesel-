@@ -334,3 +334,15 @@ section.ws-group { margin: 0 0 22px; padding: 0; border: 0; background: none; bo
   input, select, textarea { border: 1px solid #bbb !important; }
   .order-view-list dt, dt { font-weight: 600; }
 }
+
+/* A saved record shown in its form's layout: every box locked and readable, nothing to press. */
+.record-locked { border: 0; padding: 0; margin: 0; min-width: 0; }
+.record-locked :disabled { opacity: 1; color: inherit; -webkit-text-fill-color: currentColor; background-color: var(--locked-bg, #f3f6f9); cursor: default; }
+.record-locked ::placeholder { color: transparent; }
+.record-locked button, .record-locked input[type=file], .record-locked [data-required] ~ .field-error { display: none; }
+.record-locked select:disabled { appearance: none; background-image: none; }
+.record-locked-extra { margin-top: 14px; }
+.record-locked-extra h3 { margin: 0 0 6px; font-size: 14px; }
+html[data-theme=dark] .record-locked :disabled { background-color: #1c2a3a; }
+@media print { .record-locked-panel { display: none; } }
+.record-locked .req, .record-locked .grn-hint, .record-locked [data-required] + .required-mark { display: none; }

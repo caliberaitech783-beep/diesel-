@@ -454,6 +454,15 @@ test('E7 Goods receipt note is the merged gate entry and GRN form, and Gate entr
   assert.throws(()=>save({...inspected,compartments:JSON.stringify([{compartment:'C1',loadQty:6000,recvQty:5980}])}),/Compartment row 1: choose the dip level/);
   assert.throws(()=>save({...inspected,loadingDate:day,receiveDate:'2026-01-01'}),/receiving date cannot be before the loading date/);
   const done=save(inspected);
+  // A saved receipt opens in the layout of its form, every box locked; attached files are links, and what an older
+  // receipt holds that the form has no box for is listed below, so nothing saved is hidden.
+  const opened=detailPage(keeper,done,store.list('Jayant'),[],null,store.definition('E7','Jayant'));
+  assert.match(opened,/<fieldset class="record-locked" data-locked disabled><div class="grn-sheet">/);
+  for (const part of ['Supplier &amp; Vehicle Details','Material Details','value="LR-9"','Attached files','>slip.pdf</a>','<section class="print-only"><h2>Entry details</h2>'])assert.ok(opened.includes(part),part);
+  assert.doesNotMatch(opened,/value="Submit"|value="Save draft"/,'a saved receipt has no save buttons');
+  const older=detailPage(keeper,saved,store.list('Jayant'),[],null,store.definition('E7','Jayant'));
+  assert.match(older,/Other saved details<\/h3><dl>.*<dt>Inspector<\/dt><dd>R\. Verma<\/dd>/s);
+  assert.match(older,new RegExp('<option value="'+po.id+'"[^>]* selected>'),'the purchase order still shows in its box after it is received');
   assert.deepEqual([done.status,done.result.accepted,done.result.compartments,done.result.tankLoaded,done.result.tankReceived,done.result.tankShortage,done.data.freightInBill,done.data.dipTime],['Posted',11950,2,12000,11950,50,'Yes','14:25']);
   // GRN numbers follow the purchase order pattern, and a Material In No. must be a saved Material In/Gate Entry.
   assert.match(done.number,/^CMLL\/GRN\/JOC\/\d{2}-\d{2}\/00003$/);
