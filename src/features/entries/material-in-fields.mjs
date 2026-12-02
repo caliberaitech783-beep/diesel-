@@ -19,7 +19,7 @@ export function materialInFields(actor, doc, _meta, rows) {
   const d = doc.data, saved = rows.find(row => row.id === d.ds && row.type === 'E4');
   const ds = saved ? scheduleDetails(saved, rows) : null;
   const places = materialInSiteNames(actor), location = d.receivingSite ?? (saved ? receivingSite(saved, actor) : '');
-  const head = (number, title) => `<h2 class="ds-head mi-head"><span class="mi-num">${number}</span>${title}</h2>`;
+  const head = (number, title, note = '') => `<h2 class="ds-head mi-head"><span class="mi-num">${number}</span>${title}${note ? `<small class="mi-head-note">${note}</small>` : ''}</h2>`;
   const text = (key, label, placeholder, attrs = '') => `<label><span>${esc(label)}</span><input name="${key}" type="text" autocomplete="off" placeholder="${esc(placeholder)}" value="${esc(d[key] ?? '')}" ${attrs}></label>`;
   const day = (key, label) => `<label><span>${esc(label)}</span><input name="${key}" type="date" max="${esc(actor.businessDay ?? doc.day)}" value="${esc(d[key] ?? '')}"></label>`;
   const shown = (name, label, value, placeholder) => `<label><span>${esc(label)}</span><input type="text" readonly tabindex="-1" data-mi="${name}" placeholder="${esc(placeholder)}" value="${esc(value ?? '')}"></label>`;
@@ -53,20 +53,13 @@ export function materialInFields(actor, doc, _meta, rows) {
       ${shown('material', 'Material Name', ds?.material, 'Fetched from the DS / PO')}
     </div></section>
     <section class="ds-section">${head('02', 'Invoice details')}
-      <div class="order-grid mi-four">
+      <div class="order-grid mi-five">
         ${text('invoiceNo', 'Invoice No.', 'Enter or scan the invoice number', 'maxlength="60"')}${day('invoiceDate', 'Invoice Date')}
         <label><span>Invoice Amount (₹)</span><input name="invoiceAmount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" value="${esc(d.invoiceAmount ?? '')}"></label>
-        <div class="mi-attach"><span class="mi-attach-label">Invoice document / QR<b class="mi-file" data-mi-file${invoice.length ? '' : ' hidden'}>${esc(invoice.map(item => item.name).join(', '))}</b></span>
-          <div class="mi-scan-buttons"><label class="mi-upload" title="PDF, JPG or PNG up to 5 MB"><input type="file" name="invoiceFile" accept="image/png,image/jpeg,application/pdf" data-saved="${esc(JSON.stringify(invoice))}"><span>＋ Upload PDF / Image</span></label>
-            <button type="button" data-mi-scan>Scan QR Code</button><button type="button" data-mi-scan-stop hidden>Stop Camera</button></div></div>
-      </div>
-      <div class="order-grid mi-four">
         ${text('supplierName', 'Supplier on the invoice', 'As printed on the invoice', 'maxlength="160"')}${text('dcpiNo', 'DCPI No.', 'Enter DCPI number', 'maxlength="40"')}
         ${amount('invoiceKl', 'Invoice Quantity (KL)', '0.001', '<small class="ds-helper" data-mi-litres></small>')}${text('dispatchAt', 'Dispatch date and time', 'DD-MM-YYYY HH:MM', 'maxlength="40"')}
         ${text('deliveryNo', 'Delivery No.', 'Enter delivery number', 'maxlength="40"')}${text('shipmentNo', 'Shipment No.', 'Enter shipment number', 'maxlength="40"')}
-      </div>
-      <div class="mi-camera" data-mi-camera hidden><video playsinline muted></video></div>
-      <p class="mi-scan-note" data-mi-scan-note role="status"></p></section>
+      </div></section>
     <section class="ds-section">${head('03', 'Transport details')}<div class="order-grid mi-five">
       ${text('vehicleNo', 'Vehicle No.', 'Enter vehicle registration number', 'maxlength="13" autocapitalize="characters"')}
       <label><span>Freight Type</span><select name="freightType"><option value="">Select freight type</option>${materialInFreightTypes.map(type => `<option${type === d.freightType ? ' selected' : ''}>${esc(type)}</option>`).join('')}</select></label>
@@ -75,11 +68,17 @@ export function materialInFields(actor, doc, _meta, rows) {
       ${text('lrNo', 'LR No.', 'Enter LR number', 'maxlength="60"')}${day('lrDate', 'LR Date')}
       ${text('sealNos', 'Seal numbers', 'Seal numbers on the tanker', 'maxlength="120"')}${text('driverName', 'Driver name', 'Enter driver name', 'maxlength="120"')}${text('driverLicence', 'Driver licence No.', 'Enter licence number', 'maxlength="40"')}
     </div></section>
-    <section class="ds-section">${head('04', 'Quality and rates on the invoice')}<div class="order-grid mi-five">
+    <section class="ds-section">${head('04', 'Quality and rates on the invoice', 'Each invoice rate is compared with the purchase order. A difference is shown in red and does not stop the save.')}<div class="order-grid mi-five">
       ${amount('loadingDensity', 'Density at 15 °C', '0.01')}${amount('loadingTemperature', 'Loading temperature (°C)', '0.01')}
       ${rate('rateBasic', 'Basic rate (₹/L)')}${rate('rateExcise', 'Excise duty (₹/L)')}${rate('rateAddlExcise', 'Additional excise (₹/L)')}
       ${rate('rateSpecial', 'Special additional duty (₹/L)')}${rate('rateAid', 'AID cess (₹/L)')}${amount('rateCstPercent', 'CST (%)', '0.001')}${rate('rateCst', 'CST (₹/L)')}
-    </div><p class="ds-helper">Each invoice rate is compared with the purchase order. A difference is shown in red and does not stop the save.</p></section></div></div>
+    </div></section>
+    <section class="ds-section mi-attachment">${head('05', 'Attachment')}
+      <div class="mi-attach"><span class="mi-attach-label">Invoice document / QR<b class="mi-file" data-mi-file${invoice.length ? '' : ' hidden'}>${esc(invoice.map(item => item.name).join(', '))}</b></span>
+        <div class="mi-scan-buttons"><label class="mi-upload" title="PDF, JPG or PNG up to 5 MB"><input type="file" name="invoiceFile" accept="image/png,image/jpeg,application/pdf" data-saved="${esc(JSON.stringify(invoice))}"><span>＋ Upload PDF / Image</span></label>
+          <button type="button" data-mi-scan>Scan QR Code</button><button type="button" data-mi-scan-stop hidden>Stop Camera</button></div></div>
+      <div class="mi-camera" data-mi-camera hidden><video playsinline muted></video></div>
+      <p class="mi-scan-note" data-mi-scan-note role="status"></p></section></div></div>
     <dialog class="mi-dialog" data-mi-dialog aria-labelledby="mi-dialog-title"><div class="mi-dialog-head"><strong id="mi-dialog-title">Delivery Schedule Selection</strong><button type="button" data-mi-close aria-label="Close">×</button></div>
       <div class="mi-dialog-tools"><label><span>Search DS No., party or vehicle</span><input type="search" form="mi-picker" data-mi-search autocomplete="off" placeholder="Enter Delivery Schedule number"></label></div>
       <div class="mi-dialog-table"><table><thead><tr><th>Select</th><th>DS No.</th><th>Delivery Date</th><th>Party</th><th>Vehicle</th><th class="num">Qty (L)</th></tr></thead><tbody data-mi-rows></tbody></table>
@@ -98,10 +97,11 @@ export function materialInView(doc, link) {
   return `<div class="order-view"><div class="ds-shell order-dispatch order-view-record"><div class="ds-top"><strong>Material In/Gate Entry</strong><span class="ds-number-inline mi-created">${doc.createdBy ? 'Created by ' + esc(doc.createdBy) + ' · ' : ''}${esc(clock(doc.created))}</span></div><div class="ds-body">
     <section class="ds-section"><h2 class="ds-head">Delivery reference</h2>${list([['Site', shown(d.receivingSite ?? r.site ?? d.location ?? doc.site)], ['Date', shown(date(doc.day))], ['Material In No.', shown(doc.number)],
       ['Material In Time', shown(clock(doc.created))], ['Delivery Schedule No.', link(d.ds) || shown(r.schedule)], ['Dispatched Quantity (L)', shown(r.scheduled)], ['Party Name', shown(r.party)], ['Purchase Order No.', link(r.orderId) || shown(r.order)], ['Material Name', shown(r.material)]])}</section>
-    <section class="ds-section"><h2 class="ds-head">Invoice details</h2>${list([['Invoice No.', shown(d.invoiceNo)], ['Invoice Date', shown(date(d.invoiceDate))], ['Invoice Amount (₹)', shown(d.invoiceAmount)], ['Invoice document', files || '—'],
+    <section class="ds-section"><h2 class="ds-head">Invoice details</h2>${list([['Invoice No.', shown(d.invoiceNo)], ['Invoice Date', shown(date(d.invoiceDate))], ['Invoice Amount (₹)', shown(d.invoiceAmount)],
       ['Supplier on the invoice', shown(d.supplierName)], ['DCPI No.', shown(d.dcpiNo)], ['Invoice Quantity (KL)', shown(d.invoiceKl)], ['Dispatch date and time', shown(d.dispatchAt)], ['Delivery No.', shown(d.deliveryNo)], ['Shipment No.', shown(d.shipmentNo)]])}</section>
     <section class="ds-section"><h2 class="ds-head">Transport details</h2>${list([['Vehicle No.', shown(r.vehicle ?? d.vehicleNo)], ['Freight Type', shown(d.freightType)], ['Transporter', shown(d.transporter)], ['LR No.', shown(d.lrNo)], ['LR Date', shown(date(d.lrDate))],
       ['Seal numbers', shown(d.sealNos)], ['Driver name', shown(d.driverName)], ['Driver licence No.', shown(d.driverLicence)]])}</section>
     <section class="ds-section"><h2 class="ds-head">Quality and rates on the invoice</h2>${list([['Density at 15 °C', shown(d.loadingDensity)], ['Loading temperature (°C)', shown(d.loadingTemperature)], ['Basic rate (₹/L)', shown(d.rateBasic)], ['Excise duty (₹/L)', shown(d.rateExcise)],
-      ['Additional excise (₹/L)', shown(d.rateAddlExcise)], ['Special additional duty (₹/L)', shown(d.rateSpecial)], ['AID cess (₹/L)', shown(d.rateAid)], ['CST (%)', shown(d.rateCstPercent)], ['CST (₹/L)', shown(d.rateCst)]])}</section></div></div></div>`;
+      ['Additional excise (₹/L)', shown(d.rateAddlExcise)], ['Special additional duty (₹/L)', shown(d.rateSpecial)], ['AID cess (₹/L)', shown(d.rateAid)], ['CST (%)', shown(d.rateCstPercent)], ['CST (₹/L)', shown(d.rateCst)]])}</section>
+    <section class="ds-section"><h2 class="ds-head">Attachment</h2>${list([['Invoice document', files || '—']])}</section></div></div></div>`;
 }

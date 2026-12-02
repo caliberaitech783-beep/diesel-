@@ -78,6 +78,11 @@ test('the Material In form lists the site\'s schedules and saves under the sched
   // One page: four and five boxes to a row under a single heading, with no helper lines repeated under the dates.
   for (const text of ['material-in-workspace','order-grid mi-four','order-grid mi-five','class="mi-attach"']) assert.ok(form.includes(text),text);
   assert.equal(form.split('Type the date as DD-MM-YYYY').length-1,0);
+  // The invoice document sits in the last block, Attachment, after the rates; Invoice details holds only its boxes.
+  const blocks=['Delivery reference','Invoice details','Transport details','Quality and rates on the invoice','Attachment'].map((title,index)=>form.indexOf('<span class="mi-num">0'+(index+1)+'</span>'+title));
+  assert.ok(blocks.every((at,index)=>at>0&&(index===0||at>blocks[index-1])),'the five blocks come in order, Attachment last');
+  assert.ok(form.indexOf('name="invoiceFile"')>blocks[4]&&form.indexOf('data-mi-scan>')>blocks[4]&&form.indexOf('data-mi-camera')>blocks[4],'upload, scan and camera are inside Attachment');
+  assert.doesNotMatch(form.slice(blocks[1],blocks[2]),/mi-attach|invoiceFile/);
   assert.doesNotMatch(form,/Material received|Scheduled Quantity|name="litres"|Diesel Qty/,'the quantity is the dispatched quantity of the schedule, not typed');
   assert.ok(form.indexOf('Purchase Order No.')<form.indexOf('Material Name')&&form.indexOf('Material Name')<form.indexOf('Invoice details'),'Material Name sits in Delivery reference after the PO number');
   assert.deepEqual(await (await get('/entries/material-in/schedules.json?'+new URLSearchParams({site:'Sasti OC',day}))).json().then(rows=>rows.map(row=>row.id)),[sasti.schedule.id]);

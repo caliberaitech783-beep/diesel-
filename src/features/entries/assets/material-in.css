@@ -93,6 +93,35 @@ span.mi-created { font-size:12.5px; font-weight:600; }
 .material-in-workspace #entry-form .mi-shell section.ds-section + section.ds-section { margin-top:7px; padding-top:7px; }
 .mi-shell .ds-body { padding:8px 16px 10px; }
 
+/* Attachment, the last block: the invoice document on one line, so the form still fits one page. */
+.mi-attachment .mi-attach { display:flex; flex-wrap:wrap; align-items:center; gap:6px 14px; }
+.mi-attachment .mi-attach-label { flex:none; }
+.mi-shell .mi-attachment .mi-head { margin-bottom:5px; }
+.order-workspace .order-form-panel .mi-attachment .mi-scan-buttons :is(button,.mi-upload) { min-height:30px; }
+.mi-shell .ds-helper:empty { display:none; }
+/* Tighter still, so the five blocks and the Save button fit one laptop screen: shorter boxes, and each hint beside its label instead of under its box. */
+.mi-shell .order-grid { gap:5px 12px; }
+.order-workspace .order-form-panel .mi-shell :is(input,select) { min-height:29px; height:29px; padding-block:2px; font-size:13px; }
+.order-workspace .order-form-panel .mi-shell label { position:relative; gap:1px; }
+.order-workspace .order-form-panel .mi-shell label > span, .mi-location > label > span { font-size:12px; }
+.mi-shell label > .ds-helper { position:absolute; top:1px; right:0; max-width:calc(100% - 96px); margin:0; font-size:10.5px; line-height:1.5; text-align:right; }
+.mi-shell label > .ds-helper[data-mi-summary] { max-width:calc(100% - 190px); }
+.mi-shell .mi-head { margin:0 0 4px; font-size:11.5px; }
+.mi-shell .mi-num { width:22px; height:18px; font-size:10.5px; }
+.mi-head-note { margin-left:auto; font-size:10.5px; font-weight:500; letter-spacing:0; text-transform:none; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.material-in-workspace #entry-form .mi-shell section.ds-section + section.ds-section { margin-top:5px; padding-top:5px; }
+.mi-shell .ds-top { padding:3px 16px; }
+.mi-shell .ds-body { padding:6px 16px 7px; }
+.mi-next { min-height:29px; height:29px; }
+.mi-location { gap:1px; }
+/* Attachment keeps to one line: its heading, then the buttons and the file name beside it. */
+.mi-attachment { display:flex; flex-wrap:wrap; align-items:center; gap:4px 16px; }
+.mi-shell .mi-attachment .mi-head { margin:0; }
+.mi-attachment .mi-attach { flex:1; }
+.mi-attachment :is(.mi-camera,.mi-scan-note) { flex-basis:100%; }
+.order-workspace .order-form-panel .mi-attachment .mi-scan-buttons :is(button,.mi-upload) { min-height:28px; }
+.material-in-workspace #entry-form > .actions { margin-top:4px; }
+
 /* A new entry starts with three ways to bring the invoice in; the form follows the choice. */
 .mi-shell[data-mi-stage=start] .ds-section,.mi-shell[data-mi-stage=start] .mi-read-note{display:none}
 #entry-form[data-type=E18]:has([data-mi-stage=start])>.actions{display:none}
