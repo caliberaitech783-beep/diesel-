@@ -1,21 +1,19 @@
-// The Delivery Schedule records list: clicking a schedule opens a small window over the list with Edit and Delete.
+// Edit and Delete for a Delivery Schedule: at the end of its row in the records list, and at the foot of a saved schedule.
+// Edit opens the schedule's form straight away. Delete asks once in a small window, which also shows why either was refused.
 const box=document.querySelector('#schedule-actions');
 if(box) {
-  const number=box.querySelector('[data-schedule-number]'), message=box.querySelector('[data-schedule-message]');
-  const choose=box.querySelector('[data-schedule-choose]'), confirm=box.querySelector('[data-schedule-confirm]');
-  const open=box.querySelector('[data-schedule-open]');
+  const title=box.querySelector('#schedule-actions-title'), number=box.querySelector('[data-schedule-number]');
+  const message=box.querySelector('[data-schedule-message]'), confirm=box.querySelector('[data-schedule-confirm]');
   let chosen='';
-  const ask=asking=>{ choose.hidden=asking; confirm.hidden=!asking; };
-  document.querySelector('.register-table tbody')?.addEventListener('click',event=>{
-    const row=event.target.closest('tr[data-kind="E4"]');
-    if(!row || event.target.closest('input,label,button') || event.ctrlKey || event.metaKey || event.shiftKey) return;
-    event.preventDefault();
-    chosen=row.dataset.record; number.textContent=row.dataset.number; open.href='/entries/record/'+chosen;
-    message.textContent=''; ask(false); box.showModal();
-  });
+  function show(source,asking) {
+    chosen=source.dataset.record; number.textContent=source.dataset.number;
+    title.textContent=asking?'Delete Delivery Schedule':'Delivery Schedule';
+    confirm.hidden=!asking; message.textContent='';
+    if(!box.open) box.showModal();
+  }
+  const buttons=()=>document.querySelectorAll('[data-schedule-edit],[data-schedule-delete],#schedule-actions button');
   async function send(step) {
-    for(const button of box.querySelectorAll('button')) button.disabled=true;
-    message.textContent=step==='delete'?'Deleting…':'Opening for editing…';
+    for(const button of buttons()) button.disabled=true;
     try {
       const response=await fetch('/entries/delivery-schedule/'+chosen+'/'+step,{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},
         body:JSON.stringify({actor:document.body.dataset.actor})});
@@ -24,14 +22,23 @@ if(box) {
       if(!response.ok) throw Error(data.error||'Diesel could not do this just now. Try again in a moment.');
       location.assign(data.url);
     } catch(error) {
-      message.textContent=error.message; ask(false);
-      for(const button of box.querySelectorAll('button')) button.disabled=false;
+      // The reason stays on screen until the person closes the small window.
+      confirm.hidden=true; title.textContent=step==='delete'?'Not deleted':'Not opened for editing';
+      if(!box.open) box.showModal();
+      message.textContent=error.message;
+      for(const button of buttons()) button.disabled=false;
     }
   }
-  box.querySelector('[data-schedule-edit]').addEventListener('click',()=>send('edit'));
-  box.querySelector('[data-schedule-delete]').addEventListener('click',()=>{ message.textContent=''; ask(true); });
-  box.querySelector('[data-schedule-delete-no]').addEventListener('click',()=>ask(false));
-  box.querySelector('[data-schedule-delete-yes]').addEventListener('click',()=>send('delete'));
+  document.addEventListener('click',event=>{
+    const edit=event.target.closest('[data-schedule-edit]'), remove=event.target.closest('[data-schedule-delete]');
+    const source=(edit??remove)?.closest('[data-record]');
+    if(!source) return;
+    event.preventDefault();
+    if(remove) return show(source,true);
+    chosen=source.dataset.record; number.textContent=source.dataset.number; send('edit');
+  });
+  box.querySelector('[data-schedule-delete-no]').addEventListener('click',()=>box.close());
+  box.querySelector('[data-schedule-delete-yes]').addEventListener('click',()=>{ message.textContent='Deleting…'; send('delete'); });
   box.querySelector('[data-schedule-close]').addEventListener('click',()=>box.close());
   // A click outside the small window closes it.
   box.addEventListener('click',event=>{ if(event.target===box) box.close(); });
