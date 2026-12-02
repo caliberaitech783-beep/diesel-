@@ -81,6 +81,11 @@ export function materialInSelection(actor, rows, {ds,site,day,recordId,savedSite
   return materialInActor(actor,schedule.site);
 }
 
+// The Landed Rate of a purchase order in ₹ per litre: the rate on its form, or what an earlier order worked out.
+export function orderLandedRate(order) {
+  const rate=Number(order?.data?.rateAfter??order?.result?.landedRate??(order?.result?.rate?order.result.rate/1000:NaN));
+  return rate>0?Math.round(rate*1e5)/1e5:'';
+}
 // Material In/Gate Entry numbers of a site that no GRN has received yet, for the GRN's Material In No. list.
 export function materialInNumbers(actor, rows, {site,recordId}={}) {
   const sites=new Set(materialInSites(actor)), key=canonicalSite(site??'');
@@ -94,7 +99,7 @@ export function materialInNumbers(actor, rows, {site,recordId}={}) {
     return {number:row.number,day:row.day,schedule:r.schedule??'',party:r.party??'',vehicle:r.vehicle??'',
       orderId:r.orderId??'',order:r.order??'',transporter:d.transporter??order?.data?.transporter??'',driverName:d.driverName??'',lrNo:d.lrNo??'',lrDate:d.lrDate??'',
       freightType:({'To Pay':'To Pay',Paid:'FOR','To Be Billed':'To Bill'})[d.freightType]??({'Ex-depot':'To Pay',Delivered:'FOR','To Bill':'To Bill'})[order?.data?.basis]??'',
-      freightRate:order?.data?.freightRate??'',invoiceNo:d.invoiceNo??'',invoiceDate:d.invoiceDate??'',invoiceAmount:d.invoiceAmount??'',
+      freightRate:order?.data?.freightRate??'',landedRate:orderLandedRate(order),invoiceNo:d.invoiceNo??'',invoiceDate:d.invoiceDate??'',invoiceAmount:d.invoiceAmount??'',
       invoiceLitres:d.invoiceKl?Math.round(d.invoiceKl*100000)/100:r.litres??'',loadingDensity:d.loadingDensity??'',loadingTemperature:d.loadingTemperature??''};
   })
     .sort((a,b)=>b.number.localeCompare(a.number));

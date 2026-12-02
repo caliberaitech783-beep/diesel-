@@ -115,6 +115,8 @@ if (tables.length) {
       const row = known.find(item => item.number === list.value), order = named('po');
       if (!row) { if (note) note.hidden = true; return; }
       if (row.orderId && ![...order.options].some(item => item.value === row.orderId)) order.append(option(row.orderId, row.order || 'Purchase order'));
+      const chosen = [...order.options].find(item => item.value === row.orderId);
+      if (chosen && row.landedRate !== '') chosen.dataset.rate = row.landedRate;
       const filled = [['po', row.orderId], ['supplier', row.party], ['transporter', row.transporter], ['vehicleNo', row.vehicle], ['driverName', row.driverName], ['lrNo', row.lrNo], ['lrDate', row.lrDate],
         ['freightType', row.freightType], ['freightRate', row.freightRate], ['refDocNo', row.invoiceNo], ['refDocDate', row.invoiceDate], ['refAmount', row.invoiceAmount],
         ['loadingDensity', row.loadingDensity], ['loadingTemperature', row.loadingTemperature]].filter(([name, value]) => put(name, value)).length;
@@ -124,5 +126,20 @@ if (tables.length) {
     });
     site.addEventListener('change', () => { known = []; load(''); });
     load(list.value);
+  }
+}
+
+// Diesel Rate: the Landed Rate of the chosen purchase order, on every material row. Amounts and totals follow it.
+{
+  const order = form?.querySelector('[data-grn-order]'), materials = form?.querySelector('[data-grn-rows="materials"]');
+  if (order && materials) {
+    function applyRate() {
+      const rate = order.selectedOptions[0]?.dataset.rate;
+      if (!rate) return;
+      for (const input of materials.tBodies[0].querySelectorAll('[data-col="rate"]')) input.value = rate;
+      materials.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    order.addEventListener('change', applyRate);
+    form.querySelector('[data-add-row="materials"]')?.addEventListener('click', () => setTimeout(applyRate));
   }
 }
