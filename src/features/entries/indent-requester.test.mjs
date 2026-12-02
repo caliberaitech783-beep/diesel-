@@ -78,7 +78,7 @@ test('hosted indents resolve the submitting employee from Pulse Master and retai
   assert.equal(namedSaved.status,200,await namedSaved.clone().text());
   const namedRecord=await (await request('/entries/record/'+namedId,'d')).text();
   assert.match(namedRecord,/<strong>Test Operator · E003<\/strong>/);
-  assert.match(namedRecord,/<details class="indent-secondary" open><summary>Site stock<\/summary>/);
+  assert.doesNotMatch(namedRecord,/<summary>Site stock<\/summary>/,'the indent form shows no site stock');
   const unlinked=await (await request('/entries/new/E1?site=Jayant','c')).text();
   const unlinkedId=unlinked.match(/id="entry-form" data-id="([a-f0-9-]+)"/)[1];
   const rejected=await request('/entries/record/'+unlinkedId,'c',{...body,actor:JSON.stringify(['unlinked','Jayant.entry-0'])});
