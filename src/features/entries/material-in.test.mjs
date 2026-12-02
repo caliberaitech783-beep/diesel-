@@ -160,3 +160,36 @@ test('a new Material In starts with upload, scan or manual entry, matches the sc
   assert.doesNotMatch(detailPage(actor,{...saved,status:'Draft'},rows,[],null,store.definition('E18','Jayant')),/data-mi-stage="start"/,'a saved entry opens on its form');
   assert.ok(dudh.schedule.id);
 });
+
+test('the built-in reader comes first; Gemini is asked only for what it cannot read, and only sound values are kept',async t=>{
+  const { default: express } = await import('express');
+  const { createEntriesRouter } = await import('./routes.mjs');
+  const { createInvoiceAi, soundDetails, invoiceKind } = await import('./invoice-ai.mjs');
+  assert.deepEqual([invoiceKind(Buffer.from('%PDF-1.4')),invoiceKind(Buffer.from([0xff,0xd8,0xff])),invoiceKind(Buffer.from([0x89,0x50,0x4e,0x47])),invoiceKind(Buffer.from('hello'))],['application/pdf','image/jpeg','image/png',null]);
+  assert.deepEqual(soundDetails({invoiceNo:' 184756 ',invoiceDate:'2026-11-26',vehicleNo:'gj 39 ta-0550',invoiceAmount:5548647,invoiceKl:40,rateBasic:112.927754,transporter:'null',driverName:null,loadingDensity:5,rateAid:'4'},'2026-12-02'),
+    {invoiceNo:'184756',invoiceDate:'2026-11-26',vehicleNo:'GJ39TA0550',invoiceAmount:5548647,invoiceKl:40,rateBasic:112.92775});
+  assert.deepEqual(soundDetails({invoiceDate:'2027-01-01',vehicleNo:'TANKER',invoiceNo:'<b>x</b>',invoiceKl:4000},'2026-12-02'),{},'a future date, a wrong vehicle pattern, markup and an impossible quantity are dropped');
+  assert.equal(createInvoiceAi({key:''}).enabled,false);
+  const calls=[];
+  const send=async (url,options)=>{ calls.push({url,headers:options.headers,body:JSON.parse(options.body)});
+    return {ok:true,json:async()=>({id:'x',steps:[{type:'model_output',content:[{type:'text',text:JSON.stringify({invoiceNo:'55001',invoiceDate:'2026-11-30',invoiceAmount:900000,vehicleNo:'MH34BZ5172',supplierName:'OTHER OIL LIMITED',driverName:null})}]}]})}; };
+  const db=openDieselDatabase(':memory:'); createEntryStore(db); t.after(()=>db.close());
+  const serve=async invoiceAi=>{ const app=express(); app.use((req,res,next)=>{req.dieselActor={...account('Jayant','Site Store'),businessDay:day};next();}); app.use('/entries',createEntriesRouter(db,{invoiceAi}));
+    const server=app.listen(0,'127.0.0.1'); await once(server,'listening'); t.after(()=>new Promise(resolve=>server.close(resolve)));
+    return async bytes=>(await fetch('http://127.0.0.1:'+server.address().port+'/entries/material-in/invoice.json',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({data:bytes.toString('base64')})})).json(); };
+  const read=await serve(createInvoiceAi({key:'test-key',model:'test-model',send})), photo=Buffer.from([0xff,0xd8,0xff,0xe0,1,2,3]);
+  const own=await read(samplePdf(invoicePage));
+  assert.deepEqual([own.read,own.by,own.details.invoiceNo,calls.length],[true,'reader','184756',0],'a readable system PDF never leaves the server');
+  const seen=await read(photo);
+  assert.deepEqual([seen.read,seen.by,seen.details],[true,'gemini',{invoiceNo:'55001',invoiceDate:'2026-11-30',invoiceAmount:900000,vehicleNo:'MH34BZ5172',supplierName:'OTHER OIL LIMITED'}]);
+  assert.deepEqual([calls[0].url,calls[0].headers['x-goog-api-key'],calls[0].body.model,calls[0].body.store,calls[0].body.input[0].type,calls[0].body.input[0].mime_type,calls[0].body.response_format.mime_type],
+    ['https://generativelanguage.googleapis.com/v1beta/interactions','test-key','test-model',false,'image','image/jpeg','application/json']);
+  assert.ok(!JSON.stringify(seen).includes('test-key'),'the key is never sent back to the browser');
+  const partial=await read(samplePdf([[30,700,'Invoice No:184756'],[30,690,'Date of Invoice : 26.11.2026'],[30,680,'DCPI No : 606189756']]));
+  assert.deepEqual([partial.by,partial.details.invoiceNo,partial.details.vehicleNo,calls[1].body.input[0].type],['gemini','184756','MH34BZ5172','document'],'what the built-in reader found stands over the service');
+  assert.deepEqual(await read(Buffer.from('not a file')),{read:false,reason:'unreadable'});
+  const off=await serve(createInvoiceAi({key:'',send}));
+  assert.deepEqual(await off(photo),{read:false,reason:'photo'},'without a key a photo is attached and typed by hand');
+  const failing=await serve(createInvoiceAi({key:'k',send:async()=>({ok:false,json:async()=>({})})}));
+  assert.deepEqual(await failing(photo),{read:false,reason:'unreadable'},'a failed call opens the form for typing');
+});
