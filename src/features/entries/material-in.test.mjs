@@ -28,7 +28,7 @@ function seed(store) {
 
 test('Material In sits before the goods receipt note under Receive',()=>{
   const receive=workspaceFor({site:'Jayant',profile:keeper,id:'x'}).find(category=>category.id==='receive');
-  assert.deepEqual(receive.modules.map(module=>module.name),['Material In/Gate Entry','Goods receipt note']);
+  assert.deepEqual(receive.modules.map(module=>module.name),['Material In/Gate Entry','GRN & Department Inspection']);
 });
 
 test('Material In takes party, material, quantity and order from its Delivery Schedule and is recorded once',t=>{

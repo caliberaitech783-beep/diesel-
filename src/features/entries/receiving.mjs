@@ -34,17 +34,27 @@ export const receiving = {
     const total=key=>round(materials.reduce((sum,row)=>sum+row[key],0));
     const invoiceLitres=total('invoiceQty'), received=total('receivedQty');
     const value=Math.round(materials.reduce((sum,row)=>sum+row.receivedQty*row.rate,0)*100)/100;
-    check(d.acceptedQty>0 && d.acceptedQty<=received,'The accepted quantity cannot be more than the '+received.toLocaleString('en-IN')+' L received.');
+    // The form no longer asks for an accepted quantity: everything received is accepted. A receipt that states one keeps it.
+    const accepted=d.acceptedQty??received;
+    check(accepted>0 && accepted<=received,'The accepted quantity cannot be more than the '+received.toLocaleString('en-IN')+' L received.');
+    for (const [key,label] of [['refDocDate','invoice / reference'],['lrDate','LR'],['loadingDate','loading'],['receiveDate','receiving']]) check(!d[key] || d[key]<=c.doc.day,'The '+label+' date cannot be after the GRN date.');
+    check(!d.loadingDate || !d.receiveDate || d.loadingDate<=d.receiveDate,'The receiving date cannot be before the loading date.');
+    const tanks=d.compartments??[], tankTotal=key=>round(tanks.reduce((sum,row)=>sum+(row[key]??0),0));
+    // A receipt made on the inspection form states its compartments, each with a dip level.
+    if (d.receiveDate||d.dipTime) {
+      check(tanks.some(row=>row.recvQty>0),'Add the compartment details: the loading and received quantity of at least one compartment.');
+      for (const [index,row] of tanks.entries()) check(row.dipLevel,'Compartment row '+(index+1)+': choose the dip level.');
+    }
     const allocation=d.storage??[];
     check(allocation.length && allocation.every(row=>row.storage && row.litres>0),'Choose a storage location and quantity on every storage row.');
     check(new Set(allocation.map(row=>row.storage)).size===allocation.length,'Each storage location can appear once.');
     const allocated=round(allocation.reduce((sum,row)=>sum+row.litres,0));
-    check(allocated===d.acceptedQty,'Storage rows total '+allocated.toLocaleString('en-IN')+' L. They must total the accepted quantity of '+d.acceptedQty.toLocaleString('en-IN')+' L.');
+    check(allocated===accepted,'Storage rows total '+allocated.toLocaleString('en-IN')+' L. They must total the '+(d.acceptedQty===undefined?'received':'accepted')+' quantity of '+accepted.toLocaleString('en-IN')+' L.');
     check((d.unloadingSlip??[]).length && (d.invoiceFile??[]).length,'Attach the unloading slip and the invoice.');
     // Later entries work in ₹ per KL.
     const rate=Math.round(value/received*1000*100)/100, freight=d.freightRate?Math.round(d.freightRate*1000*100)/100:0;
-    const shortage=Math.max(0,round(invoiceLitres-d.acceptedQty)), excess=Math.max(0,round(received-invoiceLitres));
-    return { invoiceLitres, received, accepted:d.acceptedQty, shortage, excess, discrepancy:received>invoiceLitres?'Excess':received<invoiceLitres?'Shortage':'No Discrepancy',
+    const shortage=Math.max(0,round(invoiceLitres-accepted)), excess=Math.max(0,round(received-invoiceLitres));
+    return { invoiceLitres, received, accepted, ...(tanks.length?{compartments:tanks.length,tankLoaded:tankTotal('loadQty'),tankReceived:tankTotal('recvQty'),tankShortage:tankTotal('shortLitres')}:{}), shortage, excess, discrepancy:received>invoiceLitres?'Excess':received<invoiceLitres?'Shortage':'No Discrepancy',
       rate, freight, landed:rate+freight, value, basis:po?.data.basis ?? ({FOR:'Delivered','To Pay':'Ex-depot'})[d.freightType] ?? d.freightType,
       supplier:d.supplier, invoice:d.refDocNo, vehicle, shortageParty:po?.result.shortageParty ?? d.supplier, order:po?.number,
       stockBookedTo:allocation.map(row=>row.storage), generateGRN:false, approvals:[] };
