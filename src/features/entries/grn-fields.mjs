@@ -79,7 +79,7 @@ export function grnFields(actor, doc, meta, rows) {
   const plain = (key, type, label, attrs = '') => `<input name="${key}" type="${type}" data-required="true" aria-label="${esc(label)}" ${attrs} value="${esc(d[key] ?? '')}">`;
 
   return `<div class="grn-sheet">
-    ${panel('01', 'GRN &amp; Document Details', 'Document identification and purchase references', `<div class="grn-grid">
+    ${panel('01', 'GRN &amp; Document Details', 'Document identification and purchase references', `<div class="grn-grid grn-doc">
       <label><span>Site${star}</span><select name="receivingSite" data-grn-site data-required="true"><option value=""${place ? '' : ' selected'}>Select site</option>${[...new Set([...sites, ...(place ? [place] : [])])].map(name => `<option${name === place ? ' selected' : ''}>${esc(name)}</option>`).join('')}</select></label>
       <label><span>Document Type${star}</span><select name="docType" data-required="true"><option value=""${d.docType ? '' : ' selected'}>Select type</option>${[...new Set(['Purchase', ...(d.docType ? [d.docType] : [])])].map(kind => `<option${kind === d.docType ? ' selected' : ''}>${esc(kind)}</option>`).join('')}</select></label>
       <label><span>GRN Date${star}</span><input name="day" type="date" data-required="true" min="${esc(entryDayMin(actor.businessDay ?? doc.day, doc))}" max="${esc(actor.businessDay ?? doc.day)}" value="${esc(doc.day)}"></label>

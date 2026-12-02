@@ -68,3 +68,7 @@ html[data-theme=dark] .grn-number strong{color:#8fbfe8}
 .grn-landed output.grn-landed-total{background:var(--g-tile);border-color:#bcd3ea;font-size:15px}
 .grn-sheet input[readonly][name=freightRate]{background:var(--g-ro)}
 @media(max-width:700px){.grn-landed{grid-template-columns:auto 1fr;justify-content:stretch}}
+
+/* Document numbers are long: their boxes get the width to show them whole. */
+@media(min-width:1201px){.grn-grid.grn-doc{grid-template-columns:1fr 0.9fr 0.9fr 1.7fr 1.7fr}}
+.grn-sheet select{text-overflow:ellipsis}
