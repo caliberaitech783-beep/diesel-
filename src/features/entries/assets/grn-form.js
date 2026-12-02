@@ -86,7 +86,8 @@ if (tables.length) {
 // Material In No.: the Material In/Gate Entry numbers of the chosen site that no GRN has received yet.
 {
   const site = form?.querySelector('[data-grn-site]'), list = form?.querySelector('[data-grn-material-in]');
-  if (site && list) {
+  // On a saved, locked record the box shows what was saved; nothing is fetched.
+  if (site && list && !list.closest('[data-locked]')) {
     const option = (value, text) => Object.assign(document.createElement('option'), { value, textContent: text });
     async function load(keep) {
       list.replaceChildren(option('', site.value ? 'Loading…' : 'Select a site first'));

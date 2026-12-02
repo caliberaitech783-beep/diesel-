@@ -165,6 +165,8 @@ export function registerPage(actor,rows,type,query={},sources=rows) {
 function fieldControl(f,d,rows,actor) {
   const raw=d.data[f.key]??'',value=f.oldOptions?.get(raw)??raw,opts=f.type==='link'?sourceChoices(f,d,rows,actor)
     .map(r=>[r.id,formatIndentNumber(r.number)+' · '+byId[r.type].name]):f.options?.map(v=>[v,v]);
+  // A saved choice that is no longer on offer (an order since fully received, say) still shows in its box.
+  if (opts&&value&&!opts.some(([v])=>v===value)) { const source=rows.find(row=>row.id===value); opts.push([value,source?formatIndentNumber(source.number)+' · '+byId[source.type].name:String(value)]); }
   const label=esc(f.label);
   const fuelIssues = d.type==='E11' && actor.siteEntryTypes && ['vehicle','bowser'].includes(f.key)
     ? rows.filter(row=>row.type==='E11'&&row.status==='Posted'&&row.day<=d.day) : [];
@@ -256,6 +258,20 @@ export function detailPage(actor,d,rows,history,picture,meta=byId[d.type],remote
     const fieldLabel=d.type==='E1'&&f.key==='requiredBy'&&typeof value==='string'&&value.includes('-')?'Required by (date)':f.label;
     return indent?`<div><span>${esc(fieldLabel)}</span><strong>${displayValue(label)}</strong></div>`:`<dt>${esc(fieldLabel)}</dt><dd>${displayValue(label)}</dd>`;
   }).join('');
+  // A saved record opens in the layout of the form it was entered on, with every box locked. Attached files are
+  // listed as links, and anything saved that the form has no box for is listed below it, so nothing is hidden.
+  let lockedForm='';
+  if (!editable&&!payment&&!indent&&d.rev>0&&!['E2','E4','E18'].includes(d.type)) { try {
+    const boxes=editableFields(meta,d,rows,actor);
+    const kept=meta.fields.filter(f=>d.data[f.key]!==undefined&&d.data[f.key]!=='');
+    const pair=f=>`<dt>${esc(f.label)}</dt><dd>${displayValue(d.data[f.key])}</dd>`;
+    const files=kept.filter(f=>Array.isArray(d.data[f.key])&&d.data[f.key].some(item=>item?.id&&item?.name)), other=kept.filter(f=>!files.includes(f)&&!boxes.includes('name="'+f.key+'"'));
+    lockedForm=`<section class="${d.type==='E7'?'order-form-panel ':''}record-locked-panel"><h2 class="sr-only">Entry details</h2><fieldset class="record-locked" data-locked disabled>${boxes}</fieldset>
+      ${files.length?`<div class="record-locked-extra"><h3>Attached files</h3><dl>${files.map(pair).join('')}</dl></div>`:''}
+      ${other.length?`<div class="record-locked-extra"><h3>Other saved details</h3><dl>${other.map(pair).join('')}</dl></div>`:''}</section>
+      <section class="print-only"><h2>Entry details</h2><dl>${inputRows}</dl></section>`;
+  // A record must always open: if its form cannot be drawn for an old record, the plain list is shown instead.
+  } catch (error) { if (process.env.DEBUG_LOCKED) console.error(error); lockedForm=''; } }
   const resultRows=Object.entries(d.result).filter(([k])=>!['moves','approvals','generateGRN','telegramAllowed'].includes(k)).map(([k,v])=>
     `<dt>${esc(k.replace(/([a-z])([A-Z])/g,'$1 $2'))}</dt><dd>${displayValue(indent&&k==='requiredDate'?formatIndentDate(v):v)}</dd>`).join('');
   const state=indentStatus(d);
@@ -280,7 +296,7 @@ export function detailPage(actor,d,rows,history,picture,meta=byId[d.type],remote
     ${payment?paymentAdviceFields(actor,d,meta,rows,{editable,treasury:d.status==='Awaiting Treasury'&&role==='Treasury'}):editable?`<section${indent?' class="indent-form-panel"':order?' class="order-form-panel"':''}><h2${indent||order?' class="sr-only"':''}>Entry details</h2>${editableFields(meta,d,rows,actor)}
     ${d.type==='E12'&&!actor.siteEntryTypes?`<p>Receiving site · ${otherSite(d.site)}</p>`:''}
     ${['E5','E6','E10A','E10B','E10C','E11','E12','E14','E15'].includes(d.type)?'<div class="actions gps"><output id="gps-status" aria-live="polite">GPS is stamped automatically when location is allowed.</output><button type="button" id="record-position">Refresh GPS</button></div>':''}
-    ${meta.fields.some(f=>['bowser','vehicle','tank'].includes(f.key))?'<details><summary>Scan storage or vehicle tag</summary><div class="camera-scan"><button type="button" id="scan-camera" hidden>Scan with camera</button><video id="scan-video" playsinline muted hidden></video></div><label>Take a QR photo or choose an image<input id="tag-photo" type="file" accept="image/*" capture="environment"></label><label>QR / barcode scanner input<input id="tag-input" autocomplete="off"></label><button type="button" id="use-tag">Use scanned tag</button></details>':''}</section>`:d.type==='E2'&&d.rev>0?purchaseOrderView(d,rows):d.type==='E4'&&d.rev>0?dispatchView(d,d.data.po?displayValue(d.data.po):''):d.type==='E18'&&d.rev>0?materialInView(d,id=>id&&rows.some(row=>row.id===id)?displayValue(id):''):inputRows?`<section><h2>Entry details</h2>${recordDetails}</section>`:''}
+    ${meta.fields.some(f=>['bowser','vehicle','tank'].includes(f.key))?'<details><summary>Scan storage or vehicle tag</summary><div class="camera-scan"><button type="button" id="scan-camera" hidden>Scan with camera</button><video id="scan-video" playsinline muted hidden></video></div><label>Take a QR photo or choose an image<input id="tag-photo" type="file" accept="image/*" capture="environment"></label><label>QR / barcode scanner input<input id="tag-input" autocomplete="off"></label><button type="button" id="use-tag">Use scanned tag</button></details>':''}</section>`:d.type==='E2'&&d.rev>0?purchaseOrderView(d,rows):d.type==='E4'&&d.rev>0?dispatchView(d,d.data.po?displayValue(d.data.po):''):d.type==='E18'&&d.rev>0?materialInView(d,id=>id&&rows.some(row=>row.id===id)?displayValue(id):''):lockedForm?lockedForm:inputRows?`<section><h2>Entry details</h2>${recordDetails}</section>`:''}
     ${indent?`<details class="indent-secondary" open><summary>Site stock</summary>${picture&&Object.keys(picture).length?stock:`<p>${d.rev||d.selectedSite?'Site stock is currently unavailable.':'Select a location to see its stock.'}</p>`}</details>`:''}
     ${resultRows&&!indent&&!order&&!payment&&!['E2','E4','E18'].includes(d.type)?`<section class="worked-out"><h2>Calculated and carried forward</h2><dl>${resultRows}</dl></section>`:''}
     ${d.type==='E17'&&d.status==='Posted'&&['Head – Accounts','CFO'].includes(role)?`<p><a href="/entries/accounting/${d.id}.csv">Download month-end journal</a></p>`:''}

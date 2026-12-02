@@ -33,7 +33,9 @@ const rowsOf = value => {
 export function grnFields(actor, doc, meta, rows) {
   const d = doc.data, field = key => meta.fields.find(f => f.key === key);
   const select = (key, label, placeholder, { required = false, choices } = {}) => {
-    const value = d[key] ?? field(key).default ?? '', options = choices ?? field(key).options.map(option => [option, option]);
+    const value = d[key] ?? field(key).default ?? '', options = [...(choices ?? field(key).options.map(option => [option, option]))];
+    // A saved choice that is no longer on offer still shows in its box.
+    if (value && !options.some(([v]) => v === value)) { const source = rows.find(row => row.id === value); options.push([value, source ? formatIndentNumber(source.number) : String(value)]); }
     return `<label><span>${esc(label)}${required ? star : ''}</span><select name="${key}"${required ? ' data-required="true"' : ''}><option value=""${value ? '' : ' selected'}>${esc(placeholder)}</option>${
       options.map(([v, n]) => `<option value="${esc(v)}"${v === value ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`;
   };
@@ -65,6 +67,8 @@ export function grnFields(actor, doc, meta, rows) {
       <div class="grn-head-actions"><span class="grn-sub">${note}</span>${action}</div></div><div class="grn-panel-body">${body}</div></section>`;
   // A new receipt opens with no site chosen; a saved one shows its own.
   const sites = materialInSiteNames(actor), place = d.receivingSite ?? (doc.rev ? entrySites.find(row => row.site === doc.site)?.name ?? doc.site : '');
+  // The number of a saved Material In or purchase order, for a box that still holds it after it is no longer on offer.
+  const numberOf = id => { const source = rows.find(row => row.id === id); return source?.number ? formatIndentNumber(source.number) : String(id); };
   const plain = (key, type, label, attrs = '') => `<input name="${key}" type="${type}" data-required="true" aria-label="${esc(label)}" ${attrs} value="${esc(d[key] ?? '')}">`;
 
   return `<div class="grn-sheet">
@@ -72,9 +76,9 @@ export function grnFields(actor, doc, meta, rows) {
       <label><span>Site${star}</span><select name="receivingSite" data-grn-site data-required="true"><option value=""${place ? '' : ' selected'}>Select site</option>${[...new Set([...sites, ...(place ? [place] : [])])].map(name => `<option${name === place ? ' selected' : ''}>${esc(name)}</option>`).join('')}</select></label>
       <label><span>Document Type${star}</span><select name="docType" data-required="true"><option value=""${d.docType ? '' : ' selected'}>Select type</option>${[...new Set(['Purchase', 'Other', ...(d.docType ? [d.docType] : [])])].map(kind => `<option${kind === d.docType ? ' selected' : ''}>${esc(kind)}</option>`).join('')}</select></label>
       <label><span>GRN Date${star}</span><input name="day" type="date" data-required="true" min="${esc(entryDayMin(actor.businessDay ?? doc.day, doc))}" max="${esc(actor.businessDay ?? doc.day)}" value="${esc(doc.day)}"></label>
-      <label><span>Material In No.</span><select name="materialIn" data-grn-material-in data-record="${esc(doc.id)}"><option value="">${place ? 'Select Material In No.' : 'Select a site first'}</option>${d.materialIn ? `<option selected>${esc(d.materialIn)}</option>` : ''}</select></label>
+      <label><span>Material In No.</span><select name="materialIn" data-grn-material-in data-record="${esc(doc.id)}"><option value="">${doc.status === 'Posted' ? '' : place ? 'Select Material In No.' : 'Select a site first'}</option>${d.materialIn ? `<option value="${esc(d.materialIn)}" selected>${esc(numberOf(d.materialIn))}</option>` : ''}</select></label>
       <label><span>Purchase Order No.</span><select name="po" data-grn-order><option value=""${d.po ? '' : ' selected'}>Select PO No.</option>${sourceChoices(field('po'), doc, rows, actor).map(row =>
-        `<option value="${esc(row.id)}" data-rate="${esc(orderLandedRate(row))}"${row.id === d.po ? ' selected' : ''}>${esc(formatIndentNumber(row.number) + (row.data.supplier ? ' · ' + row.data.supplier : ''))}</option>`).join('')}</select></label></div>
+        `<option value="${esc(row.id)}" data-rate="${esc(orderLandedRate(row))}"${row.id === d.po ? ' selected' : ''}>${esc(formatIndentNumber(row.number) + (row.data.supplier ? ' · ' + row.data.supplier : ''))}</option>`).join('')}${d.po && !sourceChoices(field('po'), doc, rows, actor).some(row => row.id === d.po) ? `<option value="${esc(d.po)}" selected>${esc(numberOf(d.po))}</option>` : ''}</select></label></div>
       <p class="grn-fetch-note" data-grn-fetch-note role="status" hidden></p>`)}
     ${panel('02', 'Supplier &amp; Vehicle Details', 'Supplier, tanker and unloading information', `<div class="grn-grid">
       ${select('supplier', 'Party Name', 'Select party / vendor', { required: true })}${select('transporter', 'Transporter Name', 'Select transporter', { required: true })}
