@@ -127,8 +127,7 @@ test('site Entry reconciles approved opening stock, purchasing and receipts thro
   const openedIndent=await request('/entries/new/E1?site=Jayant',maker);
   assert.equal(openedIndent.status,200);
   const indent=await openedIndent.text();
-  assert.match(indent,/HSD-A · Site diesel/);
-  assert.match(indent,/1,400/);
+  assert.doesNotMatch(indent,/<summary>Site stock<\/summary>|HSD-A · Site diesel/,'the indent form shows no site stock');
   const store=createEntryStore(siteDb);
   async function submit(type,role,data,when=last) {
     const cookie=await signIn(role), id=randomUUID();
