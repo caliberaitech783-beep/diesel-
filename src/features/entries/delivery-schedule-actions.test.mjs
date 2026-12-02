@@ -10,7 +10,7 @@ import { businessDay } from './entry-rules.mjs';
 
 const location='CMPL Madhya Pradesh', day=businessDay(), buyer=roleKey('Procurement Executive');
 
-test('a Delivery Schedule clicked in its records list can be edited or deleted from a small window',async t=>{
+test('a Delivery Schedule clicked in its records list is edited or deleted from the end of its row or the foot of the schedule',async t=>{
   const db=openDieselDatabase(':memory:'), store=createEntryStore(db);
   const account=(site,role)=>({site,profile:roleKey(role),id:site+'-'+roleKey(role)});
   const indent=store.write(randomUUID(),account('Jayant','Site In-charge'),{type:'E1',action:'Save indent',day,rev:0,data:{litres:500,requiredBy:0,reason:review.reasons[0]}});
@@ -32,13 +32,18 @@ test('a Delivery Schedule clicked in its records list can be edited or deleted f
   assert.equal((await save(second,300)).status,200);
   assert.match(store.read(second,'Jayant').number,/\/00002$/);
 
-  // The records list carries the small window, and each row what the window needs.
+  // Edit and Delete sit at the end of each row of the records list; the row itself still opens the schedule.
   const list=await (await fetch(origin+'/entries/type/E4',{headers:{Cookie:cookie}})).text();
-  assert.match(list,/<dialog class="ds-actions" id="schedule-actions"/);
-  assert.match(list,/data-schedule-edit>Edit<\/button>/); assert.match(list,/data-schedule-delete>Delete<\/button>/);
-  assert.match(list,new RegExp('<tr data-record="'+second+'" data-kind="E4" data-number="[^"]*00002"'));
+  assert.match(list,/<th>Status<\/th><th class="row-actions-head">Actions<\/th><\/tr>/);
+  assert.match(list,new RegExp('<tr data-record="'+second+'" data-kind="E4" data-number="[^"]*00002">[\\s\\S]*?<td class="row-actions"><button type="button" class="row-action" data-schedule-edit>Edit</button><button type="button" class="row-action danger" data-schedule-delete>Delete</button></td></tr>'));
+  assert.match(list,/<dialog class="ds-actions" id="schedule-actions"/); assert.match(list,/data-schedule-delete-yes>Yes, delete</);
   assert.match(list,/delivery-schedule-actions\.js/);
-  assert.doesNotMatch(await (await fetch(origin+'/entries/type/E2',{headers:{Cookie:cookie}})).text(),/id="schedule-actions"/);
+  const orders=await (await fetch(origin+'/entries/type/E2',{headers:{Cookie:cookie}})).text();
+  assert.doesNotMatch(orders,/id="schedule-actions"|row-actions/);
+  // A saved schedule carries the same two buttons at its foot.
+  const saved=await (await fetch(origin+'/entries/record/'+second,{headers:{Cookie:cookie}})).text();
+  assert.match(saved,new RegExp('<div class="actions ds-record-actions" data-record="'+second+'" data-number="[^"]*00002"><button type="button" class="row-action" data-schedule-edit>Edit</button>'));
+  assert.match(saved,/id="schedule-actions"/);
 
   // Edit reopens the saved schedule; it keeps its number and posts again on save.
   assert.equal((await post('/entries/delivery-schedule/'+second+'/edit',{actor:'someone-else'})).status,403);
@@ -47,7 +52,8 @@ test('a Delivery Schedule clicked in its records list can be edited or deleted f
   assert.equal((await edit.json()).url,'/entries/record/'+second);
   const open=store.read(second,'Jayant');
   assert.equal(open.status,'Draft');
-  assert.match(await (await fetch(origin+'/entries/record/'+second,{headers:{Cookie:cookie}})).text(),/name="litres"/);
+  const editing=await (await fetch(origin+'/entries/record/'+second,{headers:{Cookie:cookie}})).text();
+  assert.match(editing,/name="litres"/); assert.doesNotMatch(editing,/ds-record-actions/);
   const again=await save(second,250,open.rev);
   assert.equal(again.status,200,await again.clone().text());
   const changed=store.read(second,'Jayant');

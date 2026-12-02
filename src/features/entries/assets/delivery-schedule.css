@@ -31,18 +31,25 @@
 @media (max-width:760px) { .ds-po { grid-column:span 1; } .ds-po-menu { width:100%; min-width:0; } }
 @media print { .ds-po-menu, .ds-po-list, .ds-po-chevron, .ds-helper { display:none!important; } .ds-shell { box-shadow:none; } }
 
-/* The small window that opens over the records list when a Delivery Schedule is clicked. */
-.register-table tr[data-kind="E4"] { cursor:pointer; }
-.ds-actions { width:min(380px,calc(100vw - 24px)); padding:0; border:1px solid var(--border); border-radius:12px; background:var(--surface); color:var(--ink); box-shadow:0 24px 70px rgba(13,29,47,.35); }
+/* Edit and Delete at the end of each Delivery Schedule row and at the foot of a saved schedule; Delete asks in a small window. */
+.register-table .row-actions-head { text-align:right; }
+.register-table .row-actions { text-align:right; white-space:nowrap; }
+.row-action { min-height:30px; padding:4px 12px; margin-left:6px; border:1px solid var(--border); border-radius:7px; background:var(--surface); color:var(--ink); font:inherit; font-size:13px; font-weight:600; cursor:pointer; }
+.row-action.danger { border-color:#f0c4be; color:#b42318; }
+.row-action.danger:hover { background:#b42318 !important; border-color:#b42318; color:#fff; }
+.row-action:disabled { opacity:.6; cursor:default; }
+.ds-record-actions { justify-content:flex-end; }
+.ds-record-actions .row-action { min-height:38px; padding:8px 18px; font-size:14px; }
+.ds-actions { width:min(400px,calc(100vw - 24px)); padding:0; border:1px solid var(--border); border-radius:12px; background:var(--surface); color:var(--ink); box-shadow:0 24px 70px rgba(13,29,47,.35); }
 .ds-actions::backdrop { background:rgba(13,29,47,.55); }
 .ds-actions-head { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:12px 16px; border-bottom:1px solid var(--border); font-size:14px; }
 .ds-actions-head button { border:0; background:none; color:inherit; font-size:22px; line-height:1; cursor:pointer; }
 .ds-actions-number { margin:14px 16px 4px; font-weight:700; }
-.ds-actions-buttons { display:flex; flex-wrap:wrap; gap:8px; padding:10px 16px 14px; }
-.ds-actions-buttons > * { flex:1; min-height:38px; display:inline-flex; align-items:center; justify-content:center; border-radius:8px; border:1px solid var(--border); background:var(--surface); color:var(--ink); font:inherit; font-weight:600; text-decoration:none; cursor:pointer; }
-.ds-actions-buttons .primary { background:var(--primary-bg); border-color:transparent; color:#fff; }
+.ds-actions-buttons { display:flex; flex-wrap:wrap; gap:8px; padding:12px 16px 14px; }
+.ds-actions-buttons > * { flex:1; min-height:38px; border-radius:8px; border:1px solid var(--border); background:var(--surface); color:var(--ink); font:inherit; font-weight:600; cursor:pointer; }
 .ds-actions-buttons .danger { background:#b42318; border-color:#b42318; color:#fff; }
 .ds-actions-buttons button:disabled { opacity:.6; cursor:default; }
-.ds-actions-confirm p { margin:10px 16px 0; }
-.ds-actions output { display:block; padding:0 16px 14px; font-size:13px; }
+.ds-actions-confirm p { margin:6px 16px 0; }
+.ds-actions output { display:block; padding:4px 16px 16px; font-size:13.5px; }
 .ds-actions output:empty { display:none; }
+@media print { .ds-record-actions, .row-actions, .row-actions-head { display:none; } }
