@@ -408,6 +408,7 @@ test('E7 Goods receipt note is the merged gate entry and GRN form, and Gate entr
   const po=approve(submit('E2',order));
   const keeper={...actor('Site Store'),businessDay:day};
   const form=detailPage(keeper,store.fresh('E7',keeper),store.list('Jayant'),[],null,store.definition('E7','Jayant'));
+  for (const part of ['Freight Rate (₹/L)</span><output data-grn-rate="freightRateShown">','Freight Cost (₹)</span><output data-grn="freightCost">','Landed Rate (₹/L)</span><output data-grn-rate="landedRate">','Landed Cost (₹)</span><output class="grn-landed-total" data-grn="landedCost">']) assert.ok(form.includes(part),part);
   for (const label of ['<h1>GRN &amp; Department Inspection</h1>','Diesel Department · Goods Receipt','GRN &amp; Document Details','<span>Site <b','Select site','Jayant OC','Sasti OC','Document Type','GRN Date','<p class="grn-number"><span>GRN No.</span><strong>Auto-generated</strong></p>','name="materialIn" data-grn-material-in','Purchase Order No.',
     'Supplier &amp; Vehicle Details','Party Name','Transporter Name','Vehicle No.','Driver Name','LR No.','LR Date','Freight Type','Freight Rate','Unloaded By',
     'Invoice &amp; Reference Details','Invoice / Reference Document No.','Invoice / Reference Date','Invoice / Reference Amount (₹)','Freight Voucher No.',
@@ -441,6 +442,8 @@ test('E7 Goods receipt note is the merged gate entry and GRN form, and Gate entr
   assert.throws(()=>save({...grn,storage:JSON.stringify([{storage:'JCS 1',litres:7000}])}),/Storage rows total 7,000 L\. They must total the accepted quantity of 11,900 L/);
   assert.throws(()=>save({...grn,vehicleNo:'TANKER'}),/vehicle number like MH34BZ4428/);
   const saved=save(grn);
+  // Landed cost: freight on the received quantity added to the diesel amount, and that cost per litre received.
+  assert.deepEqual([saved.result.value,saved.result.freightCost,saved.result.landedCost,saved.result.landedRate],[1105375,17925,1123300,94]);
   assert.deepEqual([saved.status,saved.number,saved.result.invoiceLitres,saved.result.received,saved.result.accepted,saved.result.shortage,saved.result.discrepancy,saved.result.rate,saved.result.freight,saved.result.landed,saved.result.value,saved.result.vehicle,saved.result.basis],
     ['Posted','CMLL/GRN/JOC/26-27/00001',12000,11950,11900,100,'Shortage',92500,1500,94000,1105375,'MH34BZ4428',po.data.basis]);
   assert.deepEqual(saved.result.stockBookedTo,['JCS 1','JCS 2']);

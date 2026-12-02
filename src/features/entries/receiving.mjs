@@ -56,10 +56,14 @@ export const receiving = {
     const allocated=round(allocation.reduce((sum,row)=>sum+row.litres,0));
     check(allocated===accepted,'Storage rows total '+allocated.toLocaleString('en-IN')+' L. They must total the '+(d.acceptedQty===undefined?'received':'accepted')+' quantity of '+accepted.toLocaleString('en-IN')+' L.');
     // Later entries work in ₹ per KL.
-    const rate=Math.round(value/received*1000*100)/100, freight=d.freightRate?Math.round(d.freightRate*1000*100)/100:0;
+    // Freight is the buyer's cost only when it is paid to the transporter (To Pay); under FOR and To Bill it is nil, as on the purchase order.
+    const freightPerLitre=['FOR','To Bill'].includes(d.freightType)?0:d.freightRate??0;
+    const rate=Math.round(value/received*1000*100)/100, freight=freightPerLitre?Math.round(freightPerLitre*1000*100)/100:0;
+    // Landed cost of what was received: the diesel amount and the freight on the received quantity. Its rate is that cost per litre received.
+    const freightCost=Math.round(freightPerLitre*received*100)/100, landedCost=Math.round((value+freightCost)*100)/100, landedRate=Math.round(landedCost/received*1e5)/1e5;
     const shortage=Math.max(0,round(invoiceLitres-accepted)), excess=Math.max(0,round(received-invoiceLitres));
     return { invoiceLitres, received, accepted, ...(tanks.length?{compartments:tanks.length,tankLoaded:tankTotal('loadQty'),tankReceived:tankTotal('recvQty'),tankShortage:tankTotal('shortLitres')}:{}), shortage, excess, discrepancy:received>invoiceLitres?'Excess':received<invoiceLitres?'Shortage':'No Discrepancy',
-      rate, freight, landed:rate+freight, value, basis:po?.data.basis ?? ({FOR:'Delivered','To Pay':'Ex-depot'})[d.freightType] ?? d.freightType,
+      rate, freight, landed:rate+freight, value, freightCost, landedCost, landedRate, basis:po?.data.basis ?? ({FOR:'Delivered','To Pay':'Ex-depot'})[d.freightType] ?? d.freightType,
       supplier:d.supplier, invoice:d.refDocNo, vehicle, shortageParty:po?.result.shortageParty ?? d.supplier, order:po?.number,
       stockBookedTo:allocation.map(row=>row.storage), generateGRN:false, approvals:[] };
   },

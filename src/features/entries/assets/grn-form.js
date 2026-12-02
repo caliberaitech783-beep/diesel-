@@ -44,6 +44,12 @@ if (tables.length) {
     }
     show('totalLoading', loaded); show('loadingTotal', loaded); show('totalReceived', tanked); show('receivedTotal', tanked); show('finalDieselQty', tanked);
     show('totalShortage', shortLitres); show('ltrTotal', shortLitres); show('totalMM', shortMm); show('mmTotal', shortMm);
+    // Freight is charged only when it is To Pay; under FOR and To Bill the rate is nil and its box is locked.
+    const freightBox = form.elements.namedItem('freightRate'), nil = ['FOR', 'To Bill'].includes(form.elements.namedItem('freightType')?.value);
+    if (freightBox) { if (nil && freightBox.value !== '0') freightBox.value = '0'; freightBox.readOnly = nil; }
+    const freightRate = nil ? 0 : number(freightBox?.value), freightCost = Math.round(freightRate * quantity * 100) / 100, landedCost = Math.round((amount + freightCost) * 100) / 100;
+    const rated = (name, value) => { for (const out of form.querySelectorAll('[data-grn-rate="' + name + '"]')) out.textContent = value.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 5 }); };
+    rated('freightRateShown', freightRate); show('freightCost', freightCost); show('landedCost', landedCost); rated('landedRate', quantity ? Math.round(landedCost / quantity * 1e5) / 1e5 : 0);
     show('invoiceTotal', invoiced); show('totalQty', quantity); show('totalAmount', amount); show('allocatedQty', allocated); show('allocNeed', quantity);
     const status = form.querySelector('[data-grn-status]'), pending = quantity - allocated;
     if (status) {
