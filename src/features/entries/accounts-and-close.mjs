@@ -9,7 +9,7 @@ const financialYear = day => Number(day.slice(0,4))-Number(day.slice(5,7)<'04');
 export const accountsAndClose = {
   E8(d,c) {
     const grn=c.linked('grn','E7'), g=grn.result;
-    check(d.billDate<=c.doc.day,'Check the bill date.');
+    check(d.billDate<=c.doc.day,'The bill date cannot be after the date of this entry.');
     let expected = { rate:g.rate, vat:g.vat??review.vatPercent, invoiceDiscount:g.invoiceDiscount??review.invoiceDiscount,
       postSaleDiscount:g.postSaleDiscount??review.postSaleDiscount };
     const siteBill = c.siteConfig && c.doc.billChecksVersion;

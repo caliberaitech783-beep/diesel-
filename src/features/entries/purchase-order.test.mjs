@@ -249,7 +249,7 @@ test('E4 Delivery Schedule dispatches an approved purchase order within its quan
   assert.deepEqual([byId.E4.name,byId.E4.group,byId.E4.maker],['Delivery Schedule','Buy','Procurement Executive']);
   const waiting=submit('E2',order);
   const schedule={po:waiting.id,deliveryDate:day,deliveryLocation:'Jayant OC',deliveryAddress:'Jayant camp storage',item:review.item,litres:14000,vehicleNo:'mh34 bz 4428',transporter:'SANDEEP GASOLENES'};
-  assert.throws(()=>submit('E4',schedule),/Choose a posted E2/,'the purchase order must be approved first');
+  assert.throws(()=>submit('E4',schedule),/The Purchase order .* is awaiting approval\. It can be used once it is approved\./,'the purchase order must be approved first');
   const po=approve(waiting);
   const first=submit('E4',schedule);
   const financialYear=po.number.split('/')[3];
@@ -556,4 +556,14 @@ test('a purchase order is approved or declined by its listed approvers, and an a
   assert.match(detailPage(maker,{...waiting,approval:pending},store.list('Jayant'),[]),/value="Edit">Edit PO<\/button>/,'the maker may still take it back while it waits');
   const done=detailPage(maker,{...store.read(po.id,'Jayant'),approval:{status:'approved',label:'Approved',detail:'by Asha Rao · 25 Nov 2026'}},store.list('Jayant'),[]);
   assert.match(done,/· Approved<\/strong><span class="indent-approval is-approved"><strong>Approved<\/strong> by Asha Rao/);
+});
+
+test('an entry dated before the entry it is made against says which one and from which date', t => {
+  const {store,submit,order}=setup(t);
+  const earlier=new Date(Date.parse(day)-86400000).toISOString().slice(0,10), shown=value=>value.replace(/^(\d{4})-(\d{2})-(\d{2})$/,'$3-$2-$1');
+  assert.throws(()=>store.write(randomUUID(),{...actor('Procurement Executive'),businessDay:day},{type:'E2',action:'Submit',rev:0,day:earlier,data:order}),
+    new RegExp('This entry is dated '+shown(earlier)+', before the Diesel indent \\S+ dated '+shown(day)+'\\. Choose '+shown(day)+' or a later date\\.'));
+  assert.throws(()=>submit('E2',{...order,indent:randomUUID()}),/The chosen Diesel indent could not be found\. It may have been deleted\. Choose it again\./);
+  const {indent:_none,...unlinked}=order;
+  assert.throws(()=>submit('E2',unlinked),/indent/i);
 });

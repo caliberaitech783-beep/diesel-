@@ -29,7 +29,18 @@ if (picker) {
       : 'No approved indents with an available balance for this site.';
   };
   const close = () => { list.hidden = true; box.setAttribute('aria-expanded', 'false'); box.removeAttribute('aria-activedescendant'); active = -1; };
+  // The PO date cannot be before the date of its indent: the date box refuses an earlier day and says why.
+  const dayBox = picker.closest('form')?.elements.namedItem('day'), earliest = dayBox?.min ?? '';
+  const indian = value => String(value).replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$3-$2-$1');
+  let indentDay = '';
+  const checkDay = () => {
+    if (!dayBox) return;
+    dayBox.min = indentDay > earliest ? indentDay : earliest;
+    dayBox.setCustomValidity(indentDay && dayBox.value && dayBox.value < indentDay ? 'The PO date cannot be before the indent date (' + indian(indentDay) + ').' : '');
+  };
+  dayBox?.addEventListener('input', checkDay);
   const setValue = row => {
+    indentDay = row?.day ?? ''; checkDay();
     hidden.dataset.remaining = String(row?.remaining ?? '');
     if (hidden.value !== (row?.value ?? '')) {
       hidden.value = row?.value ?? '';

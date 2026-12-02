@@ -66,5 +66,5 @@ test('the save rules reject a forged indent from another site or one awaiting ap
   store.approveIndent(other.id, { sanctioned: 1000, by: 'Approver' });
   for (const id of [other.id, waiting.id]) assert.throws(() => store.write(randomUUID(), actor,
     { type: 'E2', action: 'Submit', rev: 0, day, data: { indent: id, type: 'Bulk', supplier: review.supplier,
-      depot: review.depot, basis: 'Delivered', kl: 1, terms: 'Credit' } }), /posted|approved|source|unavailable/i);
+      depot: review.depot, basis: 'Delivered', kl: 1, terms: 'Credit' } }), /belongs to another site \(Sasti\)|not yet approved|awaiting approval/i);
 });

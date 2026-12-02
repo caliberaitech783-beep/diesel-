@@ -49,3 +49,9 @@ An entry is one line in `src/features/entries/catalog.mjs` plus these, and nothi
 - Picking a record of another site under a location: copy `material-in-schedules.mjs` and its two blocks in `routes.mjs` (the `.json` list and the writer chosen before `store.write`).
 - Controls inside a form that are not fields of the entry (a picker's search box) need `form="<any other id>"`, or the field-order guard in `assets/field-navigation.js` blocks typing in them.
 - Tests that count entries: `all-entries-page.test.mjs`, `workspace-dashboard.test.mjs`, and the full flow in `opening-stock.test.mjs`, which must make one of every entry.
+
+## Messages to the person
+
+When something is refused or does not happen, the message says what was refused, exactly why, and what to do next, in plain words.
+Name the entry by its name and number ("the Diesel indent CMLL/IND/JOC/26-27/00039"), never by its code ("E1").
+Show dates as DD-MM-YYYY. Do not write "Check…", "Invalid…" or "for this site and date" without the reason.

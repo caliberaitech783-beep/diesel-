@@ -47,7 +47,7 @@ test('Material In takes party, material, quantity and order from its Delivery Sc
   const write=data=>store.write(randomUUID(),actor,{type:'E18',action:'Submit',day,rev:0,data});
   assert.throws(()=>write({ds:jay.schedule.id,vehicleNo:'TRUCK'}),/vehicle number/);
   assert.throws(()=>write({ds:jay.schedule.id,invoiceDate:'2099-01-01'}),/invoice date cannot be after/);
-  assert.throws(()=>write({ds:dudh.schedule.id}),/posted E4/,'a schedule of another site is not received here');
+  assert.throws(()=>write({ds:dudh.schedule.id}),/The Delivery Schedule .* belongs to another site \(Dudhichua OC\)/,'a schedule of another site is not received here');
   const saved=write({ds:jay.schedule.id,receivingSite:site,invoiceNo:'INV-1',invoiceDate:day,invoiceAmount:51000,freightType:'To Pay',transporter:'SANDEEP GASOLENES',lrNo:'LR-9',lrDate:day});
   assert.equal(saved.status,'Posted');
   assert.match(saved.number,/^CMLL\/MTI\/JOC\/\d{2}-\d{2}\/00001$/);
