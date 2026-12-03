@@ -53,11 +53,12 @@ export function transferStock(all, { exclude } = {}) {
       remove(site, doc.data.fromStorage, doc.result.lots);
       for (const row of rowsOf(doc.data.transfers)) for (const lot of share(doc.result.lots, Number(row.litres), total)) add(site, String(row.to), lot);
     }]);
+    // To Site gives the diesel and From Site, which asked for it, receives it.
     const sent = doc.type === 'E19' && doc.result?.dispatch?.decision === 'approve' ? doc.result.dispatch : null;
-    if (sent) events.push([sent.date, sent.at ?? stamp, () => remove(siteKey(doc.data.fromSite), sent.storage, sent.lots)]);
+    if (sent) events.push([sent.date, sent.at ?? stamp, () => remove(siteKey(doc.data.toSite), sent.storage, sent.lots)]);
     const got = sent && doc.status === 'Posted' ? doc.result.receipt : null;
     if (got) events.push([got.day, got.at ?? stamp, () => {
-      for (const row of got.allocations ?? []) for (const lot of share(sent.lots, Number(row.litres), sent.qty)) add(siteKey(doc.data.toSite), String(row.storage), lot);
+      for (const row of got.allocations ?? []) for (const lot of share(sent.lots, Number(row.litres), sent.qty)) add(siteKey(doc.data.fromSite), String(row.storage), lot);
     }]);
   }
   events.sort((a, b) => a[0].localeCompare(b[0]) || String(a[1]).localeCompare(String(b[1])));

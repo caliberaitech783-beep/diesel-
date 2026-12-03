@@ -95,8 +95,8 @@ function setupBell(bell) {
     if (!waiting) return;
     bell.hidden = false;
     bell.querySelector('#pending-count').textContent = waiting.total ? String(waiting.total) : '';
-    bell.title = waiting.total ? waiting.approvals + ' approvals to give · ' + waiting.returned + ' returned to you' : 'Nothing is waiting for you';
-    if (!waiting.approvals && waiting.returned) bell.href = '/entries?status=Returned';
+    bell.title = waiting.total ? waiting.approvals + ' approvals to give · ' + waiting.returned + ' returned to you' + (waiting.transfers ? ' · ' + waiting.transfers + ' Inter Unit Transfer' + (waiting.transfers === 1 ? '' : 's') + ' waiting for you' : '') : 'Nothing is waiting for you';
+    if (!waiting.approvals && !waiting.transfers && waiting.returned) bell.href = '/entries?status=Returned';
   }).catch(() => {});
 }
 // ---- Help: how to use this page.

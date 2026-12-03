@@ -63,3 +63,13 @@ main:has(> #entry-form) h1 { font-size: 22px; line-height: 1.2; }
   form.filters :is(input, select, button) { width: 100%; min-height: 44px; font-size: 16px; }
 }
 @media print { #entry-form > .form-actions { display: none !important; } }
+
+/* ---- Inter Unit Transfers waiting for this person, on the page the bell opens. */
+.transfer-notices { margin-bottom: 16px; }
+.transfer-notices h2 small { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 10px; background: var(--std-badge); color: var(--std-badge-ink); }
+.transfer-notices ul { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
+.transfer-notices li { margin: 0; border: 1px solid var(--border); border-left: 4px solid #b97a12; border-radius: 8px; background: var(--surface); }
+.transfer-notices li.receive { border-left-color: #315e91; } .transfer-notices li.rejected { border-left-color: #a23c55; }
+.transfer-notices a { display: grid; gap: 2px; padding: 10px 14px; color: var(--ink); text-decoration: none; }
+.transfer-notices a span { font-size: 13px; color: var(--muted); }
+.transfer-notices a:hover strong { text-decoration: underline; }

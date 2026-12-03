@@ -5,7 +5,7 @@ import { formatIndentNumber } from './indent-details.mjs';
 import { entryDayMin, businessDay } from './entry-rules.mjs';
 import { grnStorages } from './grn-fields.mjs';
 import { lotsAt, available } from './transfer-stock.mjs';
-import { transferParty, vehicleTypes, receiptReasons, chargedTo, transitTolerancePercent } from './site-transfer.mjs';
+import { mayDispatchTransfer, mayReceiveTransfer, vehicleTypes, receiptReasons, chargedTo, transitTolerancePercent } from './site-transfer.mjs';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const star = '<b class="req" aria-hidden="true">*</b>';
@@ -58,8 +58,8 @@ export function transferButtons(actor, doc, editable) {
   const button = (value, label, kind = 'primary', extra = '') => `<button class="${kind}" type="submit" value="${value}"${extra}>${label}</button>`;
   if (editable) return button('Save draft', 'Save as Draft', 'secondary', ' formnovalidate') + button('Submit', doc.type === 'E19' ? 'Send Request' : 'Post Transfer');
   if (doc.type !== 'E19') return '';
-  if (doc.status === 'Requested' && transferParty(actor, doc.data.fromSite)) return button('Reject request', 'Reject Request', 'secondary tr-danger', ' data-tr-reject hidden') + button('Dispatch transfer', 'Approve &amp; Dispatch', 'primary', ' data-tr-approve');
-  if (doc.status === 'In transit' && transferParty(actor, doc.data.toSite)) return button('Post receipt', 'Post Receipt');
+  if (doc.status === 'Requested' && mayDispatchTransfer(actor, doc)) return button('Reject request', 'Reject Request', 'secondary tr-danger', ' data-tr-reject hidden') + button('Dispatch transfer', 'Approve &amp; Dispatch', 'primary', ' data-tr-approve');
+  if (doc.status === 'In transit' && mayReceiveTransfer(actor, doc)) return button('Post receipt', 'Post Receipt');
   return '';
 }
 
@@ -67,14 +67,16 @@ export function siteTransferFields(actor, doc, meta, rows, { editable = false } 
   const d = doc.data, sent = doc.result?.dispatch, got = doc.result?.receipt, status = doc.status, rejected = status === 'Rejected';
   const stage = !doc.rev || ['Draft', 'Returned'].includes(status) ? 1 : status === 'Requested' || rejected ? 2 : status === 'In transit' ? 3 : 4;
   const stock = actor.transferStock ?? {}, crew = crewOf(actor), today = actor.businessDay ?? businessDay(), names = siteNames(actor);
-  const mayDispatch = status === 'Requested' && transferParty(actor, d.fromSite), mayReceive = status === 'In transit' && transferParty(actor, d.toSite);
+  // From Site asks for the diesel and receives it; To Site is asked, and gives it from its own stock.
+  const giver = d.toSite, receiver = d.fromSite, listed = actor.approverLogins?.(giver) ?? [];
+  const mayDispatch = status === 'Requested' && mayDispatchTransfer(actor, doc), mayReceive = status === 'In transit' && mayReceiveTransfer(actor, doc);
   const lock = !editable ? ' disabled' : '';
   const step = (n, title, small) => `<button class="tr-step${Math.min(stage, 3) === n ? ' on' : ''}${n < stage && !(rejected && n === 3) ? ' done' : ''}${n === stage ? ' ready' : ''}" data-tr-step="${n}" type="button"${n > stage || (rejected && n === 3) ? ' disabled' : ''}><span class="dot">${n}</span><span><b>${title}</b><small>${esc(small)}</small></span></button>`;
-  const tracker = `<nav class="tr-track" aria-label="Transfer steps">${step(1, 'Request', stage > 1 ? 'Sent · ' + (d.requestedBy ?? '') : 'To Site · fill & send')}
-    ${step(2, 'Approve &amp; Dispatch', rejected ? 'Rejected · request closed' : sent ? 'Dispatched · ' + fmt(sent.qty, 0) + ' L · ' + sent.vehicleNo : stage === 2 ? d.fromSite + ' · awaiting approval' : 'From Site · waiting for request')}
-    ${step(3, 'Receive', got ? 'Received · ' + fmt(got.qty) + ' L' : stage === 3 ? 'Bowser in transit · receive at site' : 'To Site · receive the bowser')}</nav>`;
+  const tracker = `<nav class="tr-track" aria-label="Transfer steps">${step(1, 'Request', stage > 1 ? 'Sent · ' + (d.requestedBy ?? '') : 'From Site · fill & send')}
+    ${step(2, 'Approve &amp; Dispatch', rejected ? 'Rejected · request closed' : sent ? 'Dispatched · ' + fmt(sent.qty, 0) + ' L · ' + sent.vehicleNo : stage === 2 ? giver + ' · awaiting approval' : 'To Site · waiting for request')}
+    ${step(3, 'Receive', got ? 'Received · ' + fmt(got.qty) + ' L' : stage === 3 ? 'Bowser in transit · receive at ' + receiver : 'From Site · receive the bowser')}</nav>`;
   const tile = (label, value, cls = '') => `<div${cls ? ` class="${cls}"` : ''}><span>${label}</span><strong>${esc(value)}</strong></div>`;
-  const strip = `<div class="tr-strip">${tile('Route', (d.fromSite || '—') + ' → ' + (d.toSite || '—'), 'route')}${tile('Requested (L)', stage > 1 ? fmt(d.litres, 0) : '—')}
+  const strip = `<div class="tr-strip">${tile('Route', (giver || '—') + ' → ' + (receiver || '—'), 'route')}${tile('Requested (L)', stage > 1 ? fmt(d.litres, 0) : '—')}
     ${tile('Approved / Dispatched (L)', rejected ? 'Rejected' : sent ? fmt(sent.qty, 0) : '—')}${tile('Received (L)', got ? fmt(got.qty) : '—')}
     ${tile('Difference (L)', got ? (got.difference > 0 ? '+' : '') + fmt(got.difference) : '—')}${tile('Transfer Value (₹)', sent && !rejected ? fmt(sent.value) : '—')}</div>`;
 
@@ -84,7 +86,7 @@ export function siteTransferFields(actor, doc, meta, rows, { editable = false } 
       ${field('To Site', `<select name="toSite" required data-tr-to${lock}>${choices(names, d.toSite, 'Select site')}</select>`, true)}
       ${field('Item', `<select name="item" required${lock}>${choices([review.item], d.item ?? review.item)}</select>`, true)}
       ${field('Qty Requested (L)', `<input name="litres" type="number" required min="1" step="1" placeholder="0" value="${esc(d.litres ?? '')}"${lock}>`, true)}
-      ${field('Requested By', person('requestedBy', d.requestedBy, crew, 'required data-tr-crew="to"' + lock), true)}
+      ${field('Requested By', person('requestedBy', d.requestedBy, crew, 'required data-tr-crew="from"' + lock), true)}
       ${field('Freight Type', `<select name="freightType"${lock}>${choices(['EX-PLANT', 'FOR'], d.freightType, 'Select')}</select>`)}
       ${field('Dispatch Category', `<select name="dispatchCategory"${lock}>${choices(['GST Intra State', 'GST Inter State'], d.dispatchCategory ?? 'GST Intra State')}</select>`)}
       ${field('Supply Nature', `<select name="supplyNature"${lock}>${choices(['Non-GST supplies'], d.supplyNature ?? 'Non-GST supplies')}</select>`)}
@@ -92,13 +94,13 @@ export function siteTransferFields(actor, doc, meta, rows, { editable = false } 
 
   let dispatch;
   if (mayDispatch) {
-    const places = stores(stock, d.fromSite);
+    const places = stores(stock, giver);
     dispatch = panel('Approve &amp; Dispatch', `<div class="tr-split"><div class="tr-grid g3">
         <div class="tr-field"><span class="tr-lbl">Decision${star}</span><div class="tr-decide"><label><input type="radio" data-tr-decision value="approve" checked>Approve</label><label class="rj"><input type="radio" data-tr-decision value="reject">Reject</label></div></div>
         ${field('Approved Qty (L)', `<input name="approvedQty" type="number" min="1" step="1" value="${esc(d.litres)}" data-tr-approved>`, true, ' data-tr-when="approve"')}
         ${field('Reject Reason', '<input name="rejectReason" placeholder="Why the request is rejected" maxlength="2000">', true, ' data-tr-when="reject" hidden')}
         ${field('Dispatch Date', `<input name="dispatchDate" type="date" min="${esc(doc.day)}" max="${today}" value="${today}">`, true, ' data-tr-when="approve"')}
-        ${field('Employee', person('dispatchEmployee', '', crew, 'data-tr-crew="from"'), true, ' data-tr-when="approve"')}
+        ${field('Employee', person('dispatchEmployee', '', crew, 'data-tr-crew="to"'), true, ' data-tr-when="approve"')}
         ${field('Vehicle Type', `<select name="vehicleType">${choices(vehicleTypes, vehicleTypes[0])}</select>`, true, ' data-tr-when="approve"')}
         ${field('Vehicle No.', '<input name="vehicleNo" placeholder="e.g. T04" maxlength="40">', true, ' data-tr-when="approve"')}
         ${field('Driver Name', '<input name="driverName" placeholder="Driver name" maxlength="200">', true, ' data-tr-when="approve"')}
@@ -112,14 +114,14 @@ export function siteTransferFields(actor, doc, meta, rows, { editable = false } 
   } else if (rejected) {
     dispatch = panel('Approve &amp; Dispatch', `<div class="tr-grid g3">${shown('Decision', 'Rejected')}${shown('Reject Reason', sent?.reason)}${shown('Rejected By', sent?.by)}</div>`);
   } else {
-    dispatch = panel('Approve &amp; Dispatch', `<p class="tr-notice">${status === 'Requested' ? 'This request is waiting for <b>' + esc(d.fromSite) + '</b>, the site that sends the diesel, to approve and dispatch it. You are working at ' + esc(actor.site) + ', so the dispatch boxes are not open to you.' : 'The request has not been sent yet.'}</p>`);
+    dispatch = panel('Approve &amp; Dispatch', `<p class="tr-notice">${status === 'Requested' ? 'This request is waiting for <b>' + esc(giver) + '</b>, the site that gives the diesel, to approve and dispatch it. ' + (listed.length ? 'Only the people on the Inter Unit Transfer approver list for ' + esc(giver) + ' can open the dispatch boxes, and you are not on it.' : 'You are working at ' + esc(actor.site) + ', so the dispatch boxes are not open to you.') : 'The request has not been sent yet.'}</p>`);
   }
 
   let receive = '';
   if (sent?.decision === 'approve') {
-    const carry = `<p class="tr-notice"><b>From dispatch:</b> ${fmt(sent.qty, 0)} L from ${esc(d.fromSite)} (${esc(sent.storage)}) · Vehicle <b>${esc(sent.vehicleNo)}</b> · Driver ${esc(sent.driver)} · Loaded ${dmy(sent.loadingAt)} ${esc(sent.loadingAt.slice(11, 16))}</p>`;
+    const carry = `<p class="tr-notice"><b>From dispatch:</b> ${fmt(sent.qty, 0)} L from ${esc(giver)} (${esc(sent.storage)}) · Vehicle <b>${esc(sent.vehicleNo)}</b> · Driver ${esc(sent.driver)} · Loaded ${dmy(sent.loadingAt)} ${esc(sent.loadingAt.slice(11, 16))}</p>`;
     if (mayReceive) {
-      const places = stores(stock, d.toSite), option = `<option value="">Select storage location</option>${places.map(place => `<option value="${esc(place.code)}">${esc(place.name)}</option>`).join('')}`;
+      const places = stores(stock, receiver), option = `<option value="">Select storage location</option>${places.map(place => `<option value="${esc(place.code)}">${esc(place.name)}</option>`).join('')}`;
       const row = `<tr><td class="idx"></td><td><select data-tr-alloc-store>${option}</select></td><td><input data-tr-alloc-qty type="number" min="0" step="0.01" placeholder="0.00"></td><td class="del"><button type="button" data-tr-del aria-label="Delete this row">×</button></td></tr>`;
       const drop = (name, label) => `<label class="tr-drop"><span class="dt">${label}</span><input name="${name}" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"></label>`;
       receive = carry + panel('Receive', `<div class="tr-grid">${field('Arrival Date &amp; Time', '<input name="arrivalAt" type="datetime-local" data-tr-now>', true)}</div>
@@ -140,7 +142,7 @@ export function siteTransferFields(actor, doc, meta, rows, { editable = false } 
         + `<div class="tr-row2">${panel('Storage Allocation', `<div class="tr-table"><table><thead><tr><th class="idx">#</th><th>Storage Location</th><th class="n">Qty (L)</th></tr></thead><tbody>${got.allocations.map((row, index) => `<tr><td class="idx">${index + 1}</td><td>${esc(row.storage)}</td><td class="n">${fmt(row.litres)}</td></tr>`).join('') || '<tr class="empty"><td colspan="3">Nothing was received, so nothing was stored.</td></tr>'}</tbody></table></div>`)}
           ${panel('Attachments', `<div class="tr-grid">${`<div class="tr-field"><span class="tr-lbl">Transfer Challan Copy</span><div class="tr-ro">${file(got.challan)}</div></div><div class="tr-field"><span class="tr-lbl">Unloading Slip</span><div class="tr-ro">${file(got.slip)}</div></div>`}</div>`)}</div>`;
     } else {
-      receive = carry + `<p class="tr-notice">The diesel is in transit. It is received by <b>${esc(d.toSite)}</b>, the site that asked for it. You are working at ${esc(actor.site)}, so the receipt boxes are not open to you.</p>`;
+      receive = carry + `<p class="tr-notice">The diesel is in transit. It is received by <b>${esc(receiver)}</b>, the site that asked for it. You are working at ${esc(actor.site)}, so the receipt boxes are not open to you.</p>`;
     }
   }
   const pane = (n, body) => `<section class="tr-pane${Math.min(stage, 3) === n ? ' on' : ''}" data-tr-pane="${n}">${body}</section>`;

@@ -1,3 +1,4 @@
+import { transferOpenTo } from './site-transfer.mjs';
 import { formatIndentNumber } from './indent-details.mjs';
 import { locationName } from './site-locations.mjs';
 import { entrySiteDirectory } from './entry-sites.mjs';
@@ -45,8 +46,10 @@ export function registerEntries(app,masterDb,siteDb) {
   app.use('/entries',createEntriesRouter(siteDb??masterDb,options));
 }
 
-export function createEntriesRouter(db, { hosted = false, assigned = false, policyFor = () => entryPolicy(),siteFor,opening,mastersFor,calendarFor,approvalOptions,indentApproval,orderApproval,invoiceAi = createInvoiceAi() } = {}) {
-  const store=createEntryStore(db,{policyFor,siteFor,calendarFor});
+export function createEntriesRouter(db, { hosted = false, assigned = false, policyFor = () => entryPolicy(),siteFor,opening,mastersFor,calendarFor,approvalOptions,indentApproval,orderApproval,transferApprovers,invoiceAi = createInvoiceAi() } = {}) {
+  // The Pulse usernames that approve an Inter Unit Transfer for a site; none when no list is kept.
+  const approverLogins=site=>transferApprovers?.logins(site)??[];
+  const store=createEntryStore(db,{policyFor,siteFor,calendarFor,approverLogins});
   // Telegram notices were withdrawn. Remove the chat IDs they stored.
   db.exec('DROP TABLE IF EXISTS entry_notice_contacts');
   const inbox=assigned||opening ? null : createLocalApproval(db,store);
@@ -115,11 +118,13 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     carryApprovals(req.dieselActor.site);
     next();
   });
+  // The forms and the bell ask who approves an Inter Unit Transfer for a site.
+  router.use((req,_res,next)=>{ if(req.dieselActor) req.dieselActor.approverLogins=approverLogins; next(); });
   router.get('/',(req,res)=>{
     const actor=req.dieselActor, sources=registerSources(actor,req.query);
     res.send(registerPage(actor,sources.filter(doc=>canRead(doc,{...actor,site:doc.site??actor.site})),null,req.query,sources));
   });
-  router.get('/approvals',(req,res)=>res.send(approvalsPage(req.dieselActor,visibleRecords(req.dieselActor),req.query.type)));
+  router.get('/approvals',(req,res)=>res.send(approvalsPage(req.dieselActor,visibleRecords(req.dieselActor),req.query.type,store.transferNotices(req.dieselActor))));
   router.get('/workspace',(req,res)=>{
     res.send(workspacePage(req.dieselActor));
   });
@@ -194,7 +199,8 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
   // What is waiting for this person at their site: approvals to give, and their own returned or draft entries.
   const waitingFor = actor => {
     const rows=withApproval(store.list(actor.site),actor).filter(doc=>canRead(doc,actor));
-    return pendingWork(rows,actor);
+    const work=pendingWork(rows,actor), transfers=store.transferNotices(actor).length;
+    return {...work,transfers,total:work.total+transfers};
   };
   router.get('/shell-parts.html',(req,res)=>res.set('Cache-Control','no-store').type('html').send(shellParts(req.dieselActor)));
   router.get('/pending.json',(req,res)=>res.set('Cache-Control','no-store').json(waitingFor(req.dieselActor)));
@@ -344,8 +350,9 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
   router.get('/record/:id',(req,res)=>{
     const a=req.dieselActor;
     try {
-      const doc = store.read(req.params.id,a.site);
-      if (!canRead(doc,a)) return res.sendStatus(404);
+      const doc = store.read(req.params.id,a.site,a);
+      // An Inter Unit Transfer opens for the people who approve or receive it, whatever role they are working in.
+      if (!canRead(doc,a) && !transferOpenTo(doc,a,approverLogins)) return res.sendStatus(404);
       withApproval([doc],a);
       if (['E19','E20'].includes(doc.type)) a.transferStock=store.transferStock(doc.id);
       let picture=null;

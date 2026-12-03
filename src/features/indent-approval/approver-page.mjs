@@ -8,6 +8,7 @@ export const approversPath = '/indent-approvers';
 export const approvalsPath = '/indent-approvals';
 const istDay = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeZone: 'Asia/Kolkata' });
 
+export const approverShell = (...parts) => shell(...parts);
 function shell(name, body, title = 'Indent approvers', kind = indentKind) {
   return `<!doctype html>
 <html lang="en"><head>

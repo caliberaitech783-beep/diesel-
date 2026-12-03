@@ -69,12 +69,16 @@ const scheduleActions=`<dialog class="ds-actions" id="schedule-actions" aria-lab
     <div class="ds-actions-confirm" data-schedule-confirm><p>Delete this Delivery Schedule? It is removed completely and cannot be brought back.</p>
       <div class="ds-actions-buttons"><button type="button" class="secondary" data-schedule-delete-no>No, keep it</button><button type="button" class="danger" data-schedule-delete-yes>Yes, delete</button></div></div>
     <output data-schedule-message role="status"></output></dialog>`;
-export function approvalsPage(actor, rows, type) {
+export function approvalsPage(actor, rows, type, notices = []) {
   const module=typeof type==='string'&&Object.hasOwn(byId,type)?byId[type]:null;
   const waiting = rows.filter(doc => doc.type!=='E1'&&(!module||doc.type===type)&&mayApproveEntry(doc, actor));
-  return page(module?module.name+' · Approval':'My approvals', actor, 'approvals', '/entries/approvals'+(module?'?type='+type:''), waiting.length
+  // Inter Unit Transfers that need this person: a request to approve, diesel to receive, or a request of theirs that was rejected.
+  const titles={approve:'Approve & dispatch',receive:'Receive',rejected:'Rejected'};
+  const transfers=!module&&notices.length?`<section class="transfer-notices"><h2>Inter Unit Transfers <small>${notices.length}</small></h2><ul>${notices.map(notice=>
+    `<li class="${notice.kind}"><a href="/entries/record/${esc(notice.id)}"><strong>${esc(titles[notice.kind])} · ${esc(notice.number)}</strong><span>${esc(notice.text)}</span></a></li>`).join('')}</ul></section>`:'';
+  return page(module?module.name+' · Approval':'My approvals', actor, 'approvals', '/entries/approvals'+(module?'?type='+type:''), transfers+(waiting.length
     ? `<p class="inbox-count">${waiting.length} waiting for you as ${esc(entryRole(actor))}</p><div class="approval-list">${waiting.map(doc => approvalCard(doc, rows)).join('')}</div>`
-    : '<p class="empty">Nothing is waiting for your approval.</p>');
+    : transfers?'':'<p class="empty">Nothing is waiting for your approval.</p>'));
 }
 export function alertsPage(actor, alerts) {
   const list = alerts.map(alert => `<li><strong>${esc(alert.label)}</strong> · ${esc(alert.detail)}
