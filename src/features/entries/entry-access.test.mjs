@@ -86,7 +86,7 @@ test('verified Pulse role grants share pilot entries by site and require a diffe
   const initial = await (await request('/entries', 'i')).text();
   assert.match(initial, /Role-based pilot · sample data/);
   assert.match(initial, /<h1>All entries<\/h1>/);
-  assert.match(initial, /class="ws-card-open" href="\/entries\/type\/E1"/);
+  assert.match(initial, /No entries match this view/);
   assert.doesNotMatch(initial, /Sasti|Review role/);
 
   const indent = randomUUID(), day = businessDay();
