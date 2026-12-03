@@ -305,6 +305,8 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
       catch(error) { return res.status(422).send(error.message); }
     }
     const blank=store.fresh(t.id,a);
+    // The transfers show the stock lots of each storage location.
+    if (['E19','E20'].includes(t.id)) a.transferStock=store.transferStock();
     // A new purchase order shows a site only after the person has picked it on the form.
     if (t.id==='E2') blank.selectedSite=req.query.site===a.site?a.site:'';
     res.send(detailPage(a,blank,store.list(a.site),[],null,store.definition(t.id,a.site)));
@@ -345,6 +347,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
       const doc = store.read(req.params.id,a.site);
       if (!canRead(doc,a)) return res.sendStatus(404);
       withApproval([doc],a);
+      if (['E19','E20'].includes(doc.type)) a.transferStock=store.transferStock(doc.id);
       let picture=null;
       if(doc.type==='E1') {
         // Historical records remain readable if their date predates the site's opening stock.

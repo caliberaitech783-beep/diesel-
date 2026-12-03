@@ -1,0 +1,110 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import test from 'node:test';
+import { openDieselDatabase } from '../../data/database.mjs';
+import { createEntryStore } from './entry-store.mjs';
+import { roleKey } from './review-masters.mjs';
+import { businessDay } from './entry-rules.mjs';
+import { detailPage, registerPage } from './entry-page.mjs';
+import { byId } from './catalog.mjs';
+import { categories } from './workspace-map.mjs';
+import { transferStock, takeLots, lotsAt } from './transfer-stock.mjs';
+
+const day = businessDay();
+const store = (site, role = 'Site Store') => ({ site, profile: roleKey(role), id: site + '-' + roleKey(role), employee: { name: 'Store ' + site } });
+// A posted GRN that put diesel into a storage location: the lot a transfer draws on.
+const grn = (db, site, number, storage, litres, landedRate, on = day) => {
+  const doc = { id: randomUUID(), type: 'E7', site, day: on, status: 'Posted', rev: 1, number, created: on + 'T00:00:00Z', data: { storage: [{ storage, litres }] }, result: { landedRate } };
+  db.prepare('INSERT INTO entry_review_docs VALUES(?,?)').run(doc.id, JSON.stringify(doc));
+};
+const request = { fromSite: 'Jayant OC', toSite: 'Sasti OC', item: '19726 · Diesel (HSD BS VI)', litres: 5000, requestedBy: 'Asha Rao' };
+const dispatch = { approvedQty: '5000', dispatchDate: day, dispatchEmployee: 'Ravi Kumar', vehicleType: 'DIESEL BOWSER', vehicleNo: 't04', driverName: 'Ram', loadingAt: day + 'T09:30', dispatchStorage: 'JCS 1' };
+
+test('the two transfers sit first under Stock Storage Management', () => {
+  assert.deepEqual(categories.find(category => category.id === 'stock').types.slice(0, 2), ['E19', 'E20']);
+  assert.equal(byId.E19.name, 'Site to Site Transfer');
+  assert.equal(byId.E20.name, 'Internal Transfer');
+});
+
+test('stock is taken from the oldest GRN lot first, at each lot’s own rate', () => {
+  const lots = [{ ref: 'GRN/1', date: '2026-11-02', qty: 3200, rate: 91.6 }, { ref: 'GRN/2', date: '2026-11-09', qty: 24000, rate: 92.1 }];
+  const taken = takeLots(lots, 5000);
+  assert.deepEqual(taken.taken.map(lot => [lot.ref, lot.take]), [['GRN/1', 3200], ['GRN/2', 1800]]);
+  assert.equal(taken.value, 458900);
+  assert.equal(taken.short, 0);
+  assert.equal(takeLots(lots, 30000).short, 2800);
+});
+
+test('a Site to Site Transfer goes from request to dispatch to receipt, moving its GRN lots between the sites', () => {
+  const db = openDieselDatabase(':memory:'), entries = createEntryStore(db);
+  grn(db, 'Jayant', 'CMLL/GRN/JOC/26-27/00001', 'JCS 1', 3000, 92);
+  grn(db, 'Jayant', 'CMLL/GRN/JOC/26-27/00002', 'JCS 1', 9000, 94);
+  const asker = store('Sasti'), sender = store('Jayant'), id = randomUUID();
+  assert.throws(() => entries.write(id, asker, { type: 'E19', action: 'Submit', day, rev: 0, data: { ...request, fromSite: 'Sasti OC' } }), /From Site and To Site are the same \(Sasti OC\)/);
+  let doc = entries.write(id, asker, { type: 'E19', action: 'Submit', day, rev: 0, data: request });
+  assert.equal(doc.status, 'Requested');
+  assert.match(doc.number, /^CMLL\/STS\//);
+  assert.ok(entries.list('Jayant').some(row => row.id === id), 'the sending site sees the request');
+  assert.ok(!entries.list('Majri OC').some(row => row.id === id), 'a site that is neither end does not');
+
+  assert.throws(() => entries.write(id, sender, { action: 'Dispatch transfer', rev: doc.rev, ...dispatch, approvedQty: '6000' }), /more than the 5,000 L requested/);
+  assert.throws(() => entries.write(id, sender, { action: 'Dispatch transfer', rev: doc.rev, ...dispatch, dispatchStorage: 'JCS 2' }), /Not enough stock at JCS 2 \(Jayant OC\): 5,000 L is to be dispatched but 0 L is available/);
+  assert.throws(() => entries.write(id, { ...store('Majri OC'), assignments: [{ site: 'Majri OC', profile: roleKey('Site Store') }] }, { action: 'Dispatch transfer', rev: doc.rev, ...dispatch }), /unavailable for this site/);
+  assert.throws(() => entries.write(id, sender, { action: 'Post receipt', rev: doc.rev, receivedQty: '5000' }), /is requested, so a receipt cannot be posted now/);
+  doc = entries.write(id, sender, { action: 'Dispatch transfer', rev: doc.rev, ...dispatch });
+  assert.equal(doc.status, 'In transit');
+  assert.deepEqual(doc.result.dispatch.lots.map(lot => [lot.ref, lot.take, lot.rate]), [['CMLL/GRN/JOC/26-27/00001', 3000, 92], ['CMLL/GRN/JOC/26-27/00002', 2000, 94]]);
+  assert.equal(doc.result.dispatch.value, 464000);
+  assert.equal(doc.result.dispatch.vehicleNo, 'T04');
+  assert.match(doc.result.dispatch.challanNo, /-TC$/);
+  assert.equal(lotsAt(entries.transferStock(), 'Jayant OC', 'JCS 1').reduce((sum, lot) => sum + lot.qty, 0), 7000, 'the sending storage is reduced at dispatch');
+
+  const receipt = { receivedQty: '4900', arrivalAt: day + 'T14:00', allocations: JSON.stringify([{ storage: 'SCS', litres: 4900 }]) };
+  assert.throws(() => entries.write(id, asker, { action: 'Post receipt', rev: doc.rev, ...receipt }), /differs from the dispatched 5,000 L by 100 L, which is more than 0\.5%\. Choose a Reason Code/);
+  assert.throws(() => entries.write(id, asker, { action: 'Post receipt', rev: doc.rev, ...receipt, receiptReason: 'Transit loss', allocations: JSON.stringify([{ storage: 'SCS', litres: 4000 }]) }), /Storage Allocation totals 4,000 L but 4,900 L was received/);
+  doc = entries.write(id, asker, { action: 'Post receipt', rev: doc.rev, ...receipt, receiptReason: 'Transit loss', chargedTo: 'Transporter' });
+  assert.equal(doc.status, 'Posted');
+  assert.equal(doc.result.receipt.difference, -100);
+  assert.equal(doc.result.receipt.differenceValue, 9280);
+  const arrived = lotsAt(entries.transferStock(), 'Sasti OC', 'SCS');
+  assert.deepEqual(arrived.map(lot => [lot.ref, lot.qty, lot.rate]), [['CMLL/GRN/JOC/26-27/00001', 2940, 92], ['CMLL/GRN/JOC/26-27/00002', 1960, 94]], 'the lots keep their GRN and rate at the receiving site');
+  assert.throws(() => entries.write(id, asker, { action: 'Post receipt', rev: doc.rev, ...receipt }), /is posted, so a receipt cannot be posted now/);
+
+  const page = detailPage({ ...asker, transferStock: entries.transferStock(id) }, doc, entries.list('Sasti'), [], null);
+  assert.match(page, /<h1>Site to Site Transfer<\/h1>/);
+  assert.match(page, /Shortage · 100\.00 L/);
+  assert.match(page, /<span class="status-pill posted">Posted<\/span>/);
+  assert.match(registerPage(sender, entries.list('Jayant'), 'E19', {}), /CMLL\/STS\//);
+  db.close();
+});
+
+test('a request can be rejected by the sending site with a reason, which closes it', () => {
+  const db = openDieselDatabase(':memory:'), entries = createEntryStore(db), id = randomUUID();
+  let doc = entries.write(id, store('Sasti'), { type: 'E19', action: 'Submit', day, rev: 0, data: request });
+  assert.throws(() => entries.write(id, store('Jayant'), { action: 'Reject request', rev: doc.rev, rejectReason: ' ' }), /Enter the reason the request is rejected/);
+  doc = entries.write(id, store('Jayant'), { action: 'Reject request', rev: doc.rev, rejectReason: 'No spare stock this week' });
+  assert.equal(doc.status, 'Rejected');
+  assert.throws(() => entries.write(id, store('Jayant'), { action: 'Dispatch transfer', rev: doc.rev, ...dispatch }), /is rejected, so it cannot be dispatched now/);
+  assert.match(detailPage(store('Sasti'), doc, [doc], [], null), /No spare stock this week/);
+  db.close();
+});
+
+test('an Internal Transfer moves stock between storages of one site and is refused beyond what the storage holds', () => {
+  const db = openDieselDatabase(':memory:'), entries = createEntryStore(db), actor = store('Jayant');
+  grn(db, 'Jayant', 'CMLL/GRN/JOC/26-27/00001', 'JCS 1', 2000, 98.5);
+  const data = { place: 'Jayant OC', item: '19726 · Diesel (HSD BS VI)', fromStorage: 'JCS 1', transferredBy: 'Ravi Kumar', transfers: JSON.stringify([{ to: 'B13', litres: 600.5 }, { to: 'B14', litres: 400 }]) };
+  assert.throws(() => entries.write(randomUUID(), actor, { type: 'E20', action: 'Submit', day, rev: 0, data: { ...data, transfers: JSON.stringify([{ to: 'B13', litres: 2500 }]) } }), /Not enough stock in JCS 1: 2,500 L is to be transferred but 2,000 L is available/);
+  assert.throws(() => entries.write(randomUUID(), actor, { type: 'E20', action: 'Submit', day, rev: 0, data: { ...data, transfers: JSON.stringify([{ to: 'JCS 1', litres: 10 }]) } }), /JCS 1 is also the From bowser \/ tanker/);
+  const doc = entries.write(randomUUID(), actor, { type: 'E20', action: 'Submit', day, rev: 0, data });
+  assert.equal(doc.status, 'Posted');
+  assert.match(doc.number, /^CMLL\/ITR\//);
+  assert.equal(doc.result.litres, 1000.5);
+  assert.equal(doc.result.value, 98549.25);
+  const stock = transferStock(entries.list('Jayant'));
+  const held = storage => lotsAt(stock, 'Jayant OC', storage).reduce((sum, lot) => sum + lot.qty, 0);
+  assert.deepEqual([held('JCS 1'), held('B13'), held('B14')], [999.5, 600.5, 400]);
+  const page = detailPage({ ...actor, transferStock: stock }, doc, entries.list('Jayant'), [], null);
+  assert.match(page, /<h1>Internal Transfer<\/h1>/);
+  assert.match(page, /CMLL\/GRN\/JOC\/26-27\/00001/);
+  db.close();
+});

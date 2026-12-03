@@ -16,7 +16,7 @@ export const isRegisterRecord = row => row.type!=='E1' || indentStatus(row)==='S
 
 // "Waiting" gathers everything that waits on someone: an indent saved for sanction, an entry awaiting approval, a
 // payment awaiting Treasury.
-export const waiting = 'Waiting', waitingStates = ['Awaiting approval', 'Saved', 'Awaiting Treasury'];
+export const waiting = 'Waiting', waitingStates = ['Awaiting approval', 'Saved', 'Awaiting Treasury', 'Requested'];
 
 // A register may be narrowed to one location: the regional office its site sits under, or the location an entry names.
 export const locationFilter = value => locations.some(location => location.name === value) ? value : '';
