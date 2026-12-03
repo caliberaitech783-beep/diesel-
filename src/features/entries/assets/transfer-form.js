@@ -1,4 +1,4 @@
-// Site to Site Transfer and Internal Transfer: the page's own arithmetic. Every figure is worked out again when the entry is saved.
+// Inter Unit Transfer and Internal Transfer: the page's own arithmetic. Every figure is worked out again when the entry is saved.
 const form = document.querySelector('#entry-form'), sheet = form?.querySelector('.tr-sheet');
 const num = value => Number(value) || 0;
 const fmt = (value, digits = 2) => num(value).toLocaleString('en-IN', { minimumFractionDigits: digits, maximumFractionDigits: digits });
@@ -54,7 +54,7 @@ if (sheet) {
   }
 }
 
-// ---- Site to Site Transfer
+// ---- Inter Unit Transfer
 if (sheet?.hasAttribute('data-tr-sheet')) {
   const panes = [...sheet.querySelectorAll('[data-tr-pane]')], steps = [...sheet.querySelectorAll('[data-tr-step]')];
   for (const step of steps) step.addEventListener('click', () => {

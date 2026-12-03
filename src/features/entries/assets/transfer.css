@@ -1,4 +1,4 @@
-/* Site to Site Transfer and Internal Transfer. */
+/* Inter Unit Transfer and Internal Transfer. */
 .tr-sheet, .tr-heading { --t-navy:#173452; --t-blue:#286494; --t-line:var(--border); --t-line2:var(--border); --t-label:var(--muted); --t-head:var(--page-bg);
   --t-green:#2f7254; --t-greens:#eaf6f0; --t-amber:#9a5b0b; --t-ambers:#fff4e2; --t-red:#d24350; --t-reds:#fdeef0; --t-blues:#eaf2fa; }
 :root[data-theme="dark"] :is(.tr-sheet, .tr-heading) { --t-navy:#bed5ee; --t-blue:#9ec3e5; --t-greens:#1d3733; --t-green:#93d8be; --t-ambers:#3c3021; --t-amber:#f2ce8c; --t-reds:#412b38; --t-red:#f4bccf; --t-blues:#202d40; }

@@ -1,4 +1,4 @@
-// The Site to Site Transfer (E19) and Internal Transfer (E20) forms.
+// The Inter Unit Transfer (E19) and Internal Transfer (E20) forms.
 import { review } from './review-masters.mjs';
 import { entrySiteDirectory } from './entry-sites.mjs';
 import { formatIndentNumber } from './indent-details.mjs';
@@ -44,7 +44,7 @@ const heading = (mark, title, tiles) => `<div class="order-heading tr-heading"><
 
 export function siteTransferHeading(doc) {
   const number = doc.number ? formatIndentNumber(doc.number) : '', sent = doc.result?.dispatch, got = doc.result?.receipt;
-  return heading('STS', 'Site to Site Transfer', docTile('Request No.', number, when(doc.created))
+  return heading('IUT', 'Inter Unit Transfer', docTile('Request No.', number, when(doc.created))
     + docTile('Transfer Challan No.', sent?.challanNo, when(sent?.at)) + docTile('Receive No.', got?.receiveNo, when(got?.at)));
 }
 export function internalTransferHeading(doc) {
