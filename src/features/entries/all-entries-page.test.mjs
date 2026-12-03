@@ -21,7 +21,7 @@ test('All entries uses the Workspace module cards with register links and no cre
   assert.deepEqual(links(restricted),['/entries/type/E1','/entries/type/E2']);
 });
 
-test('choosing a module shows its own entries and existing status drill-downs still show records',async t=>{
+test('All entries lists every record, a module lists its own, and status drill-downs still show records',async t=>{
   const db=openDieselDatabase(':memory:'); createEntryStore(db);
   const day=businessDay(), po={id:randomUUID(),type:'E2',site:'Jayant',day,rev:1,status:'Posted',number:'TEST-PO-001',data:{},result:{litres:500,value:100},stage:0};
   const ds={...po,id:randomUUID(),type:'E4',number:'TEST-DS-001',data:{po:po.id},result:{litres:100}};
@@ -30,8 +30,10 @@ test('choosing a module shows its own entries and existing status drill-downs st
   t.after(async()=>{await new Promise(resolve=>server.close(resolve));db.close();});
   const origin='http://127.0.0.1:'+server.address().port;
   const home=await (await fetch(origin+'/entries')).text();
-  assert.match(home,/class="ws-card-open" href="\/entries\/type\/E2"/);
-  assert.doesNotMatch(home,/TEST-PO-001|TEST-DS-001/);
+  // All entries is the combined list of every record, not a menu of cards.
+  assert.doesNotMatch(home,/class="ws-card-open"/);
+  assert.match(home,/TEST-PO-001/); assert.match(home,/TEST-DS-001/);
+  assert.match(home,/<form class="filters">/);
   const orders=await (await fetch(origin+'/entries/type/E2')).text();
   assert.match(orders,/CMLL\/POD\/JOC\/26-27\/00001/); assert.match(orders,/TEST-PO-001/); assert.doesNotMatch(orders,/TEST-DS-001/);
   const schedules=await (await fetch(origin+'/entries/type/E4')).text();
