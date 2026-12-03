@@ -132,6 +132,20 @@ for (const filters of document.querySelectorAll('form.filters')) {
   for (const choice of filters.querySelectorAll('select')) choice.addEventListener('change', () => filters.requestSubmit());
 }
 
+// ---- Registers: the search, status, location and dates last used on a list are remembered while this browser tab
+// stays open, so coming back to the list shows the same records. Clear filters forgets them.
+const filterForm = document.querySelector('form.filters');
+if (filterForm) {
+  const filterKey = 'diesel-filters:' + location.pathname, asked = new URLSearchParams(location.search);
+  const used = ['q', 'status', 'location', 'from', 'to'].some(name => asked.get(name));
+  try {
+    filterForm.querySelector('[data-clear-filters]')?.addEventListener('click', () => sessionStorage.removeItem(filterKey));
+    if (used) sessionStorage.setItem(filterKey, location.search);
+    else if (location.search) sessionStorage.removeItem(filterKey);
+    else if (sessionStorage.getItem(filterKey)) location.replace(location.pathname + sessionStorage.getItem(filterKey));
+  } catch { /* Nothing is remembered in this browser. */ }
+}
+
 // ---- Registers: tick records to export them, choose the columns shown, and get back to the last filters used.
 const register = document.querySelector('.register-table');
 if (register) {

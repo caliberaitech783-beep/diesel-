@@ -28,3 +28,20 @@ test('a register can be narrowed to one location, on the page and in its downloa
   assert.match(page, /Clear filters/);
   assert.match(registerPage(actor, rows, null, {}), /<option value="" selected>All locations<\/option>/);
 });
+
+test('a list is searched by number, party, vehicle or the number of a linked entry, in any word order', () => {
+  const indent = { ...row('i1', 'Jayant'), number: 'CMLL/IND/JOC/26-27/00007' };
+  const order = { ...row('p1', 'Jayant', 'E2', { indent: 'i1', supplier: 'Reliance Industries Ltd (BG)' }), number: 'CMLL/POD/JOC/26-27/00003' };
+  const gate = { ...row('m1', 'Jayant', 'E18', { vehicleNo: 'GJ39TA0550', transporter: 'Sandeep Gasolenes' }), number: 'CMLL/MI/JOC/26-27/00001' };
+  const all = [indent, order, gate];
+  const find = q => filterRegister(all, null, registerFilters({ q }), all).map(found => found.id);
+  assert.deepEqual(find('00003'), ['p1'], 'by number');
+  assert.deepEqual(find('reliance bg'), ['p1'], 'by party, words in any order and without punctuation');
+  assert.deepEqual(find('gj39 ta 0550'), ['m1'], 'by vehicle, however it is spaced');
+  assert.deepEqual(find('sandeep'), ['m1'], 'by transporter');
+  assert.deepEqual(find('IND 00007'), ['i1', 'p1'], 'a purchase order is found by its indent number');
+  assert.deepEqual(find('reliance sandeep'), [], 'every word must be found on the same entry');
+  const page = registerPage({ site: 'Jayant', profile: 'procurement-executive', id: 'x', name: 'Buyer' }, all, 'E2', { q: 'reliance' }, all);
+  assert.match(page, /placeholder="Search number, party or vehicle"/);
+  assert.match(page, /<a href="\/entries\/type\/E2\?clear=1" data-clear-filters>Clear filters<\/a>/);
+});

@@ -1,4 +1,5 @@
 // Diesel Dashboard: figures and charts for a period and a site, drawn from saved entries.
+import { statusTone } from './status-tone.mjs';
 import { byId } from './catalog.mjs';
 import { esc, option, page } from './entry-shell.mjs';
 import { formatIndentNumber } from './indent-details.mjs';
@@ -8,7 +9,6 @@ import { icons } from './workspace-map.mjs';
 const tabs = [['overview', 'Overview', 'dashboard'], ['buy', 'Buy', 'buy'], ['receive', 'Receive', 'receive'], ['stock', 'Stock Storage', 'stock'],
   ['vehicle', 'Vehicle Fuel', 'fuel'], ['accounts', 'Accounts & Billing', 'accounts']];
 const tabTypes = { overview: ['E7'], buy: ['E1', 'E2', 'E3', 'E4'], receive: ['E7'], stock: ['E12', 'E10A', 'E10B', 'E10C', 'E14'], vehicle: ['E11'], accounts: ['E8', 'E9', 'E13'] };
-const tones = { Posted: 'posted', Draft: 'draft', Returned: 'returned', Saved: 'waiting' };
 
 const whole = value => Math.round(value).toLocaleString('en-IN');
 const litres = value => value === null || value === undefined ? null : whole(value);
@@ -89,7 +89,7 @@ function recentTable(rows, sites) {
     const quantity = row.result?.accepted ?? row.result?.litres ?? row.data?.litres;
     return `<tr><td><a class="record-link" href="/entries/record/${esc(row.id)}">${esc(formatIndentNumber(row.number ?? '') || 'Draft')}</a></td><td>${esc(byId[row.type]?.name ?? row.type)}</td>
       ${sites ? `<td>${esc(row.site)}</td>` : ''}<td>${esc(dayText(row.day))}</td><td>${typeof quantity === 'number' ? whole(quantity) : '—'}</td>
-      <td><span class="status-pill ${tones[row.status] ?? 'waiting'}">${esc(row.status)}</span></td></tr>`;
+      <td><span class="status-pill ${statusTone(row.status)}">${esc(row.status)}</span></td></tr>`;
   }).join('')}</tbody></table></div>`;
 }
 
