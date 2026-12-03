@@ -468,7 +468,7 @@ test('E7 Goods receipt note is the merged gate entry and GRN form, and Gate entr
   // The document number sits at the top right with the site, and dates read as DD/MM/YY.
   const short=day.replace(/^\d{2}(\d{2})-(\d{2})-(\d{2})$/,'$3/$2/$1');
   assert.ok(opened.includes('<strong class="record-number">'+done.number.replaceAll('&','&amp;')+'</strong> · Jayant · '+short+'</span>'),'number, site and date at the right');
-  assert.ok(opened.includes('<div class="bar record-bar"><strong>Posted</strong>'));
+  assert.ok(opened.includes('<div class="bar record-bar"><strong><span class="status-pill posted">Posted</span></strong>'));
   assert.match(opened,new RegExp('<input name="day" type="text" data-required="true" value="'+short+'">'));
   assert.doesNotMatch(opened.match(/<fieldset class="record-locked"[\s\S]*?<\/fieldset>/)[0],/type="date"/);
   // A receipt saves without its attachments.
@@ -583,7 +583,7 @@ test('a purchase order is approved or declined by its listed approvers, and an a
   assert.doesNotMatch(forOthers,/Approve this purchase order|value="Approve"/);
   assert.match(detailPage(maker,{...waiting,approval:pending},store.list('Jayant'),[]),/value="Edit">Edit PO<\/button>/,'the maker may still take it back while it waits');
   const done=detailPage(maker,{...store.read(po.id,'Jayant'),approval:{status:'approved',label:'Approved',detail:'by Asha Rao · 25 Nov 2026'}},store.list('Jayant'),[]);
-  assert.match(done,/· Approved<\/strong><span class="indent-approval is-approved"><strong>Approved<\/strong> by Asha Rao/);
+  assert.match(done,/· <span class="status-pill posted">Approved<\/span><\/strong><span class="indent-approval is-approved"><strong>Approved<\/strong> by Asha Rao/);
 });
 
 test('an entry dated before the entry it is made against says which one and from which date', t => {

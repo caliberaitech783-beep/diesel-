@@ -104,7 +104,7 @@ test('the Material In form lists the site\'s schedules and saves under the sched
   // On screen the number shows once, in its own block; the top right carries who made the entry and when.
   const screen=view.slice(view.indexOf('class="bar"'));
   assert.equal(screen.split(doc.number).length-1,1,'the number shows in one place');
-  assert.match(view,/<div class="bar"><strong>Posted<\/strong>/);
+  assert.match(view,/<div class="bar"><strong><span class="status-pill posted">Posted<\/span><\/strong>/);
   assert.match(view,/<span class="ds-number-inline mi-created">(Created by [^<]+ · )?\d{2} \w{3} \d{4}, \d{2}:\d{2} [ap]m<\/span>/);
   assert.doesNotMatch(view,/Material received|Difference from schedule|Diesel Qty/);
   // The GRN's Material In No. list: this site's Material In numbers that no GRN has received yet.

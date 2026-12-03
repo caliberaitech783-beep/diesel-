@@ -445,7 +445,7 @@ test('Save PO asks the listed approvers, and their decision posts or returns the
   const page = await (await fetch(origin + '/entries/record/' + id)).text();
   po = store.read(id, 'Jayant');
   assert.deepEqual([po.status, po.result.approvedBy], ['Posted', 'Asha Rao']);
-  assert.match(page, /· Approved<\/strong>/);
+  assert.match(page, /· <span class="status-pill posted">Approved<\/span><\/strong>/);
   assert.doesNotMatch(page, /value="Edit"/);
   assert.equal((await write(id, { action: 'Edit', rev: po.rev })).status, 422);
 });

@@ -27,6 +27,8 @@ export function registerFilters(query) {
     truck: text(query.truck), vehicle: text(query.vehicle) };
 }
 
+const searchWords = value => String(value ?? '').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+
 export function traceEntries(rows) {
   const documents = new Map(rows.map(row => [row.id, row]));
   return row => {
@@ -36,7 +38,10 @@ export function traceEntries(rows) {
 }
 
 export function filterRegister(rows, type, filters, sources=rows) {
-  const trace = traceEntries(sources), q = filters.q.toLowerCase();
+  // Search finds an entry by any word of its number, party, transporter, vehicle or other typed detail, and by the
+  // numbers of the entries it is made from. Every word typed must be found; spaces and punctuation do not matter.
+  const trace = traceEntries(sources), terms = searchWords(filters.q).split(' ').filter(Boolean);
+  const numbers = new Map(sources.map(row => [row.id, row.number ? formatIndentNumber(row.number) : '']));
   return rows.filter(row => {
     if (!isRegisterRecord(row)) return false;
     if ((type && row.type !== type) || (filters.status && (filters.status===waiting ? !waitingStates.includes(row.status) : (filters.status==='Saved'?indentStatus(row):row.status) !== filters.status))
@@ -45,8 +50,12 @@ export function filterRegister(rows, type, filters, sources=rows) {
     const { truck, vehicle } = trace(row);
     if ((filters.truck && filters.truck.toLowerCase() !== truck?.toLowerCase())
       || (filters.vehicle && filters.vehicle.toLowerCase() !== vehicle?.toLowerCase())) return false;
-    return !q || [row.number, ...(row.legacyNumbers ?? []), row.type, byId[row.type].name, truck, vehicle,
-      ...Object.values(row.data).filter(value => typeof value === 'string')].join(' ').toLowerCase().includes(q);
+    if (!terms.length) return true;
+    const typed = Object.values(row.data).filter(value => typeof value === 'string' && value.length < 200);
+    const found = [row.number, row.number ? formatIndentNumber(row.number) : '', ...(row.legacyNumbers ?? []), row.type, byId[row.type].name, truck, vehicle,
+      ...typed, ...typed.map(value => numbers.get(value) ?? ''), ...Object.values(row.result ?? {}).filter(value => typeof value === 'string' && value.length < 200)].join(' ');
+    const text = ' ' + searchWords(found) + ' ', joined = text.replaceAll(' ', '');
+    return terms.every(term => text.includes(term) || joined.includes(term));
   });
 }
 
