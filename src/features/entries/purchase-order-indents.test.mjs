@@ -68,3 +68,12 @@ test('the save rules reject a forged indent from another site or one awaiting ap
     { type: 'E2', action: 'Submit', rev: 0, day, data: { indent: id, type: 'Bulk', supplier: review.supplier,
       depot: review.depot, basis: 'Delivered', kl: 1, terms: 'Credit' } }), /belongs to another site \(Sasti\)|not yet approved|awaiting approval/i);
 });
+
+test('each indent choice carries its required date, which the order takes as its delivery date', () => {
+  const inDays = { ...indent('031'), day: '2026-12-01', data: { requiredBy: 3 } };
+  const byDate = { ...indent('032'), day: '2026-12-01', data: { requiredBy: '2026-12-09' } };
+  const none = { ...indent('033'), day: '2026-12-01', data: {} };
+  const late = { ...doc, day: '2026-12-01' };
+  const choices = Object.fromEntries(purchaseOrderIndents(late, [inDays, byDate, none], { ...actor, businessDay: '2026-12-01' }).map(row => [row.value, row.required]));
+  assert.deepEqual(choices, { '031': '2026-12-04', '032': '2026-12-09', '033': '' });
+});

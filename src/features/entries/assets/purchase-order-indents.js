@@ -19,12 +19,12 @@ if (picker) {
   const scoped = () => (!site || site.value === picker.dataset.indentSite) && Boolean(picker.dataset.indentSite)
     && (!location || !site?.selectedOptions[0]?.dataset.location || location.value === site.selectedOptions[0].dataset.location);
   const figure = value => Number(value).toLocaleString('en-IN', { maximumFractionDigits: 2 });
-  let matches = [], active = -1, selecting = false;
+  let matches = [], active = -1, selecting = false, late = '';
   const selected = () => rows.find(row => row.value === hidden.value);
   const summary = () => {
     const row = selected();
     status.textContent = !scoped() ? 'Select a site to see its approved indents.' : row
-      ? 'Approved · ' + figure(row.litres) + ' L sanctioned · ' + figure(row.remaining) + ' L available'
+      ? 'Approved · ' + figure(row.litres) + ' L sanctioned · ' + figure(row.remaining) + ' L available' + late
       : rows.length ? rows.length + ' approved indent' + (rows.length === 1 ? '' : 's') + ' for ' + picker.dataset.indentSite + ' only'
       : 'No approved indents with an available balance for this site.';
   };
@@ -39,10 +39,23 @@ if (picker) {
     dayBox.setCustomValidity(indentDay && dayBox.value && dayBox.value < indentDay ? 'The PO date cannot be before the indent date (' + indian(indentDay) + ').' : '');
   };
   dayBox?.addEventListener('input', checkDay);
+  // Choosing an indent brings its required date into Delivery Date. A required date before the PO date
+  // cannot be a delivery date, so the box is left for the person and the reason is shown.
+  const deliveryBox = form.elements.namedItem('deliveryDate');
+  const fillDelivery = row => {
+    late = '';
+    if (!deliveryBox || !row?.required) return;
+    const ok = !dayBox?.value || row.required >= dayBox.value;
+    late = ok ? '' : ' · The indent’s required date (' + indian(row.required) + ') is before the PO date. Enter the delivery date.';
+    deliveryBox.value = ok ? row.required : '';
+    deliveryBox.dispatchEvent(new Event('input', { bubbles: true }));
+    deliveryBox.dispatchEvent(new Event('change', { bubbles: true }));
+  };
   const setValue = row => {
     indentDay = row?.day ?? ''; checkDay();
     hidden.dataset.remaining = String(row?.remaining ?? '');
     if (hidden.value !== (row?.value ?? '')) {
+      fillDelivery(row);
       hidden.value = row?.value ?? '';
       hidden.dispatchEvent(new Event('input', { bubbles: true }));
       hidden.dispatchEvent(new Event('change', { bubbles: true }));
