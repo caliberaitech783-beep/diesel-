@@ -1,3 +1,4 @@
+import { refreshLiveMasters } from './live-masters.mjs';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdirSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -83,7 +84,7 @@ function gatherPrivateTrials(db, directory) {
   }
 }
 
-export function registerHostedReview(app, { directory, publicOrigin, getProfile, startSignIn, assigned = false, siteMasterDb, approvalOptions, readEmployees, readDieselRates, readSupplierDepots, readTaxRules, readAccounts, indentApproval, orderApproval, isAdmin }) {
+export function registerHostedReview(app, { directory, publicOrigin, getProfile, startSignIn, assigned = false, siteMasterDb, approvalOptions, readEmployees, readDieselRates, readSupplierDepots, readTaxRules, readSavedMaster, readAccounts, indentApproval, orderApproval, isAdmin }) {
   const routers = new Map();
   const secure = new URL(publicOrigin).protocol === 'https:';
   const siteStock = Boolean(siteMasterDb);
@@ -178,6 +179,10 @@ export function registerHostedReview(app, { directory, publicOrigin, getProfile,
         try { req.dieselActor.supplierDepots=readSupplierDepots ? supplierDepotRows(await readSupplierDepots(profile)) : []; } catch { req.dieselActor.supplierDepots=[]; }
         // Its payment section takes the TDS rate from the Tax Master (TDS).
         try { req.dieselActor.tdsRates=readTaxRules ? tdsRateRows(await readTaxRules(profile)) : []; } catch { req.dieselActor.tdsRates=[]; }
+      }
+      // Every form and every save works with the masters as they are saved now: a new account or storage location is offered at once.
+      if (readSavedMaster && (req.method==='POST' || /^\/(new|record|material-in|payment)\b/.test(req.path))) {
+        await refreshLiveMasters(slug=>readSavedMaster(profile,slug));
       }
       // A payment advice takes its TDS rate from the Tax Master (TDS) as well.
       // It shows the party's bank details from the Account Master, on a new advice and on a saved one.

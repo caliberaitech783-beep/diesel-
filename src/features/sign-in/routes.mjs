@@ -197,6 +197,8 @@ export function registerSignIn(app, { env, fetcher, itemSubmissions, entryReview
       siteMasterDb:siteStock ? siteMasterDb : undefined,startSignIn,
       readDieselRates:itemSubmissions?profile=>itemSubmissions.list({id:profile.login.trim().toLowerCase()},'diesel-rate-master',{search:'',offset:0}):undefined,
       readSupplierDepots:itemSubmissions?profile=>itemSubmissions.list({id:profile.login.trim().toLowerCase()},'supplier-depot-master',{search:'',offset:0}):undefined,
+      // The forms offer what people save in the masters, so each saved record is read with the deleted ones that hide a built-in record.
+      readSavedMaster:itemSubmissions?(profile,slug)=>itemSubmissions.list({id:profile.login.trim().toLowerCase()},slug,{search:'',offset:0,includeDeleted:true}):undefined,
       readAccounts:itemSubmissions?profile=>itemSubmissions.list({id:profile.login.trim().toLowerCase()},'account-master',{search:'',offset:0}):undefined,
       readTaxRules:itemSubmissions?async profile=>taxMasterRecords(await itemSubmissions.list({id:profile.login.trim().toLowerCase()},'tax-master-tds',{search:'',offset:0}),companyRecords('tax-master-tds')):undefined,
       readEmployees:pulseMasterCopies?async request=>(await pulseMasterCopies.read('employee',{

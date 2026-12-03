@@ -4,7 +4,7 @@ import { sourceChoices } from './entry-choices.mjs';
 import { formatIndentNumber } from './indent-details.mjs';
 import { canonicalSite } from '../pulse-masters/site-names.mjs';
 import { entrySites } from './entry-sites.mjs';
-import storageLocations from '../company-records/storage-location-master-data.mjs';
+import { masterRows } from './live-masters.mjs';
 import { review } from './review-masters.mjs';
 import { materialInSiteNames, orderLandedRate } from './material-in-schedules.mjs';
 
@@ -13,7 +13,7 @@ const star = ' <b class="req" aria-hidden="true">*</b>';
 // Storage locations of the site, from the Storage Location Master; every storage when the site has none listed.
 export function grnStorages(site) {
   const key = canonicalSite(entrySites.find(row => row.site === site)?.name ?? site);
-  const active = storageLocations.filter(row => row.Status !== 'Inactive' && row['Storage Loc Code']);
+  const active = masterRows('storage-location-master').filter(row => row.Status !== 'Inactive' && row['Storage Loc Code']);
   const here = active.filter(row => canonicalSite(row.Location) === key);
   return (here.length ? here : active).map(row => ({ code: String(row['Storage Loc Code']), name: String(row['Storage Loc. Name'] ?? '') }));
 }

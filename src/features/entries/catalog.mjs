@@ -9,6 +9,8 @@ const number = (key,label,optional=false) => ({key,label,type:'number',optional}
 const date = (key,label) => ({key,label,type:'date'});
 const pick = (key,label,options,optional=false) => ({key,label,type:'select',options,optional});
 const link = (key,label,source) => ({key,label,type:'link',source});
+// A party chosen from the Account Master. The choices are read when they are needed, so an account saved a moment ago is among them.
+const party = (key,label,first=[]) => ({key,label,type:'select',optional:false,get options(){ return [...first,...accountVendors.map(vendor=>vendor.name)]; }});
 const photo = (key,label) => ({key,label,type:'file',multiple:true});
 const reason = pick('reason','Reason code',review.reasons,true);
 const remarks = text('remarks','Remarks',true);
@@ -30,7 +32,7 @@ export const entries = [
     {...pick('unit','Unit',['Litre']),default:'Litre'},
     {...pick('priority','Priority',['Normal','Urgent']),default:'Normal'},
     {...number('requiredBy','Required by (days)'),step:1,min:0,max:3650},reason,remarks]],
-  ['E2','Purchase order','Buy','Procurement Executive',[link('indent','Approved indent','E1'),{...pick('type','PO type',['Bulk','Retail']),default:'Bulk'},pick('supplier','Supplier',[review.supplier,review.pump,...accountVendors.map(vendor=>vendor.name)]),text('depot','Lifting location'),pick('basis','Delivery basis',['Delivered','Ex-depot','To Bill']),number('kl','Quantity (KL)',true),pick('transporter','Transporter',[review.transporter],true),number('tolerance','Lower transit tolerance (%)',true),pick('terms','Payment terms',['Advance','Credit'],true),
+  ['E2','Purchase order','Buy','Procurement Executive',[link('indent','Approved indent','E1'),{...pick('type','PO type',['Bulk','Retail']),default:'Bulk'},party('supplier','Supplier',[review.supplier,review.pump]),text('depot','Lifting location'),pick('basis','Delivery basis',['Delivered','Ex-depot','To Bill']),number('kl','Quantity (KL)',true),pick('transporter','Transporter',[review.transporter],true),number('tolerance','Lower transit tolerance (%)',true),pick('terms','Payment terms',['Advance','Credit'],true),
     // Single-page purchase order. Optional here so earlier KL orders stay valid; purchase-order.mjs requires them on new orders.
     {...date('deliveryDate','Delivery date'),optional:true},text('undersigned','Undersigned (employee)',true),
     pick('transactionType','Transaction type',['Inter State','Intra State'],true),pick('supplyNature','Supply nature',['Non-GST Supplies','Taxable Supplies','GST Supplies'],true),
@@ -55,7 +57,7 @@ export const entries = [
   ['E4','Delivery Schedule','Buy','Procurement Executive',[po,text('location','Location',true),date('deliveryDate','Delivery date'),
     pick('deliveryLocation','Delivery location',[...entrySites.map(site=>site.name),'CMPL Madhya Pradesh','CMPL Nagpur','CMPL Chandrapur']),
     {...pick('item','Item name',[review.item]),default:review.item},number('litres','DSL Qty (L)'),
-    text('vehicleNo','Vehicle No.'),pick('transporter','Transporter',accountVendors.map(vendor=>vendor.name))]],
+    text('vehicleNo','Vehicle No.'),party('transporter','Transporter')]],
   ['E5','Gate entry','Receive','Site Store',[po,pick('scenario','Receipt scenario',['UG tank','Direct to bowsers']),pick('transporter','Transporter',[review.transporter]),text('truck','Truck registration'),text('driver','Driver name'),text('mobile','Driver mobile'),date('fitness','Fitness valid until'),date('licence','Explosive licence valid until'),text('invoice','Supplier invoice number'),date('invoiceDate','Invoice date'),number('litres','Invoice quantity (L)'),text('eway','E-way bill number'),text('seals','Compartment seal numbers (comma-separated)'),pick('intact','Seals intact',['Yes','No']),photo('sealPhotos','Compartment seal photos'),photo('billPhoto','Bill photo')]],
   ['E6','Inspection','Receive','Site Store',[gate,number('density','Observed density (kg/m³)'),number('temperature','Temperature (°C)'),pick('instrument','Measuring instrument',[review.instrument]),{...tank,optional:true},{...before,optional:true},{...after,optional:true},pick('decision','Decision',['Accept','Accept with shortage','Accept part, reject part','Reject']),number('rejected','Rejected litres sent back with the tanker',true),reason,photo('evidence','Inspection note and dip photos')]],
   // What arrived against a Delivery Schedule, recorded before the goods receipt note. Party, material and scheduled quantity
@@ -74,8 +76,8 @@ export const entries = [
   // Gate entry and goods receipt in one entry, raised by the store. An older note generated from a gate entry keeps its own details.
   // The form asks for more than the rule insists on: what the form marks as required is checked there, so receipts saved before these boxes existed stay valid.
   ['E7','GRN & Department Inspection','Receive','Site Store',[text('receivingSite','Site',true),text('materialIn','Material In No.',true),text('location','Location',true),pick('docType','Document type',['Purchase','Other','Inter Unit Transfer Order']),
-    pick('supplier','Party name',accountVendors.map(vendor=>vendor.name)),{...po,optional:true},{...link('ds','Delivery schedule','E4'),optional:true},
-    pick('transporter','Transporter name',accountVendors.map(vendor=>vendor.name)),text('vehicleNo','Vehicle No.'),pick('vehicleType','Vehicle type',['Tanker','Truck','Other'],true),
+    party('supplier','Party name'),{...po,optional:true},{...link('ds','Delivery schedule','E4'),optional:true},
+    party('transporter','Transporter name'),text('vehicleNo','Vehicle No.'),pick('vehicleType','Vehicle type',['Tanker','Truck','Other'],true),
     text('driverName','Driver name',true),text('lrNo','LR No.',true),{...date('lrDate','LR date'),optional:true},pick('freightType','Freight type',['FOR','To Pay','To Bill'],true),
     text('freightContract','Freight contract',true),number('freightRate','Freight rate',true),pick('freightInBill','Freight include in bill',['Yes'],true),
     text('unloadedBy','Unloaded by',true),text('unloader','Unloader',true),
