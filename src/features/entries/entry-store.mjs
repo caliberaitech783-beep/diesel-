@@ -14,14 +14,14 @@ import { transferTarget } from './transfer-destination.mjs';
 import { readingMoment } from './entry-calendar.mjs';
 import { entryReasons, reasonError } from './entry-reasons.mjs';
 import { paymentReferences } from '../payment-advice/payment-references.mjs';
-import { siteTransferStep, transferSeenAt } from './site-transfer.mjs';
+import { siteTransferStep, transferSeenAt, transferOpenTo, transferNotices } from './site-transfer.mjs';
 import { transferStock } from './transfer-stock.mjs';
 
 const unpack = row => row && JSON.parse(row.document);
 const finalStates = ['Posted','Superseded'];
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 const visible = (doc,site) => doc.site===site || (doc.type==='E12' && doc.result.destination===site && !['Draft','Returned'].includes(doc.status)) || transferSeenAt(doc,site);
-export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undefined, undefined, day), siteFor, calendarFor } = {}) {
+export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undefined, undefined, day), siteFor, calendarFor, approverLogins } = {}) {
   db.exec(`CREATE TABLE IF NOT EXISTS entry_review_docs(id TEXT PRIMARY KEY,document TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS entry_review_requests(token TEXT PRIMARY KEY,doc TEXT,actor TEXT);
     CREATE TABLE IF NOT EXISTS entry_review_history(seq INTEGER PRIMARY KEY,doc TEXT,actor TEXT,action TEXT,stamp TEXT,snapshot TEXT);
@@ -44,9 +44,11 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
   function definition(type,site) {
     return siteDefinition(type,siteConfig(type,site));
   }
-  function read(id,site) {
+  // An Inter Unit Transfer is also open to the people who approve or receive it, whichever site they are working at.
+  const openTo = (doc,actor) => visible(doc,actor.site) || transferOpenTo(doc,actor,approverLogins);
+  function read(id,site,actor) {
     const doc=get(id);
-    check(doc && visible(doc,site),'Entry unavailable for this site.');
+    check(doc && (visible(doc,site) || (actor && transferOpenTo(doc,actor,approverLogins))),'Entry unavailable for this site.');
     return doc;
   }
   function persist(doc,actor,action) {
@@ -257,11 +259,11 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
         const previous=db.prepare('SELECT doc,actor FROM entry_review_requests WHERE token=?').get(body.token);
         if (previous) {
           check(previous.doc===id && previous.actor===actor.id,'Request identifier already used.');
-          const saved=read(id,actor.site);commit();return saved;
+          const saved=read(id,actor.site,actor);commit();return saved;
         }
       }
       const doc=get(id)??fresh(body.type,actor,id);
-      check(visible(doc,actor.site),'Entry unavailable for this site.');
+      check(openTo(doc,actor),'Entry unavailable for this site.');
       check(Number.isInteger(body.rev) && body.rev===doc.rev,'This entry has changed. Reopen it before continuing.');
       const action=body.action,role=entryRole(actor);
       const now = new Date();
@@ -392,7 +394,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
         }
       } else if (doc.type==='E19' && ['Dispatch transfer','Reject request','Post receipt'].includes(action)) {
         checkLocks(doc);
-        log=siteTransferStep({doc,actor,body,action,all:all(),files,today:dayFor(actor.site,now),now});
+        log=siteTransferStep({doc,actor,body,action,all:all(),files,today:dayFor(actor.site,now),now,approverLogins});
       } else throw Error('Choose an available action.');
       if(channel==='Local Telegram') log+=' · Local Telegram / OTP';
       if(channel==='Telegram / SMS OTP') log+=' · '+channel;
@@ -484,6 +486,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
   return {read,write,remove,fresh,openIndent,definition,stockPicture,storageBalances,dayFor,approveIndent,decideOrder,savePayment,previewPayment,
     paymentReferences:(actor,query)=>paymentReferences(paymentContext(actor,query),all()),
     transferStock:exclude=>transferStock(all(),{exclude}),
+    transferNotices:actor=>transferNotices(all(),actor,approverLogins),
     currentShift:(site,now=new Date())=>calendarFor?.(site).shift(now)?.name,list:site=>all().filter(r=>visible(r,site)),history:id=>
     db.prepare('SELECT actor,action,stamp,snapshot FROM entry_review_history WHERE doc=? ORDER BY seq').all(id)
       .map(({snapshot,...row})=>{

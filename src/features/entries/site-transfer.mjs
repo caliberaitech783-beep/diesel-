@@ -19,17 +19,45 @@ export const chargedTo = ['Transporter', 'Driver / Vehicle', 'Company (normal lo
 // A difference at receipt within this percentage of the dispatched quantity needs no reason.
 export const transitTolerancePercent = 0.5;
 
+// On the form, From Site is the site that asks for the diesel and receives it; To Site is the site the request goes to,
+// which gives the diesel from its own stock.
+export const givingSite = doc => doc.data?.toSite, receivingSite = doc => doc.data?.fromSite;
 // A person takes a step for a site they work at, or one they are allowed to open.
 export const transferParty = (actor, site) => siteKey(actor.site) === canonicalSite(site)
   || entrySiteDirectory(actor).some(row => row.allowed && canonicalSite(row.name) === canonicalSite(site));
-// A request that has been sent is seen at both of its sites.
+// Approve & Dispatch belongs to the people an administrator lists for the giving site. A site with nobody listed
+// is approved by the people who work there, so a request is never stuck for want of a list.
+export function mayDispatchTransfer(actor, doc, approverLogins = actor.approverLogins) {
+  const listed = approverLogins?.(givingSite(doc)) ?? [];
+  return listed.length ? Boolean(actor.login) && listed.includes(String(actor.login).trim().toLowerCase()) : transferParty(actor, givingSite(doc));
+}
+// The receipt belongs to the person who raised the request and the others who work at that site.
+export const mayReceiveTransfer = (actor, doc) => doc.maker === actor.id || transferParty(actor, receivingSite(doc));
+// A request that has been sent is seen at both of its sites, and by the people listed to approve it wherever they work.
 export const transferSeenAt = (doc, site) => doc.type === 'E19' && !['Draft', 'Returned'].includes(doc.status)
   && [doc.data?.fromSite, doc.data?.toSite].some(name => name && canonicalSite(name) === siteKey(site));
+export const transferOpenTo = (doc, actor, approverLogins) => doc.type === 'E19' && !['Draft', 'Returned'].includes(doc.status)
+  && (mayDispatchTransfer(actor, doc, approverLogins) || mayReceiveTransfer(actor, doc));
+
+// What is waiting for a person on Inter Unit Transfers: requests to approve, diesel to receive, and their requests rejected in the last three days.
+export function transferNotices(all, actor, approverLogins, now = new Date()) {
+  const number = doc => formatIndentNumber(doc.number), quantity = value => Number(value).toLocaleString('en-IN', { maximumFractionDigits: 2 }) + ' L';
+  return all.filter(doc => doc.type === 'E19').flatMap(doc => {
+    const sent = doc.result?.dispatch;
+    if (doc.status === 'Requested' && mayDispatchTransfer(actor, doc, approverLogins)) return [{ id: doc.id, kind: 'approve', number: number(doc),
+      text: receivingSite(doc) + ' asks ' + givingSite(doc) + ' for ' + quantity(doc.data.litres) + '. Approve and dispatch it, or reject it.' }];
+    if (doc.status === 'In transit' && mayReceiveTransfer(actor, doc)) return [{ id: doc.id, kind: 'receive', number: number(doc),
+      text: givingSite(doc) + ' dispatched ' + quantity(sent.qty) + ' on vehicle ' + sent.vehicleNo + '. Post the receipt when it arrives at ' + receivingSite(doc) + '.' }];
+    if (doc.status === 'Rejected' && mayReceiveTransfer(actor, doc) && now - new Date(sent?.at ?? 0) < 3 * 864e5) return [{ id: doc.id, kind: 'rejected', number: number(doc),
+      text: givingSite(doc) + ' rejected the request for ' + quantity(doc.data.litres) + ': ' + (sent?.reason ?? '') }];
+    return [];
+  });
+}
 
 export const transferRules = {
   E19(d) {
     check(canonicalSite(d.fromSite) !== canonicalSite(d.toSite), 'From Site and To Site are the same (' + d.toSite + '). Choose two different sites.');
-    return { litres: d.litres, from: d.fromSite, to: d.toSite, item: d.item, approvals: [] };
+    return { litres: d.litres, giver: d.toSite, receiver: d.fromSite, item: d.item, approvals: [] };
   },
   E20(d, c) {
     const rows = d.transfers ?? [];
@@ -44,11 +72,13 @@ export const transferRules = {
 };
 
 // The second and third steps of a Inter Unit Transfer. Returns the line for the entry's history.
-export function siteTransferStep({ doc, actor, body, action, all, files, today, now }) {
-  const name = 'The Inter Unit Transfer ' + formatIndentNumber(doc.number), d = doc.data, by = actor.employee?.name ?? actor.requestedBy ?? actor.name ?? actor.id;
+export function siteTransferStep({ doc, actor, body, action, all, files, today, now, approverLogins }) {
+  const name = 'The Inter Unit Transfer ' + formatIndentNumber(doc.number), d = doc.data, giver = givingSite(doc), receiver = receivingSite(doc), by = actor.employee?.name ?? actor.requestedBy ?? actor.name ?? actor.id;
   if (action === 'Dispatch transfer' || action === 'Reject request') {
     check(doc.status === 'Requested', name + ' is ' + doc.status.toLowerCase() + ', so it cannot be ' + (action === 'Reject request' ? 'rejected' : 'dispatched') + ' now.');
-    check(transferParty(actor, d.fromSite), name + ' is approved and dispatched by ' + d.fromSite + ', the site that sends the diesel. You are working at ' + actor.site + '.');
+    const listed = approverLogins?.(giver) ?? [];
+    check(mayDispatchTransfer(actor, doc, approverLogins), name + ' is approved and dispatched by ' + giver + ', the site that gives the diesel. '
+      + (listed.length ? 'Only the people on the Inter Unit Transfer approver list for ' + giver + ' can do this, and you are not on it. Ask a Diesel administrator to add you.' : 'You are working at ' + actor.site + '.'));
     if (action === 'Reject request') {
       const reason = text(body.rejectReason, 'the reason the request is rejected', 2000);
       doc.result.dispatch = { decision: 'reject', reason, by, at: now.toISOString() };
@@ -61,8 +91,8 @@ export function siteTransferStep({ doc, actor, body, action, all, files, today, 
     check(validDay(body.dispatchDate) && body.dispatchDate >= doc.day && body.dispatchDate <= today, 'Choose a Dispatch Date from the request date to today.');
     check(vehicleTypes.includes(body.vehicleType), 'Choose the Vehicle Type.');
     const storage = text(body.dispatchStorage, 'the Storage Location the diesel is taken from');
-    const lots = lotsAt(transferStock(all), d.fromSite, storage), stock = available(lots);
-    check(qty <= stock, 'Not enough stock at ' + storage + ' (' + d.fromSite + '): ' + litres(qty) + ' is to be dispatched but ' + litres(stock) + ' is available. Stock here is what GRNs and earlier transfers put into this storage.');
+    const lots = lotsAt(transferStock(all), giver, storage), stock = available(lots);
+    check(qty <= stock, 'Not enough stock at ' + storage + ' (' + giver + '): ' + litres(qty) + ' is to be dispatched but ' + litres(stock) + ' is available. Stock here is what GRNs and earlier transfers put into this storage.');
     const taken = takeLots(lots, qty);
     doc.result.dispatch = { decision: 'approve', qty, value: taken.value, rate: taken.rate, lots: taken.taken, storage, date: body.dispatchDate,
       employee: text(body.dispatchEmployee, 'the Employee who dispatches'), vehicleType: body.vehicleType, vehicleNo: text(body.vehicleNo, 'the Vehicle No.', 40).toUpperCase(),
@@ -72,7 +102,7 @@ export function siteTransferStep({ doc, actor, body, action, all, files, today, 
   }
   check(action === 'Post receipt', 'Choose an available action.');
   check(doc.status === 'In transit', name + ' is ' + doc.status.toLowerCase() + ', so a receipt cannot be posted now.');
-  check(transferParty(actor, d.toSite), name + ' is received by ' + d.toSite + ', the site that asked for the diesel. You are working at ' + actor.site + '.');
+  check(mayReceiveTransfer(actor, doc), name + ' is received by ' + receiver + ', the site that asked for the diesel. You are working at ' + actor.site + '.');
   const sent = doc.result.dispatch, received = Number(body.receivedQty);
   check(body.receivedQty !== '' && body.receivedQty !== undefined && Number.isFinite(received) && received >= 0, 'Enter the Received Qty in litres.');
   const difference = round(received - sent.qty), beyond = Math.abs(difference) / sent.qty * 100 > transitTolerancePercent;

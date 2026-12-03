@@ -10,6 +10,7 @@ import { entryAssignments } from '../entries/entry-access.mjs';
 import { recordMasters } from '../masters/records-fields.mjs';
 import { createApprovalDelivery } from '../entries/approval-delivery.mjs';
 import { registerIndentApproval } from '../indent-approval/approval-routes.mjs';
+import { registerTransferApprovers } from '../indent-approval/transfer-approvers.mjs';
 import { orderKind } from '../indent-approval/approval-kinds.mjs';
 import { telegramApprovalPath } from '../entries/remote-approval.mjs';
 import { approvedLocationDirectory } from '../masters/records.mjs';
@@ -192,7 +193,12 @@ export function registerSignIn(app, { env, fetcher, itemSubmissions, entryReview
       async getProfile(request) { return (await verifySession(request))?.profile ?? null; },
       isAdmin: profile => typeof profile?.login === 'string' && allowedLogins.has(profile.login.trim().toLowerCase()),
     }, orderKind) : undefined;
-    registerHostedReview(app,{directory:entryReviewDirectory,publicOrigin:publicUrl.origin,assigned,indentApproval,orderApproval,
+    // Inter Unit Transfer requests are approved by the people an administrator lists for the site that gives the diesel.
+    const transferApprovers = sharedMasterDb ? registerTransferApprovers(app, { db: sharedMasterDb, publicOrigin: publicUrl.origin, startSignIn,
+      async getProfile(request) { return (await verifySession(request))?.profile ?? null; },
+      isAdmin: profile => typeof profile?.login === 'string' && allowedLogins.has(profile.login.trim().toLowerCase()),
+    }) : undefined;
+    registerHostedReview(app,{directory:entryReviewDirectory,publicOrigin:publicUrl.origin,assigned,indentApproval,orderApproval,transferApprovers,
       isAdmin: profile => typeof profile?.login === 'string' && allowedLogins.has(profile.login.trim().toLowerCase()),
       siteMasterDb:siteStock ? siteMasterDb : undefined,startSignIn,
       readDieselRates:itemSubmissions?profile=>itemSubmissions.list({id:profile.login.trim().toLowerCase()},'diesel-rate-master',{search:'',offset:0}):undefined,

@@ -75,7 +75,7 @@ test('the masters menu opens the Dashboard, the Workspace and Master Data from i
   assert.match(html, /<div class="main-links"><a href="\/entries\/dashboard">.*Dashboard<\/a>\s*<a href="\/entries\/workspace">.*Workspace<\/a>\s*<a href="\/entries">.*All entries<\/a>\s*<a href="\/master-data" aria-current="page">.*Master Data<\/a>\s*<a href="\/master-insights\?view=checks">.*Data overview<\/a><\/div>/s);
   // The short menu: no list of masters and no separate Master list, only the approver lists below the main links.
   assert.ok(!html.includes('master-data-list') && !html.includes('master-list') && !html.includes('master-search'));
-  assert.match(html, /<summary>.*Approvers<\/summary><ul aria-label="Approver lists"><li><a href="\/indent-approvers">Indent approvers<\/a><\/li><li><a href="\/po-approvers">PO approvers<\/a><\/li><\/ul>/);
+  assert.match(html, /<summary>.*Approvers<\/summary><ul aria-label="Approver lists"><li><a href="\/indent-approvers">Indent approvers<\/a><\/li><li><a href="\/po-approvers">PO approvers<\/a><\/li><li><a href="\/iut-approvers">IUT approvers<\/a><\/li><\/ul>/);
   // The local workspace has no cards page, so its menu still lists every master.
   assert.ok(masterSidebar({ masterData: true }).includes('id="master-data-list"') && masterSidebar({}).includes('id="master-list"'));
   assert.ok(!masterSidebar({}).includes('main-links'));
