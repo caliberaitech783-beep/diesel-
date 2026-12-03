@@ -3,7 +3,7 @@
 import { entryDayMin } from './entry-rules.mjs';
 import { deliveryScheduleSites, scheduleLocation } from './delivery-schedule-orders.mjs';
 import { formatIndentNumber } from './indent-details.mjs';
-import storageLocations from '../company-records/storage-location-master-data.mjs';
+import { masterRows } from './live-masters.mjs';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const star = ' <b class="req" aria-hidden="true">*</b>';
@@ -11,7 +11,7 @@ const icon = path => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
 const truck = icon('<path d="M3 7h10v9H3zM13 11h4l4 3v2h-8zM7 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/>');
 
 // The company's own tank trucks and bowsers, from the Storage Location Master. Any other vehicle number can be typed.
-export const dispatchVehicles = [...new Set(storageLocations.filter(row => row.Status !== 'Inactive' && row['Bowser registration No.'])
+export const dispatchVehicles = () => [...new Set(masterRows('storage-location-master').filter(row => row.Status !== 'Inactive' && row['Bowser registration No.'])
   .map(row => String(row['Bowser registration No.']).trim().toUpperCase()))].sort();
 
 export function dispatchHeading(doc) {
@@ -52,7 +52,7 @@ export function dispatchFields(actor, doc, meta, rows) {
       ${select('item', 'Item Name', plain('item'), 'Select item')}
       <label><span>DSL Quantity (L)${star}</span><input name="litres" type="number" data-required="true" min="0.01" step="0.01" inputmode="decimal" placeholder="Enter quantity in litres" value="${esc(d.litres ?? '')}"><small class="ds-helper" data-dispatch-balance></small></label>
       <label><span>Vehicle No.${star}</span><input name="vehicleNo" type="text" data-required="true" maxlength="13" autocomplete="off" autocapitalize="characters" list="dispatch-vehicles" placeholder="Select or enter vehicle number" value="${esc(d.vehicleNo ?? '')}">
-        <datalist id="dispatch-vehicles">${dispatchVehicles.map(number => `<option value="${esc(number)}">`).join('')}</datalist></label>
+        <datalist id="dispatch-vehicles">${dispatchVehicles().map(number => `<option value="${esc(number)}">`).join('')}</datalist></label>
       ${select('transporter', 'Transporter', plain('transporter'), 'Select transporter')}
     </div></section></div></div>`;
 }
