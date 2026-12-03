@@ -14,11 +14,13 @@ import { transferTarget } from './transfer-destination.mjs';
 import { readingMoment } from './entry-calendar.mjs';
 import { entryReasons, reasonError } from './entry-reasons.mjs';
 import { paymentReferences } from '../payment-advice/payment-references.mjs';
+import { siteTransferStep, transferSeenAt } from './site-transfer.mjs';
+import { transferStock } from './transfer-stock.mjs';
 
 const unpack = row => row && JSON.parse(row.document);
 const finalStates = ['Posted','Superseded'];
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
-const visible = (doc,site) => doc.site===site || (doc.type==='E12' && doc.result.destination===site && !['Draft','Returned'].includes(doc.status));
+const visible = (doc,site) => doc.site===site || (doc.type==='E12' && doc.result.destination===site && !['Draft','Returned'].includes(doc.status)) || transferSeenAt(doc,site);
 export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undefined, undefined, day), siteFor, calendarFor } = {}) {
   db.exec(`CREATE TABLE IF NOT EXISTS entry_review_docs(id TEXT PRIMARY KEY,document TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS entry_review_requests(token TEXT PRIMARY KEY,doc TEXT,actor TEXT);
@@ -63,7 +65,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
       check(!all().some(row=>formatIndentNumber(row.number)===doc.number),'This indent number already exists.');
       return;
     }
-    if (['E2','E4','E7','E18'].includes(doc.type)) {
+    if (['E2','E4','E7','E18','E19','E20'].includes(doc.type)) {
       // Purchase orders, delivery schedules, Material In and GRNs use the same location and financial-year scheme.
       const series=indentSeries(doc), label=series.label;
       let number;
@@ -239,6 +241,8 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     if (doc.type==='E3') { doc.status='Awaiting Treasury';doc.result.bankFileAt=new Date().toISOString(); return; }
     book(doc,doc.result.moves);
     if (doc.type==='E12') { doc.status='In transit';return; }
+    // A request for diesel waits for the sending site; nothing is posted until the diesel is received.
+    if (doc.type==='E19') { doc.status='Requested';return; }
     doc.status='Posted';
     if (doc.result.generateGRN) autoGrn(doc);
     if (doc.type==='E16') correct(doc);
@@ -386,6 +390,9 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
           check(!siteFor || target?.site===actor.site,'The receiving storage is unavailable.');
           book({...doc,day:receiptDay},[{site:actor.site,storage:target?.code??doc.data.to,litres:doc.result.received}]);
         }
+      } else if (doc.type==='E19' && ['Dispatch transfer','Reject request','Post receipt'].includes(action)) {
+        checkLocks(doc);
+        log=siteTransferStep({doc,actor,body,action,all:all(),files,today:dayFor(actor.site,now),now});
       } else throw Error('Choose an available action.');
       if(channel==='Local Telegram') log+=' · Local Telegram / OTP';
       if(channel==='Telegram / SMS OTP') log+=' · '+channel;
@@ -476,6 +483,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
   }
   return {read,write,remove,fresh,openIndent,definition,stockPicture,storageBalances,dayFor,approveIndent,decideOrder,savePayment,previewPayment,
     paymentReferences:(actor,query)=>paymentReferences(paymentContext(actor,query),all()),
+    transferStock:exclude=>transferStock(all(),{exclude}),
     currentShift:(site,now=new Date())=>calendarFor?.(site).shift(now)?.name,list:site=>all().filter(r=>visible(r,site)),history:id=>
     db.prepare('SELECT actor,action,stamp,snapshot FROM entry_review_history WHERE doc=? ORDER BY seq').all(id)
       .map(({snapshot,...row})=>{

@@ -97,6 +97,14 @@ export const entries = [
   ['E10C','Tank truck empty confirmation','Store and issue','Bowser operator',[gate,pick('empty','Confirm tanker is empty',['Yes']),photo('evidence','Empty compartment photos'),reason]],
   ['E11','Vehicle fuel issue','Store and issue','Bowser operator',[bowser,vehicle,driver,number('reading','Vehicle hour meter'),start,end,photo('evidence','Vehicle meter photo'),reason]],
   ['E12','Inter-site transfer','Store and issue','Site Store',[pick('from','Sending storage',storageLabels),pick('to','Receiving storage at other site',storageLabels),bowser,driver,number('sent','Dispatched litres'),photo('evidence','Dispatch meter photo'),reason]],
+  // A request for diesel from another site: the receiving site asks, the sending site approves and dispatches, and the
+  // receiving site records what arrived. Dispatch and receipt are recorded on the same entry, step by step.
+  ['E19','Site to Site Transfer','Store and issue','Site Store',[text('fromSite','From Site'),text('toSite','To Site'),text('item','Item'),{...number('litres','Qty Requested (L)'),step:1},
+    text('requestedBy','Requested By'),pick('freightType','Freight Type',['EX-PLANT','FOR'],true),pick('dispatchCategory','Dispatch Category',['GST Intra State','GST Inter State'],true),
+    pick('supplyNature','Supply Nature',['Non-GST supplies'],true)]],
+  // Diesel moved between the bowsers, tankers and tanks of one site.
+  ['E20','Internal Transfer','Store and issue','Site Store',[text('place','Location'),text('item','Item'),text('fromStorage','From (Bowser / Tanker)'),text('transferredBy','Transferred By'),remarks,
+    {key:'transfers',label:'Transfer To',type:'rows',columns:[text('to','To (Bowser / Tanker)'),number('litres','Diesel Qty (L)')]}]],
   ['E13','Contractor recovery','Money','Accounts Executive',[pick('party','Recovery party',Object.keys(review.recoveryParties)),date('fromDate','Period from'),date('toDate','Period to'),pick('method','Recovery method',['Deduct from hire bill','Chargeable debit note'])]],
   ['E14','Retail pump purchase','Store and issue','Site Store',[pick('pump','Retail pump',[review.pump]),vehicle,text('slip','Slip number'),date('slipDate','Slip date'),number('litres','Litres'),number('rate','Rate on slip (₹/L)'),number('total','Slip amount (₹)'),number('reading','Kilometre reading'),photo('evidence','Slip photo')]],
   ['E15','Daily count and reconciliation','Control','Point operator',[number('dip','UG tank dip (cm)'),number('bowserCount','Bowser measured stock (L)'),reason,{...photo('evidence','Variance evidence'),optional:true}]],

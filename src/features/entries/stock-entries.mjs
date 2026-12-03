@@ -4,6 +4,7 @@ import { gateContext } from './receiving.mjs';
 import { transferTarget } from './transfer-destination.mjs';
 import { checkOperator } from './operator-authorisation.mjs';
 import { vehicleRouteStandard } from './vehicle-route-standards.mjs';
+import { transferRules } from './site-transfer.mjs';
 
 function meter(d) {
   check(d.end>d.start,'Meter end must be higher than the start.');
@@ -18,6 +19,7 @@ function openTanker(d,c) {
   return { gate,loads,loaded:c.sum(loads,'litres') };
 }
 export const stockEntries = {
+  ...transferRules,
   E10A(d,c) {
     checkOperator(c,d.bowser);
     const chart=c.siteConfig?.storage.find(row=>row.code===d.tank)?.chart;

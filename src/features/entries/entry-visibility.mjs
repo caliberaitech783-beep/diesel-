@@ -32,6 +32,8 @@ const roleMatrix = {
   E16: [store, point, bowser, inCharge, accounts, finance],
   E17: [inCharge, manager, finance, 'CFO'],
   E18: [store, inCharge, buyer, procurement, accounts],
+  E19: [store, inCharge, manager],
+  E20: [store, point, bowser, inCharge, manager],
 };
 
 export function mayViewEntryType(type, actor) {
