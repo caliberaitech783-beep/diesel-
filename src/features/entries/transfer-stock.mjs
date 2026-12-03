@@ -1,5 +1,5 @@
 // Stock by storage location, as lots: each lot is the diesel of one GRN at that GRN's landed rate.
-// Site to Site Transfer and Internal Transfer take the oldest lot first, and the lots they move keep their GRN and rate.
+// Inter Unit Transfer and Internal Transfer take the oldest lot first, and the lots they move keep their GRN and rate.
 import { canonicalSite } from '../pulse-masters/site-names.mjs';
 import { entrySites } from './entry-sites.mjs';
 import { formatIndentNumber } from './indent-details.mjs';

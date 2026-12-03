@@ -1,4 +1,4 @@
-// Site to Site Transfer (E19) and Internal Transfer (E20): what each step checks and records.
+// Inter Unit Transfer (E19) and Internal Transfer (E20): what each step checks and records.
 import { canonicalSite } from '../pulse-masters/site-names.mjs';
 import { entrySiteDirectory } from './entry-sites.mjs';
 import { formatIndentNumber } from './indent-details.mjs';
@@ -43,9 +43,9 @@ export const transferRules = {
   },
 };
 
-// The second and third steps of a Site to Site Transfer. Returns the line for the entry's history.
+// The second and third steps of a Inter Unit Transfer. Returns the line for the entry's history.
 export function siteTransferStep({ doc, actor, body, action, all, files, today, now }) {
-  const name = 'The Site to Site Transfer ' + formatIndentNumber(doc.number), d = doc.data, by = actor.employee?.name ?? actor.requestedBy ?? actor.name ?? actor.id;
+  const name = 'The Inter Unit Transfer ' + formatIndentNumber(doc.number), d = doc.data, by = actor.employee?.name ?? actor.requestedBy ?? actor.name ?? actor.id;
   if (action === 'Dispatch transfer' || action === 'Reject request') {
     check(doc.status === 'Requested', name + ' is ' + doc.status.toLowerCase() + ', so it cannot be ' + (action === 'Reject request' ? 'rejected' : 'dispatched') + ' now.');
     check(transferParty(actor, d.fromSite), name + ' is approved and dispatched by ' + d.fromSite + ', the site that sends the diesel. You are working at ' + actor.site + '.');

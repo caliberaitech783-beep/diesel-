@@ -101,7 +101,7 @@ export const entries = [
   ['E12','Inter-site transfer','Store and issue','Site Store',[pick('from','Sending storage',storageLabels),pick('to','Receiving storage at other site',storageLabels),bowser,driver,number('sent','Dispatched litres'),photo('evidence','Dispatch meter photo'),reason]],
   // A request for diesel from another site: the receiving site asks, the sending site approves and dispatches, and the
   // receiving site records what arrived. Dispatch and receipt are recorded on the same entry, step by step.
-  ['E19','Site to Site Transfer','Store and issue','Site Store',[text('fromSite','From Site'),text('toSite','To Site'),text('item','Item'),{...number('litres','Qty Requested (L)'),step:1},
+  ['E19','Inter Unit Transfer','Store and issue','Site Store',[text('fromSite','From Site'),text('toSite','To Site'),text('item','Item'),{...number('litres','Qty Requested (L)'),step:1},
     text('requestedBy','Requested By'),pick('freightType','Freight Type',['EX-PLANT','FOR'],true),pick('dispatchCategory','Dispatch Category',['GST Intra State','GST Inter State'],true),
     pick('supplyNature','Supply Nature',['Non-GST supplies'],true)]],
   // Diesel moved between the bowsers, tankers and tanks of one site.

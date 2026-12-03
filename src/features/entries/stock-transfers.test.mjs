@@ -22,7 +22,7 @@ const dispatch = { approvedQty: '5000', dispatchDate: day, dispatchEmployee: 'Ra
 
 test('the two transfers sit first under Stock Storage Management', () => {
   assert.deepEqual(categories.find(category => category.id === 'stock').types.slice(0, 2), ['E19', 'E20']);
-  assert.equal(byId.E19.name, 'Site to Site Transfer');
+  assert.equal(byId.E19.name, 'Inter Unit Transfer');
   assert.equal(byId.E20.name, 'Internal Transfer');
 });
 
@@ -35,7 +35,7 @@ test('stock is taken from the oldest GRN lot first, at each lot’s own rate', (
   assert.equal(takeLots(lots, 30000).short, 2800);
 });
 
-test('a Site to Site Transfer goes from request to dispatch to receipt, moving its GRN lots between the sites', () => {
+test('a Inter Unit Transfer goes from request to dispatch to receipt, moving its GRN lots between the sites', () => {
   const db = openDieselDatabase(':memory:'), entries = createEntryStore(db);
   grn(db, 'Jayant', 'CMLL/GRN/JOC/26-27/00001', 'JCS 1', 3000, 92);
   grn(db, 'Jayant', 'CMLL/GRN/JOC/26-27/00002', 'JCS 1', 9000, 94);
@@ -43,7 +43,7 @@ test('a Site to Site Transfer goes from request to dispatch to receipt, moving i
   assert.throws(() => entries.write(id, asker, { type: 'E19', action: 'Submit', day, rev: 0, data: { ...request, fromSite: 'Sasti OC' } }), /From Site and To Site are the same \(Sasti OC\)/);
   let doc = entries.write(id, asker, { type: 'E19', action: 'Submit', day, rev: 0, data: request });
   assert.equal(doc.status, 'Requested');
-  assert.match(doc.number, /^CMLL\/STS\//);
+  assert.match(doc.number, /^CMLL\/IUT\//);
   assert.ok(entries.list('Jayant').some(row => row.id === id), 'the sending site sees the request');
   assert.ok(!entries.list('Majri OC').some(row => row.id === id), 'a site that is neither end does not');
 
@@ -71,10 +71,10 @@ test('a Site to Site Transfer goes from request to dispatch to receipt, moving i
   assert.throws(() => entries.write(id, asker, { action: 'Post receipt', rev: doc.rev, ...receipt }), /is posted, so a receipt cannot be posted now/);
 
   const page = detailPage({ ...asker, transferStock: entries.transferStock(id) }, doc, entries.list('Sasti'), [], null);
-  assert.match(page, /<h1>Site to Site Transfer<\/h1>/);
+  assert.match(page, /<h1>Inter Unit Transfer<\/h1>/);
   assert.match(page, /Shortage · 100\.00 L/);
   assert.match(page, /<span class="status-pill posted">Posted<\/span>/);
-  assert.match(registerPage(sender, entries.list('Jayant'), 'E19', {}), /CMLL\/STS\//);
+  assert.match(registerPage(sender, entries.list('Jayant'), 'E19', {}), /CMLL\/IUT\//);
   db.close();
 });
 
