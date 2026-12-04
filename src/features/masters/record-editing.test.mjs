@@ -228,3 +228,20 @@ test('a record form offers New entry, so the next record starts without going ba
   assert.doesNotMatch(recordsPage({ master, actor, rows: [], creating: true, editingAllowed: true, submissionsOnly: true, dialog: true }), /class="new-entry"/);
   assert.doesNotMatch(recordsPage({ master, actor, rows: [], record: saved, editingAllowed: false, submissionsOnly: true }), /class="new-entry"/);
 });
+
+test('an account saved in the Account Master is offered at once in the master forms that search it', async () => {
+  const { recordsPage } = await import('./records-page.mjs');
+  const { setSavedMaster } = await import('../entries/live-masters.mjs');
+  const actor = { id: 'm', name: 'Maker', site: 'S', canEditMasters: true };
+  const draw = slug => recordsPage({ master: masterDefinition(slug), actor, rows: [], creating: true, editingAllowed: true, submissionsOnly: true, dialog: true });
+  const shell = /<option value="SHELL INDIA MARKETS PRIVATE LIMITED \(DIESEL\)" label="A\/C 2882"><\/option>/;
+  assert.doesNotMatch(draw('diesel-rate-master'), shell, 'it is not in the built-in list');
+  setSavedMaster('account-master', [
+    { id: '2882', code: '2882', status: 'saved', values: { 'A/C Code': '2882', 'A/C Name': 'SHELL INDIA MARKETS PRIVATE LIMITED (DIESEL)', Status: 'Active' } },
+    { id: '9001', code: '9001', status: 'saved', values: { 'A/C Code': '9001', 'A/C Name': 'CLOSED PARTY', Status: 'Inactive' } },
+  ]);
+  try {
+    for (const slug of ['diesel-rate-master', 'supplier-depot-master', 'cost-centre-vehicle-master']) assert.match(draw(slug), shell, slug + ' offers the new account');
+    assert.doesNotMatch(draw('diesel-rate-master'), /CLOSED PARTY/, 'an inactive account is not offered');
+  } finally { setSavedMaster('account-master', []); }
+});
