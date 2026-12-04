@@ -11,13 +11,15 @@ import { masterDataSearch } from '../master-data/search.mjs';
 import { itemFormContent } from './item-form-page.mjs';
 import { legacyTaxSections } from '../tax-masters/rules.mjs';
 
-import accounts from '../company-records/account-master-data.mjs';
+import { accountVendors } from '../entries/account-vendors.mjs';
 import { masterReferences } from './master-references.mjs';
 
-// Active Account Master parties, by name, with the A/C code shown beside each in the search list.
-const accountCodes = new Map(accounts.filter(account => account.Status !== 'Inactive' && account['A/C Name'])
-  .map(account => [String(account['A/C Name']).trim(), 'A/C ' + account['A/C Code']]));
-const accountNames = [...accountCodes.keys()].sort((first, second) => first.localeCompare(second));
+// Active Account Master parties, by name, with the A/C code shown beside each in the search list. They are read each
+// time a form is drawn, so an account saved a moment ago is among them, like in the entry forms.
+const accountChoices = () => {
+  const codes = new Map(accountVendors.map(account => [account.name, 'A/C ' + account.code]));
+  return { names: [...codes.keys()], codes };
+};
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -88,7 +90,8 @@ export function recordsPage({ prefix = '', master, rows, actor, record, project,
     }
     // A field that names an account is typed into a box that searches the Account Master by name or code.
     if (submissionsOnly && masterReferences[master.slug]?.[field.key]?.master === 'account-master') {
-      return recordField({ ...field, suggestions: accountNames, suggestionLabels: accountCodes, hint: field.hint ?? 'Type a name or A/C code to search the Account Master.' },
+      const parties = accountChoices();
+      return recordField({ ...field, suggestions: parties.names, suggestionLabels: parties.codes, hint: field.hint ?? 'Type a name or A/C code to search the Account Master.' },
         value, index, endpoint, allowEdit, itemEditing, comparison?.values[field.key]);
     }
     // The rate master's location is searched from the Location Master: Pulse sites and the locations added in Diesel.

@@ -1,3 +1,4 @@
+import { refreshLiveMasters } from '../entries/live-masters.mjs';
 import express from 'express';
 import { supplierDepotRows } from './supplier-depots.mjs';
 import { masterDefinition, MasterRecordError, recordMasters, recordDraftScope } from './records-fields.mjs';
@@ -53,6 +54,8 @@ export function registerItemSubmissions(app, { store, getProfile, isAdmin, publi
           if (request.path === '/records') return response.redirect(303, '/?master=' + slug);
           return response.status(401).json({ error: 'Sign in to Diesel.' });
         }
+        // A box that searches another master offers what is saved in it now, so a record added a moment ago can be chosen.
+        if (request.method === 'GET') await refreshLiveMasters(master => store.list(actor, master, { search: '', offset: 0, includeDeleted: true }));
         await handler(request, response, actor, slug);
       } catch (error) {
         if (error instanceof MasterRecordError) return response.status(error.status).json({ error: error.message });
