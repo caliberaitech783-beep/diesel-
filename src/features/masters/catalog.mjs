@@ -47,3 +47,8 @@ export const masters = catalog.map(([name, sections, slug]) => ({
   slug: slug ?? name.toLowerCase().replace(/[()]/g, '').replaceAll(' ', '-'),
   sections,
 }));
+
+// Masters that are kept and still used by the entries, but are not offered on the Master Data page, its menu or the search.
+export const offMenuMasters = new Set(['document-numbering-master', 'measuring-instrument-master', 'reason-code-master',
+  'tolerance-and-alert-master', 'transport-freight-master', 'volume-correction-table']);
+export const listedMasters = masters.filter(master => !offMenuMasters.has(master.slug));

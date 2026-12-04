@@ -2,7 +2,7 @@ import { themeHead, themeToggle } from '../theme/theme-toggle.mjs';
 import { byId } from './catalog.mjs';
 import { indentSiteForm } from './indent-fields.mjs';
 import { icons, menuEntries, workspaceFor } from './workspace-map.mjs';
-import { masters } from '../masters/catalog.mjs';
+import { listedMasters as masters } from '../masters/catalog.mjs';
 
 export const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
