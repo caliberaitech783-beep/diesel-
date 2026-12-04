@@ -123,8 +123,11 @@ export function registerHostedReview(app, { directory, publicOrigin, getProfile,
   }
   const gate = async (req,res,next) => {
     if (req.method !== 'GET' && req.method !== 'HEAD' && req.get('origin') !== publicOrigin) return res.sendStatus(403);
+    let profile;
+    // Only a failed check with Pulse is reported as Pulse sign-in being unavailable.
+    try { profile = await getProfile(req); }
+    catch { return res.status(503).send('Pulse sign-in is temporarily unavailable. Diesel could not confirm your sign-in with Pulse just now. Wait a few seconds and refresh the page.'); }
     try {
-      const profile = await getProfile(req);
       if (!profile) {
         if (req.method === 'GET' && req.accepts('html')) {
           const path = '/entries' + req.path;
@@ -162,7 +165,10 @@ export function registerHostedReview(app, { directory, publicOrigin, getProfile,
       // A Diesel administrator may delete any Delivery Schedule, not only their own.
       req.dieselActor.admin=isAdmin?.(profile)===true;
       if (['/new/E1','/new/E2','/new/E3'].includes(req.path) || req.path.startsWith('/record/')) {
-        const employees=readEmployees?await readEmployees(req):siteMasterDb?createPulseMasterStore(siteMasterDb).read('employee').records:[];
+        // When Pulse does not give the Employee Master just now, the copy Diesel holds is used and the page still opens.
+        let employees=[];
+        try { employees=readEmployees?await readEmployees(req):siteMasterDb?createPulseMasterStore(siteMasterDb).read('employee').records:[]; }
+        catch { try { employees=siteMasterDb?createPulseMasterStore(siteMasterDb).read('employee').records:[]; } catch { employees=[]; } }
         req.dieselActor.employee=indentRequester(profile,employees);
       }
       // A GRN lists the Employee Master's people of the chosen site under Unloaded By.
@@ -182,7 +188,7 @@ export function registerHostedReview(app, { directory, publicOrigin, getProfile,
       }
       // Every form and every save works with the masters as they are saved now: a new account or storage location is offered at once.
       if (readSavedMaster && (req.method==='POST' || /^\/(new|record|material-in|payment)\b/.test(req.path))) {
-        await refreshLiveMasters(slug=>readSavedMaster(profile,slug));
+        try { await refreshLiveMasters(slug=>readSavedMaster(profile,slug)); } catch { /* The masters last read stay in use. */ }
       }
       // A payment advice takes its TDS rate from the Tax Master (TDS) as well.
       // It shows the party's bank details from the Account Master, on a new advice and on a saved one.
@@ -198,7 +204,11 @@ export function registerHostedReview(app, { directory, publicOrigin, getProfile,
       if (siteStock && !trial && approvalOptions) req.dieselActor.approvalContact = approvalContact(profile);
       req.reviewOwner = trial ? sharedTrial : siteStock ? 'site-stock' : assigned ? 'assigned-pilot' : owner;
       next();
-    } catch { res.status(503).send('Pulse sign-in is temporarily unavailable.'); }
+    } catch (error) {
+      // Not a Pulse failure: the reason goes to the server log so it can be found and fixed.
+      console.error('Diesel entries could not open '+req.method+' '+req.path+':',error);
+      res.status(500).send('Diesel could not open this page just now because of a fault inside Diesel, not Pulse. Refresh the page; if it happens again, report the time it happened.');
+    }
   };
   app.post('/workspace/role',gate,express.urlencoded({extended:false,limit:'2kb'}),(req,res)=>{
     const { returnTo } = req.body ?? {};

@@ -41,9 +41,9 @@ test('callback verification is reused only for the immediate page and expires af
   assert.equal(calls, 3);
 });
 
-test('writes and sign-out discard handoffs; errors never fall back to a remembered session', async () => {
+test('writes and sign-out discard handoffs; after sign-out an error never falls back to the remembered session', async () => {
   let fail = false, calls = 0;
-  const sessions = createSessionValidation({ validate: async () => {
+  const sessions = createSessionValidation({ pause: 0, validate: async () => {
     calls++;
     if (fail) throw new Error('Pulse unavailable');
     return null;
@@ -57,19 +57,45 @@ test('writes and sign-out discard handoffs; errors never fall back to a remember
   sessions.forget(grant);
   fail = true;
   await assert.rejects(sessions.verify({ method: 'GET' }, grant), /Pulse unavailable/);
-  assert.equal(calls, 9);
+  assert.equal(calls, 10, 'the failed check was tried twice');
   assert.equal(sessions.verify({ method: 'GET' }, 'bad-cookie'), null);
 });
 
 test('one failed Pulse call is shared by a request without caching failure for another request', async () => {
   let calls = 0;
-  const sessions = createSessionValidation({ validate: async () => {
-    if (++calls === 1) throw new Error('Pulse unavailable');
+  const sessions = createSessionValidation({ pause: 0, validate: async () => {
+    if (++calls <= 2) throw new Error('Pulse unavailable');
     return verified;
   } });
   const request = { method: 'GET' };
   await assert.rejects(sessions.verify(request, grant), /Pulse unavailable/);
   await assert.rejects(sessions.verify(request, grant), /Pulse unavailable/);
+  assert.equal(calls, 2, 'one check, tried twice, shared by the request');
   assert.equal(await sessions.verify({ method: 'GET' }, grant), verified);
+  assert.equal(calls, 3);
+});
+
+test('a Pulse check that gets no answer is tried again, then a person confirmed minutes ago carries on', async () => {
+  let now = 0, calls = 0, mode = 'ok';
+  const sessions = createSessionValidation({ now: () => now, pause: 0, validate: async () => {
+    calls++;
+    if (mode === 'down' || (mode === 'blip' && calls % 2 === 1)) throw new Error('Pulse sign-in service unavailable.');
+    return mode === 'revoked' ? null : verified;
+  } });
+  await assert.rejects(async () => { mode = 'down'; await sessions.verify({ method: 'GET' }, grant); }, /unavailable/, 'nobody is let in unconfirmed');
+  mode = 'ok'; calls = 0;
+  assert.equal(await sessions.verify({ method: 'GET' }, grant), verified);
+  mode = 'blip'; calls = 0;
+  assert.equal(await sessions.verify({ method: 'POST' }, grant), verified, 'one failed attempt is retried');
   assert.equal(calls, 2);
+  mode = 'down'; now = 9 * 60_000;
+  assert.equal(await sessions.verify({ method: 'POST' }, grant), verified, 'Pulse down: the last confirmation holds for a few minutes');
+  await assert.rejects(sessions.verify({ method: 'GET' }, 'o'.repeat(43)), /unavailable/, 'another session is not covered');
+  now = 21 * 60_000;
+  await assert.rejects(sessions.verify({ method: 'GET' }, grant), /unavailable/, 'the confirmation has run out');
+  mode = 'ok'; assert.equal(await sessions.verify({ method: 'GET' }, grant), verified);
+  mode = 'revoked'; assert.equal(await sessions.verify({ method: 'GET' }, grant), null, 'Pulse saying no signs the person out');
+  mode = 'down'; await assert.rejects(sessions.verify({ method: 'GET' }, grant), /unavailable/, 'and a refusal is never bridged');
+  mode = 'ok'; await sessions.verify({ method: 'GET' }, grant); sessions.forget(grant);
+  mode = 'down'; await assert.rejects(sessions.verify({ method: 'GET' }, grant), /unavailable/, 'signing out ends it');
 });
