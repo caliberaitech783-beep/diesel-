@@ -80,9 +80,10 @@ test('Master Data lists the Pulse Location, Region, Equipment, Employee and Driv
   assert.equal((await req('/pulse-masters?master=item-master', 'a')).status, 400);
 
   const sidebar = await page('/master-data', 'a');
-  const order = ['Account Master', 'Company Master', 'Driver Master', 'Employee Master', 'Equipment Master', 'Item Master', 'Location Master', 'Region Master', 'Shift Master', 'Volume Correction Table']
+  const order = ['Account Master', 'Company Master', 'Driver Master', 'Employee Master', 'Equipment Master', 'Item Master', 'Location Master', 'Region Master', 'Shift Master', 'Tax Master (TDS)']
     .map(name => sidebar.indexOf('>' + name + '<'));
   assert.ok(order.every((position, index) => position > 0 && (!index || position > order[index - 1])), 'Master Data mixes Pulse and Diesel masters alphabetically');
+  assert.doesNotMatch(sidebar, /Document Numbering Master|Measuring Instrument Master|Reason Code Master|Tolerance and Alert Master|Transport Freight Master|Volume Correction Table/, 'the six masters taken off Master Data are not shown as cards or in its menu');
 
   const equipment = await page('/pulse-masters?master=equipment', 'a');
   assert.match(equipment, /T-101/);

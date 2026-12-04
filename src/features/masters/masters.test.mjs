@@ -13,7 +13,10 @@ test('the landing page lists all masters in the sidebar and waits for a selectio
   const [, summary, list] = group[1].match(/<summary>([\s\S]*?)<\/summary>\s*<ul\b[^>]*>([\s\S]*?)<\/ul>/);
   assert.equal(summary.replace(/<[^>]*>/g, ''), 'Master');
   const links = Array.from(list.matchAll(/<a href="([^"]+)">([^<]+)<\/a>/g), ([, href, name]) => [href, name]);
-  assert.deepEqual(links, masters.filter(({ slug }) => slug !== 'location-master').toSorted((a, b) => a.name.localeCompare(b.name, 'en'))
+  // Six masters are kept for the entries that use them but are not listed.
+  const hidden = ['document-numbering-master', 'measuring-instrument-master', 'reason-code-master', 'tolerance-and-alert-master', 'transport-freight-master', 'volume-correction-table'];
+  for (const slug of hidden) assert.ok(masters.some(master => master.slug === slug) && !links.some(([href]) => href.endsWith('=' + slug)), slug + ' is kept but not listed');
+  assert.deepEqual(links, masters.filter(({ slug }) => slug !== 'location-master' && !hidden.includes(slug)).toSorted((a, b) => a.name.localeCompare(b.name, 'en'))
     .map(({ slug, name }) => [`/?master=${slug}`, name]));
 });
 

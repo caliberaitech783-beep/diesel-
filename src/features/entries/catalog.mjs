@@ -48,7 +48,7 @@ export const entries = [
     {key:'footerRows',label:'Footer heads',type:'rows',columns:footerColumns,optional:true},
     {key:'rateBreakup',label:'Rate breakup',type:'rows',columns:breakupColumns,optional:true},
     {key:'deliveries',label:'Delivery schedule',type:'rows',columns:deliveryColumns,optional:true}]],
-  ['E3','Payment advice and UTR','Buy','Accounts Executive',[{...po,optional:true},number('amount','Amount to pay (₹)',true),
+  ['E3','Payment advice','Buy','Accounts Executive',[{...po,optional:true},number('amount','Amount to pay (₹)',true),
     {key:'references',label:'Payment references',type:'rows',optional:true,columns:[text('reference','Reference'),pick('kind','Reference module',['Bill','Order']),number('amount','Selected amount (₹)')]},
     text('location','Location',true),pick('urgent','Is urgent',['Yes'],true),number('tds','TDS amount (₹)',true),number('tdsPercent','TDS %',true),number('tdsBase','TDS deductible amount (₹)',true),number('surcharge','Surcharge on TDS (₹)',true),number('cess','Cess on TDS (₹)',true),
     pick('mode','Mode',['RTGS','NEFT','IMPS','Cheque','Cash'],true),text('bank','Cash / Bank',true),text('printName','Print name',true),text('utrNo','UTR number',true),text('party','Party name',true),text('tdsNature','TDS nature',true),text('narration','Narration',true),

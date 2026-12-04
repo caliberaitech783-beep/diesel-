@@ -1,6 +1,6 @@
 import express from 'express';
 import { fileURLToPath } from 'node:url';
-import { masters } from '../masters/catalog.mjs';
+import { masters, listedMasters } from '../masters/catalog.mjs';
 import { masterDefinition } from '../masters/records-fields.mjs';
 import { pulseMasters, replacedByPulse } from '../pulse-masters/pulse-master-catalog.mjs';
 import { dataChecks, equipmentBySite, missingFields, siteChecklist } from './insights.mjs';
@@ -42,7 +42,7 @@ export function registerMasterInsights(app, { getAccess, readPulse, listRecords,
   }
   async function masterCounts(access) {
     const actor = actorOf(access);
-    return Promise.all(masters.map(async ({ slug, name }) => {
+    return Promise.all(listedMasters.map(async ({ slug, name }) => {
       const records = await listRecords(actor, slug, access);
       const definition = definitions.get(slug);
       return { slug, name, count: records.length, incomplete: records.filter(record => missingFields(definition, record.values).length).length };

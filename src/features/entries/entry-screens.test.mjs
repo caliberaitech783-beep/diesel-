@@ -42,7 +42,7 @@ test('Payment Advice drill-down shows only payment advice the current person may
     {...payment,id:'other-site',site:'Sasti',number:'OTHER-SITE-PAYMENT'},
     {...payment,id:'other-role',result:{approvals:['CFO']},number:'OTHER-ROLE-PAYMENT'}];
   const html=approvalsPage(manager,docs,'E3');
-  assert.match(html,/Payment advice and UTR · Approval/);
+  assert.match(html,/Payment advice · Approval/);
   assert.match(html,/1 waiting for you as Project Manager/);
   assert.match(html,/PAYMENT-APPROVE/);
   assert.doesNotMatch(html,/E6-0001|OWN-PAYMENT|OTHER-SITE-PAYMENT|OTHER-ROLE-PAYMENT/);
