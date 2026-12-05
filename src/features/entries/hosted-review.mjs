@@ -166,7 +166,7 @@ export function registerHostedReview(app, { directory, publicOrigin, getProfile,
       req.dieselActor.admin=isAdmin?.(profile)===true;
       // The Vehicle fuel issue form offers the Equipment and Driver Masters from Pulse. They are read only when a page asks.
       if (readFleet) req.readFleet = recent => readFleet(req, recent);
-      if (['/new/E1','/new/E2','/new/E3','/new/E11'].includes(req.path) || req.path.startsWith('/record/')) {
+      if (['/new/E1','/new/E2','/new/E3','/new/E8','/new/E11'].includes(req.path) || req.path.startsWith('/record/')) {
         // When Pulse does not give the Employee Master just now, the copy Diesel holds is used and the page still opens.
         let employees=[];
         try { employees=readEmployees?await readEmployees(req):siteMasterDb?createPulseMasterStore(siteMasterDb).read('employee').records:[]; }
@@ -197,7 +197,7 @@ export function registerHostedReview(app, { directory, publicOrigin, getProfile,
       if (readAccounts && (req.path==='/new/E3' || req.path.startsWith('/record/'))) {
         try { req.dieselActor.accountBanks=accountBankRows(await readAccounts(profile)); } catch { req.dieselActor.accountBanks={}; }
       }
-      if (readTaxRules && req.path==='/new/E3') {
+      if (readTaxRules && ['/new/E3','/new/E8'].includes(req.path)) {
         try { req.dieselActor.tdsRates=tdsRateRows(await readTaxRules(profile)); } catch { req.dieselActor.tdsRates=[]; }
       }
       req.dieselActor.entrySites=directory;

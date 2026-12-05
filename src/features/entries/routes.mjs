@@ -34,6 +34,10 @@ import { materialInNumbers, materialInMatches, materialInSchedules, materialInSe
 import { readInvoiceFile } from './invoice-pdf.mjs';
 import { createInvoiceAi, invoiceKind } from './invoice-ai.mjs';
 import { createStockCardAi } from './stock-card-ai.mjs';
+import { billForm, supplyNatures, parties as billParties, billLocations, pendingBills, billFromGrn, isBillPass } from './purchase-bill-masters.mjs';
+import { tdsRateRows } from './diesel-rates.mjs';
+import { companyRecords } from '../company-records/company-records.mjs';
+import { earliestEntryDay } from './entry-rules.mjs';
 import { randomUUID } from 'node:crypto';
 import { dayBefore } from './entry-rules.mjs';
 import { fuelIssueDefinition, isFuelIssueData, fleetVehicles, driverNames, fuelLocations, fuelStorages, lastReadings, shiftRow, checkFuelIssue } from './fuel-issue-masters.mjs';
@@ -347,6 +351,28 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
         last:formatIndentNumber(saved.at(-1).number),at:saved.at(-1).created,entries:saved.map(shiftRow)});
     } catch (error) { res.status(422).json({error:error.message}); }
   });
+  // Supplier bill match opens on the Purchase Bill & Pass form. The live site stock workspace keeps its earlier form.
+  const billFormOn = actor => !actor.siteEntryTypes && allowedType('E8');
+  function billPage(a, doc) {
+    const rows=store.list(a.site), today=a.businessDay??store.dayFor(a.site);
+    const tds=a.tdsRates?.length ? a.tdsRates : tdsRateRows(companyRecords('tax-master-tds',''));
+    const own=rows.filter(row=>isBillPass(row));
+    const grn=doc.data.grn&&rows.find(row=>row.id===doc.data.grn&&row.type==='E7');
+    a.purchaseBill={ form:billForm, natures:supplyNatures, parties:billParties(), locations:billLocations(a), tds, today, earliest:earliestEntryDay(today)||today,
+      pending:doc.status==='Draft'?pendingBills(rows,{exceptId:doc.id}):[],
+      me:a.employee?{name:a.employee.name,code:a.employee.empId}:{name:a.requestedBy??a.name??a.id,code:''},
+      pendingPass:own.filter(row=>row.status==='Saved').map(row=>({id:row.id,number:formatIndentNumber(row.number),party:row.data.party,bill:row.result.billNo,pb:row.result.pb})),
+      passedToday:own.filter(row=>row.status==='Posted'&&row.result.pass?.date===today).length,
+      doc:{id:doc.id,rev:doc.rev,status:doc.status,day:doc.day,number:doc.number?formatIndentNumber(doc.number):'',created:doc.created,createdBy:doc.createdBy,data:doc.data,result:doc.result,
+        bill:grn?billFromGrn(grn,rows):null} };
+    return detailPage(a,doc,rows,doc.rev?store.history(doc.id):[],null,store.definition('E8',a.site));
+  }
+  router.get('/new/E8',(req,res,next)=>{
+    const a=req.dieselActor;
+    if (!billFormOn(a) || !mayStartEntry(a,byId.E8)) return next();
+    const doc=store.fresh('E8',a); doc.data={form:billForm};
+    res.send(billPage(a,doc));
+  });
   router.get('/new/:type',(req,res)=>{
     const a=req.dieselActor, t=byId[req.params.type];
     if (!allowedType(req.params.type) || !t.maker) return res.sendStatus(404);
@@ -418,6 +444,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
       // An Inter Unit Transfer opens for the people who approve or receive it, whatever role they are working in.
       if (!canRead(doc,a) && !transferOpenTo(doc,a,approverLogins)) return res.sendStatus(404);
       withApproval([doc],a);
+      if (isBillPass(doc) && billFormOn(a)) return res.send(billPage(a,doc));
       if (['E19','E20'].includes(doc.type)) a.transferStock=store.transferStock(doc.id);
       let picture=null;
       if(doc.type==='E1') {
