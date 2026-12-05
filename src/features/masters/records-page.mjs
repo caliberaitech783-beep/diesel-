@@ -13,6 +13,7 @@ import { legacyTaxSections } from '../tax-masters/rules.mjs';
 
 import { accountVendors } from '../entries/account-vendors.mjs';
 import { masterReferences } from './master-references.mjs';
+import { rateMasterContent } from './rate-master-page.mjs';
 
 // Active Account Master parties, by name, with the A/C code shown beside each in the search list. They are read each
 // time a form is drawn, so an account saved a moment ago is among them, like in the entry forms.
@@ -54,7 +55,7 @@ function recordField(field, value, index, base, editable, enhanced = false, prev
   return `<div class="master-field"><label for="${id}">${escape(field.label)}${field.required ? ' <span class="required-mark" aria-hidden="true">*</span>' : ''}</label>${control}${hint}</div>`;
 }
 
-export function recordsPage({ prefix = '', master, rows, actor, record, project, locations = [], hasLocation, references, comparison, locationNames, supplierDepots, revisions = [], creating, historical, editingAllowed, approvingAllowed, search, status, offset = 0, limit, masterSelected, submissionsOnly, dialog = false }) {
+export function recordsPage({ prefix = '', master, rows, actor, record, project, locations = [], hasLocation, references, comparison, locationNames, supplierDepots, revisions = [], creating, historical, editingAllowed, approvingAllowed, search, status, offset = 0, limit, masterSelected, submissionsOnly, dialog = false, register, rateId }) {
   if (legacyTaxSections(master.slug, record?.values)) master = masterDefinition(master.slug, record.values);
   const base = prefix + '/api/masters/' + master.slug + '/records';
   const endpoint = base + (record ? '/' + record.id : '');
@@ -72,8 +73,11 @@ export function recordsPage({ prefix = '', master, rows, actor, record, project,
   const isStorage = master.slug === 'storage-location-master';
   const prerequisite = submissionsOnly ? '' : isLocation && !project ? 'Sync the project directory from Pulse 1 to create a location.'
     : isStorage && !locations.length ? 'Approve a Location Master record for this site before adding storage.' : '';
-  function renderField(field) {
-    let value = record?.values[field.key];
+  // extra changes how one field is shown (its label, help or starting value), never its name.
+  function renderField(original, extra = {}) {
+    const { value: startValue, ...look } = extra;
+    const field = { ...original, ...look };
+    let value = startValue ?? record?.values[field.key];
     let allowEdit = editable;
     if (!submissionsOnly && master.slug === 'shift-master' && field.key === 'Site') { value = scope; allowEdit = false; }
     if (!submissionsOnly && isLocation && (field.key === 'Client' || field.key === 'Location Name')) {
@@ -82,7 +86,7 @@ export function recordsPage({ prefix = '', master, rows, actor, record, project,
       allowEdit = false;
     }
     if (isLocation && record && field.key === 'Location Code') allowEdit = false;
-    const index = master.fields.indexOf(field);
+    const index = master.fields.indexOf(original);
     if (!submissionsOnly && isStorage && field.key === 'Location') {
       const labels = new Map(locations.map(location => [location.code, location.name + ' · ' + location.code]));
       if (value && !labels.has(value)) labels.set(value, value);
@@ -158,6 +162,16 @@ export function recordsPage({ prefix = '', master, rows, actor, record, project,
       `<tr><td><a data-record-dialog href="${escape(row.recordPath ?? home + '&id=' + row.id)}">${escape(row.code)}</a></td><td>${escape(row.name)}</td>${submissionsOnly ? '' : `<td>${escape(row.site || 'Company-wide')}</td>`}<td>${escape(row.status.replace('_',' '))}</td><td>${row.revision}</td><td><a class="record-edit-link" data-record-dialog href="${escape(row.recordPath ?? home + '&id=' + row.id)}">${editingAllowed && row.canEdit !== false && !['inactive','pending_deactivation','pending_deletion','deleted'].includes(row.status) ? 'Edit' : 'View'}</a></td></tr>`).join('')}</tbody></table>` : '<p>No records match this view.</p>'}</div>
     <div class="pager">${[...(offset > 0 ? [[Math.max(0, offset - limit), 'Previous']] : []), ...(rows.length === limit ? [[offset + limit, 'Next']] : [])]
       .map(([next, title]) => `<a href="${home}&amp;q=${encodeURIComponent(search)}&amp;status=${status}&amp;offset=${next}">${title}</a>`).join(' ')}</div></div>`;
+  // The Rate Master form is laid out on the owner's template, with the rate register under it.
+  if (master.slug === 'diesel-rate-master' && editing && !dialog) {
+    const formOpen = `<form class="master-form rm-form" id="record-form" autocomplete="off" data-api="${endpoint}"${submissionsOnly ? ' data-private-submission="true"' : ''} data-record-home="${home}"${record ? '' : ` data-stay-after-save="${home}&amp;new=1&amp;saved=1"`} data-slug="${master.slug}" data-master-name="${escape(master.name)}" data-record="${record?.id ?? ''}" data-revision="${record?.revision ?? ''}"${prefix || submissionsOnly ? ` data-write-scope="${recordDraftScope(actor, master.slug)}"` : ''}${creating && editable ? ` data-import-scope="${recordDraftScope(actor, master.slug)}"` : ''}>`;
+    const reason = mayReview || (editingAllowed && record && !['pending_deactivation','pending_deletion','deleted'].includes(record.status))
+      ? '<div class="master-field change-reason"><label for="change-reason">Reason for change or return</label><textarea id="change-reason" maxlength="1000" required></textarea></div>' : '';
+    content = `${submissionsOnly ? mastersMenuLink(mastersHome) : `<a class="masters-back" href="${home}">← Back to records</a>`}
+      ${rateMasterContent({ master, record, renderField, editable, actions: actions.map(button => button.replace('>Save</button>', '>✔ Save Rate</button>')), register: register ?? [], home, history, extras: reason, formOpen, fileMenu: itemFileMenu(editable), rateId })}
+      <output id="item-file-status" aria-live="polite"></output>
+      ${record && editingAllowed ? deleteConfirmation(submissionsOnly) : ''}`;
+  }
   if (itemEditing) content = itemFormContent({ master, actor, record, comparison, revisions, home, endpoint, mastersHome,
     editable, editingAllowed, mayReview, creating, historical, submissionsOnly, prefix, dialog, actions, renderField, history });
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escape(master.name)} records · Diesel</title>
@@ -168,7 +182,7 @@ export function recordsPage({ prefix = '', master, rows, actor, record, project,
     <script type="module" src="/masters/assets/records.js"></script>
     ${editing ? '<link rel="stylesheet" href="/masters/assets/item-file-menu.css"><script type="module" src="/masters/assets/item-file-menu.js"></script>' : ''}
     ${isStorage && editing ? '<script type="module" src="/masters/assets/storage-location.js"></script>' : ''}
-    ${master.slug === 'diesel-rate-master' && editing ? '<script type="module" src="/masters/assets/diesel-rate.js"></script>' : ''}
+    ${master.slug === 'diesel-rate-master' && editing ? `${dialog ? '' : '<link rel="stylesheet" href="/masters/assets/rate-master.css">'}<script type="module" src="/masters/assets/diesel-rate.js"></script>` : ''}
     ${dialog ? '' : '<script type="module" src="/masters/assets/navigation.js"></script><script type="module" src="/masters/assets/sidebar-toggle.js"></script>'}</head><body${dialog ? ' class="record-dialog-page"' : ''}>
     <a class="skip" href="#workspace">Skip to workspace</a>
     <header class="masthead"><div class="brand"><img src="/masters/assets/pulse.png" width="36" height="36" alt=""><span class="wordmark">Caliber <strong>Pulse</strong></span><span class="product">Diesel</span></div>

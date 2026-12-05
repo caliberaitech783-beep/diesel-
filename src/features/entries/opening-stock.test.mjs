@@ -77,7 +77,7 @@ test('site Entry reconciles approved opening stock, purchasing and receipts thro
   master('account-master',{'A/C Code':'PUMP','A/C Name':'Retail pump','Is Market Petrol Pump':'Yes','TDS / TCS Applicable':'No'});
   master('supplier-depot-master',{'Supplier (A/C Code)':'SUP-10','Depot name':'DEP-1'});
   master('diesel-rate-master',{Supplier:'SUP-10',Depot:'DEP-1','Price basis (EXMI / Delivered)':'EXMI',
-    'Basic rate (₹/Ltr)':'85.9443','Excise duty (₹/Ltr)':'0','Effective from':'2020-01-01'});
+    'Basic rate (₹/Ltr)':'85.9443','Excise duty (₹/Ltr)':'0','CST (%)':'14.9','Effective from':'2020-01-01'});
   master('transport-freight-master',{Transporter:'LORRY-1','From depot':'DEP-1','To site':'J-01',
     'Freight (₹/Ltr)':'1.5','Shortage deduction rate (₹/Ltr)':'98.75','Effective from':'2020-01-01'});
   master('measuring-instrument-master',{'Instrument ID':'DIP-1','Fitted on (tank, bowser)':'T-1',

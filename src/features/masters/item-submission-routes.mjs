@@ -6,6 +6,7 @@ import { recordsPage } from './records-page.mjs';
 import { registerMasterDataRoutes } from '../master-data/routes.mjs';
 import { companyRecord, companyRecords } from '../company-records/company-records.mjs';
 import { costCentreSlug, mergeCostCentres } from '../cost-centres/cost-centre-records.mjs';
+import { ratePeriods, rateIds } from './rate-periods.mjs';
 
 const defaultMaster = 'item-master';
 const api = '/api/masters/:master/records';
@@ -34,6 +35,20 @@ export function registerItemSubmissions(app, { store, getProfile, isAdmin, publi
     const sources = new Set(saved.map(record=>record.companySourceId));
     return [...visible,...companyRecords(slug,search).filter(record=>!sources.has(record.id) && !codes.has(record.code.trim().toLowerCase()))
       .map(record=>({...record,canEdit:true}))];
+  }
+  // A rate saved in the Rate Master closes the earlier open-ended rate of the same supplier, depot, location and basis.
+  const rateSlug = 'diesel-rate-master';
+  async function checkRate(actor, values, exceptId) {
+    const periods = ratePeriods(values ?? {}, await store.list(actor, rateSlug, { search: '', offset: 0 }), exceptId);
+    if (periods.error) throw new MasterRecordError(periods.error, 409);
+    return periods;
+  }
+  async function closeRates(actor, periods, saved) {
+    for (const record of periods.close) {
+      try { await store.update(actor, rateSlug, record.id, { revision: record.revision, values: { ...record.values, 'Effective to': periods.closeOn },
+        reason: 'Closed on ' + periods.closeOn.split('-').reverse().join('-') + ' because rate ' + saved.code + ' starts the next day.' }); }
+      catch { /* A rate the person may not change stays as it is. */ }
+    }
   }
   async function savedOrCompany(actor,slug,id,request) {
     try { return await store.get(actor,slug,id); } catch(error) {
@@ -79,8 +94,15 @@ export function registerItemSubmissions(app, { store, getProfile, isAdmin, publi
     const limit = 50;
     const rows = record || creating ? [] : (await listWithCompany(actor,slug,search,{ request:req })).slice(offset,offset+limit);
     res.set('Content-Security-Policy', `default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self'${slug === 'item-master' ? ' blob:' : ''}; frame-src 'self'; frame-ancestors 'self' https://pulse.cmll.in; form-action 'self'; base-uri 'none'`);
+    // The Rate Master form shows the rate register under it.
+    let register, rateId;
+    if (slug === rateSlug && (record || creating) && req.query.dialog !== '1') {
+      const every = await store.list(actor, slug, { search: '', offset: 0, includeDeleted: true }), ids = rateIds(every);
+      register = every.filter(row => row.status !== 'deleted').map(row => ({ id: row.id, code: ids.get(row.id), values: row.values }));
+      rateId = record ? ids.get(record.id) : undefined;
+    }
     res.type('html').send(recordsPage({
-      master, rows, actor, record, creating, search, status: '', offset, limit, locationNames: slug === 'diesel-rate-master' ? locationNames?.() : undefined,
+      master, rows, actor, record, creating, search, status: '', offset, limit, register, rateId, locationNames: slug === 'diesel-rate-master' ? locationNames?.() : undefined,
       supplierDepots: slug === 'diesel-rate-master' ? supplierDepotRows(await store.list(actor,'supplier-depot-master',{search:'',offset:0})) : undefined,
       comparison: slug === 'item-master' ? (current?.changes ?? []).findLast(event => event.revision < record?.revision)?.snapshot ?? (record?.revision === 1 ? null : record) : undefined,
       dialog: req.query.dialog === '1', historical, revisions: [...(current?.changes ?? [])].filter(event => !historical || event.revision <= record.revision).reverse(),
@@ -96,8 +118,11 @@ export function registerItemSubmissions(app, { store, getProfile, isAdmin, publi
         try {
           if (req.body?.scope !== recordDraftScope(actor,slug)) throw new MasterRecordError('Reopen this record with the Pulse account that prepared it.',409);
           const source = companyRecord(slug,req.params.id);
-          res.json(source ? await store.changeCompany(actor,slug,source,req.body,deleting)
-            : await store[deleting ? 'delete' : 'update'](actor,slug,req.params.id,req.body));
+          const periods = slug === rateSlug && !deleting ? await checkRate(actor,req.body?.values,req.params.id) : null;
+          const saved = source ? await store.changeCompany(actor,slug,source,req.body,deleting)
+            : await store[deleting ? 'delete' : 'update'](actor,slug,req.params.id,req.body);
+          if (periods?.close.length) await closeRates(actor,periods,saved);
+          res.json(saved);
         } catch (failure) {
           res.status(failure instanceof MasterRecordError ? failure.status : 503).json({error:failure instanceof MasterRecordError ? failure.message : 'The record could not be saved. Please try again.'});
         }
@@ -115,7 +140,10 @@ export function registerItemSubmissions(app, { store, getProfile, isAdmin, publi
       if (error?.type === 'entity.parse.failed') return res.status(400).json({ error: 'Invalid JSON.' });
       if (error) return res.status(400).json({ error: 'The record could not be read.' });
       try {
-        res.status(201).json(await store.create(actor, slug, req.body?.values, slug === 'item-master' ? req.body?.site : undefined));
+        const periods = slug === rateSlug ? await checkRate(actor, req.body?.values) : null;
+        const saved = await store.create(actor, slug, req.body?.values, slug === 'item-master' ? req.body?.site : undefined);
+        if (periods?.close.length) await closeRates(actor, periods, saved);
+        res.status(201).json(saved);
       } catch (failure) {
         res.status(failure instanceof MasterRecordError ? failure.status : 503)
           .json({ error: failure instanceof MasterRecordError ? failure.message : 'The record could not be saved. Please try again.' });

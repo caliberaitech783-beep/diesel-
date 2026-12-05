@@ -1,29 +1,41 @@
 // The Rate Master follows the owner's rate sheet, all in ₹ per litre:
-//   CST               = (basic + excise + additional excise + special additional excise + AID) × 14.9%, never typed
-//   Landed Rate       = basic − discount on basic price + excise + additional excise + special additional excise + AID + CST
+//   CST amount        = (basic + excise + additional excise + special additional excise + AID) × CST %, rounded to 4 decimals
+//   Landed Rate       = basic − discount on basic price + excise + additional excise + special additional excise + AID + CST amount
 //   Gross landed cost = Landed Rate − discount amount
-//   Net landed cost   = Gross landed cost + freight rate
-// The discount type (Post sale or Delivered) is kept on the record; it does not change the figures.
-// The CST percent: CST is this share of the basic rate and the duties, before any discount.
+//   Net landed cost   = Gross landed cost + freight rate (nil on a Delivered price basis)
+// The CST percent is typed on each rate. A rate saved before the box existed was worked at 14.9%.
 export const cstPercent = 14.9;
 const four = value => Math.round((value + Number.EPSILON) * 10000) / 10000;
 
 export const discountTypes = ['Post sale', 'Delivered'];
 
-export function rateSheet({ basic, discount, excise, additionalExcise, specialExcise, aid, cst, discountType, postSaleDiscount, freight }) {
+export function rateSheet({ basic, discount, excise, additionalExcise, specialExcise, aid, cstRate, discountType, postSaleDiscount, freight, basis }) {
   const decimal = value => typeof value === 'number' ? Number.isFinite(value) && value >= 0 : typeof value === 'string' && /^\d+(?:\.\d+)?$/.test(value.trim());
   const blank = value => value === undefined || value === null || String(value).trim() === '';
   // Only the basic rate is asked for; any other box left empty counts as nil.
   if (!decimal(basic)) return null;
-  const optional = [discount, additionalExcise, specialExcise, aid, postSaleDiscount, freight, excise];
+  const optional = [discount, additionalExcise, specialExcise, aid, postSaleDiscount, freight, excise, cstRate];
   if (optional.some(value => !blank(value) && !decimal(value))) return null;
-  const [less, additional, special, infra, later, carriage, duty] = optional.map(value => blank(value) ? 0 : Number(value));
-  const duties = Number(basic) + duty + additional + special + infra;
+  const [less, additional, special, infra, later, typedFreight, duty, percent] = optional.map(value => blank(value) ? 0 : Number(value));
+  if (percent > 100) return null;
   // An amount needs its type, so the record says what kind of discount it is.
   if (later > 0 && !discountTypes.includes(discountType)) return null;
-  // A typed CST is ignored: it is always worked out, to the fifth decimal as the supplier's invoice prints it.
-  const worked = Math.round((duties * cstPercent / 100 + Number.EPSILON) * 100000) / 100000;
-  const landed = four(duties - less + worked), gross = four(landed - later), net = four(gross + carriage);
-  if (!(Number(basic) > 0 && landed > 0 && gross > 0)) return null;
-  return { cst: worked, landed, gross, net };
+  if (less > Number(basic)) return null;
+  const carriage = basis === 'Delivered' ? 0 : typedFreight;
+  const duties = Number(basic) + duty + additional + special + infra;
+  const cst = four(duties * percent / 100);
+  const landed = four(duties - less + cst), gross = four(landed - later), net = four(gross + carriage);
+  if (!(Number(basic) > 0 && landed > 0 && gross > 0 && net > 0)) return null;
+  return { cst, landed, gross, net };
+}
+
+// Why a rate cannot be saved, in plain words, or '' when it can.
+export function rateProblem(input) {
+  const number = value => value === undefined || value === null || String(value).trim() === '' ? 0 : Number(value);
+  if (!(number(input.basic) > 0)) return 'Basic rate must be greater than 0.';
+  if (number(input.discount) > number(input.basic)) return 'The discount on basic price cannot be more than the basic rate.';
+  if (number(input.cstRate) > 100) return 'CST (%) cannot be more than 100.';
+  if (number(input.postSaleDiscount) > 0 && !discountTypes.includes(input.discountType)) return 'Choose the discount type for the discount amount.';
+  if (!rateSheet(input)) return 'The rate cannot be saved: rates cannot be negative, and the gross and net landed cost must stay above 0.';
+  return '';
 }

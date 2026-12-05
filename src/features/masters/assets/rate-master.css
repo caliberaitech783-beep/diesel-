@@ -1,0 +1,63 @@
+/* Rate Master: the owner's Diesel Rate Master template, inside the Diesel page. */
+.rm { --rm-blue:#1d5fd1; --rm-line:var(--border); --rm-head:var(--page-bg); max-width:1900px; margin:0 auto; padding-bottom:12px; }
+.rm-top { display:flex; justify-content:space-between; align-items:flex-end; gap:16px; margin:8px 0 14px; flex-wrap:wrap; }
+.rm-top h1 { margin:0; font-size:22px; }
+.rm-sub { color:var(--muted); font-size:13px; margin-top:2px; }
+.rm-actions-top { display:flex; align-items:center; gap:12px; }
+.rm-idbox { background:var(--surface); border:1px solid var(--rm-line); border-radius:8px; padding:7px 14px; text-align:right; min-width:150px; }
+.rm-idbox div { font-size:11px; letter-spacing:1px; color:var(--muted); font-weight:700; }
+.rm-idbox b { color:var(--rm-blue); font-size:16px; }
+.rm .record-meta { margin:-6px 0 10px; }
+.rm-card { background:var(--surface); border:1px solid var(--rm-line); border-radius:8px; margin-bottom:16px; overflow:hidden; }
+.rm-sh { background:var(--rm-head); border-bottom:1px solid var(--rm-line); padding:12px 16px; font-weight:700; font-size:15px; display:flex; justify-content:space-between; align-items:center; gap:10px; }
+.rm-sh-line { border-top:1px solid var(--rm-line); }
+.rm-r { font-weight:400; color:var(--muted); font-size:13px; }
+.rm-body { padding:14px 16px 16px; }
+.rm-grid { display:grid; gap:14px 16px; }
+.rm-g6 { grid-template-columns:repeat(6,minmax(0,1fr)); }
+.rm-g7 { grid-template-columns:repeat(7,minmax(0,1fr)); }
+.rm .master-field { display:flex; flex-direction:column; gap:6px; grid-row:auto; }
+.rm .master-field > label { margin:0; font-size:14px; font-weight:600; align-self:auto; }
+.rm .master-field :is(input, select) { height:auto; min-height:42px; padding:9px 12px; font-size:15px; }
+.rm .master-field input[type=number] { text-align:right; font-variant-numeric:tabular-nums; }
+.rm .master-field :is(input[readonly], input:disabled) { font-weight:700; }
+.rm .master-field input:not(:disabled)[readonly] { color:var(--ink); }
+.rm [data-field-key="cst"], .rm [data-field-key="worked-out-rate"], .rm [data-field-key="landed-cost"], .rm [data-field-key="net-landed-cost"] { color:var(--ink) !important; }
+.rm .field-hint { margin:0; font-size:12.5px; line-height:1.45; }
+.rm .field-hint.rm-bad { color:var(--danger); font-weight:600; }
+.rm-breakup { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; padding:10px 12px; background:var(--rm-head); border:1px dashed var(--control-border); border-radius:6px; font-size:13px; }
+.rm-breakup span { white-space:nowrap; }
+.rm-breakup b { color:var(--rm-blue); }
+.rm-pipe { color:#b5bdc8; }
+.rm-msg { display:block; margin:0 0 14px; padding:11px 14px; border-radius:6px; font-size:14px; }
+.rm-msg:empty { display:none; }
+.rm-msg[data-saved] { background:#e8f6ee; border:1px solid #9fd3b3; color:#1b6b3a; font-weight:600; }
+.rm-msg[data-error] { background:#fdecec; border:1px solid #efb1b1; color:#9a1c1c; font-weight:600; }
+.rm-msg[data-kind="w"] { background:#fff6e5; border:1px solid #f0cf8a; color:#7a5200; }
+.rm .change-reason { margin:0 0 14px; }
+/* Footer bar, as on the template: Cancel on the left, the other actions on the right. */
+.rm-footbar { position:sticky; bottom:0; z-index:5; display:flex; gap:10px; align-items:center; flex-wrap:wrap; background:var(--surface); border:1px solid var(--rm-line); border-radius:8px; padding:12px 16px; margin:0 0 16px; box-shadow:0 -2px 8px #0000000d; }
+.rm-sp { flex:1; }
+.rm-footbar :is(.rm-btn, button) { border:1px solid var(--control-border); background:var(--surface); color:var(--ink); padding:9px 18px; border-radius:6px; cursor:pointer; font:inherit; font-size:14px; font-weight:600; text-decoration:none; min-height:0; }
+.rm-footbar :is(.rm-btn, button):hover { border-color:var(--rm-blue); }
+.rm-footbar button[data-save-for-review] { background:var(--rm-blue); border-color:var(--rm-blue); color:#fff; }
+.rm-footbar button.record-delete { color:var(--danger); }
+/* Rate register */
+.rm-filters { display:flex; gap:10px; margin-bottom:10px; flex-wrap:wrap; }
+.rm-filters :is(input, select) { width:auto; min-width:240px; padding:7px 10px; font:inherit; font-size:13px; border:1px solid var(--control-border); border-radius:6px; background:var(--control-bg); color:inherit; }
+.rm-filters select { min-width:140px; }
+.rm-scroll { overflow-x:auto; }
+.rm-register table { border-collapse:collapse; width:100%; font-size:13px; }
+.rm-register th { background:var(--rm-head); border-bottom:1px solid var(--rm-line); padding:9px 8px; text-align:left; white-space:nowrap; font-weight:600; }
+.rm-register td { border-bottom:1px solid var(--rm-line); padding:8px; white-space:nowrap; }
+.rm-register .n { text-align:right; font-variant-numeric:tabular-nums; }
+.rm-register tbody tr:hover td { background:var(--rm-head); }
+.rm-empty { text-align:center !important; color:var(--muted); padding:18px !important; }
+.rm-tag { display:inline-block; padding:2px 9px; border-radius:12px; font-size:12px; font-weight:600; }
+.rm-tag.a { background:#e3f4ea; color:#1b6b3a; } .rm-tag.x { background:#eceff3; color:#69737f; } .rm-tag.f { background:#e6efff; color:#1d5fd1; }
+.rm-links { display:flex; gap:2px; }
+.rm-lnk { color:var(--rm-blue); cursor:pointer; background:none; border:0; font:inherit; font-size:13px; padding:0 4px; text-decoration:none; min-height:0; }
+.rm-lnk.d { color:var(--danger); }
+@media (max-width:1300px) { .rm-g6, .rm-g7 { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+@media (max-width:700px) { .rm-g6, .rm-g7 { grid-template-columns:1fr; } .rm-footbar .rm-sp { display:none; } .rm-footbar :is(.rm-btn, button) { flex:1 1 auto; text-align:center; } }
+@media print { .rm-footbar, .rm-filters, .rm-links, .rm-register th:last-child, .masters-back, .new-entry { display:none !important; } }
