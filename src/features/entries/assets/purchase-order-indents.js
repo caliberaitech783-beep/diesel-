@@ -45,9 +45,10 @@ if (picker) {
   const fillDelivery = row => {
     late = '';
     if (!deliveryBox || !row?.required) return;
-    const ok = !dayBox?.value || row.required >= dayBox.value;
-    late = ok ? '' : ' · The indent’s required date (' + indian(row.required) + ') is before the PO date. Enter the delivery date.';
-    deliveryBox.value = ok ? row.required : '';
+    const early = dayBox?.value && row.required < dayBox.value, far = deliveryBox.max && row.required > deliveryBox.max;
+    late = early ? ' · The indent’s required date (' + indian(row.required) + ') is before the PO date. Enter the delivery date.'
+      : far ? ' · The indent’s required date (' + indian(row.required) + ') is after the last delivery date allowed for this location (' + indian(deliveryBox.max) + '). Enter a delivery date up to ' + indian(deliveryBox.max) + '.' : '';
+    deliveryBox.value = early || far ? '' : row.required;
     deliveryBox.dispatchEvent(new Event('input', { bubbles: true }));
     deliveryBox.dispatchEvent(new Event('change', { bubbles: true }));
   };

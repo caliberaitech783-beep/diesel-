@@ -246,3 +246,28 @@
 @media (max-width:900px) { .po-layout .order-view-list:is(.po-detail-grid,.three,.four,.order-view-record) { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media (max-width:520px) { .po-layout .order-view-list:is(.po-detail-grid,.two,.three,.four,.order-view-record) { grid-template-columns:minmax(0,1fr); } }
 @media print { .po-pay-link, .order-view .order-payment { display:none; } }
+
+/* ---- Preview before saving. */
+dialog.po-preview { width: min(980px, 94vw); max-height: 88vh; padding: 0; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--ink); box-shadow: 0 18px 48px #10234c33; }
+dialog.po-preview::backdrop { background: #0f1b2c80; }
+dialog.po-preview[open] { display: flex; flex-direction: column; }
+.po-preview-head { padding: 14px 20px; border-bottom: 1px solid var(--border); display: grid; gap: 3px; }
+.po-preview-head strong { font-size: 17px; }
+.po-preview-head span { font-size: 13px; color: var(--muted); }
+.po-preview-body { padding: 6px 20px 14px; overflow: auto; }
+.po-preview-body section { padding: 12px 0; border-bottom: 1px solid var(--border); }
+.po-preview-body section:last-child { border-bottom: 0; }
+.po-preview-body h3 { margin: 0 0 8px; font-size: 12.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
+.po-preview-body dl { margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px 18px; }
+.po-preview-body dt { font-size: 11.5px; font-weight: 600; color: var(--muted); }
+.po-preview-body dd { margin: 1px 0 0; font-size: 13.5px; font-weight: 600; overflow-wrap: anywhere; }
+.po-preview-body dd.empty { color: var(--muted); font-weight: 400; }
+.po-preview-table { margin-top: 10px; overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; }
+.po-preview-table table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.po-preview-table :is(th, td) { padding: 6px 9px; border-bottom: 1px solid var(--border); text-align: left; }
+.po-preview-actions { padding: 12px 20px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
+.po-preview-actions button { min-height: 40px; padding: 0 18px; }
+dialog.po-preview .po-preview-body section { margin: 0; padding: 12px 0; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; background: none; box-shadow: none; }
+dialog.po-preview .po-preview-body section:last-child { border-bottom: 0; }
+dialog.po-preview .po-preview-body dl > div { display: block; margin: 0; padding: 0; border: 0; min-height: 0; }
+dialog.po-preview .po-preview-body :is(dt, dd) { border: 0; padding: 0; min-height: 0; height: auto; background: none; }

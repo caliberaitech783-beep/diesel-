@@ -7,7 +7,7 @@ import { formatIndentNumber } from './indent-details.mjs';
 import { review } from './review-masters.mjs';
 import { accountVendors } from './account-vendors.mjs';
 import { entrySiteDirectory } from './entry-sites.mjs';
-import { locations, locationOf, locationName } from './site-locations.mjs';
+import { locations, locationOf, locationName, deliveryDays, deliveryWindow, addDays } from './site-locations.mjs';
 import { footerRowsOf, purchaseOrderTotals, rupeesInWords } from './assets/purchase-order-totals.js';
 import { breakupAmounts, breakupOf } from './assets/purchase-order-rates.js';
 import { paymentKeys, paymentPath } from './purchase-order-payment.mjs';
@@ -92,12 +92,14 @@ export function purchaseOrderFields(actor, doc, meta, rows) {
       <label><span>Site${star}</span><select data-order-site data-required="true" data-role="${esc(actor.profile)}"><option value="">Select site</option>${directory.map(row =>
         `<option value="${esc(row.site)}" data-location="${esc(locationName(row.site))}"${row.site === selectedSite ? ' selected' : ''}>${esc(row.name)}</option>`).join('')}</select></label>`;
 
+  // The delivery date may be at most a few days after the PO date, by location; the page keeps it to that window.
+  const savedDays = doc.rev ? deliveryDays(locationName(doc.site)) : null;
   return `<div class="po-layout">
     ${card('details', 'Purchase Order Details', `<div class="order-grid po-detail-grid">
       ${placeFields}
       <label><span>PO Date${star}</span><input name="day" type="date" data-required="true" min="${esc(entryDayMin(actor.businessDay ?? doc.day, doc))}" max="${esc(actor.businessDay ?? doc.day)}" value="${esc(doc.day)}"></label>
       ${readOnly('PO No.', formatIndentNumber(doc.number) || '', 'placeholder="Auto-generated"')}
-      ${input('deliveryDate', 'Delivery Date', { attrs: `min="${esc(doc.day)}"` })}
+      ${input('deliveryDate', 'Delivery Date', { attrs: `min="${esc(doc.day)}"${savedDays ? ` max="${esc(addDays(doc.day, savedDays))}"` : ''} data-delivery-window="${esc(JSON.stringify(deliveryWindow))}" data-saved-location="${esc(doc.rev ? locationName(doc.site) : '')}"` })}
       <input name="undersigned" type="hidden" value="${esc(employee)}">
     </div>`, 'order')}
     <div class="po-parties">
@@ -151,5 +153,10 @@ export function purchaseOrderFields(actor, doc, meta, rows) {
     <div class="order-record">${icons.layers}<strong>Record Information</strong>
       <span>Creation Date <b>${esc(stamp({ day: '2-digit', month: 'short', year: 'numeric' }).replace(/ /g, '-'))}</b></span>
       <span>Creation Time <b>${esc(stamp({ hour: '2-digit', minute: '2-digit', hour12: true }).toUpperCase())}</b></span>
-      <span>Created By <b>${doc.rev ? esc(doc.createdBy ?? actor.employee?.name ?? actor.requestedBy ?? doc.role ?? '') : ''}</b></span></div></div>`;
+      <span>Created By <b>${doc.rev ? esc(doc.createdBy ?? actor.employee?.name ?? actor.requestedBy ?? doc.role ?? '') : ''}</b></span></div>
+    <dialog class="po-preview" data-po-preview-dialog aria-labelledby="po-preview-title">
+      <div class="po-preview-head"><strong id="po-preview-title">Preview the purchase order</strong><span>Check every detail before saving. Nothing is saved until you press Save PO.</span></div>
+      <div class="po-preview-body" data-po-preview-body></div>
+      <div class="po-preview-actions"><button type="button" class="secondary" data-po-preview-close>Back to edit</button><button type="button" class="primary" data-po-preview-save>Save PO</button></div>
+    </dialog></div>`;
 }
