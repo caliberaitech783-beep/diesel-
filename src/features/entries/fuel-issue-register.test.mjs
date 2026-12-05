@@ -1,0 +1,80 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { once } from 'node:events';
+import test from 'node:test';
+import express from 'express';
+import { openDieselDatabase } from '../../data/database.mjs';
+import { createEntryStore } from './entry-store.mjs';
+import { createEntriesRouter } from './routes.mjs';
+import { businessDay } from './entry-rules.mjs';
+import { roleKey } from './review-masters.mjs';
+import { fleetVehicles, findVehicle } from './fuel-issue-masters.mjs';
+import { soundCard, createStockCardAi } from './stock-card-ai.mjs';
+
+const day=businessDay(), operator={site:'Jayant',profile:roleKey('Bowser operator'),id:'Jayant-'+roleKey('Bowser operator'),requestedBy:'Rahul Patil'};
+const equipment=[{door:'V-335',reg:'MH34AB0335',category:'Dumper',currentLocation:'Jayant OC'},{door:'T-10',category:'Excavator',currentLocation:'Jayant OC'}];
+const drivers=[{name:'Nijamudin Ansari',vehicle:'V 335',lastDate:'2026-12-01'},{name:'Old Driver',vehicle:'V-335',lastDate:'2026-10-01'}];
+
+test('the Equipment Master gives each vehicle its latest driver, matched without spaces or dashes',()=>{
+  const list=fleetVehicles(equipment,drivers);
+  assert.deepEqual(list.map(v=>[v.no,v.drv,v.type]),[['T-10','','Excavator'],['V-335','Nijamudin Ansari','Dumper']]);
+  assert.equal(findVehicle(list,'v335').no,'V-335'); assert.equal(findVehicle(list,'MH 34 AB 0335').no,'V-335'); assert.equal(findVehicle(list,'V-999'),undefined);
+});
+
+test('a stock card read by the service keeps only sound values',()=>{
+  const card=soundCard({header:{location:'Jayant OC',date:'2026-12-01',shift:'evening',bowser:'B13',pumpOpening:100,pumpClosing:-5,unclear:['pumpOpening','nonsense']},
+    rows:[{group:'Dumpers',time:'5:46',equipment:'V-335',hmr:17656,qty:132,operator:'<b>x</b>',unclear:['qty']},{group:'Dumpers'}]},'2026-12-02');
+  assert.deepEqual([card.header.shift,card.header.pumpClosing,card.header.unclear],['Evening',null,['pumpOpening']]);
+  assert.deepEqual(card.rows,[{group:'Dumpers',time:'5:46',equipment:'V-335',operator:'',hmr:17656,kmr:null,qty:132,unclear:['qty']}]);
+  assert.equal(createStockCardAi({key:''}).enabled,false);
+});
+
+test('Vehicle fuel issue opens the Diesel Issue Register and saves against the masters and the stock',async t=>{
+  const db=openDieselDatabase(':memory:'); createEntryStore(db); t.after(()=>db.close());
+  // A posted GRN puts 1,000 L into bowser B13 at Jayant OC.
+  db.prepare('INSERT INTO entry_review_docs VALUES(?,?)').run('grn',JSON.stringify({id:'grn',type:'E7',site:'Jayant',status:'Posted',number:'CMLL/GRN/JOC/26-27/00001',day,created:new Date(Date.parse(day)-3600e3).toISOString(),rev:1,
+    data:{receivingSite:'Jayant OC',storage:[{storage:'B13',litres:1000}]},result:{landedRate:95}}));
+  const send=async()=>({ok:true,json:async()=>({output_text:JSON.stringify({header:{location:'Jayant OC',date:day,shift:'Evening',bowser:'B13'},rows:[{group:'Dumpers',time:'06:10',equipment:'V-335',hmr:1060,qty:50},{group:'Excavator',time:'06:20',equipment:'T-10',hmr:510,qty:60}]})})});
+  const app=express(); app.use((req,res,next)=>{req.dieselActor={...operator,businessDay:day};next();});
+  app.use('/entries',createEntriesRouter(db,{readFleet:async()=>({equipment,drivers}),stockCardAi:createStockCardAi({key:'k',send})}));
+  const server=app.listen(0,'127.0.0.1'); await once(server,'listening'); t.after(()=>new Promise(resolve=>server.close(resolve)));
+  const origin='http://127.0.0.1:'+server.address().port;
+  const post=async(path,body)=>{ const response=await fetch(origin+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}); return {...await response.json(),code:response.status}; };
+  const page=await fetch(origin+'/entries/new/E11'), html=await page.text();
+  assert.equal(page.status,200);
+  for (const part of ['Diesel Issue Register','Scan &amp; Review','Manual Entry','Entries This Shift','Post Issue Register','fuel-issue-register.js','fuel-issue.css']) assert.ok(html.includes(part),part);
+  assert.match(page.headers.get('content-security-policy'),/img-src 'self' blob:/);
+  const data=JSON.parse(html.match(/<script type="application\/json" id="fir-data">([\s\S]*?)<\/script>/)[1]);
+  assert.deepEqual(data.vehicles.map(v=>v.no),['T-10','V-335']);
+  assert.equal(data.storages['Jayant OC'].find(s=>s.code==='B13').stock,1000);
+  const manual=extra=>post('/entries/record/'+randomUUID(),{actor:operator.id,type:'E11',action:'Submit',rev:0,day,
+    data:{source:'Manual Entry',location:'Jayant OC',shift:'Morning',vehicle:'v 335',driver:'Nijamudin Ansari',hmr:1000,storage:'B13',litres:100,time:'06:00',...extra}});
+  const first=await manual();
+  assert.equal(first.code,200,first.error);
+  assert.match(first.number,/VFI/); assert.deepEqual([first.entry.veh,first.entry.qty,first.entry.store],['V-335',100,'B13']);
+  // The meter must move forward, the vehicle must be in the Equipment Master, and the stock must cover the issue.
+  assert.match((await manual({hmr:990})).error,/HMR 990 of V-335 must be above its last closing HMR 1,000/);
+  assert.match((await manual({vehicle:'X-1'})).error,/X-1 is not in the Equipment Master from Pulse/);
+  assert.match((await manual({hmr:1010,litres:950})).error,/Not enough stock in B13: 950 L is to be issued but 900 L is available/);
+  assert.match((await manual({storage:'ZZZ'})).error,/Storage location ZZZ is not listed for Jayant OC/);
+  const second=await manual({hmr:1020,litres:40});
+  assert.equal(second.entry.run,'20 hr'); assert.equal(second.entry.avg,'2 L/hr');
+  // Scan & Review: the card is read, then posted as one entry per line, all together or none.
+  const read=await post('/entries/fuel-issue/read-card',{pages:[Buffer.from([0xff,0xd8,0xff,1]).toString('base64')]});
+  assert.deepEqual([read.read,read.card.rows.length,read.card.header.bowser],[true,2,'B13']);
+  const row=extra=>({location:'Jayant OC',shift:'Evening',vehicle:'V-335',hmr:1060,storage:'B13',litres:50,time:'06:10',group:'Dumpers',reviewedBy:'Manish',...extra});
+  const sheet={bowser:'B13',supervisor:'Manish Kumar',pumpOpening:1,pumpClosing:111};
+  const refused=await post('/entries/fuel-issue/register',{actor:operator.id,day,sheet,rows:[row(),row({vehicle:'T-10',hmr:510,litres:9999,group:'Excavator'})]});
+  assert.equal(refused.code,422); assert.match(refused.error,/Entry 2 \(T-10\) was not posted: Not enough stock in B13.*Nothing on this card was posted/);
+  const unknown=await post('/entries/fuel-issue/register',{actor:operator.id,day,sheet,rows:[row({vehicle:'2467'})]});
+  assert.match(unknown.error,/2467 is not in the Equipment Master/);
+  const done=await post('/entries/fuel-issue/register',{actor:operator.id,day,sheet,rows:[row(),row({vehicle:'T-10',hmr:510,litres:60,group:'Excavator'}),row({vehicle:'2467',override:'Code to be added to Equipment Master',litres:10})]});
+  assert.equal(done.code,200,done.error); assert.deepEqual([done.count,done.litres],[3,120]);
+  const after=JSON.parse((await (await fetch(origin+'/entries/new/E11')).text()).match(/id="fir-data">([\s\S]*?)<\/script>/)[1]);
+  assert.equal(after.storages['Jayant OC'].find(s=>s.code==='B13').stock,1000-100-40-120,'every issue takes its litres out of the bowser');
+  assert.equal(after.last.V335.hmr,1060); assert.equal(after.entries.length,5);
+  // A saved entry opens in the form's layout.
+  assert.match(first.url,/^\/entries\/record\//);
+  const view=await (await fetch(origin+'/entries/record/'+db.prepare("SELECT id FROM entry_review_docs WHERE document LIKE '%Manual Entry%' LIMIT 1").get().id)).text();
+  for (const part of ['Diesel Issue Entry','Stock Taken','CMLL/GRN/JOC/26-27/00001','V-335','B13']) assert.ok(view.includes(part),part);
+});

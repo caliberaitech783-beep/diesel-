@@ -102,9 +102,10 @@ export function page(title, actor, active, back, body, heading, remoteApproval =
     ${active==='approvals' ? '<script defer src="/entries/assets/approval-inbox.js"></script>' : ''}<script defer src="/entries/assets/field-states.js"></script>
     ${active==='E11' && actor.siteEntryTypes ? '<script type="module" src="/entries/assets/fuel-issue-form.js"></script>' : ''}
     ${active==='E10A' && actor.siteEntryTypes ? '<script type="module" src="/entries/assets/home-tank.js"></script>' : ''}
-    ${['E5','E6','E10A','E10B','E11','E12','E14'].includes(active) ? '<script defer src="/entries/assets/qr-decoder.js"></script><script defer src="/entries/assets/phone-capture.js"></script>' : ''}
+    ${(['E5','E6','E10A','E10B','E12','E14'].includes(active) || (active==='E11' && actor.siteEntryTypes)) ? '<script defer src="/entries/assets/qr-decoder.js"></script><script defer src="/entries/assets/phone-capture.js"></script>' : ''}
     ${['E19','E20'].includes(active)?'<link rel="stylesheet" href="/entries/assets/purchase-order.css"><link rel="stylesheet" href="/entries/assets/transfer.css"><script type="module" src="/entries/assets/transfer-form.js"></script>':''}
     <link rel="stylesheet" href="/entries/assets/standard.css">
+    ${active==='E11' && !actor.siteEntryTypes ? '<link rel="stylesheet" href="/entries/assets/fuel-issue.css"><script type="module" src="/entries/assets/fuel-issue-register.js"></script>' : ''}
     </head><body class="${active==='E1'?'indent-workspace':['E2','E4','E7','E18','E19','E20'].includes(active)?'order-workspace':''}${active === 'E2' ? ' purchase-order-workspace' : ''}${active === 'E3' ? ' payment-workspace' : ''}${active === 'E18' ? ' material-in-workspace' : ''}" data-actor="${esc(actor.actionContext ?? actor.id)}" data-hosted="${Boolean(actor.hosted)}" data-offline-scope="${esc(actor.offlineScope)}">
     <a href="#workspace" class="skip-link">Skip to workspace</a>
     <header class="masthead"><a class="brand" href="/"><img src="/masters/assets/pulse.png" alt="" width="34" height="34"><span>Caliber <b>Pulse</b></span><em>Diesel</em></a>

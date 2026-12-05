@@ -81,7 +81,7 @@ test('Entry opens live for a person with a role at a Pulse site and as a trial f
   assert.equal((await request('/entries/new/E11', 'n')).status, 403);
   const asBowser = await request('/workspace/role', 'n', new URLSearchParams({ site: 'Sasti', role: roleKey('Bowser operator') }));
   assert.equal(asBowser.status, 303);
-  assert.match(await (await request('/entries/new/E11', 'n', null, asBowser.headers.get('set-cookie').split(';')[0])).text(), /Vehicle or fleet number/);
+  assert.match(await (await request('/entries/new/E11', 'n', null, asBowser.headers.get('set-cookie').split(';')[0])).text(), /Diesel Issue Register/);
   assert.equal((await request('/workspace/role', 'n', new URLSearchParams({ site: 'Unknown', role: roleKey('CFO') }))).status, 400);
   assert.match(await health(), /no approved Location Master record/);
 

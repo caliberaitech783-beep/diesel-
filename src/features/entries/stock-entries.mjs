@@ -5,6 +5,8 @@ import { transferTarget } from './transfer-destination.mjs';
 import { checkOperator } from './operator-authorisation.mjs';
 import { vehicleRouteStandard } from './vehicle-route-standards.mjs';
 import { transferRules } from './site-transfer.mjs';
+import { fuelIssueRules } from './fuel-issue-rules.mjs';
+import { isFuelIssueData } from './fuel-issue-masters.mjs';
 
 function meter(d) {
   check(d.end>d.start,'Meter end must be higher than the start.');
@@ -43,6 +45,8 @@ export const stockEntries = {
       bowsers:new Set(loads.map(r=>r.data.bowser)).size,generateGRN:true,approvals:['Site In-charge'] };
   },
   E11(d,c) {
+    // An issue made on the Diesel Issue Register form has rules of its own.
+    if (isFuelIssueData('E11',d)) return fuelIssueRules(d,c);
     checkOperator(c,d.bowser);
     const litres=meter(d), vehicle=c.siteConfig ? c.siteConfig.vehicles.find(row=>row.code===d.vehicle) : review.vehicles[d.vehicle];
     check(vehicle,'Choose an approved vehicle for this site.');
