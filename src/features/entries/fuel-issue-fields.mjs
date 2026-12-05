@@ -27,9 +27,9 @@ export function fuelIssuePage(actor, data) {
   const today = data.today, earliest = earliestEntryDay(today) || today;
   const me = actor.employee ? { name: actor.employee.name, code: actor.employee.empId } : { name: actor.requestedBy ?? actor.name ?? actor.id, code: '' };
   const page = { ...data, earliest, me, role: 'Bowser operator', scope: actor.offlineScope ?? '' };
-  return `<div class="fir" id="fir" data-actor="${esc(actor.actionContext ?? actor.id)}">
+  // Only Manual Entry is offered. The Scan & Review page stays in the markup, closed, so it can be offered again.
+  return `<div class="fir manual" id="fir" data-actor="${esc(actor.actionContext ?? actor.id)}">
 <script type="application/json" id="fir-data">${json(page)}</script>
-<div class="pages" id="pages"><button type="button" class="on" data-p="scan">⎙ Scan &amp; Review</button><button type="button" data-p="manual">✎ Manual Entry</button></div>
 
 <div id="scanPage">
 <nav class="track" aria-label="Steps">

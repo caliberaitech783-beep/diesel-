@@ -42,7 +42,9 @@ test('Vehicle fuel issue opens the Diesel Issue Register and saves against the m
   const post=async(path,body)=>{ const response=await fetch(origin+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}); return {...await response.json(),code:response.status}; };
   const page=await fetch(origin+'/entries/new/E11'), html=await page.text();
   assert.equal(page.status,200);
-  for (const part of ['Diesel Issue Register','Scan &amp; Review','Manual Entry','Entries This Shift','Post Issue Register','fuel-issue-register.js','fuel-issue.css']) assert.ok(html.includes(part),part);
+  for (const part of ['Diesel Issue Register','Diesel Issue Entry','Entries This Shift','Save &amp; New','fuel-issue-register.js','fuel-issue.css']) assert.ok(html.includes(part),part);
+  assert.match(html,/<div class="fir manual" id="fir"/,'the page opens on Manual Entry');
+  assert.doesNotMatch(html,/id="pages"|data-p="scan"/,'Scan & Review is no longer offered');
   assert.match(page.headers.get('content-security-policy'),/img-src 'self' blob:/);
   const data=JSON.parse(html.match(/<script type="application\/json" id="fir-data">([\s\S]*?)<\/script>/)[1]);
   assert.deepEqual(data.vehicles.map(v=>v.no),['T-10','V-335']);
