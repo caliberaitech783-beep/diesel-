@@ -43,7 +43,7 @@ export function materialInFields(actor, doc, _meta, rows) {
         <select id="mi-location" name="receivingSite" data-mi-location data-required="true"><option value="">Select site</option>${places.map(place => `<option value="${esc(place)}"${place === location ? ' selected' : ''}>${esc(place)}</option>`).join('')}</select>
         <button type="button" class="mi-next" data-mi-open>Next →</button></div></div>
       <label><span>Date${star}</span><input name="day" type="date" data-required="true" min="${esc(entryDayMin(actor.businessDay ?? doc.day, doc))}" max="${esc(actor.businessDay ?? doc.day)}" value="${esc(doc.day)}"${ds ? '' : ' disabled'}>
-        <small class="ds-helper" data-mi-date-hint>${ds ? 'Type the date as DD-MM-YYYY, or pick it.' : 'Select a Delivery Schedule to enable the date.'}</small></label>
+        <small class="ds-helper" data-mi-date-hint data-mi-po-delivery="${esc(ds?.poDelivery ?? '')}">${ds ? 'Type the date as DD-MM-YYYY, or pick it.' : 'Select a Delivery Schedule to enable the date.'}</small></label>
       <label><span>Selected Delivery Schedule${star}</span><input type="text" readonly tabindex="-1" data-mi="number" data-required="true" placeholder="Selected DS No. will appear here" value="${esc(ds?.number ?? '')}">
         <small class="ds-helper" data-mi-summary>${ds ? 'DS Date: ' + esc(String(ds.day).split('-').reverse().join('-')) : 'No Delivery Schedule selected.'}</small></label>
       <input type="hidden" name="ds" value="${esc(d.ds ?? '')}">

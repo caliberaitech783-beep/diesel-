@@ -44,7 +44,8 @@ if (picker) {
   const deliveryBox = form.elements.namedItem('deliveryDate');
   const fillDelivery = row => {
     late = '';
-    if (!deliveryBox || !row?.required) return;
+    // A Delivery Date worked out from the PO date is not replaced by the indent's required date.
+    if (!deliveryBox || !row?.required || deliveryBox.readOnly) return;
     const early = dayBox?.value && row.required < dayBox.value, far = deliveryBox.max && row.required > deliveryBox.max;
     late = early ? ' · The indent’s required date (' + indian(row.required) + ') is before the PO date. Enter the delivery date.'
       : far ? ' · The indent’s required date (' + indian(row.required) + ') is after the last delivery date allowed for this location (' + indian(deliveryBox.max) + '). Enter a delivery date up to ' + indian(deliveryBox.max) + '.' : '';

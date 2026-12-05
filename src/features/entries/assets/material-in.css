@@ -137,3 +137,5 @@ span.mi-created { font-size:12.5px; font-weight:600; }
 .mi-shell input.mi-differs{border-color:#c62828;background:#fff5f5}.mi-po-rate.mi-differs{color:#c62828;font-weight:700}
 html[data-theme=dark] .mi-choice{background:#182433;border-color:#34465a}html[data-theme=dark] .mi-shell input.mi-filled{background:#3a3410;border-color:#a58b00}html[data-theme=dark] .mi-read-note{background:#16283c;border-color:#2c4460;color:#d6e4f3}
 @media(max-width:720px){.mi-start-choices{grid-template-columns:1fr}.mi-choice{min-height:96px}}
+
+.mi-shell .ds-helper.mi-late { color: #9a5b0b; font-weight: 700; }
