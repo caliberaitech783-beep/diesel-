@@ -110,7 +110,7 @@ function loadCard(card, imgs) {
   const rowKey = { equipment: 'eq', operator: 'op', time: 'time', hmr: 'hmr', kmr: 'kmr', qty: 'qty' };
   R = card.rows.map((r, i) => ({ id: i, g: r.group || 'Dumpers', time: r.time || '', eq: r.equipment || '', hmr: r.hmr ?? '', kmr: r.kmr ?? '', qty: r.qty == null ? '' : String(r.qty), op: r.operator || '',
     low: new Set((r.unclear ?? []).map(k => rowKey[k]).filter(Boolean)), verified: false }));
-  $('upPanel').hidden = true; $('hdrPanel').hidden = false; $('gridPanel').hidden = false;
+  $('upPanel').hidden = true; $('hdrPanel').hidden = false; $('gridPanel').hidden = false; $('scanFoot').hidden = false;
   $('t1').classList.add('done'); $('t1').classList.remove('on', 'ready'); $('t2').classList.add('on', 'ready'); $('t2').disabled = false;
   build();
 }

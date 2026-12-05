@@ -39,11 +39,13 @@ export function fuelIssuePage(actor, data) {
 </nav>
 
 <div class="panel" id="upPanel">
-  <div class="panel-body upload">
-    <label class="drop" id="drop"><span class="pick">📎 Choose scan</span><span><b>Stock card</b> · PDF, JPG or PNG · both pages together</span><input type="file" id="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" multiple></label>
-    <button class="btn primary" type="button" id="bRead" disabled>Read Scan</button>
+  <div class="panel-head"><h2>Upload Stock Card</h2><span class="sub">One shift's issue sheet · up to 4 pages</span></div>
+  <div class="panel-body">
+    <label class="drop upzone" id="drop"><span class="upicon" aria-hidden="true">⎙</span><span class="uptext"><b>Stock card</b><small>PDF, JPG or PNG · up to 5 MB a page · choose both pages together</small></span><span class="pick">📎 Choose scan</span><input type="file" id="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" multiple></label>
+    <ol class="upsteps"><li><b>Read Scan</b> fills Sheet Details and every issue line from the card.</li><li><b>Review</b> each line marked Fix or Check against the scan on the right.</li><li><b>Post</b> saves every line together and takes the litres out of the bowser.</li></ol>
+    <p class="upnote" id="upNote" role="status"></p>
   </div>
-  <p class="upnote" id="upNote" role="status"></p>
+  <div class="panel-foot"><span class="grow"></span><button class="btn primary" type="button" id="bRead" disabled>Read Scan</button></div>
 </div>
 
 <div class="layout noscan" id="layout">
@@ -97,7 +99,7 @@ export function fuelIssuePage(actor, data) {
    <div class="panel-body" id="scanBody"></div>
  </aside>
 </div>
-<div class="footer" id="scanFoot"><div class="in">
+<div class="footer" id="scanFoot" hidden><div class="in">
   <span class="sum" id="footSum"></span><span class="grow"></span>
   <button class="btn" type="button" id="bReset">Reset</button>
   <button class="btn" type="button" id="bDraft">Save as Draft</button>
@@ -108,8 +110,8 @@ export function fuelIssuePage(actor, data) {
 
 <div id="manPage">
  <div class="panel mform">
-  <div class="panel-head"><h2>Diesel Issue Entry</h2></div>
-  <div class="panel-body">
+  <div class="panel-head"><h2>Diesel Issue Entry</h2><span class="sub">Fields marked <span class="req">*</span> are required · Enter moves to the next field</span></div>
+  <div class="panel-body mlayout"><div class="mfields">
    <div class="msec">
     <div class="mh"><i>1</i>Entry Details</div>
     <div class="fgrid">
@@ -125,7 +127,6 @@ export function fuelIssuePage(actor, data) {
      <div class="field"><label for="m_drv">Driver Name${req}</label><input id="m_drv" list="drvList" placeholder="Fills from vehicle" autocomplete="off" maxlength="200"><span class="help"></span></div>
      <div class="field"><label for="m_kmr">KMR (Closing)</label><input id="m_kmr" type="number" step="any" min="0"><span class="help" id="m_kmrH">&nbsp;</span></div>
      <div class="field"><label for="m_hmr">HMR (Closing)</label><input id="m_hmr" type="number" step="any" min="0"><span class="help" id="m_hmrH">&nbsp;</span></div>
-     <div class="snum istrip"><div><span>Last Closing</span><b id="m_last" class="dim">—</b></div><div><span>Running</span><b id="m_run" class="dim">—</b></div><div><span>Average</span><b id="m_avg" class="dim">—</b></div></div>
     </div>
     <datalist id="vehList"></datalist><datalist id="drvList"></datalist>
    </div>
@@ -133,12 +134,28 @@ export function fuelIssuePage(actor, data) {
     <div class="mh"><i>3</i>Storage &amp; Issue</div>
     <div class="fgrid">
       <div class="field cb"><label for="m_sto">Storage Location${req}</label><input id="m_sto" placeholder="Bowser door no. e.g. B12" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="m_stoL"><div class="cbl" id="m_stoL" hidden></div><span class="help" id="m_stoH">&nbsp;</span></div>
-      <div class="field"><label>Bowser Location</label><div class="ro" id="m_curloc">—</div><span class="help"></span></div>
       <div class="field"><label for="m_qty">Diesel Quantity (L)${req}</label><input id="m_qty" type="number" step="any" min="0"><span class="help" id="m_qtyH">&nbsp;</span></div>
-      <div class="field"><label for="m_rm">Remark</label><input id="m_rm" placeholder="Optional" maxlength="2000"><span class="help"></span></div>
-      <div class="snum istrip"><div><span>In Stock</span><b id="m_stk" class="dim">—</b></div><div><span>After Issue</span><b id="m_aft" class="dim">—</b></div><div><span>Issued This Shift</span><b id="m_shi" class="dim">—</b></div></div>
+      <div class="field s2"><label for="m_rm">Remark</label><input id="m_rm" placeholder="Optional" maxlength="2000"><span class="help"></span></div>
     </div>
    </div>
+  </div>
+  <aside class="mside" aria-label="Issue summary">
+   <div class="mside-h">Issue Summary</div>
+   <div class="mside-g"><span class="mside-t">Vehicle</span>
+    <div class="kv"><span>Last Closing</span><b id="m_last" class="dim">—</b></div>
+    <div class="kv"><span>Running</span><b id="m_run" class="dim">—</b></div>
+    <div class="kv"><span>Average</span><b id="m_avg" class="dim">—</b></div></div>
+   <div class="mside-g"><span class="mside-t">Bowser / Tank</span>
+    <div class="kv"><span>Location</span><b id="m_curloc">—</b></div>
+    <div class="kv"><span>In Stock</span><b id="m_stk" class="dim">—</b></div>
+    <div class="kv hi"><span>After Issue</span><b id="m_aft" class="dim">—</b></div>
+    <div class="kv"><span>Issued This Shift</span><b id="m_shi" class="dim">—</b></div></div>
+  </aside></div>
+  <div class="panel-foot" id="manFoot">
+   <span class="foot-note" id="m_foot"></span><span class="grow"></span>
+   <button class="btn" type="button" id="mClear">Clear</button>
+   <button class="btn" type="button" id="mSave">Save</button>
+   <button class="btn primary" type="button" id="mSaveNew">Save &amp; New</button>
   </div>
  </div>
 
@@ -151,12 +168,6 @@ export function fuelIssuePage(actor, data) {
      </table></div>
    </div>
  </div>
- <div class="footer" id="manFoot"><div class="in">
-  <span class="foot-note" id="m_foot"></span><span class="grow"></span>
-  <button class="btn" type="button" id="mClear">Clear</button>
-  <button class="btn" type="button" id="mSave">Save</button>
-  <button class="btn primary" type="button" id="mSaveNew">Save &amp; New</button>
- </div></div>
 </div>
 <div class="toast" id="toast" role="status"></div>
 </div>`;
