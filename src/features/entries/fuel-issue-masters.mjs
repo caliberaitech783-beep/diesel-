@@ -73,7 +73,9 @@ export function fuelStorages(location, stock = {}) {
     const code = clean(row['Storage Loc Code']), name = clean(row['Storage Loc. Name']);
     return { code, listed: here.length > 0, name: name && name !== code ? name : '', kind: clean(row['Storage type']) || (row['Is Tank'] === 'Yes' ? 'Tank' : 'Storage'),
       reg: clean(row['Bowser registration No.']), loc: clean(row.Location), cap: Number(row['Capacity (L)']) || 0,
-      stock: available(lotsAt(stock, location, code)) };
+      stock: available(lotsAt(stock, location, code)),
+      // The GRN lots in this storage, oldest first, so the page can price an issue the way saving does.
+      lots: lotsAt(stock, location, code).map(lot => ({ ref: lot.ref, qty: lot.qty, rate: lot.rate })) };
   });
 }
 
@@ -96,7 +98,8 @@ export function shiftRow(doc) {
   const run = [r.runKm !== undefined ? r.runKm + ' km' : '', r.runHr !== undefined ? r.runHr + ' hr' : ''].filter(Boolean);
   const avg = [r.kmPerLitre !== undefined ? r.kmPerLitre + ' km/L' : '', r.litresPerHour !== undefined ? r.litresPerHour + ' L/hr' : ''].filter(Boolean);
   return { id: doc.id, no: formatIndentNumber(doc.number), at: doc.created, time: d.time ?? '', loc: d.location, date: doc.day, shift: d.shift,
-    veh: d.vehicle, drv: d.driver, kmr: d.kmr ?? null, hmr: d.hmr ?? null, run: run.join(' · '), avg: avg.join(' · '), qty: d.litres, store: d.storage,
+    veh: d.vehicle, drv: d.driver, kmr: d.kmr ?? null, hmr: d.hmr ?? null, run: run.join(' · '), avg: avg.join(' · '), qty: d.litres,
+    rate: r.rate ?? null, amount: r.value ?? null, store: d.storage,
     rm: d.remarks ?? '', source: d.source };
 }
 

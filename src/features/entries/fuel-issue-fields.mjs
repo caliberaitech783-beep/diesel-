@@ -135,6 +135,8 @@ export function fuelIssuePage(actor, data) {
     <div class="fgrid">
       <div class="field cb"><label for="m_sto">Storage Location${req}</label><input id="m_sto" placeholder="Bowser door no. e.g. B12" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="m_stoL"><div class="cbl" id="m_stoL" hidden></div><span class="help" id="m_stoH">&nbsp;</span></div>
       <div class="field"><label for="m_qty">Diesel Quantity (L)${req}</label><input id="m_qty" type="number" step="any" min="0"><span class="help" id="m_qtyH">&nbsp;</span></div>
+      <div class="field"><label for="m_rate">Rate (₹/L)</label><input id="m_rate" readonly tabindex="-1" placeholder="From GRN · FIFO"><span class="help" id="m_rateH">&nbsp;</span></div>
+      <div class="field"><label for="m_amt">Amount (₹)</label><input id="m_amt" readonly tabindex="-1" placeholder="Qty × rate"><span class="help"></span></div>
       <div class="field s2"><label for="m_rm">Remark</label><input id="m_rm" placeholder="Optional" maxlength="2000"><span class="help"></span></div>
     </div>
    </div>
@@ -163,8 +165,8 @@ export function fuelIssuePage(actor, data) {
    <div class="panel-head"><h2>Entries This Shift</h2><span class="sub" id="m_listSub"></span></div>
    <div class="panel-body list-body">
      <div class="table-wrap"><table id="mList">
-       <thead><tr><th>Entry No.</th><th>Time</th><th>Vehicle</th><th>Driver</th><th class="n">Reading</th><th class="n">Running</th><th class="n">Average</th><th class="n">Qty (L)</th><th>Storage</th><th>Remark</th></tr></thead>
-       <tbody id="mRows"><tr class="empty"><td colspan="10">No entries saved for this shift yet</td></tr></tbody>
+       <thead><tr><th>Entry No.</th><th>Time</th><th>Vehicle</th><th>Driver</th><th class="n">Reading</th><th class="n">Running</th><th class="n">Average</th><th class="n">Qty (L)</th><th class="n">Rate (₹/L)</th><th class="n">Amount (₹)</th><th>Remark</th><th>Storage</th></tr></thead>
+       <tbody id="mRows"><tr class="empty"><td colspan="12">No entries saved for this shift yet</td></tr></tbody>
      </table></div>
    </div>
  </div>
@@ -189,7 +191,7 @@ export function fuelIssueView(doc) {
    <div class="msec"><div class="mh"><i>1</i>Entry Details</div><div class="fgrid">${box('Location', d.location)}${box('Date', dmy(doc.day))}${box('Shift', d.shift)}${box('Time', d.time)}</div></div>
    <div class="msec"><div class="mh"><i>2</i>Vehicle Details</div><div class="fgrid">${box('Vehicle No.', d.vehicle)}${box('Driver Name', d.driver)}${box('KMR (Closing)', figure(d.kmr))}${box('HMR (Closing)', figure(d.hmr))}
      <div class="snum istrip"><div><span>Last Closing</span><b>${esc(last)}</b></div><div><span>Running</span><b>${esc(run)}</b></div><div><span>Average</span><b>${esc(avg)}</b></div></div></div></div>
-   <div class="msec"><div class="mh"><i>3</i>Storage &amp; Issue</div><div class="fgrid">${box('Storage Location', d.storage)}${box('Diesel Quantity (L)', fmt(d.litres))}${box('Remark', d.remarks)}${d.override ? box('Accepted with reason', d.override) : ''}
+   <div class="msec"><div class="mh"><i>3</i>Storage &amp; Issue</div><div class="fgrid">${box('Storage Location', d.storage)}${box('Diesel Quantity (L)', fmt(d.litres))}${box('Rate (₹/L)', r.rate === undefined ? '' : fmt(r.rate))}${box('Amount (₹)', r.value === undefined ? '' : fmt(r.value))}${box('Remark', d.remarks)}${d.override ? box('Accepted with reason', d.override) : ''}
      <div class="snum istrip"><div><span>Stock Before</span><b>${r.stockBefore === undefined ? '—' : fmt(r.stockBefore, 1) + ' L'}</b></div><div><span>Stock After</span><b>${r.stockAfter === undefined ? '—' : fmt(r.stockAfter, 1) + ' L'}</b></div><div><span>Value</span><b>₹ ${fmt(r.value)}</b></div></div></div></div>
    ${sheet ? `<div class="msec"><div class="mh"><i>4</i>Stock Card</div><div class="fgrid">${box('Bowser No. (Storage)', sheet.bowser)}${box('Bowser Driver', sheet.bowserDriver)}${box('Supervisor', sheet.supervisor)}${box('Pump Meter Opening', sheet.pumpOpening)}${box('Pump Meter Closing', sheet.pumpClosing)}${box('Opening HSD (L)', sheet.openingHsd)}${box('Received HSD (L)', sheet.receivedHsd)}${box('Issued HSD (L)', sheet.issuedHsd)}</div></div>` : ''}
   </div></div>
