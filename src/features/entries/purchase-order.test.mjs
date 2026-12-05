@@ -69,7 +69,10 @@ test('a single-page purchase order is checked before it is saved', t => {
   assert.throws(()=>submit('E2',{...order,deliveries:'not json'}),/Check the rows in Delivery schedule/);
   assert.throws(()=>submit('E2',{...order,litres:50000}),/remaining indent balance/);
   assert.throws(()=>submit('E2',{...order,rateAfter:120}),/cannot be higher/);
-  assert.throws(()=>submit('E2',{...order,deliveryDate:'2000-01-01',deliveries:''}),/delivery date on or after the PO date/);
+  assert.throws(()=>submit('E2',{...order,deliveryDate:'2000-01-01',deliveries:''}),/The Delivery Date 01-01-2000 is before the PO date/);
+  // The delivery date may be at most 6 days after the PO date in Madhya Pradesh (Jayant), and 4 in Chandrapur and Nagpur.
+  const later=days=>{const date=new Date(day+'T00:00:00Z');date.setUTCDate(date.getUTCDate()+days);return date.toISOString().slice(0,10);};
+  assert.throws(()=>submit('E2',{...order,deliveryDate:later(7),deliveries:''}),/For CMPL Madhya Pradesh the Delivery Date can be at most 6 days after the PO date/);
   assert.throws(()=>submit('E2',{...order,undersigned:''}),/undersigned/);
   assert.throws(()=>submit('E2',{...order,tolerance:2}),/can only be lowered/);
   assert.throws(()=>submit('E2',{...order,shortageMethod:'Fixed'}),/freight deduction rate/);
@@ -92,6 +95,10 @@ test('New entry on Purchase order opens the one-page form', t => {
   for (const text of ['Diesel Purchase Order','Purchase Order Details','Vendor Details','Tax &amp; Supply','Freight &amp; Logistics','Record Information',
     'Material Details','<th>Landed Rate','P.O. Amount','Tolerance &amp; Shortage','>Payment</span>','Landing on Gross',
     'value="Save draft">Save as Draft<','value="Submit">Save PO<','purchase-order-form.js']) assert.ok(html.includes(text),text);
+  // Save PO shows a preview first, and Preview opens it at any time.
+  assert.match(html,/value="Save draft">Save as Draft<\/button><button class="secondary" type="button" data-po-preview>Preview<\/button><button class="primary" type="submit" value="Submit">Save PO</);
+  assert.match(html,/<dialog class="po-preview" data-po-preview-dialog/);
+  assert.match(html,/data-delivery-window="\{&quot;CMPL Chandrapur&quot;:4,&quot;CMPL Madhya Pradesh&quot;:6,&quot;CMPL Nagpur&quot;:4\}"/);
   assert.match(html,/data-search-for="indent"[^>]*value=""/,'the indent starts blank and is searched');
   assert.ok(html.includes('&quot;value&quot;:&quot;'+indent.id+'&quot;') && html.includes('&quot;remaining&quot;:40000'));
   assert.match(html,/aria-label="Show approved indents"/);
@@ -594,4 +601,11 @@ test('an entry dated before the entry it is made against says which one and from
   assert.throws(()=>submit('E2',{...order,indent:randomUUID()}),/The chosen Diesel indent could not be found\. It may have been deleted\. Choose it again\./);
   const {indent:_none,...unlinked}=order;
   assert.throws(()=>submit('E2',unlinked),/indent/i);
+});
+
+test('delivery days by location: 4 for Chandrapur and Nagpur, 6 for Madhya Pradesh', async () => {
+  const { deliveryDays, deliveryWindow, addDays } = await import('./site-locations.mjs');
+  assert.deepEqual(deliveryWindow, { 'CMPL Chandrapur': 4, 'CMPL Madhya Pradesh': 6, 'CMPL Nagpur': 4 });
+  assert.equal(deliveryDays('Somewhere else'), null);
+  assert.equal(addDays('2026-12-30', 4), '2027-01-03');
 });

@@ -81,6 +81,19 @@ if (form?.querySelector('[name="litres"]')) {
       if (hidden.value !== (match?.dataset.value ?? '')) { hidden.value = match?.dataset.value ?? ''; hidden.dispatchEvent(new Event('change', { bubbles: true })); }
     };
     box.addEventListener('input', pick); box.addEventListener('change', pick);
+    // A chosen vendor can be changed: opening the box again shows every vendor, with the chosen one as the hint.
+    // Leaving the box without picking another keeps the vendor that was chosen.
+    let kept = '';
+    box.addEventListener('focus', () => {
+      if (!box.value || box.readOnly) return;
+      kept = box.value; box.placeholder = kept; box.value = '';
+    });
+    box.addEventListener('input', () => { kept = ''; });
+    box.addEventListener('blur', () => {
+      if (!box.value && kept) box.value = kept;
+      kept = ''; box.placeholder = box.dataset.placeholder ?? box.placeholder;
+    });
+    box.dataset.placeholder = box.placeholder;
   }
 
   const gross = form.querySelector('[data-loading-gross]');
@@ -167,9 +180,21 @@ if (form?.querySelector('[name="litres"]')) {
     if (remaining) el('litres').max = remaining; else el('litres').removeAttribute('max');
     if (remaining && !el('litres').value) { systemFill(el('litres'), remaining); calculate(); }
   }
+  // The delivery date runs from the PO date to 4 days after it for Chandrapur and Nagpur, and 6 days for Madhya Pradesh.
+  const delivery = el('deliveryDate'), windows = JSON.parse(delivery.dataset.deliveryWindow || '{}');
+  const dmy = day => day ? day.split('-').reverse().join('-') : '';
+  const later = (day, days) => { const date = new Date(day + 'T00:00:00Z'); date.setUTCDate(date.getUTCDate() + days); return date.toISOString().slice(0, 10); };
   function dates() {
-    el('deliveryDate').min = el('day').value;
+    const day = el('day').value, place = form.querySelector('[data-order-location]')?.value || delivery.dataset.savedLocation || '', days = windows[place];
+    delivery.min = day;
+    if (day && days) delivery.max = later(day, days); else delivery.removeAttribute('max');
+    const value = delivery.value;
+    delivery.setCustomValidity(!value || !day ? '' : value < day ? 'The Delivery Date ' + dmy(value) + ' is before the PO date ' + dmy(day) + '. Choose a date from the PO date onwards.'
+      : days && value > delivery.max ? 'For ' + place + ' the Delivery Date can be at most ' + days + ' days after the PO date, so by ' + dmy(delivery.max) + '.' : '');
   }
+  delivery.addEventListener('input', dates); delivery.addEventListener('change', dates);
+  form.querySelector('[data-order-location]')?.addEventListener('change', dates);
+  form.querySelector('[data-order-site]')?.addEventListener('change', dates);
 
   for (const name of ['litres', 'rateAfter']) el(name).addEventListener('input', calculate);
   el('supplier').addEventListener('change', showVendor);
@@ -180,5 +205,73 @@ if (form?.querySelector('[name="litres"]')) {
   el('basis').addEventListener('change', () => freight(true));
   el('indent').addEventListener('change', indent);
   el('day').addEventListener('change', dates);
+  dates();
   showVendor(); lifting(false); rates(false); freight(); indent(); calculate();
+}
+
+// ---- Preview before saving: every box of the order as it will be saved, read-only, with Save PO from the preview.
+const previewForm = document.querySelector('#entry-form[data-type="E2"]');
+const previewDialog = previewForm?.querySelector('[data-po-preview-dialog]');
+if (previewDialog) {
+  const body = previewDialog.querySelector('[data-po-preview-body]'), save = previewForm.querySelector('button[type="submit"][value="Submit"]');
+  const text = (tag, value, className) => Object.assign(document.createElement(tag), { textContent: value, ...(className ? { className } : {}) });
+  const shown = control => control.tagName === 'SELECT' ? (control.selectedIndex >= 0 && control.value ? control.options[control.selectedIndex].textContent.trim() : '')
+    : control.type === 'checkbox' ? (control.checked ? 'Yes' : 'No') : control.type === 'date' && control.value ? control.value.split('-').reverse().join('-') : String(control.value ?? '').trim();
+  const pair = (name, value) => { const row = document.createElement('div'); row.append(text('dt', name), text('dd', value || '—', value ? '' : 'empty')); return row; };
+  const visible = node => node.offsetParent !== null || node.getClientRects().length > 0;
+  function build() {
+    const sections = [];
+    for (const card of previewForm.querySelectorAll('.po-layout > .order-card, .po-layout > * > .order-card, .po-layout .order-card')) {
+      if (sections.some(section => section.card.contains(card)) || !visible(card)) continue;
+      const title = card.querySelector('legend span')?.textContent.trim() ?? '';
+      const section = document.createElement('section'); section.append(text('h3', title));
+      const list = document.createElement('dl');
+      for (const label of card.querySelectorAll('label')) {
+        if (label.closest('table') || !visible(label)) continue;
+        const control = label.querySelector('input:not([type=hidden]):not([type=file]), select, textarea') ?? (label.htmlFor ? previewForm.querySelector('#' + CSS.escape(label.htmlFor)) : null);
+        if (!control) continue;
+        const name = (label.querySelector('span')?.textContent ?? label.firstChild?.textContent ?? '').replace('*', '').trim();
+        if (!name) continue;
+        const value = shown(control);
+        list.append(pair(name, value));
+      }
+      if (list.children.length) section.append(list);
+      // Tables (rates, totals) appear as they read, each box replaced by what it holds.
+      for (const table of card.querySelectorAll('table')) {
+        if (!visible(table)) continue;
+        const copy = table.cloneNode(true);
+        const originals = [...table.querySelectorAll('input, select, textarea')], copies = [...copy.querySelectorAll('input, select, textarea')];
+        copies.forEach((control, index) => control.replaceWith(document.createTextNode(shown(originals[index]) || '—')));
+        for (const button of copy.querySelectorAll('button')) button.remove();
+        const wrap = document.createElement('div'); wrap.className = 'po-preview-table'; wrap.append(copy); section.append(wrap);
+      }
+      // Figures the page works out (amounts, totals) that sit outside a table.
+      for (const figure of card.querySelectorAll('[data-order]')) {
+        if (figure.closest('table') || !visible(figure) || !figure.textContent.trim()) continue;
+        const label = figure.closest('div, p, label')?.querySelector('span, small')?.textContent.trim();
+        if (label && label !== figure.textContent.trim()) list.append(pair(label, figure.textContent.trim()));
+      }
+      if (list.children.length && !list.isConnected) section.insertBefore(list, section.children[1] ?? null);
+      if (section.children.length > 1) sections.push({ card, section });
+    }
+    body.replaceChildren(...sections.map(item => item.section));
+  }
+  let confirmed = false;
+  const open = () => {
+    // Boxes left empty or wrong are shown first, as when saving.
+    if (!previewForm.reportValidity()) return false;
+    build(); previewDialog.showModal(); return true;
+  };
+  previewForm.querySelector('[data-po-preview]')?.addEventListener('click', open);
+  // Save PO always shows the preview first; Save PO inside the preview saves.
+  save?.addEventListener('click', event => {
+    if (confirmed) { confirmed = false; return; }
+    if (!previewForm.checkValidity()) return;
+    event.preventDefault(); open();
+  });
+  previewDialog.querySelector('[data-po-preview-close]').addEventListener('click', () => previewDialog.close());
+  previewDialog.querySelector('[data-po-preview-save]').addEventListener('click', () => {
+    previewDialog.close(); confirmed = true;
+    if (save) save.click(); else previewForm.requestSubmit();
+  });
 }

@@ -1,3 +1,4 @@
+import { locationName, deliveryDays, addDays } from './site-locations.mjs';
 import { review, ratePerKL } from './review-masters.mjs';
 import { requireValue as check, round, money, dayBefore } from './entry-rules.mjs';
 import { effectiveRecord } from './site-commercial.mjs';
@@ -74,6 +75,12 @@ export const purchasing = {
       otherOpenIndents:openIndents.length, ...(openIndents.length ? {openIndentNumbers:openIndents.map(r=>r.number).filter(Boolean).join(', ')} : {}), approvals };
   },
   E2(d,c) {
+    // The delivery date falls from the PO date to 4 days after it (Chandrapur, Nagpur) or 6 days after it (Madhya Pradesh).
+    if (d.deliveryDate) {
+      const location=locationName(c.doc.site), days=deliveryDays(location), last=days?addDays(c.doc.day,days):null, dmy=day=>day.split('-').reverse().join('-');
+      check(d.deliveryDate>=c.doc.day,'The Delivery Date '+dmy(d.deliveryDate)+' is before the PO date '+dmy(c.doc.day)+'. Choose a date from the PO date onwards.');
+      check(!last||d.deliveryDate<=last,'For '+location+' the Delivery Date can be at most '+days+' days after the PO date, so by '+dmy(last)+'. '+dmy(d.deliveryDate)+' is later than that.');
+    }
     const indent = c.linked('indent','E1');
     const allocated = c.sum(c.reserved('E2').filter(p=>p.data.indent===indent.id),'litres');
     if (d.kl===undefined) return singlePageOrder(d,c,indent,allocated);

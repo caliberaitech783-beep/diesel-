@@ -15,3 +15,9 @@ const bySite = new Map(locations.flatMap(location => [location.name, ...location
 // The location a site belongs to. An office is its own location. Undefined for a site not yet placed under one.
 export const locationOf = site => bySite.get(key(site));
 export const locationName = site => locationOf(site)?.name ?? '';
+
+// How far ahead a purchase order's delivery date may be, counted from the PO date: Chandrapur and Nagpur 4 days,
+// Madhya Pradesh 6 days. A location not listed here has no limit.
+export const deliveryDays = location => /madhya\s*pradesh|\bmp\b/i.test(location ?? '') ? 6 : /chandrapur|nagpur/i.test(location ?? '') ? 4 : null;
+export const deliveryWindow = Object.fromEntries(locations.map(location => [location.name, deliveryDays(location.name)]));
+export const addDays = (day, days) => { const date = new Date(day + 'T00:00:00Z'); date.setUTCDate(date.getUTCDate() + days); return date.toISOString().slice(0, 10); };
