@@ -1,0 +1,120 @@
+// Vehicle fuel issue (E11) on the Diesel Issue Register form: the shape of an entry made on that form, and the masters
+// the form works with — the Pulse Equipment and Driver Masters, the Storage Location Master and the stock in each storage.
+import { byId } from './catalog.mjs';
+import { canonicalSite } from '../pulse-masters/site-names.mjs';
+import { entrySites, entrySiteDirectory } from './entry-sites.mjs';
+import { masterRows } from './live-masters.mjs';
+import { lotsAt, available } from './transfer-stock.mjs';
+import { formatIndentNumber } from './indent-details.mjs';
+
+export const fuelIssueSources = ['Manual Entry', 'Scan & Review'];
+export const fuelIssueShifts = ['Morning', 'Evening', 'Night'];
+const text = (key, label, optional = false) => ({ key, label, type: 'text', optional });
+const number = (key, label, optional = false) => ({ key, label, type: 'number', optional });
+const pick = (key, label, options, optional = false) => ({ key, label, type: 'select', options, optional });
+
+// The fields of an entry made on the Diesel Issue Register form. Entries made on the earlier form keep their own fields.
+// Built when first asked for: the catalog and the entry rules import each other through this module.
+let definition;
+export const fuelIssueDefinition = () => definition ??= Object.freeze({
+  ...byId.E11,
+  fields: [
+    pick('source', 'Entered on', fuelIssueSources), text('location', 'Location'), pick('shift', 'Shift', fuelIssueShifts),
+    text('vehicle', 'Vehicle No.'), text('driver', 'Driver Name', true), number('kmr', 'KMR (Closing)', true), number('hmr', 'HMR (Closing)', true),
+    text('storage', 'Storage Location'), number('litres', 'Diesel Quantity (L)'), text('remarks', 'Remark', true),
+    text('time', 'Time', true), text('group', 'Equipment group', true), text('override', 'Accepted with reason', true),
+    text('reviewedBy', 'Reviewed by', true), text('register', 'Issue register', true),
+  ],
+});
+
+export const isFuelIssueData = (type, data) => type === 'E11' && Boolean(data) && typeof data === 'object' && fuelIssueSources.includes(data.source);
+export const isFuelIssue = doc => isFuelIssueData(doc?.type, doc?.data);
+
+// Vehicle numbers are matched without spaces, dashes or case: "v 335", "V-335" and "V335" are one vehicle.
+export const plate = value => String(value ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+const clean = value => String(value ?? '').trim();
+
+// The Equipment Master from Pulse as the form offers it, each vehicle with the driver who last drove it in the Driver Master.
+export function fleetVehicles(equipment = [], drivers = []) {
+  const latest = new Map();
+  for (const driver of drivers ?? []) {
+    const key = plate(driver?.vehicle), name = clean(driver?.name);
+    if (!key || !name) continue;
+    const known = latest.get(key);
+    if (!known || clean(driver.lastDate) > clean(known.lastDate)) latest.set(key, driver);
+  }
+  const seen = new Set(), list = [];
+  for (const row of equipment ?? []) {
+    const no = clean(row?.door) || clean(row?.reg), key = plate(no);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    const reg = clean(row.reg), driver = latest.get(key) ?? (reg ? latest.get(plate(reg)) : undefined);
+    list.push({ no, reg: plate(reg) && plate(reg) !== key ? reg : '', type: clean(row.category) || clean(row.group) || clean(row.equipmentName),
+      name: clean(row.equipmentName), loc: clean(row.currentLocation), drv: clean(driver?.name) });
+  }
+  return list.sort((a, b) => a.no.localeCompare(b.no, 'en', { numeric: true }));
+}
+export const findVehicle = (vehicles, value) => {
+  const key = plate(value);
+  return key ? vehicles.find(vehicle => plate(vehicle.no) === key || (vehicle.reg && plate(vehicle.reg) === key)) : undefined;
+};
+export const driverNames = drivers => [...new Set((drivers ?? []).map(driver => clean(driver?.name)).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+
+// The locations the person may choose, by their names.
+export const fuelLocations = actor => entrySiteDirectory(actor).map(row => row.name);
+
+// Storage locations of a location, from the Storage Location Master, with the stock in each.
+// As on the GRN, every active storage is offered when the location has none listed.
+export function fuelStorages(location, stock = {}) {
+  const key = canonicalSite(entrySites.find(row => row.site === location)?.name ?? location);
+  const active = masterRows('storage-location-master').filter(row => row.Status !== 'Inactive' && row['Storage Loc Code']);
+  const here = active.filter(row => canonicalSite(row.Location) === key);
+  return (here.length ? here : active).map(row => {
+    const code = clean(row['Storage Loc Code']), name = clean(row['Storage Loc. Name']);
+    return { code, listed: here.length > 0, name: name && name !== code ? name : '', kind: clean(row['Storage type']) || (row['Is Tank'] === 'Yes' ? 'Tank' : 'Storage'),
+      reg: clean(row['Bowser registration No.']), loc: clean(row.Location), cap: Number(row['Capacity (L)']) || 0,
+      stock: available(lotsAt(stock, location, code)) };
+  });
+}
+
+const latestFirst = (a, b) => String(b.day).localeCompare(String(a.day)) || String(b.created ?? '').localeCompare(String(a.created ?? ''));
+// The last KMR and HMR recorded for each vehicle on this form, for the page.
+export function lastReadings(issues) {
+  const last = {};
+  for (const doc of [...issues].sort(latestFirst)) {
+    const key = plate(doc.data.vehicle), seen = (last[key] ??= {});
+    for (const meter of ['kmr', 'hmr']) if (doc.data[meter] !== undefined && seen[meter] === undefined) {
+      seen[meter] = doc.data[meter]; seen[meter + 'At'] = doc.day; seen[meter + 'No'] = formatIndentNumber(doc.number);
+    }
+  }
+  return last;
+}
+
+// An entry as the Entries This Shift list shows it.
+export function shiftRow(doc) {
+  const d = doc.data, r = doc.result ?? {};
+  const run = [r.runKm !== undefined ? r.runKm + ' km' : '', r.runHr !== undefined ? r.runHr + ' hr' : ''].filter(Boolean);
+  const avg = [r.kmPerLitre !== undefined ? r.kmPerLitre + ' km/L' : '', r.litresPerHour !== undefined ? r.litresPerHour + ' L/hr' : ''].filter(Boolean);
+  return { id: doc.id, no: formatIndentNumber(doc.number), at: doc.created, time: d.time ?? '', loc: d.location, date: doc.day, shift: d.shift,
+    veh: d.vehicle, drv: d.driver, kmr: d.kmr ?? null, hmr: d.hmr ?? null, run: run.join(' · '), avg: avg.join(' · '), qty: d.litres, store: d.storage,
+    rm: d.remarks ?? '', source: d.source };
+}
+
+// What is checked against the masters before an entry is saved, and the vehicle number as the Equipment Master writes it.
+export function checkFuelIssue(actor, data, vehicles) {
+  const fail = message => { throw Error(message); };
+  const location = clean(data.location);
+  if (!location) fail('Select the location.');
+  if (!fuelLocations(actor).includes(location)) fail(location + ' is not one of your locations. Select a listed location.');
+  const storage = clean(data.storage);
+  if (!storage) fail('Select the storage location (bowser or tank) the diesel is issued from.');
+  if (!fuelStorages(location).some(place => place.code === storage)) fail('Storage location ' + storage + ' is not listed for ' + location + ' in the Storage Location Master. Select a listed bowser or tank.');
+  const vehicle = clean(data.vehicle);
+  if (!vehicle) fail('Enter the vehicle number.');
+  const found = findVehicle(vehicles, vehicle);
+  if (!found && !clean(data.override)) {
+    if (!vehicles.length) fail('Diesel has no copy of the Equipment Master from Pulse yet, so ' + vehicle + ' cannot be checked. Open Master Data, then Equipment Master, once, and save again.');
+    fail(vehicle + ' is not in the Equipment Master from Pulse. Check the vehicle number, or ask for it to be added in Pulse.');
+  }
+  return { ...data, location, storage, vehicle: found ? found.no : vehicle };
+}

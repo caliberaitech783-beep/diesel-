@@ -33,6 +33,10 @@ import { isInvoiceImage, readInvoiceImage } from './invoice-ocr.mjs';
 import { materialInNumbers, materialInMatches, materialInSchedules, materialInSelection, materialInSites } from './material-in-schedules.mjs';
 import { readInvoiceFile } from './invoice-pdf.mjs';
 import { createInvoiceAi, invoiceKind } from './invoice-ai.mjs';
+import { createStockCardAi } from './stock-card-ai.mjs';
+import { randomUUID } from 'node:crypto';
+import { dayBefore } from './entry-rules.mjs';
+import { fuelIssueDefinition, isFuelIssueData, fleetVehicles, driverNames, fuelLocations, fuelStorages, lastReadings, shiftRow, checkFuelIssue } from './fuel-issue-masters.mjs';
 import { createRemoteApproval } from './remote-approval.mjs';
 import { registerRemoteApproval } from './remote-approval-routes.mjs';
 import { registerPaymentAdvice } from '../payment-advice/payment-routes.mjs';
@@ -46,7 +50,7 @@ export function registerEntries(app,masterDb,siteDb) {
   app.use('/entries',createEntriesRouter(siteDb??masterDb,options));
 }
 
-export function createEntriesRouter(db, { hosted = false, assigned = false, policyFor = () => entryPolicy(),siteFor,opening,mastersFor,calendarFor,approvalOptions,indentApproval,orderApproval,transferApprovers,invoiceAi = createInvoiceAi() } = {}) {
+export function createEntriesRouter(db, { hosted = false, assigned = false, policyFor = () => entryPolicy(),siteFor,opening,mastersFor,calendarFor,approvalOptions,indentApproval,orderApproval,transferApprovers,invoiceAi = createInvoiceAi(),stockCardAi = createStockCardAi(),readFleet } = {}) {
   // The Pulse usernames that approve an Inter Unit Transfer for a site; none when no list is kept.
   const approverLogins=site=>transferApprovers?.logins(site)??[];
   const store=createEntryStore(db,{policyFor,siteFor,calendarFor,approverLogins});
@@ -283,6 +287,66 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     if (!mayStartEntry(actor,module) && !req.activateEntryContext?.(context)) return res.sendStatus(403);
     res.redirect(303,'/entries/new/'+module.id);
   });
+  // Vehicle fuel issue opens on the Diesel Issue Register form: Scan & Review of a shift's stock card, and Manual Entry.
+  // The live site stock workspace keeps its earlier form.
+  const fuelForm = actor => !actor.siteEntryTypes && allowedType('E11') && mayStartEntry(actor,byId.E11);
+  const fleetOf = async (req,recent) => {
+    try { return (await (req.readFleet ? req.readFleet(recent) : readFleet?.(recent))) ?? {equipment:[],drivers:[]}; }
+    catch { return {equipment:[],drivers:[]}; }
+  };
+  // The page shows a preview of the scanned card, so it may show images and PDFs the person chose on their own computer.
+  const fuelPolicy="default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; frame-src 'self' blob:; img-src 'self' blob:; base-uri 'none'; form-action 'self'; frame-ancestors 'self' https://pulse.cmll.in";
+  router.get('/new/E11',async (req,res,next)=>{
+    const a=req.dieselActor;
+    if (!fuelForm(a)) return next();
+    const fleet=await fleetOf(req,true), stock=store.transferStock(), issues=store.fuelIssues(), today=a.businessDay??store.dayFor(a.site);
+    const locations=fuelLocations(a);
+    a.fuelIssue={ vehicles:fleetVehicles(fleet.equipment,fleet.drivers), drivers:driverNames(fleet.drivers), locations,
+      storages:Object.fromEntries(locations.map(location=>[location,fuelStorages(location,stock)])), last:lastReadings(issues),
+      entries:issues.filter(doc=>doc.day>=dayBefore(today,7)).map(shiftRow), reading:stockCardAi.enabled, today };
+    res.set('Content-Security-Policy',fuelPolicy).send(detailPage(a,store.fresh('E11',a),store.list(a.site),[],null,fuelIssueDefinition()));
+  });
+  // A stock card is read for the Scan & Review page. Nothing is saved by reading it.
+  router.post('/fuel-issue/read-card',express.json({limit:'30mb'}),async (req,res)=>{
+    if (!fuelForm(req.dieselActor)) return res.sendStatus(403);
+    res.set('Cache-Control','no-store');
+    const pages=req.body?.pages;
+    if (!Array.isArray(pages)||!pages.length||pages.length>4||pages.some(page=>typeof page!=='string'||page.length>7_200_000||!/^[A-Za-z0-9+/]*={0,2}$/.test(page))) {
+      return res.status(422).json({error:'Choose up to four pages of the stock card, each a PDF, JPG or PNG up to 5 MB.'});
+    }
+    if (!stockCardAi.enabled) return res.json({read:false,reason:'Reading a stock card needs the AI reading service, which is not set up on this server. Use Manual Entry, or ask the administrator to add the reading key.'});
+    const card=await stockCardAi.read(pages.map(page=>Buffer.from(page,'base64')));
+    if (!card) return res.json({read:false,reason:'Diesel could not read this stock card. Check that the photo is sharp, straight and shows the whole sheet, then try again, or use Manual Entry.'});
+    res.json({read:true,card});
+  });
+  // A reviewed stock card is posted as one Vehicle fuel issue per line, all together or none.
+  router.post('/fuel-issue/register',express.json({limit:'2mb'}),async (req,res)=>{
+    const a=req.dieselActor;
+    if (req.body?.actor!==(a.actionContext ?? a.id)) return res.status(403).json({error:'This page was opened under another site or role. Refresh the page and try again.'});
+    if (!fuelForm(a)) return res.sendStatus(403);
+    const rows=req.body.rows;
+    if (!Array.isArray(rows)||!rows.length) return res.status(422).json({error:'The stock card has no entries to post. Read a card or add the entries first.'});
+    if (rows.length>200) return res.status(422).json({error:'A stock card can post up to 200 entries at a time. Split the card and post it in parts.'});
+    const fleet=await fleetOf(req,false), vehicles=fleetVehicles(fleet.equipment,fleet.drivers), ref=randomUUID();
+    const named=(index,row)=>'Entry '+(index+1)+(row?.vehicle?' ('+String(row.vehicle).slice(0,40)+')':'')+' was not posted: ';
+    try {
+      const prepared=rows.map((row,index)=>{
+        try { return checkFuelIssue(a,{...(row&&typeof row==='object'?row:{}),source:'Scan & Review',register:JSON.stringify({...req.body.sheet,ref})},vehicles); }
+        catch (error) { throw Error(named(index,row)+error.message+' Nothing on this card was posted.'); }
+      });
+      const saved=[];
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        for (const [index,data] of prepared.entries()) {
+          try { saved.push(store.write(randomUUID(),a,{type:'E11',action:'Submit',rev:0,day:req.body.day,data})); }
+          catch (error) { throw Error(named(index,data)+error.message+' Nothing on this card was posted.'); }
+        }
+        db.exec('COMMIT');
+      } catch (error) { db.exec('ROLLBACK'); throw error; }
+      res.json({count:saved.length,litres:saved.reduce((sum,doc)=>sum+doc.data.litres,0),first:formatIndentNumber(saved[0].number),
+        last:formatIndentNumber(saved.at(-1).number),at:saved.at(-1).created,entries:saved.map(shiftRow)});
+    } catch (error) { res.status(422).json({error:error.message}); }
+  });
   router.get('/new/:type',(req,res)=>{
     const a=req.dieselActor, t=byId[req.params.type];
     if (!allowedType(req.params.type) || !t.maker) return res.sendStatus(404);
@@ -441,7 +505,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     }
     catch (e) { res.status(422).json({error:e.message}); }
   });
-  router.post('/record/:id',express.json({limit:'40mb'}),(req,res)=>{
+  router.post('/record/:id',express.json({limit:'40mb'}),async (req,res)=>{
     const actor=req.dieselActor;
     if (req.body?.actor!==(actor.actionContext ?? actor.id)) return res.status(403).json({error:'Switch back to the site and role that prepared this action.'});
     if (req.body.offlineScope!==undefined && req.body.offlineScope!==actor.offlineScope) {
@@ -457,6 +521,12 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     }
     try {
       let writer=actor;
+      // A Vehicle fuel issue on the Diesel Issue Register form is checked against the masters first.
+      if(req.body.type==='E11' && isFuelIssueData('E11',req.body.data) && ['Submit','Save draft'].includes(req.body.action)) {
+        if(!fuelForm(actor)) throw Error('Vehicle fuel issue is entered in the Bowser operator role. Open it from Workspace, New entry.');
+        const fleet=await fleetOf(req,false);
+        req.body.data=checkFuelIssue(actor,req.body.data,fleetVehicles(fleet.equipment,fleet.drivers));
+      }
       // A Delivery Schedule is never made without a purchase order, not even as a draft.
       if(req.body.type==='E4' && ['Submit','Save draft'].includes(req.body.action) && !req.body.data?.po) throw Error('Choose a purchase order. A Delivery Schedule cannot be saved without one.');
       if(req.body.type==='E4' && req.body.data?.location && req.body.data?.deliveryLocation && scheduleLocation(req.body.data.deliveryLocation)!==req.body.data.location) throw Error('Choose a delivery location under '+req.body.data.location+'.');
@@ -493,7 +563,8 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
       // A saved purchase order goes to its own approvers with its PDF. Taking it back to edit withdraws the request.
       if (doc.type==='E2' && req.body.action==='Submit' && doc.status==='Awaiting approval') orderApproval?.requested(doc,store.list(doc.site));
       if (doc.type==='E2' && req.body.action==='Edit') orderApproval?.withdraw(doc.id);
-      res.json({url:'/entries/record/'+doc.id,status:doc.status});
+      res.json({url:'/entries/record/'+doc.id,status:doc.status,number:formatIndentNumber(doc.number),
+        ...(doc.type==='E11'&&isFuelIssueData('E11',doc.data)?{entry:shiftRow(doc)}:{})});
     }
     catch (e) { res.status(422).json({error:e.message}); }
   });

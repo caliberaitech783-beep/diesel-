@@ -53,6 +53,10 @@ export function transferStock(all, { exclude } = {}) {
       remove(site, doc.data.fromStorage, doc.result.lots);
       for (const row of rowsOf(doc.data.transfers)) for (const lot of share(doc.result.lots, Number(row.litres), total)) add(site, String(row.to), lot);
     }]);
+    // A Vehicle fuel issue made on the Diesel Issue Register form takes its lots out of the storage it was issued from.
+    if (doc.type === 'E11' && doc.status === 'Posted' && doc.data?.storage && Array.isArray(doc.result?.lots)) events.push([doc.day, stamp, () => {
+      remove(siteKey(doc.data.location), String(doc.data.storage), doc.result.lots);
+    }]);
     // To Site gives the diesel and From Site, which asked for it, receives it.
     const sent = doc.type === 'E19' && doc.result?.dispatch?.decision === 'approve' ? doc.result.dispatch : null;
     if (sent) events.push([sent.date, sent.at ?? stamp, () => remove(siteKey(doc.data.toSite), sent.storage, sent.lots)]);

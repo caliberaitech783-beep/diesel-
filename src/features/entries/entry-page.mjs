@@ -26,6 +26,8 @@ import { indentStatus, formatIndentNumber, formatIndentDate, indentFormData } fr
 import { statusTone, approvalTones } from './status-tone.mjs';
 import { siteTransferFields, internalTransferFields, siteTransferHeading, internalTransferHeading, transferButtons } from './transfer-fields.mjs';
 import { paymentAdviceFields, paymentHeading } from '../payment-advice/payment-fields.mjs';
+import { fuelIssueHeading, fuelIssuePage, fuelIssueView } from './fuel-issue-fields.mjs';
+import { isFuelIssue } from './fuel-issue-masters.mjs';
 
 const recordPath=d=>'/entries/record/'+d.id;
 function switchTo(role,site,path,label) {
@@ -215,6 +217,10 @@ function editableFields(meta, doc, rows, actor) {
     + '<div class="actions" id="phone-step-navigation" hidden><button type="button" data-step-back>Back</button><span aria-live="polite" data-step-count></span><button type="button" data-step-next>Next</button></div>';
 }
 export function detailPage(actor,d,rows,history,picture,meta=byId[d.type],remoteApproval=false) {
+  // Vehicle fuel issue: a new entry opens the Diesel Issue Register form, and an entry made on it opens in that layout.
+  if (d.type==='E11'&&actor.fuelIssue&&!d.rev) return page(meta.name,actor,'E11','/entries/type/E11',fuelIssuePage(actor,actor.fuelIssue),fuelIssueHeading(d));
+  if (d.rev>0&&isFuelIssue(d)) return page(meta.name,actor,'E11',recordPath(d),`<p class="record-back"><a href="/entries/type/E11">← ${esc(meta.code)} register</a></p>${fuelIssueView(d)}
+    ${history.length?`<section class="record-history"><h2>History</h2><ol>${history.map(h=>`<li>${esc(h.action)} · ${esc(h.actor)} · <time>${esc(h.stamp)}</time></li>`).join('')}</ol></section>`:''}`,fuelIssueHeading(d));
   const indent=d.type==='E1', payment=d.type==='E3';
   if(indent) d={...d,data:indentFormData(d)};
   if (indent) remoteApproval=false;

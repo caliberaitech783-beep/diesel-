@@ -16,6 +16,7 @@ import { entryReasons, reasonError } from './entry-reasons.mjs';
 import { paymentReferences } from '../payment-advice/payment-references.mjs';
 import { siteTransferStep, transferSeenAt, transferOpenTo, transferNotices } from './site-transfer.mjs';
 import { transferStock } from './transfer-stock.mjs';
+import { fuelIssueDefinition, isFuelIssueData, isFuelIssue } from './fuel-issue-masters.mjs';
 
 const unpack = row => row && JSON.parse(row.document);
 const finalStates = ['Posted','Superseded'];
@@ -43,6 +44,10 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
   }
   function definition(type,site) {
     return siteDefinition(type,siteConfig(type,site));
+  }
+  // A Vehicle fuel issue made on the Diesel Issue Register form has fields of its own. The live site stock workspace keeps the earlier form.
+  function formOf(doc,data=doc.data) {
+    return !siteFor && isFuelIssueData(doc.type,data) ? fuelIssueDefinition() : definition(doc.type,doc.site);
   }
   // An Inter Unit Transfer is also open to the people who approve or receive it, whichever site they are working at.
   const openTo = (doc,actor) => visible(doc,actor.site) || transferOpenTo(doc,actor,approverLogins);
@@ -156,7 +161,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     check(input && typeof input==='object','Supply the entry fields.');
     if(doc.type==='E1') check(input.unit===undefined || input.unit==='Litre','Unit must be Litre for a diesel indent.');
     const data={};
-    for (const field of definition(doc.type,doc.site).fields) {
+    for (const field of formOf(doc,input).fields) {
       const value=input[field.key] ?? field.default;
       if (value===undefined || value==='') continue;
       if (field.type==='file') data[field.key]=files(doc,field.key,value);
@@ -233,7 +238,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     const replacement={...original,id:randomUUID(),rev:0,number:'',data:{...original.data,[doc.data.field]:doc.data.value},replaces:original.id};
     if (replacement.type==='E1') replacement.data.requiredBy=requiredDays(replacement.data.requiredBy,replacement.day);
     if (replacement.type==='E14' && ['rate','litres'].includes(doc.data.field)) replacement.data.total=money(Number(replacement.data.rate)*Number(replacement.data.litres));
-    replacement.data=validateFields(definition(replacement.type,replacement.site),replacement.data);
+    replacement.data=validateFields(formOf(replacement),replacement.data);
     original.status='Superseded'; persist(original,doc.maker,'Reversed by '+doc.number);
     book(original,(original.result.moves??[]).map(m=>({...m,litres:-m.litres})));
     replacement.result=calculate(replacement); book(replacement,replacement.result.moves); assignNumber(replacement);
@@ -290,7 +295,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
         stampReading(doc,body,now);
         doc.status='Draft';
         if (action==='Submit' || saveIndent) {
-          doc.data=validateFields(definition(doc.type,doc.site),doc.data);
+          doc.data=validateFields(formOf(doc),doc.data);
           if (config) {
             const problem=reasonError(doc,config.reasons);
             check(!problem,problem);
@@ -486,6 +491,8 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
   return {read,write,remove,fresh,openIndent,definition,stockPicture,storageBalances,dayFor,approveIndent,decideOrder,savePayment,previewPayment,
     paymentReferences:(actor,query)=>paymentReferences(paymentContext(actor,query),all()),
     transferStock:exclude=>transferStock(all(),{exclude}),
+    // Every posted Vehicle fuel issue made on the Diesel Issue Register form, whichever site it is filed under.
+    fuelIssues:()=>all().filter(row=>row.status==='Posted'&&isFuelIssue(row)),
     transferNotices:actor=>transferNotices(all(),actor,approverLogins),
     currentShift:(site,now=new Date())=>calendarFor?.(site).shift(now)?.name,list:site=>all().filter(r=>visible(r,site)),history:id=>
     db.prepare('SELECT actor,action,stamp,snapshot FROM entry_review_history WHERE doc=? ORDER BY seq').all(id)

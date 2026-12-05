@@ -84,7 +84,7 @@ function gatherPrivateTrials(db, directory) {
   }
 }
 
-export function registerHostedReview(app, { directory, publicOrigin, getProfile, startSignIn, assigned = false, siteMasterDb, approvalOptions, readEmployees, readDieselRates, readSupplierDepots, readTaxRules, readSavedMaster, readAccounts, indentApproval, orderApproval, transferApprovers, isAdmin }) {
+export function registerHostedReview(app, { directory, publicOrigin, getProfile, startSignIn, assigned = false, siteMasterDb, approvalOptions, readEmployees, readDieselRates, readSupplierDepots, readTaxRules, readSavedMaster, readAccounts, readFleet, indentApproval, orderApproval, transferApprovers, isAdmin }) {
   const routers = new Map();
   const secure = new URL(publicOrigin).protocol === 'https:';
   const siteStock = Boolean(siteMasterDb);
@@ -164,7 +164,9 @@ export function registerHostedReview(app, { directory, publicOrigin, getProfile,
       req.dieselActor.login=profile.login.trim().toLowerCase();
       // A Diesel administrator may delete any Delivery Schedule, not only their own.
       req.dieselActor.admin=isAdmin?.(profile)===true;
-      if (['/new/E1','/new/E2','/new/E3'].includes(req.path) || req.path.startsWith('/record/')) {
+      // The Vehicle fuel issue form offers the Equipment and Driver Masters from Pulse. They are read only when a page asks.
+      if (readFleet) req.readFleet = recent => readFleet(req, recent);
+      if (['/new/E1','/new/E2','/new/E3','/new/E11'].includes(req.path) || req.path.startsWith('/record/')) {
         // When Pulse does not give the Employee Master just now, the copy Diesel holds is used and the page still opens.
         let employees=[];
         try { employees=readEmployees?await readEmployees(req):siteMasterDb?createPulseMasterStore(siteMasterDb).read('employee').records:[]; }

@@ -1,0 +1,410 @@
+// Vehicle fuel issue · Diesel Issue Register: Scan & Review of a shift's stock card, and Manual Entry.
+// Vehicles and drivers come from the Pulse Equipment and Driver Masters, bowsers and tanks from the Storage Location Master,
+// stock from the GRNs and transfers into each storage. Saving goes to Diesel; nothing here is sample data.
+{
+const root = document.querySelector('#fir');
+if (root) {
+const D = JSON.parse(document.querySelector('#fir-data').textContent);
+const $ = id => document.getElementById(id);
+const num = v => v === '' || v == null ? NaN : Number(v);
+const fmt = (v, d = 2) => isNaN(v) ? '—' : Number(v).toLocaleString('en-IN', { minimumFractionDigits: d, maximumFractionDigits: d });
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const plate = v => String(v ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+const dmy = v => String(v ?? '').split('-').reverse().join('-');
+const stamp = (at = new Date()) => { const d = new Date(at); return d.toLocaleDateString('en-GB').replace(/\//g, '-') + ' ' + d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true }).toUpperCase(); };
+const clock = () => new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false });
+const uuid = () => crypto.randomUUID ? crypto.randomUUID() : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16));
+const actor = root.dataset.actor;
+function toast(m, long) { const t = $('toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(t._t); t._t = setTimeout(() => t.style.display = 'none', long ? 9000 : 4200); }
+async function send(url, body) {
+  const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body) });
+  if (response.status === 401) throw Error('You are signed out. Sign in to Pulse again, then try again.');
+  if (response.status === 403) throw Error('This page was opened under another site or role. Refresh the page and try again.');
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw Error(data.error || 'Diesel could not save just now. Try again in a moment.');
+  return data;
+}
+
+/* ----- masters ----- */
+const VEH = D.vehicles;
+const findVeh = value => { const key = plate(value); return key ? VEH.find(v => plate(v.no) === key || (v.reg && plate(v.reg) === key)) : undefined; };
+const LAST = D.last;
+const lastOf = no => LAST[plate(no)] ?? {};
+const LOCS = D.locations;
+const STORE = LOCS.flatMap(at => (D.storages[at] ?? []).map(s => ({ ...s, at })));
+const storesAt = loc => STORE.filter(s => s.at === loc);
+const sLabel = s => s.code + ' - ' + (s.reg || s.name || s.kind);
+const ENTRIES = D.entries;
+const ME = D.me;
+
+/* ----- page switch ----- */
+let posted = null;
+function setPage(p) {
+  root.classList.toggle('manual', p === 'manual');
+  document.querySelectorAll('#pages button').forEach(b => b.classList.toggle('on', b.dataset.p === p));
+  document.title = 'Diesel Issue Register · ' + (p === 'manual' ? 'Manual Entry' : 'Scan & Review');
+  if (p === 'manual') { mDocs(); $('m_loc').focus(); } else renderDocs();
+}
+$('pages').onclick = e => { const b = e.target.closest('button'); if (b) setPage(b.dataset.p); };
+
+/* =========================================== SCAN & REVIEW =========================================== */
+const TANK = g => ({ 'Dumpers': 300, 'Tippers': 200, 'Drill Machine': 250, 'Grader': 300, 'Dozer': 400, 'Excavator': 450 }[g] || 300);
+const OVR = ['Meter replaced / reset', 'Code to be added to Equipment Master', 'Confirmed with supervisor', 'Other'];
+const SHEET_OVR = ['Card total written wrong', 'Pump meter misread', 'Entries corrected after review', 'Confirmed with supervisor', 'Other'];
+let LEFT = { need: 0, err: 0, sheetBad: 0 }, R = [], filter = 'all', uploaded = [], previews = []; const ACC = {};
+
+function renderDocs() {
+  $('docs').innerHTML = `<div class="${posted ? '' : 'pend'}"><span>Issue No.</span><b>${posted ? esc(posted.no) : 'Pending'}</b><small>${posted ? esc(posted.at) : '&nbsp;'}</small></div>`
+   + `<div><span>Status</span><b>${posted ? 'Posted' : R.length ? 'Under Review' : 'New'}</b><small>&nbsp;</small></div>`
+   + `<div><span>Reviewed By</span><b>${posted ? esc(posted.by) : '—'}</b><small>&nbsp;</small></div>`;
+}
+$('h_loc').innerHTML = '<option value="">Select</option>' + LOCS.map(l => `<option>${esc(l)}</option>`).join('');
+function bowsers(selected) {
+  const list = storesAt($('h_loc').value);
+  $('h_bowser').innerHTML = '<option value="">Select</option>' + list.map(s => `<option value="${esc(s.code)}"${s.code === selected ? ' selected' : ''}>${esc(sLabel(s))}</option>`).join('');
+  bowserHint();
+}
+function bowserHint() { const s = storesAt($('h_loc').value).find(x => x.code === $('h_bowser').value); $('h_bowserH').textContent = s ? 'In stock ' + fmt(s.stock, 1) + ' L' : ''; }
+$('h_loc').addEventListener('change', () => { bowsers(''); summary(); });
+$('h_bowser').addEventListener('change', () => { bowserHint(); summary(); });
+$('eqList').innerHTML = VEH.map(v => `<option value="${esc(v.no)}">`).join('');
+
+/* ---------- upload ---------- */
+$('file').addEventListener('change', e => {
+  uploaded = [...e.target.files].slice(0, 4);
+  $('drop').querySelector('b').textContent = uploaded.map(f => f.name).join(', ') || 'Stock card';
+  $('bRead').disabled = !uploaded.length; $('upNote').textContent = ''; $('upNote').classList.remove('bad');
+});
+const base64 = file => new Promise((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(String(r.result).split(',')[1] ?? ''); r.onerror = () => reject(r.error); r.readAsDataURL(file); });
+$('bRead').onclick = async () => {
+  if (uploaded.some(f => f.size > 5 * 1024 * 1024)) { note('Each page must be a PDF, JPG or PNG up to 5 MB. Choose a smaller file.', true); return; }
+  $('bRead').disabled = true; note('Reading the stock card… this can take up to a minute.');
+  try {
+    const data = await send('/entries/fuel-issue/read-card', { pages: await Promise.all(uploaded.map(base64)) });
+    if (!data.read) { note(data.reason, true); $('bRead').disabled = false; return; }
+    previews = uploaded.map(f => ({ url: URL.createObjectURL(f), pdf: /pdf$/i.test(f.type) }));
+    loadCard(data.card, previews); note('');
+    toast('Card read · ' + data.card.rows.length + ' entries. Check every flagged entry against the scan.');
+  } catch (error) { note(error.message, true); $('bRead').disabled = false; }
+};
+function note(m, bad) { $('upNote').textContent = m || ''; $('upNote').classList.toggle('bad', Boolean(bad)); }
+const matchLoc = name => { const k = String(name ?? '').toLowerCase().replace(/[^a-z0-9]/g, ''); return k ? LOCS.find(l => { const x = l.toLowerCase().replace(/[^a-z0-9]/g, ''); return x.includes(k) || k.includes(x.replace(/oc|ob/g, '')); }) ?? '' : ''; };
+const matchBowser = (loc, written) => { const k = plate(written); if (!k) return ''; const list = storesAt(loc); return (list.find(s => plate(s.code) === k) ?? list.find(s => plate(s.reg).endsWith(k) || plate(s.code).includes(k) || plate(s.name).includes(k)))?.code ?? ''; };
+function showScans(imgs) {
+  $('scanBody').innerHTML = imgs.map(i => i.pdf ? `<iframe src="${i.url}" title="Scanned stock card"></iframe>` : `<img src="${i.url}" alt="Scanned stock card">`).join('');
+  $('scanBody').querySelectorAll('img').forEach(im => im.onclick = () => im.classList.toggle('zoom'));
+  $('layout').classList.toggle('noscan', !imgs.length);
+}
+function loadCard(card, imgs) {
+  showScans(imgs);
+  const h = card.header, loc = matchLoc(h.location) || ($('h_loc').value);
+  $('h_loc').value = loc; bowsers(matchBowser(loc, h.bowser));
+  const set = { date: h.date && h.date >= D.earliest && h.date <= D.today ? h.date : D.today, shift: h.shift || 'Morning', driver: h.driver, sup: h.supervisor,
+    mo: h.pumpOpening, mc: h.pumpClosing, op: h.openingHsd, rc: h.receivedHsd, is: h.issuedHsd, bal: h.balanceHsd };
+  for (const [k, v] of Object.entries(set)) $('h_' + k).value = v ?? '';
+  const unclear = { location: 'loc', date: 'date', shift: 'shift', bowser: 'bowser', driver: 'driver', supervisor: 'sup', pumpOpening: 'mo', pumpClosing: 'mc', openingHsd: 'op', receivedHsd: 'rc', issuedHsd: 'is', balanceHsd: 'bal' };
+  document.querySelectorAll('#hdrPanel .field').forEach(f => f.classList.remove('low'));
+  for (const key of h.unclear ?? []) $('h_' + unclear[key])?.closest('.field').classList.add('low');
+  if (!loc) $('h_loc').closest('.field').classList.add('low');
+  if (!$('h_bowser').value) $('h_bowser').closest('.field').classList.add('low');
+  const rowKey = { equipment: 'eq', operator: 'op', time: 'time', hmr: 'hmr', kmr: 'kmr', qty: 'qty' };
+  R = card.rows.map((r, i) => ({ id: i, g: r.group || 'Dumpers', time: r.time || '', eq: r.equipment || '', hmr: r.hmr ?? '', kmr: r.kmr ?? '', qty: r.qty == null ? '' : String(r.qty), op: r.operator || '',
+    low: new Set((r.unclear ?? []).map(k => rowKey[k]).filter(Boolean)), verified: false }));
+  $('upPanel').hidden = true; $('hdrPanel').hidden = false; $('gridPanel').hidden = false;
+  $('t1').classList.add('done'); $('t1').classList.remove('on', 'ready'); $('t2').classList.add('on', 'ready'); $('t2').disabled = false;
+  build();
+}
+
+/* ---------- row rules ---------- */
+function check(r) {
+  const p = [], w = [], h = num(r.hmr), m = num(r.kmr), q = num(r.qty), L = lastOf(r.eq);
+  if (!r.eq) p.push('Equipment missing');
+  else if (!findVeh(r.eq)) p.push('Not in Equipment Master');
+  if (isNaN(q) || q <= 0) p.push('Qty missing');
+  else if (q > TANK(r.g)) p.push(`Qty above tank size (${TANK(r.g)} L)`);
+  if (isNaN(h) && isNaN(m)) p.push('No HMR or KMR');
+  if (!isNaN(h) && L.hmr != null && h <= L.hmr) p.push(`HMR below last (${fmt(L.hmr, 1)})`);
+  if (!isNaN(m) && L.kmr != null && m <= L.kmr) p.push(`KMR below last (${fmt(L.kmr, 1)})`);
+  if (r.eq && R.filter(x => plate(x.eq) === plate(r.eq)).length > 1) p.push('Entered twice on this sheet');
+  if (r.low.size) w.push('Hard to read');
+  if (!r.time) w.push('Time missing');
+  r.run = !isNaN(m) && L.kmr != null && m > L.kmr ? { v: m - L.kmr, u: 'km' } : (!isNaN(h) && L.hmr != null && h > L.hmr ? { v: h - L.hmr, u: 'hr' } : null);
+  r.avg = r.run && q > 0 ? (r.run.u === 'km' ? { v: r.run.v / q, u: 'km/L' } : { v: q / r.run.v, u: 'L/hr' }) : null;
+  r.problems = p; r.warns = w;
+  r.canOverride = p.length && !p.some(x => x === 'Equipment missing' || x === 'Qty missing' || x === 'No HMR or KMR' || x === 'Entered twice on this sheet');
+  if (p.length && r.override && r.canOverride) r.state = 'done';
+  else { r.override = p.length ? (r.canOverride ? r.override : '') : ''; r.state = p.length ? 'err' : (w.length && !r.verified ? 'warn' : (r.verified ? 'done' : 'ok')); }
+}
+function rowHtml(r, i) {
+  const c = k => r.low.has(k) ? ' low' : '';
+  const st = { err: '<span class="st err">Fix</span>', warn: '<span class="st warn">Check</span>', ok: '<span class="st ok">OK</span>', done: '<span class="st done">Reviewed</span>' }[r.state];
+  const why = r.override ? 'Accepted: ' + r.override + ' (' + r.problems.join(', ') + ')' : [...r.problems, ...(r.verified ? [] : r.warns)].join(' · ');
+  return `<tr data-i="${r.id}" class="${r.state === 'err' ? 'r-err' : ''}">
+   <td class="idx">${i}</td>
+   <td class="${c('time')}"><input data-k="time" value="${esc(r.time)}" placeholder="hh:mm" aria-label="Time"></td>
+   <td class="${c('eq')}"><input data-k="eq" value="${esc(r.eq)}" list="eqList" placeholder="Door no." aria-label="Equipment"></td>
+   <td class="${c('hmr')}"><input data-k="hmr" type="number" step="any" min="0" value="${esc(r.hmr)}" aria-label="HMR"></td>
+   <td class="${c('kmr')}"><input data-k="kmr" type="number" step="any" min="0" value="${esc(r.kmr)}" aria-label="KMR"></td>
+   <td class="${c('qty')}"><input data-k="qty" type="number" step="any" min="0" value="${esc(r.qty)}" aria-label="Quantity"></td>
+   <td class="${c('op')}"><input data-k="op" value="${esc(r.op)}" placeholder="Name" aria-label="Operator or driver"></td>
+   <td class="t n">${r.run ? fmt(r.run.v, 1) + ' ' + r.run.u : '—'}</td>
+   <td class="t n">${r.avg ? fmt(r.avg.v, 2) + ' ' + r.avg.u : '—'}</td>
+   <td class="t">${st}<span class="why">${esc(why)}</span></td>
+   <td class="t">${r.problems.length ? (r.canOverride ? `<select class="ovr" data-o title="Accept with reason"><option value="">Accept…</option>${OVR.map(o => `<option ${o === r.override ? 'selected' : ''}>${o}</option>`).join('')}</select>` : '<span class="why">Fill or delete</span>')
+     : (r.state === 'warn' || r.state === 'done' ? `<button type="button" class="vbtn ${r.verified ? 'on' : ''}" data-v>${r.verified ? '✓ Done' : 'Confirm'}</button>` : '')}</td>
+   <td class="del"><button type="button" data-x aria-label="Delete">×</button></td></tr>`;
+}
+function build() {
+  R.forEach(check);
+  let html = '', n = 0; const groups = [...new Set(R.map(r => r.g))];
+  groups.forEach(g => { const list = R.filter(r => r.g === g); const s = list.reduce((a, r) => a + (num(r.qty) || 0), 0);
+    html += `<tr class="grp"><td colspan="12">${esc(g)}<span>${list.length} entries · ${fmt(s, 0)} L</span></td></tr>`;
+    list.forEach(r => html += rowHtml(r, ++n)); });
+  $('rows').innerHTML = html;
+  applyFilter(); summary();
+}
+function refreshRow(r) { check(r); const tr = document.querySelector(`tr[data-i="${r.id}"]`); const i = tr.cells[0].textContent;
+  const tmp = document.createElement('tbody'); tmp.innerHTML = rowHtml(r, i); tr.replaceWith(tmp.firstElementChild); }
+$('rows').addEventListener('input', e => { const k = e.target.dataset.k; if (!k) return; const r = R.find(x => x.id == e.target.closest('tr').dataset.i);
+  r[k] = e.target.value.trim(); r.low.delete(k); r.verified = false; e.target.closest('td').classList.remove('low'); });
+$('rows').addEventListener('change', e => { if (!e.target.dataset.k) return; const tr = e.target.closest('tr'), r = R.find(x => x.id == tr.dataset.i);
+  if (e.target.dataset.k === 'eq') build(); else { refreshRow(r); summary(); applyFilter(); } });
+$('rows').addEventListener('change', e => { if (!e.target.matches('[data-o]')) return; const r = R.find(x => x.id == e.target.closest('tr').dataset.i); r.override = e.target.value; refreshRow(r); summary(); applyFilter(); });
+$('rows').addEventListener('click', e => { const tr = e.target.closest('tr[data-i]'); if (!tr) return; const r = R.find(x => x.id == tr.dataset.i);
+  if (e.target.closest('[data-v]')) { r.verified = !r.verified; refreshRow(r); summary(); applyFilter(); }
+  if (e.target.closest('[data-x]')) { R = R.filter(x => x !== r); build(); toast(`Entry ${r.eq || '(blank)'} removed`); } });
+$('bAdd').onclick = () => { const g = $('addGrp').value;
+  R.push({ id: Date.now(), g, time: '', eq: '', hmr: '', kmr: '', qty: '', op: '', low: new Set(), verified: false }); build(); };
+$('filters').onclick = e => { const b = e.target.closest('button'); if (!b) return; filter = b.dataset.f; document.querySelectorAll('#filters button').forEach(x => x.classList.toggle('on', x === b)); applyFilter(); };
+function applyFilter() { document.querySelectorAll('#rows tr[data-i]').forEach(tr => { const r = R.find(x => x.id == tr.dataset.i);
+  const need = r.state === 'err' || r.state === 'warn'; tr.classList.toggle('hide', filter === 'need' ? !need : filter === 'ok' ? need : false); });
+  document.querySelectorAll('#rows tr.grp').forEach(g => { let n = g.nextElementSibling, any = false; while (n && !n.classList.contains('grp')) { if (n.dataset.i && !n.classList.contains('hide')) any = true; n = n.nextElementSibling; } g.classList.toggle('hide', !any); }); }
+
+/* ---------- sheet checks ---------- */
+$('checks').addEventListener('change', e => { const k = e.target.dataset.acc; if (!k) return; if (e.target.value) ACC[k] = e.target.value; else delete ACC[k]; summary(); });
+['mo', 'mc', 'op', 'rc', 'is', 'bal', 'driver', 'sup', 'date', 'shift'].forEach(k => $('h_' + k).addEventListener('input', () => { $('h_' + k).closest('.field').classList.remove('low'); summary(); }));
+function summary() {
+  const v = k => num($('h_' + k).value), tot = R.reduce((a, r) => a + (num(r.qty) || 0), 0);
+  $('totQty').textContent = fmt(tot, 0);
+  const meter = v('mc') - v('mo'), C = [];
+  let ci = 0; const mk = (t, val, ok, msg) => { const k = 'c' + (ci++); if (ok) delete ACC[k]; const a = !ok && ACC[k];
+    C.push(`<div class="chk ${ok ? 'ok' : a ? 'acc' : 'bad'}"><span>${t}</span><b>${val}</b><small>${ok ? '✓ Matches' : msg}</small>${ok ? '' : `<select data-acc="${k}" aria-label="Accept difference"><option value="">Accept difference…</option>${SHEET_OVR.map(o => `<option ${o === a ? 'selected' : ''}>${o}</option>`).join('')}</select>`}</div>`); };
+  mk('Opening + Received', fmt(v('op') + (v('rc') || 0)), Math.abs(v('op') + (v('rc') || 0) - (v('bal') + v('is'))) < 0.01, `≠ Balance + Issued (${fmt(v('bal') + v('is'))})`);
+  mk('Pump meter (Closing − Opening)', fmt(meter, 0) + ' L', Math.abs(meter - v('is')) < 0.5, `≠ Issued as written (${fmt(v('is'), 0)} L)`);
+  mk('Total of entries', fmt(tot, 0) + ' L', Math.abs(tot - v('is')) < 0.5, `≠ Issued as written (${fmt(v('is'), 0)} L) · diff ${fmt(tot - v('is'), 0)}`);
+  mk('Entries total vs pump meter', fmt(tot - meter, 0) + ' L', Math.abs(tot - meter) < 0.5, 'Difference — find missing or wrong entry');
+  $('checks').innerHTML = C.join('');
+  const need = R.filter(r => r.state === 'err' || r.state === 'warn').length, err = R.filter(r => r.state === 'err').length, sheetBad = $('checks').querySelectorAll('.chk.bad').length;
+  $('cAll').textContent = R.length; $('cNeed').textContent = need; $('cOk').textContent = R.length - need;
+  $('footSum').innerHTML = `<span>Entries <b>${R.length}</b></span><span>Issued <b>${fmt(tot, 0)} L</b></span><span>To fix <b class="${err ? 'red' : ''}">${err}</b></span><span>To check <b class="${need - err ? 'amber' : ''}">${need - err}</b></span><span>Sheet checks <b class="${sheetBad ? 'red' : 'green'}">${sheetBad ? sheetBad + ' not matching' : 'OK'}</b></span>`;
+  $('t2s').textContent = need || sheetBad ? `${need} entries · ${sheetBad} sheet checks pending` : 'All entries reviewed';
+  $('bPost').disabled = !!posted || !R.length; LEFT = { need, err, sheetBad };
+  renderDocs();
+}
+
+/* ---------- post ---------- */
+$('bPost').onclick = async () => {
+  if (!R.length) { toast('Read a stock card first'); return; }
+  if (LEFT.need || LEFT.sheetBad) {
+    const parts = []; if (LEFT.err) parts.push(`${LEFT.err} red “Fix” entr${LEFT.err > 1 ? 'ies' : 'y'} (correct it, choose a reason in “Accept…”, or delete with ×)`);
+    if (LEFT.need - LEFT.err) parts.push(`${LEFT.need - LEFT.err} amber “Check” entr${LEFT.need - LEFT.err > 1 ? 'ies' : 'y'} (click Confirm)`);
+    if (LEFT.sheetBad) parts.push(`${LEFT.sheetBad} sheet check${LEFT.sheetBad > 1 ? 's' : ''} (choose “Accept difference…”)`);
+    toast('Before posting, resolve: ' + parts.join(' · '), true);
+    if (LEFT.need) { document.querySelector('#filters button[data-f=need]').click();
+      const first = document.querySelector('#rows tr.r-err:not(.hide), #rows tr[data-i]:not(.hide)');
+      if (first) { first.scrollIntoView({ behavior: 'smooth', block: 'center' }); first.style.outline = '2px solid var(--blue)'; setTimeout(() => first.style.outline = '', 2500); } }
+    else $('checks').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    return; }
+  const missing = [['h_loc', 'Select the location'], ['h_date', 'Enter the date'], ['h_bowser', 'Select the bowser (storage)'], ['h_sup', 'Enter the supervisor']].find(([id]) => !$(id).value.trim());
+  if (missing) { $(missing[0]).focus(); $(missing[0]).closest('.field').classList.add('low'); toast(missing[1] + ' in Sheet Details.'); return; }
+  const by = $('revBy').value.trim(); if (!by) { $('revBy').focus(); $('revBy').style.borderColor = 'var(--red)'; toast('Enter your name in Reviewed by'); return; }
+  const n = v => v === '' || v == null || isNaN(Number(v)) ? undefined : Number(v);
+  const sheet = { bowser: $('h_bowser').value, bowserDriver: $('h_driver').value.trim(), supervisor: $('h_sup').value.trim(), pumpOpening: n($('h_mo').value), pumpClosing: n($('h_mc').value),
+    openingHsd: n($('h_op').value), receivedHsd: n($('h_rc').value), issuedHsd: n($('h_is').value), balanceHsd: n($('h_bal').value), accepted: { ...ACC } };
+  const rows = R.map(r => Object.fromEntries(Object.entries({ location: $('h_loc').value, shift: $('h_shift').value, vehicle: r.eq, driver: r.op || undefined, kmr: n(r.kmr), hmr: n(r.hmr),
+    storage: $('h_bowser').value, litres: n(r.qty), time: r.time || undefined, group: r.g, override: r.override || undefined, reviewedBy: by }).filter(([, v]) => v !== undefined)));
+  $('bPost').disabled = true; toast('Posting ' + rows.length + ' entries…');
+  try {
+    const done = await send('/entries/fuel-issue/register', { actor, day: $('h_date').value, sheet, rows });
+    posted = { no: done.first === done.last ? done.first : done.first + ' – ' + done.last, at: stamp(done.at), by };
+    for (const e of done.entries) { ENTRIES.unshift(e); const L = (LAST[plate(e.veh)] ??= {}); if (e.kmr != null) L.kmr = e.kmr; if (e.hmr != null) L.hmr = e.hmr; }
+    const s = STORE.find(x => x.at === $('h_loc').value && x.code === $('h_bowser').value); if (s) s.stock = +(s.stock - done.litres).toFixed(2);
+    document.querySelectorAll('#scanPage input,#scanPage select,#scanPage button').forEach(e => { if (!e.closest('#filters') && e.id !== 'bReset') e.disabled = true; });
+    $('t2').classList.add('done'); $('t2').classList.remove('on', 'ready'); $('t3').classList.add('done', 'on'); $('t3s').textContent = 'Posted · ' + posted.at;
+    try { localStorage.removeItem(DKEY); } catch { /* nothing kept */ }
+    summary(); toast(`Posted ${done.count} entries · ${fmt(done.litres, 0)} L issued from bowser ${$('h_bowser').value}`);
+  } catch (error) { $('bPost').disabled = false; toast(error.message, true); }
+};
+$('bScan').onclick = () => { const l = $('layout'); l.classList.toggle('hidescan'); $('bScan').textContent = l.classList.contains('hidescan') ? 'Show scan' : 'Hide scan'; };
+$('revBy').addEventListener('input', () => $('revBy').style.borderColor = '');
+const DKEY = 'dieselIssueDraft:' + (D.scope || actor);
+$('bDraft').onclick = () => {
+  if (!R.length) { toast('Nothing to save yet'); return; }
+  const hdr = {}; ['loc', 'date', 'shift', 'bowser', 'driver', 'sup', 'mo', 'mc', 'op', 'rc', 'is', 'bal'].forEach(k => hdr[k] = $('h_' + k).value);
+  const d = { hdr, acc: ACC, rev: $('revBy').value, rows: R.map(r => ({ ...r, low: [...r.low], problems: undefined, warns: undefined, run: undefined, avg: undefined })), at: stamp() };
+  try { localStorage.setItem(DKEY, JSON.stringify(d)); toast('Draft saved on this computer · ' + d.at + '. The scan image is not kept; keep the card to check against.'); } catch { toast('Could not save the draft in this browser.'); }
+};
+function resumeDraft() {
+  let d; try { d = JSON.parse(localStorage.getItem(DKEY)); } catch { /* none */ }
+  if (!d) { toast('No saved draft found'); return; }
+  loadCard({ header: {}, rows: [] }, []);
+  $('h_loc').value = d.hdr.loc; bowsers(d.hdr.bowser);
+  Object.entries(d.hdr).forEach(([k, v]) => { if (!['loc', 'bowser'].includes(k)) $('h_' + k).value = v; });
+  document.querySelectorAll('#hdrPanel .field').forEach(f => f.classList.remove('low'));
+  R = d.rows.map(r => ({ ...r, low: new Set(r.low) })); Object.assign(ACC, d.acc); $('revBy').value = d.rev || ''; build();
+  toast('Draft from ' + d.at + ' resumed');
+}
+try { if (localStorage.getItem(DKEY)) { const b = document.createElement('button'); b.className = 'btn'; b.type = 'button'; b.textContent = 'Resume saved draft'; b.id = 'resumeBtn'; b.onclick = resumeDraft; $('bRead').after(b); } } catch { /* storage unavailable */ }
+$('bReset').onclick = () => { if (confirm('Discard this sheet and start again?')) location.reload(); };
+renderDocs();
+
+/* =========================================== MANUAL ENTRY =========================================== */
+let mStore = null, mShift = '', mLastNo = null;
+const V = () => findVeh($('m_veh').value);
+const RD = () => ({ kmr: num($('m_kmr').value), hmr: num($('m_hmr').value) });
+function inShift(e) { return e.loc === $('m_loc').value && e.date === $('m_date').value && e.shift === mShift; }
+function mDocs() {
+  $('docs').innerHTML = `<div class="${mLastNo ? '' : 'pend'}"><span>Entry No.</span><b>${mLastNo ? esc(mLastNo.no) : 'Pending'}</b><small>${mLastNo ? 'Saved' : 'Auto · on save'}</small></div>`
+   + `<div><span>Created On</span><b>${mLastNo ? esc(mLastNo.at.split(' ')[0]) : '—'}</b><small>${mLastNo ? esc(mLastNo.at.split(' ').slice(1).join(' ')) : '&nbsp;'}</small></div>`
+   + `<div><span>Created By</span><b>${esc(ME.name)}</b><small>${esc([ME.code, D.role].filter(Boolean).join(' · '))}</small></div>`;
+}
+$('m_loc').innerHTML = '<option value="">Select</option>' + LOCS.map(l => `<option>${esc(l)}</option>`).join('');
+$('vehList').innerHTML = VEH.map(v => `<option value="${esc(v.no)}">${esc([v.type, v.reg].filter(Boolean).join(' · '))}</option>`).join('');
+$('drvList').innerHTML = D.drivers.map(n => `<option value="${esc(n)}">`).join('');
+function setShift(s) { mShift = s; document.querySelectorAll('#m_shift button').forEach(b => { b.classList.toggle('on', b.dataset.s === s); b.setAttribute('aria-checked', b.dataset.s === s); }); clr($('m_shift')); renderList(); stockInfo(); }
+setShift(new Date().getHours() < 14 ? 'Morning' : 'Evening');
+$('m_shift').onclick = e => { const b = e.target.closest('button'); if (b) setShift(b.dataset.s); $('m_shift').focus(); };
+$('m_shift').addEventListener('keydown', e => { const k = e.key.toLowerCase();
+  if (['arrowleft', 'arrowright', 'arrowup', 'arrowdown', ' '].includes(k)) { e.preventDefault(); setShift(mShift === 'Morning' ? 'Evening' : 'Morning'); }
+  else if (k === 'm') { e.preventDefault(); setShift('Morning'); }
+  else if (k === 'e') { e.preventDefault(); setShift('Evening'); }
+  else if (k === 'enter') nextOnEnter(e); });
+
+/* ----- vehicle & reading ----- */
+function onVehicle() {
+  const v = V(), L = v ? lastOf(v.no) : {}; clr($('m_veh'));
+  if (v && v.drv && (!$('m_drv').value || $('m_drv').dataset.auto)) { $('m_drv').value = v.drv; $('m_drv').dataset.auto = '1'; }
+  $('m_vehH').innerHTML = v ? `<b>${esc(v.type || v.name || 'Equipment Master')}</b>${v.loc ? ' · ' + esc(v.loc) : ''}` : '&nbsp;';
+  $('m_kmrH').innerHTML = L.kmr != null ? `Last <b>${fmt(L.kmr, 1)}</b> · ${esc(dmy(L.kmrAt))}` : '&nbsp;';
+  $('m_hmrH').innerHTML = L.hmr != null ? `Last <b>${fmt(L.hmr, 1)}</b> · ${esc(dmy(L.hmrAt))}` : '&nbsp;';
+  calc();
+}
+['m_kmr', 'm_hmr'].forEach(k => $(k).addEventListener('input', () => { clr($('m_kmr')); clr($('m_hmr')); calc(); }));
+$('m_veh').addEventListener('input', onVehicle);
+$('m_drv').addEventListener('input', () => { delete $('m_drv').dataset.auto; clr($('m_drv')); });
+function setInfo(id, txt) { const b = $(id); b.innerHTML = txt || '—'; b.classList.toggle('dim', !txt); b.title = b.textContent; }
+function calc() {
+  const v = V(), q = num($('m_qty').value); let last = '', run = '', avg = '';
+  if (v) { const r = RD(), L = lastOf(v.no), parts = [], av = [];
+    last = [L.kmr != null ? fmt(L.kmr, 1) + ' km' : '', L.hmr != null ? fmt(L.hmr, 1) + ' hr' : ''].filter(Boolean).join(' · ');
+    if (!isNaN(r.kmr) && L.kmr != null && r.kmr > L.kmr) { const d = r.kmr - L.kmr; parts.push(fmt(d, 1) + ' km'); if (q > 0) av.push(fmt(d / q, 2) + ' km/L'); }
+    if (!isNaN(r.hmr) && L.hmr != null && r.hmr > L.hmr) { const d = r.hmr - L.hmr; parts.push(fmt(d, 1) + ' hr'); if (q > 0) av.push(fmt(q / d, 2) + ' L/hr'); }
+    run = parts.join(' · '); avg = av.join(' · '); }
+  setInfo('m_last', last); setInfo('m_run', run); setInfo('m_avg', avg); stockInfo();
+}
+function stockInfo() { const s = mStore, q = num($('m_qty').value) || 0;
+  if (!s) { ['m_stk', 'm_aft', 'm_shi'].forEach(k => setInfo(k, '')); return; }
+  const sh = ENTRIES.filter(e => inShift(e) && e.store === s.code).reduce((a, e) => a + e.qty, 0), af = s.stock - q;
+  setInfo('m_stk', fmt(s.stock, 1) + ' L'); setInfo('m_aft', fmt(af, 1) + ' L'); $('m_aft').classList.toggle('neg', af < 0); setInfo('m_shi', fmt(sh, 0) + ' L'); }
+$('m_qty').addEventListener('input', () => { clr($('m_qty')); calc(); });
+
+/* ----- storage location: type bowser door no. (B12) → picks "B12 - MH34BZ4428" ----- */
+let cbIdx = -1, cbList = [];
+function stoMatches(t) { t = t.trim().toUpperCase(); const base = $('m_loc').value ? storesAt($('m_loc').value) : STORE.filter(s => s.listed);
+  if (!t) return base;
+  const a = base.filter(s => s.code.toUpperCase().startsWith(t)), b = base.filter(s => !a.includes(s) && sLabel(s).toUpperCase().includes(t)); return [...a, ...b]; }
+function cbRender() { const L = $('m_stoL'); L.hidden = false; $('m_sto').setAttribute('aria-expanded', 'true');
+  if (!cbList.length) { L.innerHTML = '<div class="cbe">No bowser / tank found' + ($('m_loc').value ? ' at ' + esc($('m_loc').value) : '') + '</div>'; return; }
+  L.innerHTML = cbList.map((s, i) => `<div class="cbi ${i === cbIdx ? 'on' : ''}" data-i="${i}"><b>${esc(s.code)}</b><span>${esc(s.reg || s.name || s.kind)}</span><small>${esc(s.kind)} · ${esc(s.at)}</small><em class="${s.cap && s.stock / s.cap < .15 ? 'low' : ''}">${fmt(s.stock, 0)} L</em></div>`).join('');
+  L.querySelector('.cbi.on')?.scrollIntoView({ block: 'nearest' }); }
+function cbOpen() { cbList = stoMatches(mStore ? '' : $('m_sto').value); cbIdx = cbList.length ? Math.max(0, cbList.indexOf(mStore)) : -1; cbRender(); }
+function cbClose() { $('m_stoL').hidden = true; $('m_sto').setAttribute('aria-expanded', 'false'); }
+function pickSto(s) { mStore = s || null; $('m_sto').value = s ? sLabel(s) : ''; cbClose(); clr($('m_sto'));
+  if (s && $('m_loc').value !== s.at) { $('m_loc').value = s.at; clr($('m_loc')); renderList(); }
+  showSto(); }
+function showSto() { const s = mStore;
+  $('m_curloc').textContent = s ? [s.kind, s.at].filter(Boolean).join(' · ') : '—';
+  $('m_stoH').innerHTML = s ? `<b>${esc(s.kind)}</b>${s.cap ? ' · capacity ' + fmt(s.cap, 0) + ' L' : ''}` : '&nbsp;';
+  stockInfo(); }
+$('m_sto').addEventListener('input', () => { if (mStore) { mStore = null; showSto(); } clr($('m_sto')); cbList = stoMatches($('m_sto').value); cbIdx = cbList.length ? 0 : -1; cbRender(); });
+$('m_sto').addEventListener('focus', () => { $('m_sto').select(); cbOpen(); });
+$('m_sto').addEventListener('blur', () => setTimeout(() => { cbClose();
+  if (!mStore && $('m_sto').value.trim()) { const t = $('m_sto').value.trim().toUpperCase(), m = stoMatches(t);
+    const ex = m.find(s => s.code.toUpperCase() === t || sLabel(s).toUpperCase() === t) || (m.length === 1 ? m[0] : null); if (ex) pickSto(ex); } }, 120));
+$('m_sto').addEventListener('keydown', e => { const open = !$('m_stoL').hidden;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!open) { cbOpen(); return; } if (!cbList.length) return;
+    cbIdx = (cbIdx + (e.key === 'ArrowDown' ? 1 : -1) + cbList.length) % cbList.length; cbRender(); }
+  else if (e.key === 'Enter') { e.preventDefault();
+    if (open && cbIdx >= 0 && cbList[cbIdx]) pickSto(cbList[cbIdx]);
+    if (mStore) $('m_qty').focus(); else bad($('m_sto'), 'Type bowser door no. e.g. B12'); }
+  else if (e.key === 'Escape') cbClose();
+  else if (e.key === 'Tab' && open && !mStore && cbIdx >= 0 && $('m_sto').value.trim()) pickSto(cbList[cbIdx]); });
+$('m_stoL').addEventListener('mousedown', e => { const it = e.target.closest('.cbi'); if (!it) return; e.preventDefault(); pickSto(cbList[+it.dataset.i]); $('m_qty').focus(); });
+$('m_loc').addEventListener('change', () => { clr($('m_loc'));
+  const list = storesAt($('m_loc').value);
+  if (mStore && mStore.at !== $('m_loc').value) pickSto(null);
+  if (!mStore && list.length === 1) pickSto(list[0]);
+  renderList(); });
+
+/* ----- validation & save ----- */
+function clr(el) { const f = el.closest('.field'); if (f && f.classList.contains('bad')) { f.classList.remove('bad'); const h = f.querySelector('.help'); if (h && h.dataset.orig != null) { h.innerHTML = h.dataset.orig; delete h.dataset.orig; } } }
+function bad(el, msg) { const f = el.closest('.field'); f.classList.add('bad'); const h = f.querySelector('.help'); if (h.dataset.orig == null) h.dataset.orig = h.innerHTML; h.textContent = msg; }
+function validate() { const er = [], v = V(), q = num($('m_qty').value);
+  if (!$('m_loc').value) er.push([$('m_loc'), 'Select location']);
+  if (!$('m_date').value) er.push([$('m_date'), 'Select date']);
+  else if ($('m_date').value > D.today || $('m_date').value < D.earliest) er.push([$('m_date'), 'Date from ' + dmy(D.earliest) + ' to ' + dmy(D.today)]);
+  if (!mShift) er.push([$('m_shift'), 'Select shift']);
+  if (!$('m_veh').value.trim()) er.push([$('m_veh'), 'Enter vehicle']); else if (!v) er.push([$('m_veh'), 'Not in Equipment Master']);
+  if (!$('m_drv').value.trim()) er.push([$('m_drv'), 'Enter driver name']);
+  { const r = RD(), L = v ? lastOf(v.no) : {};
+    if (isNaN(r.kmr) && isNaN(r.hmr)) er.push([$('m_kmr'), 'Enter KMR or HMR']);
+    ['kmr', 'hmr'].forEach(k => { if (!isNaN(r[k]) && r[k] < 0) er.push([$('m_' + k), 'Cannot be negative']); else if (!isNaN(r[k]) && L[k] != null && r[k] <= L[k]) er.push([$('m_' + k), `Must be above last (${fmt(L[k], 1)})`]); }); }
+  if (!mStore) er.push([$('m_sto'), 'Select bowser / tank']);
+  else if ($('m_loc').value && mStore.at !== $('m_loc').value) er.push([$('m_sto'), `Not at ${$('m_loc').value}`]);
+  if (isNaN(q) || q <= 0) er.push([$('m_qty'), 'Enter diesel quantity']);
+  else if (mStore && q > mStore.stock) er.push([$('m_qty'), `Only ${fmt(mStore.stock, 1)} L in ${mStore.code}`]);
+  return er; }
+let saving = false;
+async function mSave(andNew) {
+  if (saving) return;
+  const er = validate();
+  if (er.length) { er.forEach(([el, m]) => bad(el, m)); toast(er.map(x => x[1]).join(' · ')); er[0][0].focus(); return; }
+  const v = V(), r = RD(), q = num($('m_qty').value), sto = mStore;
+  const data = { source: 'Manual Entry', location: $('m_loc').value, shift: mShift, vehicle: v.no, driver: $('m_drv').value.trim(), storage: sto.code, litres: q, time: clock() };
+  if (!isNaN(r.kmr)) data.kmr = r.kmr; if (!isNaN(r.hmr)) data.hmr = r.hmr; if ($('m_rm').value.trim()) data.remarks = $('m_rm').value.trim();
+  saving = true; ['mSave', 'mSaveNew'].forEach(id => $(id).disabled = true);
+  try {
+    const done = await send('/entries/record/' + uuid(), { actor, type: 'E11', action: 'Submit', rev: 0, day: $('m_date').value, data });
+    const e = done.entry;
+    sto.stock = +(sto.stock - q).toFixed(2);
+    const L = (LAST[plate(v.no)] ??= {}); if (data.kmr != null) { L.kmr = data.kmr; L.kmrAt = $('m_date').value; } if (data.hmr != null) { L.hmr = data.hmr; L.hmrAt = $('m_date').value; }
+    ENTRIES.unshift(e); mLastNo = { no: e.no, at: stamp(e.at) }; renderList(e.no); mDocs();
+    toast(`${e.no} saved · ${v.no} · ${fmt(q, 0)} L from ${sLabel(sto)}`);
+    if (andNew) { mClear(true); mLastNo = null; mDocs(); $('m_veh').focus(); } else showSto();
+  } catch (error) { toast(error.message, true); }
+  finally { saving = false; ['mSave', 'mSaveNew'].forEach(id => $(id).disabled = false); }
+}
+function mClear(keepHead) { ['m_veh', 'm_drv', 'm_kmr', 'm_hmr', 'm_qty', 'm_rm'].forEach(k => $(k).value = ''); delete $('m_drv').dataset.auto;
+  document.querySelectorAll('#manPage .field.bad').forEach(f => clr(f.querySelector('input,select,.seg')));
+  if (!keepHead) { pickSto(null); mLastNo = null; mDocs(); } else showSto();
+  onVehicle(); }
+function renderList(newNo) { const L = ENTRIES.filter(inShift);
+  $('m_listSub').textContent = $('m_loc').value ? `${$('m_loc').value} · ${dmy($('m_date').value)} · ${mShift}` : '';
+  $('mRows').innerHTML = L.length ? L.map(e => `<tr class="${e.no === newNo ? 'newrow' : ''}"><td class="t"><b class="no">${esc(e.no)}</b></td><td class="t">${esc(e.time || (e.at ? stamp(e.at).split(' ').slice(1).join(' ') : ''))}</td><td class="t">${esc(e.veh)}</td><td class="t">${esc(e.drv || '—')}</td>
+     <td class="t n">${[e.kmr != null ? fmt(e.kmr, 1) + ' km' : '', e.hmr != null ? fmt(e.hmr, 1) + ' hr' : ''].filter(Boolean).join(' · ')}</td><td class="t n">${esc(e.run || '—')}</td><td class="t n">${esc(e.avg || '—')}</td><td class="t n"><b>${fmt(e.qty, 0)}</b></td><td class="t">${esc(e.store)}</td><td class="t">${esc(e.rm || '—')}</td></tr>`).join('')
+    : '<tr class="empty"><td colspan="10">No entries saved for this shift yet</td></tr>';
+  $('m_foot').innerHTML = `This shift: <b>${L.length}</b> entries · <b>${fmt(L.reduce((a, e) => a + e.qty, 0), 0)} L</b> issued`; }
+$('m_date').addEventListener('change', () => { clr($('m_date')); renderList(); });
+$('mSave').onclick = () => mSave(false); $('mSaveNew').onclick = () => mSave(true); $('mClear').onclick = () => mClear(false);
+/* Enter moves to next field; Enter on Remark saves & new */
+function nextOnEnter(e) { if (e.key !== 'Enter') return; e.preventDefault();
+  const seq = ['m_loc', 'm_date', 'm_shift', 'm_veh', 'm_drv', 'm_kmr', 'm_hmr', 'm_sto', 'm_qty', 'm_rm'];
+  if (e.target.id === 'm_veh' && $('m_drv').dataset.auto) { $('m_kmr').focus(); return; }
+  if (e.target.id === 'm_qty' && $('m_qty').value === '') return;
+  const i = seq.indexOf(e.target.id); if (e.target.id === 'm_rm') mSave(true); else if (i >= 0 && seq[i + 1]) $(seq[i + 1]).focus(); }
+['m_loc', 'm_date', 'm_veh', 'm_drv', 'm_kmr', 'm_hmr', 'm_qty', 'm_rm'].forEach(k => $(k).addEventListener('keydown', nextOnEnter));
+document.addEventListener('keydown', e => { if (root.classList.contains('manual') && e.ctrlKey && e.key.toLowerCase() === 's') { e.preventDefault(); mSave(true); } });
+if (!VEH.length) toast('Diesel has no copy of the Equipment Master from Pulse yet. Open Master Data, then Equipment Master, once, then reopen this page.', true);
+showSto(); calc(); renderList();
+}
+}

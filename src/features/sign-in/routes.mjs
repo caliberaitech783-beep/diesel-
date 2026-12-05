@@ -210,6 +210,15 @@ export function registerSignIn(app, { env, fetcher, itemSubmissions, entryReview
       readEmployees:pulseMasterCopies?async request=>(await pulseMasterCopies.read('employee',{
         grant:readCookie(request,sessionCookie),sites:[],
       })).records:undefined,
+      // The Equipment and Driver Masters for the Vehicle fuel issue. A page reads a recent copy; a save reads the copy Diesel holds.
+      readFleet:pulseMasterCopies?async (request,recent)=>{
+        const copy=async slug=>{
+          if (recent) { try { return (await pulseMasterCopies.readRecent(slug,{grant:readCookie(request,sessionCookie),sites:[]})).records; } catch { /* The copy held below. */ } }
+          try { return pulseMasterCopies.stored(slug); } catch { return []; }
+        };
+        const [equipment,drivers]=await Promise.all([copy('equipment'),copy('driver')]);
+        return {equipment,drivers};
+      }:undefined,
       approvalOptions:delivery ? { delivery, secret: env.DIESEL_SSO_CLIENT_SECRET } : undefined,
       async getProfile(request) {
         const result = await verifySession(request);
