@@ -155,7 +155,7 @@ export function purchaseOrderFields(actor, doc, meta, rows) {
       <span>Creation Time <b>${esc(stamp({ hour: '2-digit', minute: '2-digit', hour12: true }).toUpperCase())}</b></span>
       <span>Created By <b>${doc.rev ? esc(doc.createdBy ?? actor.employee?.name ?? actor.requestedBy ?? doc.role ?? '') : ''}</b></span></div>
     <dialog class="po-preview" data-po-preview-dialog aria-labelledby="po-preview-title">
-      <div class="po-preview-head"><strong id="po-preview-title">Preview the purchase order</strong><span>Check every detail before saving. Nothing is saved until you press Save PO.</span></div>
+      <div class="po-preview-head"><strong id="po-preview-title">Preview the purchase order</strong><span>Check every detail before saving. Nothing is saved until you press Save PO. Changing anything afterwards needs a new preview.</span></div>
       <div class="po-preview-body" data-po-preview-body></div>
       <div class="po-preview-actions"><button type="button" class="secondary" data-po-preview-close>Back to edit</button><button type="button" class="primary" data-po-preview-save>Save PO</button></div>
     </dialog></div>`;

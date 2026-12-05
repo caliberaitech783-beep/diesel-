@@ -24,8 +24,8 @@
     // filled after it, wherever it sits on the page, so it never blocks the box it depends on.
     const fields = () => {
       const list = [...form.querySelectorAll(purchaseOrder ? 'input, select, textarea, button[data-terms], button[type=submit][value=Submit]' : 'input, select, textarea')].filter(usable);
-      for (const field of list.filter(item => item.dataset.fillAfter)) {
-        const target = form.querySelector(field.dataset.fillAfter), at = list.indexOf(target);
+      for (const field of list.filter(item => item.getAttribute?.('data-fill-after'))) {
+        const target = form.querySelector(field.getAttribute('data-fill-after')), at = list.indexOf(target);
         if (at > list.indexOf(field)) { list.splice(list.indexOf(field), 1); list.splice(list.indexOf(target) + 1, 0, field); }
       }
       return list;

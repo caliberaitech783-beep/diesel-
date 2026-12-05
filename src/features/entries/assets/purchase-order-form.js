@@ -256,22 +256,23 @@ if (previewDialog) {
     }
     body.replaceChildren(...sections.map(item => item.section));
   }
-  let confirmed = false;
+  // Save PO stays off until the order has been previewed. Any change after the preview turns it off again,
+  // so what is saved is always what was last previewed.
+  const hint = 'Press Preview and check the order first. Save PO turns on after the preview.';
+  const ready = on => { if (!save) return; save.disabled = !on; save.title = on ? '' : hint; save.setAttribute('aria-disabled', String(!on)); };
+  ready(false);
   const open = () => {
     // Boxes left empty or wrong are shown first, as when saving.
     if (!previewForm.reportValidity()) return false;
-    build(); previewDialog.showModal(); return true;
+    build(); previewDialog.showModal(); ready(true); return true;
   };
   previewForm.querySelector('[data-po-preview]')?.addEventListener('click', open);
-  // Save PO always shows the preview first; Save PO inside the preview saves.
-  save?.addEventListener('click', event => {
-    if (confirmed) { confirmed = false; return; }
-    if (!previewForm.checkValidity()) return;
-    event.preventDefault(); open();
+  for (const type of ['input', 'change']) previewForm.addEventListener(type, event => {
+    if (!previewDialog.contains(event.target) && event.isTrusted) ready(false);
   });
   previewDialog.querySelector('[data-po-preview-close]').addEventListener('click', () => previewDialog.close());
   previewDialog.querySelector('[data-po-preview-save]').addEventListener('click', () => {
-    previewDialog.close(); confirmed = true;
+    previewDialog.close(); ready(true);
     if (save) save.click(); else previewForm.requestSubmit();
   });
 }
