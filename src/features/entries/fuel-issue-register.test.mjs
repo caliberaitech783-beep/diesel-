@@ -47,11 +47,14 @@ test('Vehicle fuel issue opens the Diesel Issue Register and saves against the m
   const data=JSON.parse(html.match(/<script type="application\/json" id="fir-data">([\s\S]*?)<\/script>/)[1]);
   assert.deepEqual(data.vehicles.map(v=>v.no),['T-10','V-335']);
   assert.equal(data.storages['Jayant OC'].find(s=>s.code==='B13').stock,1000);
+  assert.deepEqual(data.storages['Jayant OC'].find(s=>s.code==='B13').lots,[{ref:'CMLL/GRN/JOC/26-27/00001',qty:1000,rate:95}],'the page prices an issue from the GRN lots, oldest first');
+  assert.match(html,/id="m_rate"[\s\S]*id="m_amt"[\s\S]*id="m_rm"/,'Rate and Amount come after Diesel Quantity, then Remark');
+  assert.match(html,/<th class="n">Qty \(L\)<\/th><th class="n">Rate \(₹\/L\)<\/th><th class="n">Amount \(₹\)<\/th><th>Remark<\/th>/);
   const manual=extra=>post('/entries/record/'+randomUUID(),{actor:operator.id,type:'E11',action:'Submit',rev:0,day,
     data:{source:'Manual Entry',location:'Jayant OC',shift:'Morning',vehicle:'v 335',driver:'Nijamudin Ansari',hmr:1000,storage:'B13',litres:100,time:'06:00',...extra}});
   const first=await manual();
   assert.equal(first.code,200,first.error);
-  assert.match(first.number,/VFI/); assert.deepEqual([first.entry.veh,first.entry.qty,first.entry.store],['V-335',100,'B13']);
+  assert.match(first.number,/VFI/); assert.deepEqual([first.entry.veh,first.entry.qty,first.entry.store,first.entry.rate,first.entry.amount],['V-335',100,'B13',95,9500]);
   // The meter must move forward, the vehicle must be in the Equipment Master, and the stock must cover the issue.
   assert.match((await manual({hmr:990})).error,/HMR 990 of V-335 must be above its last closing HMR 1,000/);
   assert.match((await manual({vehicle:'X-1'})).error,/X-1 is not in the Equipment Master from Pulse/);

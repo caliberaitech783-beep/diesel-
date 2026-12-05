@@ -228,7 +228,7 @@ $('bPost').onclick = async () => {
     const done = await send('/entries/fuel-issue/register', { actor, day: $('h_date').value, sheet, rows });
     posted = { no: done.first === done.last ? done.first : done.first + ' – ' + done.last, at: stamp(done.at), by };
     for (const e of done.entries) { ENTRIES.unshift(e); const L = (LAST[plate(e.veh)] ??= {}); if (e.kmr != null) L.kmr = e.kmr; if (e.hmr != null) L.hmr = e.hmr; }
-    const s = STORE.find(x => x.at === $('h_loc').value && x.code === $('h_bowser').value); if (s) s.stock = +(s.stock - done.litres).toFixed(2);
+    const s = STORE.find(x => x.at === $('h_loc').value && x.code === $('h_bowser').value); if (s) { s.stock = +(s.stock - done.litres).toFixed(2); takeFifo(s, done.litres); }
     document.querySelectorAll('#scanPage input,#scanPage select,#scanPage button').forEach(e => { if (!e.closest('#filters') && e.id !== 'bReset') e.disabled = true; });
     $('t2').classList.add('done'); $('t2').classList.remove('on', 'ready'); $('t3').classList.add('done', 'on'); $('t3s').textContent = 'Posted · ' + posted.at;
     try { localStorage.removeItem(DKEY); } catch { /* nothing kept */ }
@@ -302,7 +302,22 @@ function calc() {
     run = parts.join(' · '); avg = av.join(' · '); }
   setInfo('m_last', last); setInfo('m_run', run); setInfo('m_avg', avg); stockInfo();
 }
-function stockInfo() { const s = mStore, q = num($('m_qty').value) || 0;
+// The rate of an issue: the GRN lots in the bowser, oldest first, as saving takes them.
+function fifo(lots, litres) {
+  let left = litres, qty = 0, value = 0;
+  for (const lot of lots ?? []) { const take = Math.min(lot.qty, Math.max(left, 0)); if (take > 0) { qty += take; value += take * lot.rate; left -= take; } }
+  return { qty, value: Math.round(value * 100) / 100, rate: qty ? Math.round(value / qty * 100) / 100 : 0, short: Math.max(0, left) };
+}
+function takeFifo(s, litres) { let left = litres; for (const lot of s.lots ?? []) { const take = Math.min(lot.qty, Math.max(left, 0)); lot.qty = +(lot.qty - take).toFixed(4); left -= take; } s.lots = (s.lots ?? []).filter(lot => lot.qty > 0); }
+function price() {
+  const s = mStore, q = num($('m_qty').value);
+  if (!s || !(q > 0)) { $('m_rate').value = ''; $('m_amt').value = ''; $('m_rateH').innerHTML = s && s.lots?.[0] ? `Next lot <b>${fmt(s.lots[0].rate)}</b>` : '&nbsp;'; return; }
+  const p = fifo(s.lots, q);
+  $('m_rate').value = p.qty ? fmt(p.rate) : ''; $('m_amt').value = p.qty ? fmt(p.value) : '';
+  const refs = new Set(); let left = q; for (const lot of s.lots ?? []) { if (left <= 0) break; refs.add(lot.ref); left -= lot.qty; }
+  $('m_rateH').innerHTML = p.qty ? (refs.size > 1 ? `FIFO · ${refs.size} GRN lots` : `FIFO · ${esc([...refs][0])}`) : 'No GRN stock';
+}
+function stockInfo() { const s = mStore, q = num($('m_qty').value) || 0; price();
   if (!s) { ['m_stk', 'm_aft', 'm_shi'].forEach(k => setInfo(k, '')); return; }
   const sh = ENTRIES.filter(e => inShift(e) && e.store === s.code).reduce((a, e) => a + e.qty, 0), af = s.stock - q;
   setInfo('m_stk', fmt(s.stock, 1) + ' L'); setInfo('m_aft', fmt(af, 1) + ' L'); $('m_aft').classList.toggle('neg', af < 0); setInfo('m_shi', fmt(sh, 0) + ' L'); }
@@ -376,7 +391,7 @@ async function mSave(andNew) {
   try {
     const done = await send('/entries/record/' + uuid(), { actor, type: 'E11', action: 'Submit', rev: 0, day: $('m_date').value, data });
     const e = done.entry;
-    sto.stock = +(sto.stock - q).toFixed(2);
+    sto.stock = +(sto.stock - q).toFixed(2); takeFifo(sto, q);
     const L = (LAST[plate(v.no)] ??= {}); if (data.kmr != null) { L.kmr = data.kmr; L.kmrAt = $('m_date').value; } if (data.hmr != null) { L.hmr = data.hmr; L.hmrAt = $('m_date').value; }
     ENTRIES.unshift(e); mLastNo = { no: e.no, at: stamp(e.at) }; renderList(e.no); mDocs();
     toast(`${e.no} saved · ${v.no} · ${fmt(q, 0)} L from ${sLabel(sto)}`);
@@ -384,16 +399,16 @@ async function mSave(andNew) {
   } catch (error) { toast(error.message, true); }
   finally { saving = false; ['mSave', 'mSaveNew'].forEach(id => $(id).disabled = false); }
 }
-function mClear(keepHead) { ['m_veh', 'm_drv', 'm_kmr', 'm_hmr', 'm_qty', 'm_rm'].forEach(k => $(k).value = ''); delete $('m_drv').dataset.auto;
+function mClear(keepHead) { ['m_veh', 'm_drv', 'm_kmr', 'm_hmr', 'm_qty', 'm_rm', 'm_rate', 'm_amt'].forEach(k => $(k).value = ''); delete $('m_drv').dataset.auto;
   document.querySelectorAll('#manPage .field.bad').forEach(f => clr(f.querySelector('input,select,.seg')));
   if (!keepHead) { pickSto(null); mLastNo = null; mDocs(); } else showSto();
   onVehicle(); }
 function renderList(newNo) { const L = ENTRIES.filter(inShift);
   $('m_listSub').textContent = $('m_loc').value ? `${$('m_loc').value} · ${dmy($('m_date').value)} · ${mShift}` : '';
   $('mRows').innerHTML = L.length ? L.map(e => `<tr class="${e.no === newNo ? 'newrow' : ''}"><td class="t"><b class="no">${esc(e.no)}</b></td><td class="t">${esc(e.time || (e.at ? stamp(e.at).split(' ').slice(1).join(' ') : ''))}</td><td class="t">${esc(e.veh)}</td><td class="t">${esc(e.drv || '—')}</td>
-     <td class="t n">${[e.kmr != null ? fmt(e.kmr, 1) + ' km' : '', e.hmr != null ? fmt(e.hmr, 1) + ' hr' : ''].filter(Boolean).join(' · ')}</td><td class="t n">${esc(e.run || '—')}</td><td class="t n">${esc(e.avg || '—')}</td><td class="t n"><b>${fmt(e.qty, 0)}</b></td><td class="t">${esc(e.store)}</td><td class="t">${esc(e.rm || '—')}</td></tr>`).join('')
-    : '<tr class="empty"><td colspan="10">No entries saved for this shift yet</td></tr>';
-  $('m_foot').innerHTML = `This shift: <b>${L.length}</b> entries · <b>${fmt(L.reduce((a, e) => a + e.qty, 0), 0)} L</b> issued`; }
+     <td class="t n">${[e.kmr != null ? fmt(e.kmr, 1) + ' km' : '', e.hmr != null ? fmt(e.hmr, 1) + ' hr' : ''].filter(Boolean).join(' · ')}</td><td class="t n">${esc(e.run || '—')}</td><td class="t n">${esc(e.avg || '—')}</td><td class="t n"><b>${fmt(e.qty, 0)}</b></td><td class="t n">${e.rate == null ? '—' : fmt(e.rate)}</td><td class="t n">${e.amount == null ? '—' : fmt(e.amount)}</td><td class="t">${esc(e.rm || '—')}</td><td class="t">${esc(e.store)}</td></tr>`).join('')
+    : '<tr class="empty"><td colspan="12">No entries saved for this shift yet</td></tr>';
+  $('m_foot').innerHTML = `This shift: <b>${L.length}</b> entries · <b>${fmt(L.reduce((a, e) => a + e.qty, 0), 0)} L</b> issued · <b>₹ ${fmt(L.reduce((a, e) => a + (e.amount || 0), 0))}</b>`; }
 $('m_date').addEventListener('change', () => { clr($('m_date')); renderList(); });
 $('mSave').onclick = () => mSave(false); $('mSaveNew').onclick = () => mSave(true); $('mClear').onclick = () => mClear(false);
 /* Enter moves to next field; Enter on Remark saves & new */
