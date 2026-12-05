@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { recordIdentity, recordMasters, masterDefinition, MasterRecordError, validateScalar } from './records-fields.mjs';
 import { preparePulseProjects, masterLocationProject } from './pulse-projects.mjs';
 import { validateStorage } from './storage-rules.mjs';
-import { rateSheet } from './assets/diesel-rate-formula.mjs';
+import { rateSheet, rateProblem } from './assets/diesel-rate-formula.mjs';
 import { referencedMasters, referenceProblem } from './master-references.mjs';
 import { validatePolicyMaster } from '../entries/entry-policy.mjs';
 import { validateEntryShift } from '../entries/entry-calendar.mjs';
@@ -173,10 +173,15 @@ export function createMasterStore(db, enabledMasters = ['item-master']) {
     }
     if (master.slug === 'storage-location-master') validateStorage(values);
     if (master.slug === 'diesel-rate-master') {
-      const rate = rateSheet({ basic: values['Basic rate (₹/Ltr)'], discount: values['Discount (₹/Ltr) on Basic price'], excise: values['Excise duty (₹/Ltr)'],
-        additionalExcise: values['Additional Excise duty (₹/Ltr)'], specialExcise: values['Special Additional Excise duty (₹/Ltr)'], aid: values['AID (₹/Ltr)'], cst: values['CST (₹/Ltr)'],
-        discountType: values['Discount type'], postSaleDiscount: values['Discount amount (₹/Ltr)'], freight: values['Freight rate (₹/Ltr)'] });
-      if (!rate) throw new MasterRecordError('Enter a positive basic rate, and choose the discount type for any discount amount. Discounts, other duties, CST and the freight rate cannot be negative or more than the rate.');
+      const from = values['Effective from'], to = values['Effective to'];
+      if (from && to && to < from) throw new MasterRecordError('Effective to must be on or after Effective from.');
+      // A Delivered price includes freight, so no freight rate is kept on it.
+      if (values['Price basis (EXMI / Delivered)'] === 'Delivered') delete values['Freight rate (₹/Ltr)'];
+      const input = { basic: values['Basic rate (₹/Ltr)'], discount: values['Discount (₹/Ltr) on Basic price'], excise: values['Excise duty (₹/Ltr)'],
+        additionalExcise: values['Additional Excise duty (₹/Ltr)'], specialExcise: values['Special Additional Excise duty (₹/Ltr)'], aid: values['AID (₹/Ltr)'], cstRate: values['CST (%)'],
+        discountType: values['Discount type'], postSaleDiscount: values['Discount amount (₹/Ltr)'], freight: values['Freight rate (₹/Ltr)'], basis: values['Price basis (EXMI / Delivered)'] };
+      const rate = rateSheet(input);
+      if (!rate) throw new MasterRecordError(rateProblem(input));
       // The worked-out boxes are always set here, so a typed or stale figure never reaches the record.
       values['CST (₹/Ltr)'] = String(rate.cst);
       values['Landed Rate (₹/Ltr)'] = String(rate.landed);

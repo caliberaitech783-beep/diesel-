@@ -169,7 +169,7 @@ test('Azure Item Master saves to app storage and every signed-in Pulse account s
     for (const slug of recordMasters.filter(slug => slug !== 'item-master')) {
       const definition = masterDefinition(slug);
       const masterForm = await (await restarted('/?master=' + slug, maker)).text();
-      assert.match(masterForm, /data-save-for-review>Save</, slug);
+      assert.match(masterForm, /data-save-for-review>(?:✔ )?Save(?: Rate)?</, slug);
       assert.match(masterForm, /<summary>Import<\/summary>/, slug);
       assert.match(masterForm, /<summary>Export<\/summary>/, slug);
       const files = { name: 'test.pdf', base64: pdf.toString('base64') };
@@ -197,7 +197,7 @@ test('Azure Item Master saves to app storage and every signed-in Pulse account s
           assert.deepEqual(Buffer.from(await (await restarted(path, other)).arrayBuffer()), pdf);
         }
       }
-      if (slug === 'diesel-rate-master') assert.deepEqual([submitted.values['Landed Rate (₹/Ltr)'], submitted.values['Gross landed cost (₹/Ltr)'], submitted.values['Net landed cost (₹/Ltr)']], ['114.9', '114.9', '114.9']);
+      if (slug === 'diesel-rate-master') assert.deepEqual([submitted.values['Landed Rate (₹/Ltr)'], submitted.values['Gross landed cost (₹/Ltr)'], submitted.values['Net landed cost (₹/Ltr)']], ['100', '100', '100'], 'no CST percent typed means no CST');
     }
     const exportUrl = '/api/master-data/records?master=item-master';
     const exported = await (await restarted(exportUrl, maker)).json();
