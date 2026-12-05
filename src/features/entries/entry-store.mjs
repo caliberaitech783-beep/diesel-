@@ -17,6 +17,7 @@ import { paymentReferences } from '../payment-advice/payment-references.mjs';
 import { siteTransferStep, transferSeenAt, transferOpenTo, transferNotices } from './site-transfer.mjs';
 import { transferStock } from './transfer-stock.mjs';
 import { fuelIssueDefinition, isFuelIssueData, isFuelIssue } from './fuel-issue-masters.mjs';
+import { purchaseBillDefinition, isBillPassData, isBillPass, passAmounts } from './purchase-bill-masters.mjs';
 
 const unpack = row => row && JSON.parse(row.document);
 const finalStates = ['Posted','Superseded'];
@@ -47,6 +48,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
   }
   // A Vehicle fuel issue made on the Diesel Issue Register form has fields of its own. The live site stock workspace keeps the earlier form.
   function formOf(doc,data=doc.data) {
+    if (isBillPassData(doc.type,data)) return purchaseBillDefinition();
     return !siteFor && isFuelIssueData(doc.type,data) ? fuelIssueDefinition() : definition(doc.type,doc.site);
   }
   // An Inter Unit Transfer is also open to the people who approve or receive it, whichever site they are working at.
@@ -72,7 +74,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
       check(!all().some(row=>formatIndentNumber(row.number)===doc.number),'This indent number already exists.');
       return;
     }
-    if (['E2','E4','E7','E18','E19','E20'].includes(doc.type)) {
+    if (['E2','E4','E7','E18','E19','E20'].includes(doc.type) || isBillPass(doc)) {
       // Purchase orders, delivery schedules, Material In and GRNs use the same location and financial-year scheme.
       const series=indentSeries(doc), label=series.label;
       let number;
@@ -273,8 +275,9 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
       const action=body.action,role=entryRole(actor);
       const now = new Date();
       let log=action;
-      if (action==='Save draft' || action==='Submit' || action==='Save indent') {
-        const saveIndent=action==='Save indent';
+      if (action==='Save draft' || action==='Submit' || action==='Save indent' || action==='Save bill') {
+        const saveIndent=action==='Save indent', saveBill=action==='Save bill';
+        check(!saveBill || (doc.type==='E8' && isBillPassData('E8',body.data)),'Save bill is only for the Purchase Bill & Pass form.');
         check(!saveIndent || doc.type==='E1','Save indent is only available for Diesel indent.');
         checkMaker(doc,actor);
         // The person who first saves a record is kept as its creator, whoever opens it later.
@@ -294,7 +297,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
         doc.day=body.day;checkLocks(doc);doc.data=collect(doc,body.data);
         stampReading(doc,body,now);
         doc.status='Draft';
-        if (action==='Submit' || saveIndent) {
+        if (action==='Submit' || saveIndent || saveBill) {
           doc.data=validateFields(formOf(doc),doc.data);
           if (config) {
             const problem=reasonError(doc,config.reasons);
@@ -304,12 +307,39 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
           if (siteFor && doc.type==='E8') doc.billChecksVersion=1;
           if (doc.type==='E1' && config && !doc.indentItem) doc.indentItem={...config.item};
           doc.result=calculate(doc);assignNumber(doc);doc.stage=0;
-          if (saveIndent) {
+          if (saveBill) {
+            // A saved bill waits to be passed; it posts nothing yet.
+            doc.status='Saved'; log='Bill saved · pass pending';
+          } else if (saveIndent) {
             doc.result={...doc.result,approvals:[],telegramAllowed:false};
             doc.status='Saved';
           } else if (doc.result.approvals.length) doc.status='Awaiting approval'; else finish(doc);
         }
         if (doc.type==='E1') assignNumber(doc);
+      } else if (action==='Edit bill' && isBillPass(doc)) {
+        // A saved bill not yet passed goes back to the person who saved it, keeping its number.
+        const name='The Supplier bill match '+formatIndentNumber(doc.number);
+        check(doc.status==='Saved',name+' is '+(doc.status==='Posted'?'passed':doc.status.toLowerCase())+', so it cannot be edited. Only a bill waiting to be passed can be edited.');
+        checkMaker(doc,actor);
+        doc.status='Draft'; log='Bill reopened for editing';
+      } else if (action==='Pass bill' && isBillPass(doc)) {
+        const name='The Supplier bill match '+formatIndentNumber(doc.number);
+        check(doc.status==='Saved',name+' is '+(doc.status==='Posted'?'already passed':doc.status.toLowerCase())+'. Save the bill first, then pass it.');
+        check(byId.E8.maker===role,name+' is passed in the '+byId.E8.maker+' role. Switch to that role and try again.');
+        const p=body.pass??{};
+        check(validDate(p.date) && p.date<=dayFor(doc.site,now),'Choose the pass date: today or an earlier date.');
+        check(p.date>=doc.day,'The pass date cannot be before the bill entry date '+doc.day.split('-').reverse().join('-')+'.');
+        check(typeof p.tdsNature==='string' && p.tdsNature.trim() && p.tdsNature.length<=200,'Choose the TDS nature.');
+        const percent=(value,label)=>{ if (value===undefined||value===null||value==='') return 0; const n=Number(value); check(Number.isFinite(n)&&n>=0&&n<=100,label+' must be between 0 and 100.'); return n; };
+        const rates={tdsPercent:percent(p.tdsPercent,'TDS %'),surPercent:percent(p.surPercent,'Surcharge on TDS %'),cessPercent:percent(p.cessPercent,'Cess on TDS %')};
+        const invoice=files(doc,'invoice',body.invoice??[]);
+        check(invoice.length,'Attach the invoice before passing the bill.');
+        const amounts=passAmounts(doc.result,rates), series=indentSeries(doc);
+        const next=(type,code)=>{ const {n}=db.prepare('INSERT INTO entry_review_numbers VALUES(?,?,?,1) ON CONFLICT(site,type,year) DO UPDATE SET n=n+1 RETURNING n').get(series.scope,type,series.year);
+          return series.label.replace('/SBM/','/'+code+'/')+'/'+String(n).padStart(5,'0'); };
+        doc.result={...doc.result,pass:{date:p.date,tdsNature:p.tdsNature.trim(),...rates,...amounts,invoice,number:next('E8P','PBP'),voucher:next('E8V','PBV'),
+          at:now.toISOString(),by:actor.employee?.name??actor.requestedBy??actor.id}};
+        doc.status='Posted'; log='Bill passed · '+doc.result.pass.number;
       } else if (action==='Edit' && doc.type==='E4') {
         // The maker takes a saved Delivery Schedule back to change it. It keeps its number, and saving it posts it again.
         const name='The Delivery Schedule '+formatIndentNumber(doc.number);

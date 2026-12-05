@@ -28,6 +28,7 @@ import { siteTransferFields, internalTransferFields, siteTransferHeading, intern
 import { paymentAdviceFields, paymentHeading } from '../payment-advice/payment-fields.mjs';
 import { fuelIssueHeading, fuelIssuePage, fuelIssueView } from './fuel-issue-fields.mjs';
 import { isFuelIssue } from './fuel-issue-masters.mjs';
+import { purchaseBillHeading, purchaseBillPage } from './purchase-bill-fields.mjs';
 
 const recordPath=d=>'/entries/record/'+d.id;
 function switchTo(role,site,path,label) {
@@ -221,6 +222,9 @@ export function detailPage(actor,d,rows,history,picture,meta=byId[d.type],remote
   if (d.type==='E11'&&actor.fuelIssue&&!d.rev) return page(meta.name,actor,'E11','/entries/type/E11',fuelIssuePage(actor,actor.fuelIssue),fuelIssueHeading(d));
   if (d.rev>0&&isFuelIssue(d)) return page(meta.name,actor,'E11',recordPath(d),`<p class="record-back"><a href="/entries/type/E11">← ${esc(meta.code)} register</a></p>${fuelIssueView(d)}
     ${history.length?`<section class="record-history"><h2>History</h2><ol>${history.map(h=>`<li>${esc(h.action)} · ${esc(h.actor)} · <time>${esc(h.stamp)}</time></li>`).join('')}</ol></section>`:''}`,fuelIssueHeading(d));
+  // Supplier bill match on the Purchase Bill & Pass form, in every state.
+  if (d.type==='E8'&&actor.purchaseBill) return page(meta.name,actor,'E8',d.rev?recordPath(d):'/entries/type/E8',purchaseBillPage(actor,actor.purchaseBill)
+    +(history.length?`<section class="record-history"><h2>History</h2><ol>${history.map(h=>`<li>${esc(h.action)} · ${esc(h.actor)} · <time>${esc(h.stamp)}</time></li>`).join('')}</ol></section>`:''),purchaseBillHeading());
   const indent=d.type==='E1', payment=d.type==='E3';
   if(indent) d={...d,data:indentFormData(d)};
   if (indent) remoteApproval=false;
