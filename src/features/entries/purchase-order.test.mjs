@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
@@ -98,6 +99,11 @@ test('New entry on Purchase order opens the one-page form', t => {
   // Save PO shows a preview first, and Preview opens it at any time.
   assert.match(html,/value="Save draft">Save as Draft<\/button><button class="secondary" type="button" data-po-preview>Preview<\/button><button class="primary" type="submit" value="Submit">Save PO</);
   assert.match(html,/<dialog class="po-preview" data-po-preview-dialog/);
+  // The Lifting Location lists the chosen vendor's depots, so it is filled after the vendor and never blocks choosing or changing it.
+  assert.equal((html.match(/data-fill-after="\[data-search-for=supplier\]"/g)??[]).length,2);
+  const script=readFileSync(new URL('./assets/purchase-order-form.js',import.meta.url),'utf8');
+  assert.match(script,/Save PO stays off until the order has been previewed/);
+  assert.match(script,/ready\(false\);\n  const open/);
   assert.match(html,/data-delivery-window="\{&quot;CMPL Chandrapur&quot;:4,&quot;CMPL Madhya Pradesh&quot;:6,&quot;CMPL Nagpur&quot;:4\}"/);
   assert.match(html,/data-search-for="indent"[^>]*value=""/,'the indent starts blank and is searched');
   assert.ok(html.includes('&quot;value&quot;:&quot;'+indent.id+'&quot;') && html.includes('&quot;remaining&quot;:40000'));
