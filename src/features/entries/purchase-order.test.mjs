@@ -70,10 +70,8 @@ test('a single-page purchase order is checked before it is saved', t => {
   assert.throws(()=>submit('E2',{...order,deliveries:'not json'}),/Check the rows in Delivery schedule/);
   assert.throws(()=>submit('E2',{...order,litres:50000}),/remaining indent balance/);
   assert.throws(()=>submit('E2',{...order,rateAfter:120}),/cannot be higher/);
-  assert.throws(()=>submit('E2',{...order,deliveryDate:'2000-01-01',deliveries:''}),/The Delivery Date 01-01-2000 is before the PO date/);
-  // The delivery date may be at most 6 days after the PO date in Madhya Pradesh (Jayant), and 4 in Chandrapur and Nagpur.
+  // The Delivery Date is not chosen: it is the PO date plus 6 days in Madhya Pradesh (Jayant), whatever is sent.
   const later=days=>{const date=new Date(day+'T00:00:00Z');date.setUTCDate(date.getUTCDate()+days);return date.toISOString().slice(0,10);};
-  assert.throws(()=>submit('E2',{...order,deliveryDate:later(7),deliveries:''}),/For CMPL Madhya Pradesh the Delivery Date can be at most 6 days after the PO date/);
   assert.throws(()=>submit('E2',{...order,undersigned:''}),/undersigned/);
   assert.throws(()=>submit('E2',{...order,tolerance:2}),/can only be lowered/);
   assert.throws(()=>submit('E2',{...order,shortageMethod:'Fixed'}),/freight deduction rate/);
@@ -84,6 +82,7 @@ test('a single-page purchase order is checked before it is saved', t => {
   const {submit:again,order:plain}=setup(t);
   const lean=again('E2',{...plain,deliveryDate:undefined,transporter:undefined,deliveries:'',basis:'To Bill',freightRate:0,supplyNature:'Taxable Supplies',supplier:'SANDEEP GASOLENES'});
   assert.deepEqual([lean.status,lean.data.supplier,lean.data.basis,lean.result.freight,lean.result.shortageParty],['Awaiting approval','SANDEEP GASOLENES','To Bill',0,'Transporter']);
+  assert.equal(lean.data.deliveryDate,later(6),'the Delivery Date is filled in as the PO date plus 6 days, though none was sent');
   // A draft can be kept half-filled.
   assert.equal(submit('E2',{indent:order.indent,litres:100},'Save draft').status,'Draft');
 });
@@ -124,7 +123,7 @@ test('New entry on Purchase order opens the one-page form', t => {
   assert.match(html,/<option value="Taxable Supplies">Taxable Supplies<\/option>/);
   assert.match(html,/<option value="Delivered">FOR<\/option><option value="Ex-depot">To Pay<\/option><option value="To Bill">To Bill<\/option>/);
   assert.match(html,/data-loading-gross checked><input type="hidden" name="loadingOnGross" value="Yes">Landing on Gross/);
-  assert.match(html,/name="deliveryDate" type="date" min=/);
+  assert.match(html,/<label><span>Delivery Date<\/span><input name="deliveryDate" type="date" readonly tabindex="-1"/);
   assert.ok(html.indexOf('Record Information')>html.indexOf('>Payment</span>'),'record information comes last');
   assert.match(html,/id="rail-toggle"/);
   assert.match(html,/name="undersigned" type="hidden"[^>]*value="Pratik Ashok Bisen · E100"/);

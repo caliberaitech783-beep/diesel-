@@ -39,7 +39,7 @@ export function scheduleDetails(schedule, rows) {
     litres:Number(schedule.result?.litres??schedule.data?.litres)||0, order:schedule.result?.order??po?.number??'',
     party:schedule.result?.supplier??po?.data?.supplier??'', material:schedule.data?.item??'',
     vehicle:schedule.result?.vehicle??schedule.data?.vehicleNo??'', transporter:schedule.data?.transporter??'',
-    freightType:freightOf(po?.data?.basis), deliveryLocation:schedule.data?.deliveryLocation??'', rates:orderRates(po) };
+    freightType:freightOf(po?.data?.basis), deliveryLocation:schedule.data?.deliveryLocation??'', rates:orderRates(po), poDelivery:po?.data?.deliveryDate??'' };
 }
 
 // The purchase order's rate components per litre, named as the Material In compares them with the invoice.

@@ -99,7 +99,7 @@ export function purchaseOrderFields(actor, doc, meta, rows) {
       ${placeFields}
       <label><span>PO Date${star}</span><input name="day" type="date" data-required="true" min="${esc(entryDayMin(actor.businessDay ?? doc.day, doc))}" max="${esc(actor.businessDay ?? doc.day)}" value="${esc(doc.day)}"></label>
       ${readOnly('PO No.', formatIndentNumber(doc.number) || '', 'placeholder="Auto-generated"')}
-      ${input('deliveryDate', 'Delivery Date', { attrs: `min="${esc(doc.day)}"${savedDays ? ` max="${esc(addDays(doc.day, savedDays))}"` : ''} data-delivery-window="${esc(JSON.stringify(deliveryWindow))}" data-saved-location="${esc(doc.rev ? locationName(doc.site) : '')}"` })}
+      <label><span>Delivery Date</span><input name="deliveryDate" type="date" readonly tabindex="-1" class="from-master" title="PO Date plus 4 days for Chandrapur and Nagpur, 6 days for Madhya Pradesh" value="${esc(savedDays ? addDays(doc.day, savedDays) : d.deliveryDate ?? '')}" data-delivery-window="${esc(JSON.stringify(deliveryWindow))}" data-saved-location="${esc(doc.rev ? locationName(doc.site) : '')}"><small class="po-delivery-note" data-delivery-note>${savedDays ? 'PO Date + ' + savedDays + ' days' : 'Fills from the PO Date and location'}</small></label>
       <input name="undersigned" type="hidden" value="${esc(employee)}">
     </div>`, 'order')}
     <div class="po-parties">

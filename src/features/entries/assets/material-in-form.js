@@ -7,6 +7,15 @@
     const location=form.querySelector('[data-mi-location]'), ds=named('ds'), day=named('day');
     const rows=dialog.querySelector('[data-mi-rows]'), empty=dialog.querySelector('[data-mi-empty]'), search=dialog.querySelector('[data-mi-search]');
     const summary=form.querySelector('[data-mi-summary]'), dateHint=form.querySelector('[data-mi-date-hint]');
+    // The date is the day the tanker arrived. The purchase order's Delivery Date shows beside it, and a later arrival is flagged.
+    let poDelivery=form.querySelector('[data-mi-po-delivery]')?.dataset.miPoDelivery??'';
+    const arrival=()=>{
+      const late=poDelivery&&day.value>poDelivery?Math.round((Date.parse(day.value)-Date.parse(poDelivery))/864e5):0;
+      dateHint.textContent=!poDelivery?'Type the date as DD-MM-YYYY, or pick it.':late?'Arrived '+late+' day'+(late===1?'':'s')+' late · PO Delivery Date '+indian(poDelivery):'PO Delivery Date '+indian(poDelivery);
+      dateHint.classList.toggle('mi-late',late>0);
+    };
+    day.addEventListener('change',arrival); day.addEventListener('input',arrival);
+    queueMicrotask(()=>{ if(poDelivery) arrival(); });
     const figure=value=>Number(value).toLocaleString('en-IN',{maximumFractionDigits:2});
     const indian=value=>/^\d{4}-\d{2}-\d{2}$/.test(value??'')?value.split('-').reverse().join('-'):value??'';
     const fill=(control,value)=>{ control.value=value??''; control.dispatchEvent(new Event('input',{bubbles:true})); control.dispatchEvent(new Event('change',{bubbles:true})); };
@@ -39,7 +48,7 @@
       summary.textContent='DS Date: '+indian(schedule.day)+(schedule.deliveryLocation?' · '+schedule.deliveryLocation:'');
       // Transport details are suggested from the schedule and its purchase order; each can be changed.
       for(const [name,value] of [['vehicleNo',schedule.vehicle],['transporter',schedule.transporter],['freightType',schedule.freightType]]) if(value) fill(named(name),value);
-      day.disabled=false; dateHint.textContent='Type the date as DD-MM-YYYY, or pick it.';
+      day.disabled=false; poDelivery=schedule.poDelivery??''; arrival();
       shown('number').dispatchEvent(new Event('change',{bubbles:true}));
       dialog.close(); day.focus();
     }

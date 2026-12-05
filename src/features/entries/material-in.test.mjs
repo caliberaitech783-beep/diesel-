@@ -52,7 +52,10 @@ test('Material In takes party, material, quantity and order from its Delivery Sc
   assert.equal(saved.status,'Posted');
   assert.match(saved.number,/^CMLL\/MTI\/JOC\/\d{2}-\d{2}\/00001$/);
   assert.deepEqual(saved.result,{litres:500,site,schedule:jay.schedule.number,scheduled:500,order:jay.order.number,orderId:jay.order.id,
-    party:review.supplier,material:review.item,vehicle:'MH34BZ4428',approvals:[]});
+    party:review.supplier,material:review.item,vehicle:'MH34BZ4428',
+    // The order's Delivery Date (PO date + 6 days at Jayant) and how late the tanker came, for a late-delivery report.
+    deliveryDue:saved.result.deliveryDue,lateDays:0,approvals:[]});
+  assert.match(saved.result.deliveryDue,/^\d{4}-\d{2}-\d{2}$/);
   assert.throws(()=>write({ds:jay.schedule.id}),/already recorded/);
   const after=materialInSchedules(actor,store.list('Jayant'),{site,day}).find(row=>row.id===jay.schedule.id);
   assert.deepEqual([after.selectable,after.reason],[false,'Material In is already recorded for this Delivery Schedule.']);

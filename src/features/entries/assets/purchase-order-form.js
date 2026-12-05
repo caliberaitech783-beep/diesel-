@@ -184,15 +184,13 @@ if (form?.querySelector('[name="litres"]')) {
   const delivery = el('deliveryDate'), windows = JSON.parse(delivery.dataset.deliveryWindow || '{}');
   const dmy = day => day ? day.split('-').reverse().join('-') : '';
   const later = (day, days) => { const date = new Date(day + 'T00:00:00Z'); date.setUTCDate(date.getUTCDate() + days); return date.toISOString().slice(0, 10); };
+  // The Delivery Date is worked out, never chosen: the PO date plus 4 days (Chandrapur, Nagpur) or 6 days (Madhya Pradesh).
+  const deliveryNote = form.querySelector('[data-delivery-note]');
   function dates() {
     const day = el('day').value, place = form.querySelector('[data-order-location]')?.value || delivery.dataset.savedLocation || '', days = windows[place];
-    delivery.min = day;
-    if (day && days) delivery.max = later(day, days); else delivery.removeAttribute('max');
-    const value = delivery.value;
-    delivery.setCustomValidity(!value || !day ? '' : value < day ? 'The Delivery Date ' + dmy(value) + ' is before the PO date ' + dmy(day) + '. Choose a date from the PO date onwards.'
-      : days && value > delivery.max ? 'For ' + place + ' the Delivery Date can be at most ' + days + ' days after the PO date, so by ' + dmy(delivery.max) + '.' : '');
+    delivery.value = day && days ? later(day, days) : '';
+    if (deliveryNote) deliveryNote.textContent = days ? 'PO Date + ' + days + ' days' : 'Fills from the PO Date and location';
   }
-  delivery.addEventListener('input', dates); delivery.addEventListener('change', dates);
   form.querySelector('[data-order-location]')?.addEventListener('change', dates);
   form.querySelector('[data-order-site]')?.addEventListener('change', dates);
 

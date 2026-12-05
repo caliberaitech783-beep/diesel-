@@ -18,7 +18,9 @@ export const receiving = {
     // The quantity is the schedule's dispatched quantity. An earlier Material In that typed its own keeps it.
     const litres=d.litres??schedule.result.litres;
     return { litres, site:d.receivingSite, schedule:schedule.number, scheduled:schedule.result.litres, ...(d.litres===undefined?{}:{difference:round(d.litres-schedule.result.litres)}),
-      order:schedule.result.order??po?.number, orderId:po?.id, party:schedule.result.supplier??po?.data.supplier, material:schedule.data.item, vehicle, approvals:[] };
+      order:schedule.result.order??po?.number, orderId:po?.id, party:schedule.result.supplier??po?.data.supplier, material:schedule.data.item, vehicle,
+      // The purchase order's Delivery Date and how many days after it the tanker arrived, for a late-delivery report.
+      ...(po?.data.deliveryDate?{deliveryDue:po.data.deliveryDate,lateDays:Math.max(0,Math.round((Date.parse(c.doc.day)-Date.parse(po.data.deliveryDate))/864e5))}:{}), approvals:[] };
   },
   // The merged gate entry and goods receipt. It records what came in, what was accepted and where it was put.
   E7(d,c) {
