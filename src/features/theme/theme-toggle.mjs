@@ -1,5 +1,8 @@
+import { updateNoticeHead } from '../update-notice/update-notice.mjs';
+
+// The one head snippet every page carries, so the update notice rides on it.
 export const themeHead = `<script src="/theme/assets/theme.js"></script>
-  <link rel="stylesheet" href="/theme/assets/theme.css">`;
+  <link rel="stylesheet" href="/theme/assets/theme.css">${updateNoticeHead()}`;
 
 export const themeToggle = `<button type="button" class="theme-toggle" role="switch" aria-label="Night mode" aria-checked="false" hidden>
   <span class="theme-toggle-track" aria-hidden="true"><span class="theme-toggle-thumb"></span></span>

@@ -117,3 +117,5 @@ To enable Pulse sign-in, set `DIESEL_PUBLIC_ORIGIN=https://pulse-lll.cmll.in` on
 GitHub Actions deploys with a federated identity scoped to the Diesel Web App and trusted for `main`. It uses the `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, and `AZURE_SUBSCRIPTION_ID` secrets and the `AZURE_WEBAPP_NAME` and `DIESEL_HEALTH_ORIGIN` variables. The deployment workflow uses these repository settings from any Diesel chat.
 
 See [AGENTS.md](AGENTS.md) for repository rules.
+
+A page left open after a release shows **Update available** with **Reload now** and **Later** (`src/features/update-notice/`). It asks `/update-notice/release` every two minutes and when the tab comes back; Reload now asks first, and the page never reloads by itself.
