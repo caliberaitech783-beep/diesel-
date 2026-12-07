@@ -9,6 +9,7 @@ import { openHostedMasterDatabase } from './features/masters/hosted-master-stora
 import { approvedLocationDirectory } from './features/masters/records.mjs';
 import { registerResponseCompression, staticAssets } from './features/page-delivery/response-delivery.mjs';
 import { entryAssets } from './features/entries/entry-assets.mjs';
+import { registerUpdateNotice } from './features/update-notice/update-notice.mjs';
 
 export function createApp({ env = process.env, fetcher = fetch, itemSubmissions, entryReviewDirectory,
   siteMasterDb = undefined, sharedMasterDb, pulseMasterClock } = {}) {
@@ -43,6 +44,7 @@ export function createApp({ env = process.env, fetcher = fetch, itemSubmissions,
   app.use('/master-data/assets', staticAssets(fileURLToPath(new URL('./features/master-data/assets/', import.meta.url))));
   app.use('/theme/assets', staticAssets(fileURLToPath(new URL('./features/theme/assets/', import.meta.url))));
   app.use('/entries/assets', entryAssets());
+  registerUpdateNotice(app);
   registerItemFileAssets(app);
   registerSignIn(app, { env, fetcher, itemSubmissions, entryReviewDirectory, siteMasterDb:masterSource, sharedMasterDb, pulseMasterClock });
   return app;
