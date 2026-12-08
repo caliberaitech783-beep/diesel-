@@ -1,0 +1,59 @@
+// Supplier bill match (Purchase Bill & Pass): the bills waiting to be passed are the posted GRNs, one bill to a GRN.
+// A bill is filed under the site of its GRN, and is made by the same person working as Accounts at that site.
+import { paymentActor, paymentSites } from '../payment-advice/payment-sites.mjs';
+import { locationName } from './site-locations.mjs';
+import { accountVendor } from './account-vendors.mjs';
+import { formatIndentNumber } from './indent-details.mjs';
+
+const open = row => !['Draft','Returned','Superseded'].includes(row.status);
+const rowsOf = value => {
+  if (Array.isArray(value)) return value;
+  if (typeof value === 'string' && value.trim()) { try { const rows = JSON.parse(value); return Array.isArray(rows) ? rows : []; } catch { return []; } }
+  return [];
+};
+// Diesel (HSD) is billed under HSN 2710 19 30.
+const hsnOf = material => /diesel|hsd/i.test(String(material ?? '')) ? '27101930' : '';
+const materialName = value => String(value ?? '').replace(/^\d+\s*·\s*/, '');
+
+export const supplierBillActor = paymentActor;
+
+// What the bill takes from its GRN and the GRN's purchase order: party, bill number and date, and the material lines.
+export function grnBill(grn, rows, siteName = grn.site) {
+  const order = rows.find(row => row.id === grn.data?.po && row.type === 'E2');
+  const d = grn.data ?? {}, party = d.supplier ?? grn.result?.supplier ?? '', vendor = accountVendor(party);
+  return { id: grn.id, site: grn.site, siteName, location: locationName(grn.site) || grn.site, party,
+    city: vendor?.city ?? '', gstin: vendor?.gstin ?? '', pan: vendor?.pan ?? '', tdsNature: vendor?.tdsNature ?? '', tdsPayee: vendor?.tdsPayee ?? '',
+    bill: String(d.refDocNo ?? grn.result?.invoice ?? ''), billDate: d.refDocDate ?? '', day: grn.day,
+    po: order ? formatIndentNumber(order.number) : formatIndentNumber(grn.result?.order ?? ''), transactionType: order?.data?.transactionType ?? '',
+    bedRate: order?.data?.exciseRate ?? '', vatPercent: order?.data?.vatPercent ?? '',
+    grn: { no: formatIndentNumber(grn.number || ''), day: grn.day, challan: String(d.refDocNo ?? ''), vehicle: d.vehicleNo ?? grn.result?.vehicle ?? '' },
+    lines: rowsOf(d.materials).map(line => ({ po: order ? formatIndentNumber(order.number) : '', material: materialName(line.material), hsn: hsnOf(line.material), unit: 'Litre',
+      rate: Number(line.rate) || 0, chq: Number(line.invoiceQty) || 0, rec: Number(line.receivedQty) || 0 })) };
+}
+
+// The posted GRNs of every site this person may pass bills for that have no bill yet, and the bills they saved but have not passed.
+export function supplierBillChoices(actor, recordsOf, { recordId, savedGrn } = {}) {
+  const bills = [], drafts = [];
+  for (const place of paymentSites(actor)) {
+    const rows = recordsOf(place.site);
+    const billed = new Set(rows.filter(row => row.type === 'E8' && row.id !== recordId && open(row)).map(row => row.data?.grn));
+    for (const grn of rows.filter(row => row.type === 'E7' && row.site === place.site && row.status === 'Posted')) {
+      if (!billed.has(grn.id) || grn.id === savedGrn) bills.push(grnBill(grn, rows, place.name));
+    }
+    for (const draft of rows.filter(row => row.type === 'E8' && row.site === place.site && row.status === 'Draft' && row.rev > 0 && row.id !== recordId)) {
+      drafts.push({ id: draft.id, party: draft.data?.party ?? '', bill: draft.data?.bill ?? '', day: draft.day, site: place.name });
+    }
+  }
+  bills.sort((first, second) => String(first.billDate).localeCompare(String(second.billDate)) || first.bill.localeCompare(second.bill));
+  return { bills, drafts };
+}
+
+// The site a bill is filed under: its GRN's site. A saved bill keeps the site it was saved under.
+export function supplierBillWriter(actor, { grn, siteOf, savedSite }) {
+  const site = siteOf(grn);
+  if (!site) throw Error('Choose a pending bill (a posted GRN) to save this supplier bill.');
+  if (savedSite && savedSite !== site) throw Error('A saved supplier bill keeps the GRN it was saved with. Start a new bill for another GRN.');
+  const writer = paymentActor(actor, site);
+  if (!writer) throw Error('You may not pass supplier bills at ' + site + '. Ask for the Accounts Executive role there.');
+  return writer;
+}

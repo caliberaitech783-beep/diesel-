@@ -3,11 +3,14 @@ import { money, round, requireValue as check,dayBefore } from './entry-rules.mjs
 import { accountDeduction } from './purchasing.mjs';
 import { effectiveRecord } from './site-commercial.mjs';
 import { byId, correctableFields, correctionTypes, moneyField } from './catalog.mjs';
+import { supplierBillPass } from './supplier-bill.mjs';
 
 const financialYear = day => Number(day.slice(0,4))-Number(day.slice(5,7)<'04');
 
 export const accountsAndClose = {
   E8(d,c) {
+    // A bill made on the Purchase Bill & Pass form. The rule below is kept for bills matched before that form.
+    if (d.location!==undefined) return supplierBillPass(d,c);
     const grn=c.linked('grn','E7'), g=grn.result;
     check(d.billDate<=c.doc.day,'The bill date cannot be after the date of this entry.');
     let expected = { rate:g.rate, vat:g.vat??review.vatPercent, invoiceDiscount:g.invoiceDiscount??review.invoiceDiscount,

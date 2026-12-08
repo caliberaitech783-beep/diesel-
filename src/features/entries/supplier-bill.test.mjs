@@ -1,0 +1,86 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { accountsAndClose } from './accounts-and-close.mjs';
+import { billFigures, passFigures } from './assets/supplier-bill-figures.js';
+import { supplierBillFields, supplierBillHeading } from './supplier-bill-fields.mjs';
+import { supplierBillChoices, supplierBillWriter } from './supplier-bills.mjs';
+import { byId } from './catalog.mjs';
+import { businessDay } from './entry-rules.mjs';
+import { paymentReferences } from '../payment-advice/payment-references.mjs';
+
+const day = businessDay();
+const lines = [{ chq: 40000, rec: 39956, rate: 107.95274 }];
+
+test('bill footer and pass figures follow the Purchase Bill & Pass template', () => {
+  const bill = billFigures(lines, { bedRate: 7.8, vatPercent: 14.9 });
+  assert.equal(bill.base, 4318109.6);
+  assert.equal(bill.bed, 312000);
+  assert.equal(bill.vat, 689886);
+  assert.equal(bill.roundOff, 0.4);
+  assert.equal(bill.pb, 5319996);
+  assert.equal(bill.received, 39956);
+  const typed = billFigures(lines, { bedRate: 7.8, vatPercent: 14.9, roundOff: '-0.6' });
+  assert.equal(typed.pb, 5319995);
+  assert.equal(typed.typedRoundOff, true);
+  const pass = passFigures(bill, { tdsPercent: 0.1, surchargePercent: 10, cessPercent: 4 });
+  assert.deepEqual([pass.tds, pass.surcharge, pass.cess, pass.net], [4318, 432, 190, 5315056]);
+});
+
+const grn = { id: 'grn-1', type: 'E7', site: 'Jayant OC', status: 'Posted', rev: 1, day, number: 'CMLL/GRN/JOC/26-27/00001',
+  data: { supplier: 'SANA PETROLEUM', po: 'po-1', refDocNo: '606189449', refDocDate: day, vehicleNo: 'GJ39T8928',
+    materials: [{ material: 'Diesel (HSD BS VI)', invoiceQty: 40000, receivedQty: 39956, rate: 107.95274 }] }, result: { supplier: 'SANA PETROLEUM' } };
+const order = { id: 'po-1', type: 'E2', site: 'Jayant OC', status: 'Posted', day, number: 'CMLL/PO/JOC/26-27/00001', data: { supplier: 'SANA PETROLEUM', transactionType: 'Intra State', exciseRate: 7.8, vatPercent: 14.9 }, result: {} };
+const values = { grn: 'grn-1', location: 'CMPL Madhya Pradesh', party: 'SANA PETROLEUM', bill: '606189449', billDate: day, supplyNature: 'Non-GST supplies',
+  gstinLast3: '1ZB', bedRate: 7.8, vat: 14.9, passDate: day, tdsNature: 'NO TDS', tdsPercent: 0, invoiceFile: [{ id: 'f1', name: 'invoice.pdf' }] };
+const context = (all = [grn, order]) => ({ doc: { id: 'bill-1', day }, all, linked: () => grn });
+
+test('passing a bill posts it at its P.B. amount and refuses mismatches with the reason', () => {
+  const result = accountsAndClose.E8(values, context());
+  assert.deepEqual(result.approvals, []);
+  assert.equal(result.pbAmount, 5319996);
+  assert.equal(result.payable, 5319996);
+  assert.equal(result.netBalance, 5319996);
+  assert.equal(result.supplier, 'SANA PETROLEUM');
+  assert.throws(() => accountsAndClose.E8({ ...values, location: 'CMPL Nagpur' }, context()), /belongs to CMPL Madhya Pradesh, not CMPL Nagpur/);
+  assert.throws(() => accountsAndClose.E8({ ...values, gstinLast3: 'ABC' }, context()), /do not match the party GSTIN 27BAXPS0814G1ZB.*Enter 1ZB/);
+  assert.throws(() => accountsAndClose.E8({ ...values, invoiceFile: undefined }, context()), /Attach the supplier invoice/);
+  assert.throws(() => accountsAndClose.E8({ ...values, passDate: undefined }, context()), /Select the pass date/);
+  assert.throws(() => accountsAndClose.E8({ ...values, bill: 'OTHER' }, context()), /bill number on the GRN CMLL\/GRN\/JOC\/26-27\/00001 is 606189449/);
+  const passed = { id: 'bill-0', type: 'E8', status: 'Posted', number: 'CMLL/SBM/JOC/26-27/00001', data: { grn: 'grn-1', party: 'SANA PETROLEUM', bill: '606189449', billDate: day }, result: {} };
+  assert.throws(() => accountsAndClose.E8(values, context([grn, order, passed])), /already passed for the GRN/);
+});
+
+test('pending bills list unbilled posted GRNs with their materials, and a bill is filed under its GRN site', () => {
+  const actor = { site: 'Jayant OC', profile: 'accounts-executive', id: 'Jayant OC-accounts-executive', entrySites: [{ site: 'Jayant OC', name: 'Jayant OC' }] };
+  const { bills } = supplierBillChoices(actor, () => [grn, order]);
+  assert.equal(bills.length, 1);
+  assert.equal(bills[0].bill, '606189449');
+  assert.equal(bills[0].location, 'CMPL Madhya Pradesh');
+  assert.equal(bills[0].po, 'CMLL/PO/JOC/26-27/00001');
+  assert.equal(bills[0].gstin, '27BAXPS0814G1ZB');
+  assert.equal(bills[0].pan, 'BAXPS0814G');
+  assert.deepEqual(bills[0].lines.map(line => [line.chq, line.rec, line.hsn]), [[40000, 39956, '27101930']]);
+  const billed = { id: 'b', type: 'E8', site: 'Jayant OC', status: 'Posted', data: { grn: 'grn-1' }, result: {} };
+  assert.equal(supplierBillChoices(actor, () => [grn, order, billed]).bills.length, 0);
+  assert.throws(() => supplierBillWriter(actor, { grn: '', siteOf: () => undefined }), /Choose a pending bill/);
+});
+
+test('the Supplier bill match form opens blank in the template layout', () => {
+  const doc = { id: 'n', type: 'E8', site: 'Jayant OC', day, rev: 0, status: 'Draft', data: {}, result: {} };
+  const actor = { site: 'Jayant OC', businessDay: day, supplierBills: { bills: [], drafts: [] }, tdsRates: [{ label: 'TDS ON PURCHASE · 194Q', names: ['TDS ON PURCHASE'], rate: 0.1 }] };
+  const html = supplierBillFields(actor, doc, byId.E8, []);
+  for (const text of ['Bill Details', 'Material &amp; GRN', 'Pass', 'Basic Excise Duty', 'P.B. Amount', 'Net Balance', 'Passed on challan quantity', 'TDS ON PURCHASE · 194Q'])
+    assert.ok(html.includes(text), text);
+  assert.match(html, /<select name="location"[^>]*><option value="" selected>/);
+  assert.match(html, /<select name="supplyNature"[^>]*><option value="" selected>/);
+  assert.match(supplierBillHeading(doc, actor), /Purchase Bill <span class="pb-status">Draft/);
+  assert.match(supplierBillHeading({ ...doc, rev: 1 }, actor), /Bill Saved · Pass Pending/);
+});
+
+test('a passed bill is offered to the payment advice at its P.B. amount', () => {
+  const passed = { id: 'bill-1', type: 'E8', site: 'Jayant OC', status: 'Posted', day, data: { grn: 'grn-1', bill: '606189449', billDate: day, vat: 14.9 },
+    result: { supplier: 'SANA PETROLEUM', amount: 5319996, payable: 5319996 } };
+  const advice = { id: 'pa', type: 'E3', site: 'Jayant OC', day, data: {}, result: {} };
+  const bill = paymentReferences(advice, [grn, { ...order, result: { value: 1 } }, passed]).find(row => row.id === 'bill-1');
+  assert.equal(bill.total, 5319996);
+});

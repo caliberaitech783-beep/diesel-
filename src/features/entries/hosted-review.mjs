@@ -194,10 +194,10 @@ export function registerHostedReview(app, { directory, publicOrigin, getProfile,
       }
       // A payment advice takes its TDS rate from the Tax Master (TDS) as well.
       // It shows the party's bank details from the Account Master, on a new advice and on a saved one.
-      if (readAccounts && (req.path==='/new/E3' || req.path.startsWith('/record/'))) {
+      if (readAccounts && (['/new/E3','/new/E8'].includes(req.path) || req.path.startsWith('/record/'))) {
         try { req.dieselActor.accountBanks=accountBankRows(await readAccounts(profile)); } catch { req.dieselActor.accountBanks={}; }
       }
-      if (readTaxRules && req.path==='/new/E3') {
+      if (readTaxRules && ['/new/E3','/new/E8'].includes(req.path)) {
         try { req.dieselActor.tdsRates=tdsRateRows(await readTaxRules(profile)); } catch { req.dieselActor.tdsRates=[]; }
       }
       req.dieselActor.entrySites=directory;
