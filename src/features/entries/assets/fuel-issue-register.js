@@ -41,7 +41,7 @@ const ME = D.me;
 let posted = null;
 function setPage(p) {
   root.classList.toggle('manual', p === 'manual');
-  document.querySelectorAll('#pages button').forEach(b => b.classList.toggle('on', b.dataset.p === p));
+  document.querySelectorAll('#pages button').forEach(b => { b.classList.toggle('on', b.dataset.p === p); b.setAttribute('aria-selected', String(b.dataset.p === p)); });
   document.title = 'Diesel Issue Register · ' + (p === 'manual' ? 'Manual Entry' : 'Scan & Review');
   if (p === 'manual') { mDocs(); $('m_loc').focus(); } else renderDocs();
 }
@@ -421,7 +421,7 @@ function nextOnEnter(e) { if (e.key !== 'Enter') return; e.preventDefault();
 document.addEventListener('keydown', e => { if (root.classList.contains('manual') && e.ctrlKey && e.key.toLowerCase() === 's') { e.preventDefault(); mSave(true); } });
 if (!VEH.length) toast('Diesel has no copy of the Equipment Master from Pulse yet. Open Master Data, then Equipment Master, once, then reopen this page.', true);
 showSto(); calc(); renderList();
-// The page opens on Manual Entry, the only way offered.
-if (!$('pages')) setPage('manual');
+// The page opens on Manual Entry; Scan & Review is the other tab.
+setPage('manual');
 }
 }
