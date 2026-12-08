@@ -83,3 +83,10 @@ test('Vehicle fuel issue opens the Diesel Issue Register and saves against the m
   const view=await (await fetch(origin+'/entries/record/'+db.prepare("SELECT id FROM entry_review_docs WHERE document LIKE '%Manual Entry%' LIMIT 1").get().id)).text();
   for (const part of ['Diesel Issue Entry','Stock Taken','CMLL/GRN/JOC/26-27/00001','V-335','B13']) assert.ok(view.includes(part),part);
 });
+
+test('the Diesel Issue Register has dark-mode colours and no fixed white panels',async()=>{
+  const { readFile } = await import('node:fs/promises');
+  const css=await readFile(new URL('./assets/fuel-issue.css',import.meta.url),'utf8');
+  assert.match(css,/html\[data-theme=dark\] \.fir\{[^}]*--card:/);
+  assert.doesNotMatch(css,/background:#fff(?![0-9a-fA-F])/);
+});
