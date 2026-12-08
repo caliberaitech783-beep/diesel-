@@ -10,6 +10,7 @@ import { pendingWork, searchRecords } from './record-search.mjs';
 import { dashboardPage } from './dashboard-page.mjs';
 import { lowStorage } from './storage-levels.mjs';
 import express from 'express';
+import { supplierBillChoices, supplierBillWriter } from './supplier-bills.mjs';
 import { fileURLToPath } from 'node:url';
 import { entryAssets } from './entry-assets.mjs';
 import { byId } from './catalog.mjs';
@@ -379,6 +380,8 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     if (['E19','E20'].includes(t.id)) a.transferStock=store.transferStock();
     // A new purchase order shows a site only after the person has picked it on the form.
     if (t.id==='E2') blank.selectedSite=req.query.site===a.site?a.site:'';
+    // A supplier bill offers the pending GRN bills of every site this person passes bills for.
+    if (t.id==='E8') a.supplierBills=supplierBillChoices(a,site=>store.list(site));
     res.send(detailPage(a,blank,store.list(a.site),[],null,store.definition(t.id,a.site)));
   });
   // A saved purchase order as a PDF, for anyone who may open the record.
@@ -419,6 +422,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
       if (!canRead(doc,a) && !transferOpenTo(doc,a,approverLogins)) return res.sendStatus(404);
       withApproval([doc],a);
       if (['E19','E20'].includes(doc.type)) a.transferStock=store.transferStock(doc.id);
+      if (doc.type==='E8') a.supplierBills=supplierBillChoices(a,site=>store.list(site),{recordId:doc.id,savedGrn:doc.data.grn});
       let picture=null;
       if(doc.type==='E1') {
         // Historical records remain readable if their date predates the site's opening stock.
@@ -556,8 +560,15 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
         if(saved&&saved!==writer.site) throw Error('A saved payment advice keeps the site of its references. Choose references of '+saved+'.');
         if((writer.site!==actor.site||writer.profile!==actor.profile)&&!req.activateEntryContext) throw Error('Open the payment advice from the site of its references.');
       }
+      // A supplier bill is filed under the site of its GRN, worked as Accounts there.
+      if(req.body.type==='E8' && ['Submit','Save draft'].includes(req.body.action) && req.body.data?.location!==undefined) {
+        const places=new Map();
+        for(const [site] of openSites(actor)) for(const row of store.list(site)) places.set(row.id,row.site);
+        writer=supplierBillWriter(actor,{grn:req.body.data.grn,siteOf:id=>id&&places.get(id),savedSite:places.get(req.params.id)});
+        if((writer.site!==actor.site||writer.profile!==actor.profile)&&!req.activateEntryContext) throw Error('Open the supplier bill from the site of its GRN.');
+      }
       const doc=store.write(req.params.id,writer,req.body);
-      if(['E3','E4','E18'].includes(doc.type)&&(writer.site!==actor.site||writer.profile!==actor.profile)) req.activateEntryContext({site:writer.site,role:writer.profile});
+      if(['E3','E4','E8','E18'].includes(doc.type)&&(writer.site!==actor.site||writer.profile!==actor.profile)) req.activateEntryContext({site:writer.site,role:writer.profile});
       // A saved indent goes to its approvers on Telegram. Delivery never holds up or fails the save.
       if (req.body.action==='Save indent' && doc.type==='E1') indentApproval?.requested(doc);
       // A saved purchase order goes to its own approvers with its PDF. Taking it back to edit withdraws the request.

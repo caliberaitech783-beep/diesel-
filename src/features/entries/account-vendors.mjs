@@ -2,12 +2,18 @@
 import { masterRows, onMasterChange } from './live-masters.mjs';
 
 const join = (...parts) => parts.map(part => String(part ?? '').trim().replace(/[,\s]+$/, '')).filter(Boolean).join(', ');
+// A registration number is a GSTIN only when it has the 15-character GSTIN shape.
+const gstinOf = value => { const text = String(value ?? '').trim().toUpperCase(); return /^\d{2}[A-Z0-9]{13}$/.test(text) ? text : ''; };
 const build = () => [...new Map(masterRows('account-master').filter(account => account.Status !== 'Inactive' && account['A/C Name'])
   .map(account => [account['A/C Name'], {
     name: account['A/C Name'], code: account['A/C Code'],
     address: join(account['Office Address 1'] ?? account['Work Address 1'], account['Office City'] ?? account['Work City'],
       account['Office State'] ?? account['Work State'], account['Office Pin Code'] ?? account['Work Pin Code']),
     contact: String(account['Contact No.'] ?? account['Work Mobile No'] ?? '').trim(),
+    // The supplier bill shows the party's GSTIN (its registration number) and PAN, which is held inside the GSTIN.
+    city: join(account['Office City'] ?? account['Work City'], account['Office State'] ?? account['Work State']),
+    gstin: gstinOf(account['Registration No.'] ?? account.GSTIN),
+    pan: String(account['PAN No.'] ?? account.PAN ?? '').trim().toUpperCase() || gstinOf(account['Registration No.'] ?? account.GSTIN).slice(2, 12),
     // What the payment section shows for tax deducted at source.
     tdsNature: account['TDS / TCS Applicable'] === 'Yes' ? String(account['TDS Nature'] ?? '').trim() : '',
     tdsPayee: account['TDS / TCS Applicable'] === 'Yes' ? String(account['TDS Payee Category'] ?? '').trim() : '',

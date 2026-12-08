@@ -38,14 +38,16 @@ export function paymentReferences(doc, rows) {
     const receipt = receipts.get(row.data.grn), order = orders.get(receipt?.data.po);
     if (!receipt || (receipt.data.po && !order)) return [];
     const supplier = row.result.supplier ?? receipt.result.supplier ?? order?.data.supplier;
-    if (!supplier || !Number.isFinite(row.result.amount) || !Number.isFinite(Number(row.data.vat))) return [];
+    // A bill passed on the Purchase Bill & Pass form is payable at its P.B. amount, which already holds its duty and VAT.
+    const passed = Number.isFinite(row.result.payable);
+    if (!supplier || !Number.isFinite(row.result.amount) || (!passed && !Number.isFinite(Number(row.data.vat)))) return [];
     if (order && supplier !== order.data.supplier) return [];
     // The approved match stores the accepted value before VAT. Recorded credit
     // notes reduce the amount still payable, using the source's saved values.
-    const gross = cents(row.result.amount * (1 + Number(row.data.vat) / 100));
+    const gross = passed ? cents(row.result.payable) : cents(row.result.amount * (1 + Number(row.data.vat) / 100));
     const amount = cents(Math.max(0, gross - Number(row.result.creditReceived ?? 0)));
     return [{ id: row.id, kind: 'Bill', module: 'Supplier bill', number: row.data.bill || row.number, entryNumber: row.number,
-      day: row.data.billDate || row.day, po: order?.id ?? null, receipt: receipt.id, supplier, total: amount, vat: Number(row.data.vat),
+      day: row.data.billDate || row.day, po: order?.id ?? null, receipt: receipt.id, supplier, total: amount, vat: Number(row.data.vat ?? 0),
       paid: total(item => item.reference === row.id, true), reserved: total(item => item.reference === row.id, false) }];
   }).sort((first, second) => first.day.localeCompare(second.day) || first.id.localeCompare(second.id));
   // Apply earlier PO advances to its oldest bills first. An advance must never

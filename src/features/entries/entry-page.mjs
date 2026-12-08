@@ -21,6 +21,7 @@ import { purchaseOrderFields, purchaseOrderHeading } from './purchase-order-fiel
 import { dispatchFields, dispatchHeading, dispatchView } from './dispatch-fields.mjs';
 import { materialInFields, materialInHeading, materialInView } from './material-in-fields.mjs';
 import { grnFields, grnHeading } from './grn-fields.mjs';
+import { supplierBillFields, supplierBillHeading } from './supplier-bill-fields.mjs';
 import { purchaseOrderView } from './purchase-order-view.mjs';
 import { indentStatus, formatIndentNumber, formatIndentDate, indentFormData } from './indent-details.mjs';
 import { statusTone, approvalTones } from './status-tone.mjs';
@@ -205,6 +206,7 @@ function editableFields(meta, doc, rows, actor) {
   if (doc.type==='E2') return purchaseOrderFields(actor,doc,meta,rows);
   if (doc.type==='E4') return dispatchFields(actor,doc,meta,rows);
   if (doc.type==='E7') return grnFields(actor,doc,meta,rows);
+  if (doc.type==='E8') return supplierBillFields(actor,doc,meta,rows);
   if (doc.type==='E18') return materialInFields(actor,doc,meta,rows);
   const readingControl = actor.siteEntryTypes && ['E11','E15'].includes(doc.type)
     ? `<label>Reading time (IST)<input name="readingTime" type="datetime-local" value="${localReadingTime(doc.readingAt)}"></label>` : '';
@@ -254,8 +256,8 @@ export function detailPage(actor,d,rows,history,picture,meta=byId[d.type],remote
   // The purchase order and the delivery schedule have their own one-page forms.
   // The two transfers draw their own page in every state, like the payment advice.
   const transfer=['E19','E20'].includes(d.type);
-  const order=['E2','E4','E7','E18'].includes(d.type)&&editable;
-  const orderLabels={'Save draft':'Save as Draft',Submit:['E4','E18'].includes(d.type)?'Save':d.type==='E7'?'✓ Save &amp; Submit':'Save PO',Edit:'Edit PO'};
+  const order=['E2','E4','E7','E8','E18'].includes(d.type)&&editable;
+  const orderLabels={'Save draft':d.type==='E8'?'Save Bill':'Save as Draft',Submit:['E4','E18'].includes(d.type)?'Save':d.type==='E7'?'✓ Save &amp; Submit':d.type==='E8'?(d.rev>0?'✓ Pass Bill':'Save &amp; Pass'):'Save PO',Edit:'Edit PO'};
   const submitButton=name=>`<button class="${(indent||order)&&name==='Save draft'?'secondary':'primary'}" type="submit" value="${name}"${indent&&name==='Save draft'?' formnovalidate':''}>${order||name==='Edit'?orderLabels[name]??name:name}</button>`;
   const displayValue=v=>{
     const source = typeof v==='string' && rows.find(row=>row.id===v);
@@ -281,7 +283,7 @@ export function detailPage(actor,d,rows,history,picture,meta=byId[d.type],remote
     const kept=meta.fields.filter(f=>d.data[f.key]!==undefined&&d.data[f.key]!=='');
     const pair=f=>`<dt>${esc(f.label)}</dt><dd>${displayValue(d.data[f.key])}</dd>`;
     const files=kept.filter(f=>Array.isArray(d.data[f.key])&&d.data[f.key].some(item=>item?.id&&item?.name)), other=kept.filter(f=>!files.includes(f)&&!boxes.includes('name="'+f.key+'"'));
-    lockedForm=`<section class="${d.type==='E7'?'order-form-panel ':''}record-locked-panel"><h2 class="sr-only">Entry details</h2><fieldset class="record-locked" data-locked disabled>${boxes}</fieldset>
+    lockedForm=`<section class="${['E7','E8'].includes(d.type)?'order-form-panel ':''}record-locked-panel"><h2 class="sr-only">Entry details</h2><fieldset class="record-locked" data-locked disabled>${boxes}</fieldset>
       ${files.length?`<div class="record-locked-extra"><h3>Attached files</h3><dl>${files.map(pair).join('')}</dl></div>`:''}
       ${other.length?`<div class="record-locked-extra"><h3>Other saved details</h3><dl>${other.map(pair).join('')}</dl></div>`:''}</section>
       <section class="print-only"><h2>Entry details</h2><dl>${inputRows}</dl></section>`;
@@ -312,7 +314,7 @@ export function detailPage(actor,d,rows,history,picture,meta=byId[d.type],remote
     ${d.type==='E12'&&!actor.siteEntryTypes?`<p>Receiving site · ${otherSite(d.site)}</p>`:''}
     ${['E5','E6','E10A','E10B','E10C','E11','E12','E14','E15'].includes(d.type)?'<div class="actions gps"><output id="gps-status" aria-live="polite">GPS is stamped automatically when location is allowed.</output><button type="button" id="record-position">Refresh GPS</button></div>':''}
     ${meta.fields.some(f=>['bowser','vehicle','tank'].includes(f.key))?'<details><summary>Scan storage or vehicle tag</summary><div class="camera-scan"><button type="button" id="scan-camera" hidden>Scan with camera</button><video id="scan-video" playsinline muted hidden></video></div><label>Take a QR photo or choose an image<input id="tag-photo" type="file" accept="image/*" capture="environment"></label><label>QR / barcode scanner input<input id="tag-input" autocomplete="off"></label><button type="button" id="use-tag">Use scanned tag</button></details>':''}</section>`:d.type==='E2'&&d.rev>0?purchaseOrderView(d,rows):d.type==='E4'&&d.rev>0?dispatchView(d,d.data.po?displayValue(d.data.po):''):d.type==='E18'&&d.rev>0?materialInView(d,id=>id&&rows.some(row=>row.id===id)?displayValue(id):''):lockedForm?lockedForm:inputRows?`<section><h2>Entry details</h2>${recordDetails}</section>`:''}
-    ${resultRows&&!indent&&!order&&!payment&&!transfer&&!['E2','E4','E18'].includes(d.type)?`<section class="worked-out"><h2>Calculated and carried forward</h2><dl>${resultRows}</dl></section>`:''}
+    ${resultRows&&!indent&&!order&&!payment&&!transfer&&!['E2','E4','E8','E18'].includes(d.type)?`<section class="worked-out"><h2>Calculated and carried forward</h2><dl>${resultRows}</dl></section>`:''}
     ${d.type==='E17'&&d.status==='Posted'&&['Head – Accounts','CFO'].includes(role)?`<p><a href="/entries/accounting/${d.id}.csv">Download month-end journal</a></p>`:''}
     ${next&&d.status==='Awaiting approval'&&!listed?`<p>Awaiting ${esc(next)} · step ${d.stage+1} of ${d.result.approvals.length}</p>`:''}
     ${reviewable?'<label>Reason for return<input name="reason"></label>':''}
@@ -329,5 +331,5 @@ export function detailPage(actor,d,rows,history,picture,meta=byId[d.type],remote
     ${reviewable&&!actor.assignments&&!actor.siteEntryTypes&&d.result.telegramAllowed!==false?`<details class="inbox"><summary>Test Telegram approval locally</summary><button type="button" id="request-otp">Request test SMS</button><output id="sms-code"></output><label>Six-digit code<input id="otp" inputmode="numeric" maxlength="6"></label><button type="button" id="confirm-otp">Confirm approval</button></details>`:''}
     ${!indent&&history.length?`<section class="record-history"><h2>History</h2><ol>${history.map(h=>`<li>${esc(h.action)} · ${esc(h.actor)} · <time>${esc(h.stamp)}</time>
       ${h.meta ? `<details><summary>Action details</summary><dl>${Object.entries(h.meta).map(([key,value])=>`<dt>${esc(key)}</dt><dd>${display(value)}</dd>`).join('')}</dl></details>` : ''}
-      </li>`).join('')}</ol></section>`:''}`, payment?paymentHeading():d.type==='E19'?siteTransferHeading(d):d.type==='E20'?internalTransferHeading(d):indent?indentHeading(d):order?(d.type==='E4'?dispatchHeading(d):d.type==='E18'?materialInHeading(d):d.type==='E7'?grnHeading(d):purchaseOrderHeading(d,actor)):undefined, remoteApproval,indent&&editable);
+      </li>`).join('')}</ol></section>`:''}`, payment?paymentHeading():d.type==='E19'?siteTransferHeading(d):d.type==='E20'?internalTransferHeading(d):indent?indentHeading(d):order?(d.type==='E4'?dispatchHeading(d):d.type==='E18'?materialInHeading(d):d.type==='E7'?grnHeading(d):d.type==='E8'?supplierBillHeading(d,actor):purchaseOrderHeading(d,actor)):d.type==='E8'?supplierBillHeading(d,actor):undefined, remoteApproval,indent&&editable);
 }

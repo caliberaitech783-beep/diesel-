@@ -3,6 +3,7 @@ import { paymentModes } from './assets/purchase-order-rates.js';
 import { breakupColumns, deliveryColumns, footerColumns } from './purchase-order.mjs';
 import { accountVendors } from './account-vendors.mjs';
 import { entrySites } from './entry-sites.mjs';
+import { natureOfSupply } from './assets/supplier-bill-figures.js';
 
 const text = (key,label,optional=false) => ({key,label,type:'text',optional});
 const number = (key,label,optional=false) => ({key,label,type:'number',optional});
@@ -92,7 +93,14 @@ export const entries = [
     {key:'storage',label:'Storage allocation',type:'rows',columns:[text('storage','Storage location'),number('litres','Diesel qty (L)')]},
     text('inspectionNo','Inspection No.',true),{...date('inspectionDate','Inspection date'),optional:true},number('acceptedQty','Accepted qty (L)',true),text('inspector','Inspector',true),
     {...photo('unloadingSlip','Unloading slip'),optional:true},{...photo('invoiceFile','Invoice'),optional:true}]],
-  ['E8','Supplier bill match','Money','Accounts Executive',[grn,text('bill','Supplier bill number'),date('billDate','Bill date'),number('litres','Bill quantity (L)'),number('rate','Bill rate (₹/KL)'),number('vat','VAT (%)'),number('discount','Invoice discount (₹/KL)',true)]],
+  // The Purchase Bill & Pass form: the bill of one posted GRN, saved first and then passed. Bill quantity, rate and invoice
+  // discount belong to bills matched before that form and stay readable on them.
+  ['E8','Supplier bill match','Money','Accounts Executive',[grn,text('location','Location',true),text('party','Party name',true),text('bill','Bill No.'),date('billDate','Bill date'),
+    pick('supplyNature','Nature of supply',natureOfSupply,true),text('gstinLast3','Last 3 digits of GSTIN',true),text('remark','Remark',true),
+    number('bedRate','Basic excise duty (₹/L)',true),number('vat','VAT (%)',true),text('roundOff','Round off (₹)',true),
+    {...date('passDate','Pass date'),optional:true},text('tdsNature','TDS nature',true),number('tdsPercent','TDS (%)',true),number('surchargePercent','Surcharge on TDS (%)',true),number('cessPercent','Cess on TDS (%)',true),
+    {...photo('invoiceFile','Invoice attachment'),optional:true},
+    number('litres','Bill quantity (L)',true),number('rate','Bill rate (₹/KL)',true),number('discount','Invoice discount (₹/KL)',true)]],
   ['E9','Debit note and freight bill','Money','Accounts Executive',[grn,text('bill','Freight bill number',true),{...date('billDate','Freight bill date'),optional:true}]],
   ['E10A','UG tank to bowser','Store and issue','Point operator',[tank,bowser,before,after,start,end,photo('evidence','Meter photos'),reason]],
   ['E10B','Tank truck to bowser','Store and issue','Bowser operator',[gate,bowser,start,end,photo('evidence','Meter photos')]],
