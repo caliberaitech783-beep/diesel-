@@ -31,18 +31,19 @@ const grn = { id: 'grn-1', type: 'E7', site: 'Jayant OC', status: 'Posted', rev:
     materials: [{ material: 'Diesel (HSD BS VI)', invoiceQty: 40000, receivedQty: 39956, rate: 107.95274 }] }, result: { supplier: 'SANA PETROLEUM' } };
 const order = { id: 'po-1', type: 'E2', site: 'Jayant OC', status: 'Posted', day, number: 'CMLL/PO/JOC/26-27/00001', data: { supplier: 'SANA PETROLEUM', transactionType: 'Intra State', exciseRate: 7.8, vatPercent: 14.9 }, result: {} };
 const values = { grn: 'grn-1', location: 'CMPL Madhya Pradesh', party: 'SANA PETROLEUM', bill: '606189449', billDate: day, supplyNature: 'Non-GST supplies',
-  gstinLast3: '1ZB', bedRate: 7.8, vat: 14.9, passDate: day, tdsNature: 'NO TDS', tdsPercent: 0, invoiceFile: [{ id: 'f1', name: 'invoice.pdf' }] };
+  companyGstin: '27AAFCC6938B2ZP', bedRate: 7.8, vat: 14.9, passDate: day, tdsNature: 'NO TDS', tdsPercent: 0, invoiceFile: [{ id: 'f1', name: 'invoice.pdf' }] };
 const context = (all = [grn, order]) => ({ doc: { id: 'bill-1', day }, all, linked: () => grn });
 
 test('passing a bill posts it at its P.B. amount and refuses mismatches with the reason', () => {
   const result = accountsAndClose.E8(values, context());
   assert.deepEqual(result.approvals, []);
   assert.equal(result.pbAmount, 5319996);
+  assert.equal(result.companyGstin, '27AAFCC6938B2ZP');
   assert.equal(result.payable, 5319996);
   assert.equal(result.netBalance, 5319996);
   assert.equal(result.supplier, 'SANA PETROLEUM');
   assert.throws(() => accountsAndClose.E8({ ...values, location: 'CMPL Nagpur' }, context()), /belongs to CMPL Madhya Pradesh, not CMPL Nagpur/);
-  assert.throws(() => accountsAndClose.E8({ ...values, gstinLast3: 'ABC' }, context()), /do not match the party GSTIN 27BAXPS0814G1ZB.*Enter 1ZB/);
+  assert.throws(() => accountsAndClose.E8({ ...values, companyGstin: '27AAF' }, context()), /company GSTIN 27AAF is not 15 characters/);
   assert.throws(() => accountsAndClose.E8({ ...values, invoiceFile: undefined }, context()), /Attach the supplier invoice/);
   assert.throws(() => accountsAndClose.E8({ ...values, passDate: undefined }, context()), /Select the pass date/);
   assert.throws(() => accountsAndClose.E8({ ...values, bill: 'OTHER' }, context()), /bill number on the GRN CMLL\/GRN\/JOC\/26-27\/00001 is 606189449/);
@@ -74,6 +75,11 @@ test('the Supplier bill match form opens blank in the template layout', () => {
     assert.ok(html.includes(text), text);
   assert.match(html, /<select name="location"[^>]*><option value="" selected>/);
   assert.match(html, /<select name="supplyNature"[^>]*><option value="" selected>/);
+  assert.doesNotMatch(html, /Last 3 Digit GSTIN|gstinLast3/);
+  assert.match(html, /<label>Company GSTIN<\/label><div class="pb-ro" data-pb="companyGstin">—<\/div><input type="hidden" name="companyGstin" value="">/);
+  const located = supplierBillFields({ ...actor, locationGst: { 'CMPL Madhya Pradesh': '23AAFCC6938B2ZX' } }, { ...doc, data: { location: 'CMPL Madhya Pradesh' } }, byId.E8, []);
+  assert.match(located, /data-pb="companyGstin">23AAFCC6938B2ZX<\/div><input type="hidden" name="companyGstin" value="23AAFCC6938B2ZX">/);
+  assert.match(located, /data-pb-company-gst>\{"CMPL Madhya Pradesh":"23AAFCC6938B2ZX"\}/);
   assert.match(supplierBillHeading(doc, actor), /Purchase Bill <span class="pb-status">Draft/);
   assert.match(supplierBillHeading({ ...doc, rev: 1 }, actor), /Bill Saved · Pass Pending/);
 });

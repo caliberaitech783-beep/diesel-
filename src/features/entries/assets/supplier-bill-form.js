@@ -1,13 +1,13 @@
 // Live behaviour for the Supplier bill match (Purchase Bill & Pass) form: party and pending-bill pickers,
 // the material lines of the chosen GRN, the bill footer and the pass figures, and the confirmation before passing.
-import { billFigures, passFigures, gstinTail } from './supplier-bill-figures.js';
+import { billFigures, passFigures } from './supplier-bill-figures.js';
 
 {
   const form = document.querySelector('#entry-form'), sheet = form?.querySelector('[data-pb-sheet]');
   if (sheet) {
     const locked = Boolean(sheet.closest('[data-locked]'));
     const read = selector => { try { return JSON.parse(sheet.querySelector(selector)?.textContent || 'null'); } catch { return null; } };
-    const bills = read('[data-pb-bills]') ?? [], vendors = read('[data-pb-vendors]') ?? {};
+    const bills = read('[data-pb-bills]') ?? [], vendors = read('[data-pb-vendors]') ?? {}, companyGst = read('[data-pb-company-gst]') ?? {};
     const box = name => form.elements.namedItem(name);
     const out = name => sheet.querySelectorAll('[data-pb="' + name + '"]');
     const put = (name, text) => { for (const node of out(name)) node.textContent = text; };
@@ -23,10 +23,12 @@ import { billFigures, passFigures, gstinTail } from './supplier-bill-figures.js'
     const vendor = () => vendors[party.value.trim()] ?? Object.entries(vendors).find(([name]) => name.toLowerCase() === party.value.trim().toLowerCase())?.[1];
     const pending = () => bills.filter(bill => bill.party.toLowerCase() === party.value.trim().toLowerCase() && (!location.value || bill.location === location.value));
 
+    // Company GSTIN is the GST No. of the chosen location in the Location Master.
     function gstCheck() {
-      const gstin = chosen?.gstin || vendor()?.gstin || '', tail = gstinTail(box('gstinLast3').value);
-      box('gstinLast3').setCustomValidity(gstin && tail.length === 3 && !gstin.endsWith(tail) ? 'These do not match the party GSTIN ' + gstin + '. Enter ' + gstin.slice(-3) + '.' : '');
-      help(box('gstinLast3'), gstin && tail.length === 3 ? (gstin.endsWith(tail) ? '<b class="pb-ok">Matches party GSTIN</b>' : '<b class="pb-bad">Does not match party GSTIN</b>') : '');
+      if (locked) return;
+      const gstin = companyGst[location.value] || '';
+      box('companyGstin').value = gstin; put('companyGstin', gstin || '—');
+      help(sheet.querySelector('[data-pb="companyGstin"]'), location.value && !gstin ? '<b class="pb-bad">No GST No. for this location in the Location Master</b>' : '');
     }
     function partyNote() {
       const found = chosen ?? vendor();
@@ -130,7 +132,6 @@ import { billFigures, passFigures, gstinTail } from './supplier-bill-figures.js'
         const waiting = pending(); if (waiting.length === 1 && !chosen) pick(waiting[0]);
       });
       location.addEventListener('change', () => { if (chosen && location.value && chosen.location !== location.value) pick(null); partyNote(); });
-      box('gstinLast3').addEventListener('input', () => { box('gstinLast3').value = box('gstinLast3').value.toUpperCase(); gstCheck(); });
       box('tdsNature').addEventListener('change', () => { const option = box('tdsNature').selectedOptions[0]; if (option?.dataset.rate !== '' && option?.dataset.rate !== undefined) box('tdsPercent').value = option.dataset.rate; refresh(); });
       for (const name of ['bedRate', 'vat', 'tdsPercent']) box(name).addEventListener('input', refresh);
       box('invoiceFile').addEventListener('change', () => {
@@ -176,8 +177,6 @@ import { billFigures, passFigures, gstinTail } from './supplier-bill-figures.js'
         need(location, 'Select the location.'); need(box('day'), 'Select the receiving date.'); need(party, 'Enter the party name.');
         if (!chosen) found.push([search, party.value.trim() ? 'Pick a pending bill of ' + party.value.trim() + ' from Bill No.' : 'Pick a pending bill from Bill No.']);
         need(box('supplyNature'), 'Select the nature of supply.');
-        if (!/^[0-9A-Z]{3}$/.test(gstinTail(box('gstinLast3').value))) found.push([box('gstinLast3'), 'Enter the last 3 characters of the party GSTIN.']);
-        else if (box('gstinLast3').validationMessage) found.push([box('gstinLast3'), box('gstinLast3').validationMessage]);
         if (passing) {
           for (const control of sheet.querySelectorAll('[data-pass-required]')) need(control, control.dataset.passRequired);
           const file = box('invoiceFile');
