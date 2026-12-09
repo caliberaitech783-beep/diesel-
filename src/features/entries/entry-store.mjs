@@ -491,6 +491,8 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
   return {read,write,remove,fresh,openIndent,definition,stockPicture,storageBalances,dayFor,approveIndent,decideOrder,savePayment,previewPayment,
     paymentReferences:(actor,query)=>paymentReferences(paymentContext(actor,query),all()),
     transferStock:exclude=>transferStock(all(),{exclude}),
+    // Every movement in or out of a storage, in date order, for the Stock Statement.
+    stockMovements:()=>{ const log=[]; transferStock(all(),{log}); return log; },
     // Every posted Vehicle fuel issue made on the Diesel Issue Register form, whichever site it is filed under.
     fuelIssues:()=>all().filter(row=>row.status==='Posted'&&isFuelIssue(row)),
     transferNotices:actor=>transferNotices(all(),actor,approverLogins),

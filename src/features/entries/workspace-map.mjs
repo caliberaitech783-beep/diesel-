@@ -35,12 +35,13 @@ const purposes = {
   E15: 'Daily dip count against book stock', E16: 'Ask for a posted entry to be corrected', E17: 'Close the month for a site',
 };
 
-// Stock Storage Management offers the two transfers only. The older stock entries (inter-site transfer, UG tank to bowser,
+// Stock Storage Management offers the two transfers and the Stock Statement report. The older stock entries (inter-site transfer, UG tank to bowser,
 // tank truck to bowser, tank truck empty confirmation and retail pump purchase) have no card; their saved records stay in the lists.
 export const categories = [
   { id: 'buy', name: 'BUY', icon: 'buy', about: 'Requirement, ordering, payment and tanker allocation', types: ['E1', 'E2', 'E3', 'E4'] },
   { id: 'receive', name: 'RECEIVE', icon: 'receive', about: 'Gate entry, inspection details and goods receipt', types: ['E18', 'E7'] },
-  { id: 'stock', name: 'STOCK STORAGE MANAGEMENT', icon: 'stock', about: 'Movement of diesel between sites and storages', types: ['E19', 'E20'] },
+  { id: 'stock', name: 'STOCK STORAGE MANAGEMENT', icon: 'stock', about: 'Movement of diesel between sites and storages', types: ['E19', 'E20'],
+    reports: [{ id: 'stock-statement', name: 'Stock Statement', href: '/entries/stock-statement', about: 'Opening, stock in, stock out and closing of a storage location' }] },
   { id: 'vehicle-fuel', name: 'VEHICLE FUEL ENTRY', icon: 'fuel', about: 'Diesel issued to vehicles and equipment', types: ['E11'] },
   { id: 'accounts', name: 'ACCOUNTS & BILLING', icon: 'accounts', about: 'Supplier bills, debit notes and recoveries', types: ['E8', 'E9', 'E13'] },
   { id: 'control', name: 'CONTROL', icon: 'control', about: 'Daily count, corrections and month-end close', types: ['E15', 'E16', 'E17'] },
@@ -63,6 +64,8 @@ export function menuEntries(actor, active) {
 export function workspaceFor(actor) {
   const allowed = new Set(menuEntries(actor).map(entry => entry.id));
   return categories.map(category => ({ ...category,
-    modules: category.types.filter(type => allowed.has(type)).map(type => ({ ...byId[type], about: purposes[type] ?? '' })) }))
+    modules: category.types.filter(type => allowed.has(type)).map(type => ({ ...byId[type], about: purposes[type] ?? '', href: '/entries/type/' + type }))
+      // Reports open a page of their own and make no entry; they show where the category has an entry this person may open.
+      .concat(category.types.some(type => allowed.has(type)) ? (category.reports ?? []).map(report => ({ ...report, report: true })) : []) }))
     .filter(category => category.modules.length);
 }
