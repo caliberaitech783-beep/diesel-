@@ -8,7 +8,8 @@ import { createEntryStore } from './entry-store.mjs';
 import { createEntriesRouter } from './routes.mjs';
 import { businessDay } from './entry-rules.mjs';
 import { roleKey } from './review-masters.mjs';
-import { fleetVehicles, findVehicle } from './fuel-issue-masters.mjs';
+import { fleetVehicles, findVehicle, tankCapacities } from './fuel-issue-masters.mjs';
+import { readFile } from 'node:fs/promises';
 import { soundCard, createStockCardAi } from './stock-card-ai.mjs';
 
 const day=businessDay(), operator={site:'Jayant',profile:roleKey('Bowser operator'),id:'Jayant-'+roleKey('Bowser operator'),requestedBy:'Rahul Patil'};
@@ -89,4 +90,13 @@ test('the Diesel Issue Register has dark-mode colours and no fixed white panels'
   const css=await readFile(new URL('./assets/fuel-issue.css',import.meta.url),'utf8');
   assert.match(css,/html\[data-theme=dark\] \.fir\{[^}]*--card:/);
   assert.doesNotMatch(css,/background:#fff(?![0-9a-fA-F])/);
+});
+
+test('each issue is checked against the machine\'s own tank capacity from the Cost Centre / Vehicle Master, not a fixed group size',async()=>{
+  const caps=tankCapacities([{ 'Fleet No.':'V29-MH34','Fuel tank capacity (L)':'800' },{ 'Fleet No.':'X1','Registration No.':'MH 34 AB 1234','Fuel tank capacity (L)':'600' },{ 'Fleet No.':'V0','Fuel tank capacity (L)':'' }]);
+  const list=fleetVehicles([{ door:'V29 - MH34',category:'EXCAVATOR' },{ door:'D7',reg:'MH34AB1234' },{ door:'V108-MH3',category:'EXCAVATOR' }],[],caps);
+  assert.deepEqual(Object.fromEntries(list.map(v=>[v.no,v.cap])),{ 'V29 - MH34':800,D7:600,'V108-MH3':null });
+  const script=await readFile(new URL('./assets/fuel-issue-register.js',import.meta.url),'utf8');
+  assert.doesNotMatch(script,/TANK|'Excavator': 450|tank size/);
+  assert.match(script,/findVeh\(r\.eq\)\?\.cap > 0 && q > findVeh\(r\.eq\)\.cap/);
 });

@@ -35,7 +35,17 @@ export const plate = value => String(value ?? '').toUpperCase().replace(/[^A-Z0-
 const clean = value => String(value ?? '').trim();
 
 // The Equipment Master from Pulse as the form offers it, each vehicle with the driver who last drove it in the Driver Master.
-export function fleetVehicles(equipment = [], drivers = []) {
+// Each machine's fuel tank capacity from the Cost Centre / Vehicle Master, by fleet number and registration.
+export function tankCapacities(rows = []) {
+  const found = new Map();
+  for (const row of rows) {
+    const litres = Number(row?.['Fuel tank capacity (L)']);
+    if (!(litres > 0)) continue;
+    for (const name of [row['Fleet No.'], row['Registration No.']]) { const key = plate(name); if (key && !found.has(key)) found.set(key, litres); }
+  }
+  return found;
+}
+export function fleetVehicles(equipment = [], drivers = [], capacities = new Map()) {
   const latest = new Map();
   for (const driver of drivers ?? []) {
     const key = plate(driver?.vehicle), name = clean(driver?.name);
@@ -50,7 +60,8 @@ export function fleetVehicles(equipment = [], drivers = []) {
     seen.add(key);
     const reg = clean(row.reg), driver = latest.get(key) ?? (reg ? latest.get(plate(reg)) : undefined);
     list.push({ no, reg: plate(reg) && plate(reg) !== key ? reg : '', type: clean(row.category) || clean(row.group) || clean(row.equipmentName),
-      name: clean(row.equipmentName), loc: clean(row.currentLocation), drv: clean(driver?.name) });
+      name: clean(row.equipmentName), loc: clean(row.currentLocation), drv: clean(driver?.name),
+      cap: capacities.get(key) ?? (reg ? capacities.get(plate(reg)) : undefined) ?? null });
   }
   return list.sort((a, b) => a.no.localeCompare(b.no, 'en', { numeric: true }));
 }

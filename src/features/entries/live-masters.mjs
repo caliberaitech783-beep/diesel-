@@ -4,7 +4,9 @@
 import accounts from '../company-records/account-master-data.mjs';
 import storageLocations from '../company-records/storage-location-master-data.mjs';
 
-const builtIn = { 'account-master': [accounts, 'A/C Code'], 'storage-location-master': [storageLocations, 'Storage Loc Code'] };
+const builtIn = { 'account-master': [accounts, 'A/C Code'], 'storage-location-master': [storageLocations, 'Storage Loc Code'],
+  // Each machine's fuel tank capacity, for the fuel issue register; there is no built-in list.
+  'cost-centre-vehicle-master': [[], 'Fleet No.'] };
 export const liveMasterSlugs = Object.keys(builtIn);
 const saved = new Map(), listeners = new Set();
 const text = value => String(value ?? '').trim();
