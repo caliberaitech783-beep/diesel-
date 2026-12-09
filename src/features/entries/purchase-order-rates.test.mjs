@@ -65,7 +65,10 @@ test('the order form has one Net Rate, saves without a rate before discount and 
   assert.throws(() => store.write(randomUUID(), buyer, { type: 'E2', rev: 0, day, action: 'Submit', data: { ...data, rateAfter: undefined } }), /Enter the Landed Rate/);
 
   const form = detailPage(buyer, store.fresh('E2', buyer), store.list('Jayant'), [], null);
-  assert.match(form, /<th>Landed Rate<b class="req" aria-hidden="true">\*<\/b><\/th><th>P\.O\. Amount<\/th><th>GRN No\.<\/th>/);
+  assert.match(form, /<th>Basic Rate<\/th><th>Basic Amount<\/th><th>GRN No\.<\/th>/);
+  assert.match(form, /<span>Landed Rate \(₹\/L\)<b class="req" aria-hidden="true">\*<\/b><\/span><input name="rateAfter"/);
+  // The P.O. Amount box comes after the breakup and before Freight & Logistics.
+  assert.ok(form.indexOf('Breakup of the P.O. Amount') < form.indexOf('data-order="total"') && form.indexOf('data-order="total"') < form.indexOf('Freight &amp; Logistics'));
   assert.match(form, /name="rateAfter"[^>]*aria-label="Landed Rate"/);
   assert.match(form, /<output class="po-amount" data-order="amount">/);
   assert.ok(form.indexOf('Tax &amp; Supply') < form.indexOf('Material Details'), 'Tax and Supply comes before the material');
@@ -106,6 +109,7 @@ test('an order chooses its lifting location from the vendor’s depots and saves
   const form = detailPage(actor(byId.E2.maker), order, store.list('Jayant'), [], null);
   assert.match(form, /data-breakup><table><caption>Breakup of the P\.O\. Amount<\/caption>/);
   assert.match(form, /<th scope="row">Basic rate<\/th><td>117\.2218<\/td><td>1,17,221\.76<\/td>/);
+  assert.match(form, /data-order="basicRate"[^>]*>117\.2218<\/output><\/td>\s*<td><output class="po-amount" data-order="amount">₹ 1,17,221\.76<\/output>/, 'Basic Rate and Basic Amount from the Rate Master basic rate');
   assert.match(form, /<tr class="total"><th scope="row">Landed Rate \/ P\.O\. Amount<\/th><td>142\.65<\/td><td>1,42,650\.00<\/td>/);
   const { purchaseOrderSheet } = await import('./purchase-order-pdf.mjs');
   const sheet = purchaseOrderSheet(order, store.list('Jayant'));

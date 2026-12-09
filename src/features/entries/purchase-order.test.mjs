@@ -93,7 +93,7 @@ test('New entry on Purchase order opens the one-page form', t => {
   const draft=store.fresh('E2',buyer);
   const html=detailPage(buyer,draft,[indent],[],null,store.definition('E2','Jayant'));
   for (const text of ['Diesel Purchase Order','Purchase Order Details','Vendor Details','Tax &amp; Supply','Freight &amp; Logistics','Record Information',
-    'Material Details','<th>Landed Rate','P.O. Amount','Tolerance &amp; Shortage','>Payment</span>','Landing on Gross',
+    'Material Details','<th>Basic Rate','<th>Basic Amount','Landed Rate (₹/L)','P.O. Amount','Tolerance &amp; Shortage','>Payment</span>','Landing on Gross',
     'value="Save draft">Save as Draft<','value="Submit">Save PO<','purchase-order-form.js']) assert.ok(html.includes(text),text);
   // Save PO shows a preview first, and Preview opens it at any time.
   assert.match(html,/value="Save draft">Save as Draft<\/button><button class="secondary" type="button" data-po-preview>Preview<\/button><button class="primary" type="submit" value="Submit">Save PO</);
@@ -523,7 +523,8 @@ test('a saved purchase order reads in the same cards as its form', t => {
   assert.match(page,/<div><dt>Party \/ Vendor Name<\/dt><dd>SANDEEP GASOLENES<\/dd><\/div>/);
   assert.match(page,/<div><dt>Location<\/dt><dd>CMPL Madhya Pradesh<\/dd><\/div><div><dt>Site<\/dt><dd>Jayant<\/dd><\/div>/);
   assert.match(page,/<div class="grand"><span>P\.O\. Amount<\/span><output>₹ 53,19,996\.00<\/output><\/div>/);
-  assert.match(page,/<td>132\.9999<\/td>\s*<td><output class="po-amount">₹ 53,19,996\.00<\/output><\/td>/);
+  assert.match(page,/<th>Basic Rate<\/th><th>Basic Amount<\/th>/);
+  assert.match(page,/<span>Landed Rate \(₹\/L\)<\/span><output>132\.9999<\/output>/);
   assert.match(page,/<caption>Breakup of the P\.O\. Amount<\/caption>[^]*<th scope="row">VAT<\/th><td>17\.2472<\/td><td>6,89,886\.33<\/td>/);
   assert.ok(page.includes('<a href="/entries/record/'+po.id+'/payment">Open the payment section →</a>'));
   for (const gone of ['Final Calculation','Total (Before Footer Heads)','Total Footer Heads','class="legend"','class="order-top"','Is Full Payment as Advance?']) assert.ok(!page.includes(gone),gone);
