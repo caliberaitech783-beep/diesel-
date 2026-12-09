@@ -8,6 +8,7 @@ import { createApp } from '../../server.mjs';
 import { openHostedMasterDatabase } from '../masters/hosted-master-storage.mjs';
 import { openItemSubmissions } from '../masters/item-submissions.mjs';
 import { forSite, readPulseMasters } from './pulse-master-rules.mjs';
+import { createPulseMasterStore } from './pulse-master-store.mjs';
 import { pulseMaster } from './pulse-master-catalog.mjs';
 
 const origin = 'https://diesel.test';
@@ -215,6 +216,8 @@ test('a Pulse master takes records added by hand or from a file, keeps them acro
   const first = await sites();
   for (const name of ['CMPL Madhya Pradesh', 'CMPL Nagpur', 'CMPL Chandrapur', 'Sasti OC']) assert.match(first, new RegExp('<th scope="row">' + name));
   assert.match(first, /Add a record manually/);
+  assert.match(first, /<th[^>]*>GST No\.<\/th>/);
+  for (const gst of ['23AAFCC6938B2ZX', '27AAFCC6938B2ZP', '27AAFCC6938B1ZQ']) assert.match(first, new RegExp('>' + gst + '<'));
   assert.match(first, /id="pulse-import-file"/);
 
   const add = fields => req('/pulse-masters/add', { method: 'POST', body: new URLSearchParams({ master: 'site', ...fields }) });
@@ -239,4 +242,20 @@ test('a Pulse master takes records added by hand or from a file, keeps them acro
   await req('/pulse-masters/remove', { method: 'POST', body: new URLSearchParams({ master: 'site', id }) });
   assert.doesNotMatch(await sites(), /CMPL Nagpur/);
   assert.match(await (await req('/pulse-masters/download?master=site')).text(), /Depot One,WCL/);
+});
+
+test('offices added before the GST No. column get their numbers once, and a typed number is kept', async () => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const db = new DatabaseSync(':memory:');
+  const store = createPulseMasterStore(db);
+  store.seed('cmpl-locations', 'site', [{ name: 'CMPL Nagpur', state: 'MH' }, { name: 'CMPL Chandrapur', state: 'MH' }], '2026-11-24T00:00:00Z');
+  const id = store.read('site').records.find(r => r.name === 'CMPL Chandrapur').addedInDiesel;
+  db.prepare('UPDATE pulse_master_additions SET record=? WHERE id=?').run(JSON.stringify({ name: 'CMPL Chandrapur', state: 'MH', gstNo: 'TYPED' }), id);
+  const numbers = [{ name: 'CMPL Nagpur', gstNo: '27AAFCC6938B2ZP' }, { name: 'CMPL Chandrapur', gstNo: '27AAFCC6938B1ZQ' }];
+  store.fillOnce('cmpl-gst', 'site', 'gstNo', numbers);
+  const gst = () => Object.fromEntries(store.read('site').records.map(r => [r.name, r.gstNo]));
+  assert.deepEqual(gst(), { 'CMPL Nagpur': '27AAFCC6938B2ZP', 'CMPL Chandrapur': 'TYPED' });
+  db.prepare("UPDATE pulse_master_additions SET record=? WHERE id<>?").run(JSON.stringify({ name: 'CMPL Nagpur', state: 'MH', gstNo: '' }), id);
+  store.fillOnce('cmpl-gst', 'site', 'gstNo', numbers);
+  assert.equal(gst()['CMPL Nagpur'], '', 'runs only once');
 });

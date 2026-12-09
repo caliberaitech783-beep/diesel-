@@ -54,6 +54,21 @@ export function createPulseMasterStore(db) {
     },
     add,
     remove: (slug, id) => db.prepare('DELETE FROM pulse_master_additions WHERE master=? AND id=?').run(slug, id).changes > 0,
+    // Sets one blank column on records already added in Diesel, matched by their first column; runs once per name.
+    fillOnce(name, slug, column, records) {
+      if (db.prepare('SELECT 1 FROM pulse_master_seeds WHERE name=?').get(name)) return;
+      const master = pulseMaster(slug), wanted = new Map(records.map(record => [keyOf(master, record), record[column]]));
+      const update = db.prepare('UPDATE pulse_master_additions SET record=? WHERE id=?');
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        for (const row of db.prepare('SELECT id, record FROM pulse_master_additions WHERE master=?').all(slug)) {
+          const record = JSON.parse(row.record), value = wanted.get(keyOf(master, record));
+          if (value && !String(record[column] ?? '').trim()) update.run(JSON.stringify({ ...record, [column]: value }), row.id);
+        }
+        db.prepare('INSERT INTO pulse_master_seeds(name) VALUES(?)').run(name);
+        db.exec('COMMIT');
+      } catch (error) { db.exec('ROLLBACK'); throw error; }
+    },
     // Records Diesel starts with are added once; removing one later keeps it removed.
     seed(name, slug, records, at) {
       if (db.prepare('SELECT 1 FROM pulse_master_seeds WHERE name=?').get(name)) return;

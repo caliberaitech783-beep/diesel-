@@ -64,11 +64,11 @@ test('Master Data PDF paginates long fields and supports an empty export', async
 
 test('Pulse master downloads write CSV, Excel and PDF with the listed fields', async () => {
   const master = pulseMaster('site');
-  const data = pulseMasterExport(master, [{ name: '00123 डीज़ल', region: '=1+1', regionCode: 'WR', state: 'MH' }]);
+  const data = pulseMasterExport(master, [{ name: '00123 डीज़ल', region: '=1+1', regionCode: 'WR', state: 'MH', gstNo: '27AAFCC6938B2ZP' }]);
   const table = exportTable(data.records, data.showSite, data.columns);
-  assert.deepEqual(table.columns, ['Location', 'Region', 'Region short name', 'State code']);
+  assert.deepEqual(table.columns, ['Location', 'Region', 'Region short name', 'State code', 'GST No.']);
   const csv = parse(writeCsvTable(table.columns, table.rows, { stringify }), { bom: true });
-  assert.deepEqual(csv[1], ['00123 डीज़ल', "'=1+1", 'WR', 'MH']);
+  assert.deepEqual(csv[1], ['00123 डीज़ल', "'=1+1", 'WR', 'MH', '27AAFCC6938B2ZP']);
   const workbook = xlsx.read(writeExcelTable('Master Data', table.columns, table.rows, xlsx));
   assert.deepEqual(xlsx.utils.sheet_to_json(workbook.Sheets['Master Data'], { header: 1 }), [table.columns, ...table.rows]);
   const require = createRequire(import.meta.url);
