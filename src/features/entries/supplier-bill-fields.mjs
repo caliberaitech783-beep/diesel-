@@ -46,6 +46,9 @@ export function supplierBillFields(actor, doc, meta, rows) {
   if (d.tdsNature && !natureOptions.some(([label]) => label === d.tdsNature)) natureOptions.push([d.tdsNature, '']);
   const partyRule = current ? tdsRowFor(actor.tdsRates, { nature: current.tdsNature, payee: current.tdsPayee }) : undefined;
   const value = key => esc(d[key] ?? '');
+  // Company GSTIN: the GST No. of each location in the Pulse Location Master; a saved bill keeps the one it was saved with.
+  const companyGst = actor.locationGst ?? {};
+  const companyGstin = d.companyGstin || companyGst[location] || '';
   const num = (key, label, attrs = '') => `<input name="${key}" type="number" min="0" step="any" inputmode="decimal" aria-label="${esc(label)}" value="${value(key)}" ${attrs}>`;
   const ro = (id, text) => `<div class="pb-ro" data-pb="${id}">${esc(text || '—')}</div>`;
   const field = (label, control, help = '', extra = '') => `<div class="pb-field${extra}"><label>${label}</label>${control}<span class="pb-help"${help ? '' : ''}>${help || '&nbsp;'}</span></div>`;
@@ -54,6 +57,7 @@ export function supplierBillFields(actor, doc, meta, rows) {
 
   return `<div class="pb-sheet" data-pb-sheet data-saved="${saved && doc.status === 'Draft' ? 'true' : 'false'}" data-rule="${esc(partyRule ? JSON.stringify({ label: partyRule.label, rate: partyRule.rate }) : '')}">
     <script type="application/json" data-pb-bills>${JSON.stringify(choices).replace(/</g, '\\u003c')}</script>
+    <script type="application/json" data-pb-company-gst>${JSON.stringify(companyGst).replace(/</g, '\\u003c')}</script>
     <script type="application/json" data-pb-vendors>${JSON.stringify(vendors).replace(/</g, '\\u003c')}</script>
     ${panel(1, 'Bill Details', '<button type="button" class="pb-btn-sm" data-pb-edit hidden>Edit Bill</button>', `<div class="pb-body pb-bill" data-pb-bill><div class="pb-grid">
       ${field('Location' + star, `<select name="location" data-required="true" data-pb-location><option value=""${location ? '' : ' selected'}>Select</option>${locations.map(row => `<option${row.name === location ? ' selected' : ''}>${esc(row.name)}</option>`).join('')}${location && !locations.some(row => row.name === location) ? `<option selected>${esc(location)}</option>` : ''}</select>`)}
@@ -65,7 +69,7 @@ export function supplierBillFields(actor, doc, meta, rows) {
       ${field('Party GSTIN', ro('gstin', current?.gstin))}${field('Party PAN', ro('pan', current?.pan))}
       ${field('Transaction Type', ro('transactionType', current?.transactionType))}
       ${field('Nature of Supply' + star, `<select name="supplyNature" data-required="true"><option value=""${d.supplyNature ? '' : ' selected'}>Select</option>${natureOfSupply.map(kind => `<option${kind === d.supplyNature ? ' selected' : ''}>${esc(kind)}</option>`).join('')}</select>`)}
-      ${field('Last 3 Digit GSTIN' + star, `<input name="gstinLast3" data-required="true" data-pb-gstin maxlength="3" autocomplete="off" autocapitalize="characters" value="${value('gstinLast3')}">`, '', ' pb-gst')}
+      ${field('Company GSTIN', ro('companyGstin', companyGstin) + `<input type="hidden" name="companyGstin" value="${esc(companyGstin)}">`, '', ' pb-gst')}
       ${field('Remark', `<input name="remark" maxlength="500" placeholder="Optional" value="${value('remark')}">`, '', ' pb-s2')}
     </div></div>`)}
     ${panel(2, 'Material &amp; GRN', '<span class="pb-sub" data-pb="materials"></span>', `<div class="pb-split"><div>

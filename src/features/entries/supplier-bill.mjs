@@ -4,7 +4,7 @@ import { requireValue as check, businessDay } from './entry-rules.mjs';
 import { formatIndentNumber } from './indent-details.mjs';
 import { locationName } from './site-locations.mjs';
 import { grnBill } from './supplier-bills.mjs';
-import { billFigures, passFigures, gstinTail } from './assets/supplier-bill-figures.js';
+import { billFigures, passFigures } from './assets/supplier-bill-figures.js';
 
 const financialYear = day => Number(day.slice(0,4))-Number(day.slice(5,7)<'04');
 const shown = day => String(day ?? '').replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$3-$2-$1');
@@ -19,9 +19,7 @@ export function supplierBillPass(d, c) {
   check(d.billDate <= c.doc.day, 'The bill is dated ' + shown(d.billDate) + ', after the receiving date ' + shown(c.doc.day) + '. Choose a receiving date on or after the bill date.');
   check(bill.lines.length, which + ' has no material lines, so there is nothing to bill. Open the GRN and check its material details.');
   check(d.supplyNature, 'Select the nature of supply.');
-  const tail = gstinTail(d.gstinLast3);
-  check(/^[0-9A-Z]{3}$/.test(tail), 'Enter the last 3 characters of the party GSTIN.');
-  check(!bill.gstin || bill.gstin.endsWith(tail), 'The last 3 characters ' + tail + ' do not match the party GSTIN ' + bill.gstin + ' in the Account Master. Enter ' + bill.gstin.slice(-3) + '.');
+  check(!d.companyGstin || /^[0-9]{2}[0-9A-Z]{13}$/.test(d.companyGstin), 'The company GSTIN ' + d.companyGstin + ' is not 15 characters. Correct the GST No. of ' + location + ' in the Location Master.');
   // One bill to a GRN, and a party's bill number once in a financial year.
   const others = c.all.filter(row => row.type === 'E8' && row.id !== c.doc.id && !['Draft','Returned','Superseded'].includes(row.status));
   const sameGrn = others.find(row => row.data.grn === grn.id);
@@ -39,7 +37,7 @@ export function supplierBillPass(d, c) {
   check(Math.abs(figures.roundOff) <= 100, 'The round off of ₹ ' + figures.roundOff + ' is more than ₹ 100. Enter a round off of ₹ 100 or less, or leave it to work out.');
   const pass = passFigures(figures, { tdsPercent: d.tdsPercent });
   check(pass.net >= 0, 'The TDS of ₹ ' + pass.deducted + ' is more than the P.B. amount of ₹ ' + figures.pb + '. Check the TDS percent.');
-  return { supplier: bill.party, location, order: bill.po, grnNumber: bill.grn.no, challanQty: figures.qty, receivedQty: figures.received, passLitres: figures.qty,
+  return { supplier: bill.party, location, companyGstin: d.companyGstin || '', order: bill.po, grnNumber: bill.grn.no, challanQty: figures.qty, receivedQty: figures.received, passLitres: figures.qty,
     materialTotal: figures.base, exciseDuty: figures.bed, vatAmount: figures.vat, roundOff: figures.roundOff, pbAmount: figures.pb,
     tdsOn: pass.tdsOn, tds: pass.tds, netBalance: pass.net,
     // The payment advice pays the P.B. amount and works its own TDS out, as for every bill.

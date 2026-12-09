@@ -180,6 +180,11 @@ export function registerHostedReview(app, { directory, publicOrigin, getProfile,
           req.dieselActor.siteEmployees=people.map(person=>({name:person.name,site:person.site}));
         } catch { req.dieselActor.siteEmployees=[]; }
       }
+      // A supplier bill shows the company GSTIN of its location, from the GST No. in the Pulse Location Master.
+      if (siteMasterDb && (req.path==='/new/E8' || req.path.startsWith('/record/'))) {
+        try { req.dieselActor.locationGst=Object.fromEntries(createPulseMasterStore(siteMasterDb).read('site').records.filter(row=>row.gstNo).map(row=>[row.name,String(row.gstNo).trim().toUpperCase()])); }
+        catch { req.dieselActor.locationGst={}; }
+      }
       // A purchase order takes its rates from the Rate Master.
       if (readDieselRates && (req.path==='/new/E2' || req.path.startsWith('/record/'))) {
         try { req.dieselActor.dieselRates=dieselRateRows(await readDieselRates(profile)); } catch { req.dieselActor.dieselRates=[]; }
