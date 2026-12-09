@@ -10,7 +10,7 @@ export const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({
 export const option = (value, label, selected) =>
   `<option value="${esc(value)}"${selected ? ' selected' : ''}>${esc(label)}</option>`;
 const groups = ['Buy', 'Receive', 'Store and issue', 'Money', 'Control'];
-const sections = { workspace: 'Workspace', dashboard: 'Dashboard' };
+const sections = { workspace: 'Workspace', dashboard: 'Dashboard', 'stock-statement': 'Stock Statement' };
 
 // Everything the search box can open: pages, the entries on this person's menu, and the masters.
 function searchItems(actor, active) {
@@ -18,7 +18,7 @@ function searchItems(actor, active) {
     ['My work', '/entries/home', 'Entry'], ['My approvals', '/entries/approvals', 'Entry'], ['My alerts', '/entries/alerts', 'Entry']]
     // The indent screen keeps approvals off the page, as its menu does.
     .filter(([name]) => active !== 'E1' || name !== 'My approvals');
-  const modules = workspaceFor(actor).flatMap(category => category.modules.map(module => [module.name, '/entries/type/' + module.id, 'Workspace · ' + category.name]));
+  const modules = workspaceFor(actor).flatMap(category => category.modules.map(module => [module.name, module.href, 'Workspace · ' + category.name]));
   const masterData = actor.canOpenMasters === false ? [] : [['Master Data', '/master-data', 'Home'],
     ...masters.filter(({ slug }) => slug !== 'location-master').map(({ name, slug }) => [name, '/master-data?master=' + slug, 'Master Data'])];
   return [...pages, ...modules, ...masterData];
@@ -105,6 +105,7 @@ export function page(title, actor, active, back, body, heading, remoteApproval =
     ${(['E5','E6','E10A','E10B','E12','E14'].includes(active) || (active==='E11' && actor.siteEntryTypes)) ? '<script defer src="/entries/assets/qr-decoder.js"></script><script defer src="/entries/assets/phone-capture.js"></script>' : ''}
     ${['E19','E20'].includes(active)?'<link rel="stylesheet" href="/entries/assets/purchase-order.css"><link rel="stylesheet" href="/entries/assets/transfer.css"><script type="module" src="/entries/assets/transfer-form.js"></script>':''}
     <link rel="stylesheet" href="/entries/assets/standard.css">
+    ${active==='stock-statement' ? '<link rel="stylesheet" href="/entries/assets/stock-statement.css"><script type="module" src="/entries/assets/stock-statement.js"></script>' : ''}
     ${active==='E11' && !actor.siteEntryTypes ? '<link rel="stylesheet" href="/entries/assets/fuel-issue.css"><script type="module" src="/entries/assets/fuel-issue-register.js"></script>' : ''}
     </head><body class="${active==='E1'?'indent-workspace':['E2','E4','E7','E8','E18','E19','E20'].includes(active)?'order-workspace':''}${active === 'E8' ? ' supplier-bill-workspace' : ''}${active === 'E2' ? ' purchase-order-workspace' : ''}${active === 'E3' ? ' payment-workspace' : ''}${active === 'E18' ? ' material-in-workspace' : ''}" data-actor="${esc(actor.actionContext ?? actor.id)}" data-hosted="${Boolean(actor.hosted)}" data-offline-scope="${esc(actor.offlineScope)}">
     <a href="#workspace" class="skip-link">Skip to workspace</a>

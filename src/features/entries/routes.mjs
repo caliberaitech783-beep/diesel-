@@ -11,6 +11,7 @@ import { dashboardPage } from './dashboard-page.mjs';
 import { lowStorage } from './storage-levels.mjs';
 import express from 'express';
 import { supplierBillChoices, supplierBillWriter } from './supplier-bills.mjs';
+import { stockStatementPage } from './stock-statement-page.mjs';
 import { fileURLToPath } from 'node:url';
 import { entryAssets } from './entry-assets.mjs';
 import { byId } from './catalog.mjs';
@@ -225,6 +226,8 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     return withApproval(recordsOf(actor,chosen),actor);
   };
   // The dashboard reads the saved entries of one site, or of every site this person may open.
+  // Stock Statement (Stock Storage Management): a storage location's stock over a period, from every saved movement.
+  router.get('/stock-statement',(req,res)=>res.send(stockStatementPage(req.dieselActor,store.stockMovements())));
   router.get('/dashboard',(req,res)=>{
     const actor=req.dieselActor, sites=openSites(actor);
     const requested=req.query.site??actor.selectedSite??'';
