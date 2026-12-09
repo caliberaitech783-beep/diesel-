@@ -113,7 +113,8 @@ export const purchasing = {
     if (onAccount) {
       check(typeof d.party==='string'&&d.party.trim(),'Choose the party name.');
       check(d.amount>0,'Enter the amount to debit.');
-      check(typeof d.remarks==='string'&&d.remarks.trim(),'Add a remark saying why this payment has no bill or purchase order.');
+      // The narration says why: it reads "Being amount paid on account to …" unless typed. Older advices carry a remark.
+      check([d.narration,d.remarks].some(note=>typeof note==='string'&&note.trim()),'Add a narration saying why this payment has no bill or purchase order.');
     }
     const po=selection||onAccount?null:c.linked('po','E2');
     const amount=selection?.amount??money(d.amount), supplierCode=selection?.supplier??(onAccount?d.party.trim():po.data.supplier);

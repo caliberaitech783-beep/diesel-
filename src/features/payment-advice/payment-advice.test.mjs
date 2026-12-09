@@ -168,7 +168,8 @@ test('the new form uses the supplied section layout and escapes party and refere
   const w=setup(t),order=w.order(1000,'<script>party</script>');
   order.number='<img src=x onerror=alert(1)>';w.db.prepare('UPDATE entry_review_docs SET document=? WHERE id=?').run(JSON.stringify(order),order.id);
   const a=actor(),html=detailPage(a,w.store.fresh('E3',a),w.store.list('Jayant'),[],null,w.store.definition('E3','Jayant'));
-  for(const part of ['payment-advice.css','payment-advice.js','advice-sheet','data-payment-dialog','data-payment-open','Amount and TDS','Supporting documents','Generated on submission'])assert.ok(html.includes(part),part);
+  for(const part of ['payment-advice.css','payment-advice.js','advice-sheet','data-payment-dialog','data-payment-open','Amount and TDS','Generated on submission'])assert.ok(html.includes(part),part);
+  assert.ok(!html.includes('Supporting documents')&&!html.includes('name="remarks"'),'no Supporting documents or Remarks on the advice');
   // A new advice opens with no location chosen and no site shown, so no party or reference is offered yet.
   assert.match(html,/<select name="location" data-payment-location required><option value="">Select location<\/option><option value="CMPL Chandrapur">CMPL Chandrapur<\/option><option value="CMPL Madhya Pradesh">CMPL Madhya Pradesh<\/option><option value="CMPL Nagpur">CMPL Nagpur<\/option><\/select>/);
   assert.doesNotMatch(html,/<span>Site<\/span>|party&lt;/);
@@ -274,7 +275,8 @@ test('the party’s bank details come from the Account Master, and the form no l
 
 test('a payment on account needs a party, an amount and a remark, allocates to no order and is marked in lists',t=>{
   const w=setup(t),order=w.order(1000),pay=data=>w.store.write(randomUUID(),actor(),{type:'E3',action:'Submit',rev:0,day,data});
-  assert.throws(()=>pay({location:'CMPL Madhya Pradesh',party:supplier,amount:500}),/Add a remark saying why/);
+  assert.throws(()=>pay({location:'CMPL Madhya Pradesh',party:supplier,amount:500}),/Add a narration saying why/);
+  assert.ok(pay({location:'CMPL Madhya Pradesh',party:supplier,amount:400,narration:'Being amount paid on account'}),'the narration gives the reason');
   assert.throws(()=>pay({location:'CMPL Madhya Pradesh',amount:500,remarks:'Advance'}),/Choose the party name/);
   assert.throws(()=>pay({location:'CMPL Madhya Pradesh',party:supplier,remarks:'Advance'}),/amount/i);
   const advice=pay({location:'CMPL Madhya Pradesh',party:supplier,amount:500,remarks:'Advance on account',tds:5});
