@@ -150,7 +150,7 @@ export function purchaseOrderFields(actor, doc, meta, rows) {
     ${card('tolerance', 'Tolerance &amp; Shortage', `<div class="order-grid two">${input('tolerance', 'Tolerance (%)', { required: true })}
       ${select('shortageFrom', 'Shortage Deduction From', { required: true })}${select('shortageMethod', 'Shortage Deduction Method', { required: true, offer: ['None', 'Fixed'] })}
       ${input('freightDeductionRate', 'Freight Deduction Rate', { attrs: 'placeholder="Not required"' })}</div>
-      <p class="order-hint">Rate is required only for a Fixed deduction, and comes from the Rate Master.</p>`, 'truck')}
+      <p class="order-hint">For a Fixed deduction the rate is the Landed Rate from the Rate Master; for Percent, type the percent.</p>`, 'truck')}
     ${card('payment', 'Payment', `<p class="po-pay-link">${doc.rev ? `<a href="${esc(paymentPath(doc))}">Open the payment section →</a>` : '<a aria-disabled="true">Payment section</a> <span>Save the purchase order first. Its payment section then opens from this link.</span>'}</p>
       ${paymentKeys.map(key => `<input type="hidden" name="${key}" value="${esc(d[key] ?? '')}">`).join('')}`, 'pay')}
     </div>
