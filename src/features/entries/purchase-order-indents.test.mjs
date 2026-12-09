@@ -50,9 +50,9 @@ test('PO section order matches the cursor flow, with the employee display outsid
   for (const section of sections) {
     const at = html.indexOf(section, previous); assert.ok(at > previous, section); previous = at;
   }
-  assert.ok(html.indexOf('class="po-employee"') < html.indexOf('<form id="entry-form"'));
-  // A new order shows no name under Prepared by; it appears once the order is saved.
-  assert.match(html, /<span>Prepared by<\/span><strong><\/strong>/);
+  // The document strip sits outside the form; a new order shows no name under Created By until it is saved.
+  assert.ok(html.indexOf('class="doc-strip"') < html.indexOf('<form id="entry-form"'));
+  assert.match(html, /<span>P\.O\. No\.<\/span><b>Auto-generated<\/b><small>On save<\/small><\/div><div class="pend"><span>Created On<\/span><b>—<\/b><small>&nbsp;<\/small><\/div><div class="pend"><span>Created By<\/span><b>—<\/b>/);
   assert.doesNotMatch(html, /Undersigned \(Employee\)|Unassigned employee/);
   assert.match(html, /name="undersigned" type="hidden" value="Test Buyer"/);
 });

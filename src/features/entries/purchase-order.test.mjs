@@ -422,7 +422,7 @@ test('E7 Goods receipt note is the merged gate entry and GRN form, and Gate entr
   const keeper={...actor('Site Store'),businessDay:day};
   const form=detailPage(keeper,store.fresh('E7',keeper),store.list('Jayant'),[],null,store.definition('E7','Jayant'));
   for (const part of ['Freight Rate (₹/L)</span><output data-grn-rate="freightRateShown">','Freight Cost (₹)</span><output data-grn="freightCost">','Landed Rate (₹/L)</span><output data-grn-rate="landedRate">','Landed Cost (₹)</span><output class="grn-landed-total" data-grn="landedCost">']) assert.ok(form.includes(part),part);
-  for (const label of ['<h1>GRN &amp; Department Inspection</h1>','Diesel Department · Goods Receipt','GRN &amp; Document Details','<span>Site <b','Select site','Jayant OC','Sasti OC','Document Type','GRN Date','<p class="grn-number"><span>GRN No.</span><strong>Auto-generated</strong></p>','name="materialIn" data-grn-material-in','Purchase Order No.',
+  for (const label of ['<h1>GRN &amp; Department Inspection</h1>','Diesel Department · Goods Receipt','GRN &amp; Document Details','<span>Site <b','Select site','Jayant OC','Sasti OC','Document Type','GRN Date','<div class="doc-strip" aria-label="Document details"><div class="pend"><span>GRN No.</span><b>Auto-generated</b>','name="materialIn" data-grn-material-in','Purchase Order No.',
     'Supplier &amp; Vehicle Details','Party Name','Transporter Name','Vehicle No.','Driver Name','LR No.','LR Date','Freight Type','Freight Rate','Unloaded By',
     'Invoice &amp; Reference Details','Invoice / Reference Document No.','Invoice / Reference Date','Invoice / Reference Amount (₹)','Freight Voucher No.',
     'Inspection &amp; Measurement Details','At supplier depot','Unloading at site','Temperature (°C)',

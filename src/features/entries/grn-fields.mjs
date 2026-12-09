@@ -20,8 +20,7 @@ export function grnStorages(site) {
 
 export function grnHeading(doc) {
   return `<div class="order-heading grn-heading"><span class="grn-mark" aria-hidden="true">GRN</span>
-    <div><p class="grn-eyebrow">Diesel Department · Goods Receipt</p><h1>GRN &amp; Department Inspection</h1></div>
-    <p class="grn-number"><span>GRN No.</span><strong>${esc(doc?.number || 'Auto-generated')}</strong></p></div>`;
+    <div><p class="grn-eyebrow">Diesel Department · Goods Receipt</p><h1>GRN &amp; Department Inspection</h1></div></div>`;
 }
 
 const rowsOf = value => {

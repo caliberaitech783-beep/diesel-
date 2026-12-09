@@ -196,3 +196,17 @@ body.rail-hidden .rail { display: none; }
 :root[data-theme="dark"] .indent-approval.is-approved { background: #203b32; color: #8bd8b5; }
 :root[data-theme="dark"] .indent-approval.is-declined { background: #47201c; color: #f3a79f; }
 
+
+/* The document strip at the top right of every entry form: number, created on, created by — the same on every form. */
+.doc-head { display: flex; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 12px; }
+.doc-head > :first-child { flex: 1 1 360px; min-width: 0; margin-bottom: 0; }
+.doc-strip { margin-left: auto; display: flex; flex-wrap: wrap; background: var(--surface, #fff); border: 1px solid var(--border, #dbe3ec); border-radius: 10px; overflow: hidden; align-self: flex-start; }
+.doc-strip div { padding: 6px 14px; border-right: 1px solid var(--border, #e9eef4); min-width: 140px; }
+.doc-strip div:last-child { border-right: 0; }
+.doc-strip span { display: block; font-size: 11px; color: var(--muted, #738597); font-weight: 600; text-transform: uppercase; letter-spacing: .3px; }
+.doc-strip b { display: block; font-size: 13.5px; color: var(--ink, #173452); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.doc-strip small { display: block; font-size: 11.5px; color: var(--muted, #738597); white-space: nowrap; }
+.doc-strip .pend b { color: #a2afbc; font-weight: 600; }
+:root[data-theme="dark"] .doc-strip .pend b { color: #7f8ea3; }
+@media (max-width: 760px) { .doc-strip { margin-left: 0; width: 100%; } .doc-strip div { flex: 1 1 33%; min-width: 0; } }
+@media print { .doc-strip { border-color: #999; } }
