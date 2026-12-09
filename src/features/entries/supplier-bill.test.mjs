@@ -69,7 +69,7 @@ test('the Supplier bill match form opens blank in the template layout', () => {
   const doc = { id: 'n', type: 'E8', site: 'Jayant OC', day, rev: 0, status: 'Draft', data: {}, result: {} };
   const actor = { site: 'Jayant OC', businessDay: day, supplierBills: { bills: [], drafts: [] }, tdsRates: [{ label: 'TDS ON PURCHASE · 194Q', names: ['TDS ON PURCHASE'], rate: 0.1 }] };
   const html = supplierBillFields(actor, doc, byId.E8, []);
-  assert.doesNotMatch(html, /Surcharge on TDS|Cess on TDS|surchargePercent|cessPercent/);
+  assert.doesNotMatch(html, /Surcharge on TDS|Cess on TDS|surchargePercent|cessPercent|Currency/);
   for (const text of ['Bill Details', 'Material &amp; GRN', 'Pass', 'Basic Excise Duty', 'P.B. Amount', 'Net Balance', 'Passed on challan quantity', 'TDS ON PURCHASE · 194Q'])
     assert.ok(html.includes(text), text);
   assert.match(html, /<select name="location"[^>]*><option value="" selected>/);
