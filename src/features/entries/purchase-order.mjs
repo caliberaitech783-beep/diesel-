@@ -58,6 +58,8 @@ export function singlePageOrder(d,c,indent,allocated) {
   check(d.shortageFrom && d.shortageMethod,'Select who the shortage is deducted from and the deduction method.');
   if (d.shortageMethod==='None') check(d.freightDeductionRate===undefined,'Leave the freight deduction rate blank when the method is None.');
   else check(d.freightDeductionRate>0 && (d.shortageMethod!=='Percent'||d.freightDeductionRate<=100),'Enter the freight deduction rate for a Percent or Fixed deduction.');
+  // A Fixed deduction is charged at the Landed Rate from the Rate Master, which is the order's Landed Rate.
+  check(d.shortageMethod!=='Fixed' || Math.abs(d.freightDeductionRate-d.rateAfter)<0.00005,'For a Fixed deduction the freight deduction rate is the Landed Rate ₹ '+d.rateAfter+' from the Rate Master, not ₹ '+d.freightDeductionRate+'. Choose Fixed again to fill it.');
 
   // The delivery schedule is no longer entered. Rows on an earlier order are still checked.
   const deliveries=d.deliveries??[];

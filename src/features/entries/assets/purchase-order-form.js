@@ -133,12 +133,12 @@ if (form?.querySelector('[name="litres"]')) {
     rate.disabled = !needed;
     rate.placeholder = needed ? (method === 'Percent' ? 'Percent of rate' : '₹ per litre') : 'Not required';
     if (needed) rate.dataset.required = 'true'; else { delete rate.dataset.required; rate.value = ''; }
-    // A Fixed deduction is charged at the master's diesel rate. A Percent is a share of the rate, so it is typed.
-    const fromMaster = method === 'Fixed' && fetched?.freightDeductionRate !== undefined;
-    const given = rate.classList.contains('from-master');
-    lock(rate, fromMaster);
-    if (fromMaster && (replace === true || rate.value === '')) rate.value = fetched.freightDeductionRate;
-    else if (!fromMaster && replace === true && given) rate.value = '';
+    // A Fixed deduction is charged at the Landed Rate from the Rate Master (the order's Landed Rate when the master
+    // has none): always that rate, never typed. A Percent is a share of the rate, so it is typed.
+    const fixed = method === 'Fixed', given = rate.classList.contains('from-master');
+    lock(rate, fixed);
+    if (fixed) rate.value = fetched?.freightDeductionRate ?? el('rateAfter').value ?? '';
+    else if (replace === true && given) rate.value = '';
   }
   // Lifting Location is chosen under the indent: from the vendor's depots in the Depot Master, or typed when it
   // has none. The box in Freight & Logistics shows the choice and cannot be typed in.
@@ -199,6 +199,7 @@ if (form?.querySelector('[name="litres"]')) {
   form.querySelector('[data-order-site]')?.addEventListener('change', dates);
 
   for (const name of ['litres', 'rateAfter']) el(name).addEventListener('input', calculate);
+  el('rateAfter').addEventListener('input', () => shortage(false));
   el('supplier').addEventListener('change', showVendor);
   el('shortageMethod').addEventListener('change', () => shortage(true));
   el('supplier').addEventListener('change', () => { lifting(true); rates(true); });

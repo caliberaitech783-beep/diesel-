@@ -76,8 +76,9 @@ test('a single-page purchase order is checked before it is saved', t => {
   assert.throws(()=>submit('E2',{...order,tolerance:2}),/can only be lowered/);
   assert.throws(()=>submit('E2',{...order,shortageMethod:'Fixed'}),/freight deduction rate/);
   assert.throws(()=>submit('E2',{...order,advanceAmount:6000000}),/amount to pay cannot be more than the PO amount/);
-  const fixed=submit('E2',{...order,shortageMethod:'Fixed',freightDeductionRate:95});
-  assert.equal(fixed.result.shortageRate,95000);
+  assert.throws(()=>submit('E2',{...order,shortageMethod:'Fixed',freightDeductionRate:95}),/Fixed deduction the freight deduction rate is the Landed Rate ₹ 107\.95274 from the Rate Master, not ₹ 95/);
+  const fixed=submit('E2',{...order,shortageMethod:'Fixed',freightDeductionRate:107.95274});
+  assert.equal(fixed.result.shortageRate,107952.74);
   // The delivery date, the transporter and the delivery schedule are no longer needed, and a vendor comes from the Account Master.
   const {submit:again,order:plain}=setup(t);
   const lean=again('E2',{...plain,deliveryDate:undefined,transporter:undefined,deliveries:'',basis:'To Bill',freightRate:0,supplyNature:'Taxable Supplies',supplier:'SANDEEP GASOLENES'});
