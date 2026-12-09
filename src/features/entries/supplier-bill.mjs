@@ -37,11 +37,11 @@ export function supplierBillPass(d, c) {
   check(Array.isArray(d.invoiceFile) && d.invoiceFile.length, 'Attach the supplier invoice before passing the bill.');
   const figures = billFigures(bill.lines, { bedRate: d.bedRate, vatPercent: d.vat, roundOff: d.roundOff });
   check(Math.abs(figures.roundOff) <= 100, 'The round off of ₹ ' + figures.roundOff + ' is more than ₹ 100. Enter a round off of ₹ 100 or less, or leave it to work out.');
-  const pass = passFigures(figures, { tdsPercent: d.tdsPercent, surchargePercent: d.surchargePercent, cessPercent: d.cessPercent });
-  check(pass.net >= 0, 'The TDS of ₹ ' + pass.deducted + ' is more than the P.B. amount of ₹ ' + figures.pb + '. Check the TDS, surcharge and cess percentages.');
+  const pass = passFigures(figures, { tdsPercent: d.tdsPercent });
+  check(pass.net >= 0, 'The TDS of ₹ ' + pass.deducted + ' is more than the P.B. amount of ₹ ' + figures.pb + '. Check the TDS percent.');
   return { supplier: bill.party, location, order: bill.po, grnNumber: bill.grn.no, challanQty: figures.qty, receivedQty: figures.received, passLitres: figures.qty,
     materialTotal: figures.base, exciseDuty: figures.bed, vatAmount: figures.vat, roundOff: figures.roundOff, pbAmount: figures.pb,
-    tdsOn: pass.tdsOn, tds: pass.tds, surcharge: pass.surcharge, cess: pass.cess, netBalance: pass.net,
+    tdsOn: pass.tdsOn, tds: pass.tds, netBalance: pass.net,
     // The payment advice pays the P.B. amount and works its own TDS out, as for every bill.
     amount: figures.pb, payable: figures.pb, match: 'Passed', approvals: [] };
 }

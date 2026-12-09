@@ -98,7 +98,7 @@ export const entries = [
   ['E8','Supplier bill match','Money','Accounts Executive',[grn,text('location','Location',true),text('party','Party name',true),text('bill','Bill No.'),date('billDate','Bill date'),
     pick('supplyNature','Nature of supply',natureOfSupply,true),text('gstinLast3','Last 3 digits of GSTIN',true),text('remark','Remark',true),
     number('bedRate','Basic excise duty (₹/L)',true),number('vat','VAT (%)',true),text('roundOff','Round off (₹)',true),
-    {...date('passDate','Pass date'),optional:true},text('tdsNature','TDS nature',true),number('tdsPercent','TDS (%)',true),number('surchargePercent','Surcharge on TDS (%)',true),number('cessPercent','Cess on TDS (%)',true),
+    {...date('passDate','Pass date'),optional:true},text('tdsNature','TDS nature',true),number('tdsPercent','TDS (%)',true),
     {...photo('invoiceFile','Invoice attachment'),optional:true},
     number('litres','Bill quantity (L)',true),number('rate','Bill rate (₹/KL)',true),number('discount','Invoice discount (₹/KL)',true)]],
   ['E9','Debit note and freight bill','Money','Accounts Executive',[grn,text('bill','Freight bill number',true),{...date('billDate','Freight bill date'),optional:true}]],

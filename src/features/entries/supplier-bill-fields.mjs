@@ -89,11 +89,9 @@ export function supplierBillFields(actor, doc, meta, rows) {
       <div class="pb-srow sub"><span>Pass Amount</span><span></span><span></span><b data-pb="pass">0.00</b></div>
       <div class="pb-srow sub"><span>TDS On Amount</span><span></span><span></span><b data-pb="tdsOn">0.00</b></div>
       <div class="pb-srow"><span>TDS</span><span class="lg">%</span>${num('tdsPercent', 'TDS percent')}<b data-pb="tds">0.00</b></div>
-      <div class="pb-srow"><span>Surcharge on TDS</span><span class="lg">%</span>${num('surchargePercent', 'Surcharge on TDS percent')}<b data-pb="surcharge">0.00</b></div>
-      <div class="pb-srow"><span>Cess on TDS</span><span class="lg">%</span>${num('cessPercent', 'Cess on TDS percent')}<b data-pb="cess">0.00</b></div>
       <div class="pb-srow tot"><span>Net Balance</span><span></span><span></span><b data-pb="net">0.00</b></div></div></div>
       ${doc.status === 'Posted' ? `<div class="pb-post"><div><span>Bill Entry No.</span><b>${esc(formatIndentNumber(doc.number || ''))}</b></div><div><span>Pass Date</span><b>${esc((d.passDate ?? '').split('-').reverse().join('-'))}</b></div>
-        <div><span>Pass Amount</span><b>${esc(money(doc.result.pbAmount))}</b></div><div><span>TDS</span><b>${esc(money((doc.result.tds ?? 0) + (doc.result.surcharge ?? 0) + (doc.result.cess ?? 0)))}</b></div>
+        <div><span>Pass Amount</span><b>${esc(money(doc.result.pbAmount))}</b></div><div><span>TDS</span><b>${esc(money(doc.result.tds ?? 0))}</b></div>
         <div><span>Net Balance</span><b>${esc(money(doc.result.netBalance))}</b></div><div><span>Invoice</span><b>${esc(files.map(file => file.name).join(', ') || '—')}</b></div></div>` : ''}`)}
     <div class="pb-modal" data-pb-modal hidden><div class="pb-modal-box" role="dialog" aria-modal="true" aria-labelledby="pb-modal-title"><h3 id="pb-modal-title">Pass this bill?</h3><p>After passing, the bill is locked and posted.</p><div data-pb-modal-body></div>
       <div class="pb-modal-act"><button type="button" class="secondary" data-pb-no>Cancel</button><button type="button" class="pb-pass" data-pb-yes>✓ Pass Bill</button></div></div></div>
