@@ -22,8 +22,8 @@ test('bill footer and pass figures follow the Purchase Bill & Pass template', ()
   const typed = billFigures(lines, { bedRate: 7.8, vatPercent: 14.9, roundOff: '-0.6' });
   assert.equal(typed.pb, 5319995);
   assert.equal(typed.typedRoundOff, true);
-  const pass = passFigures(bill, { tdsPercent: 0.1, surchargePercent: 10, cessPercent: 4 });
-  assert.deepEqual([pass.tds, pass.surcharge, pass.cess, pass.net], [4318, 432, 190, 5315056]);
+  const pass = passFigures(bill, { tdsPercent: 0.1 });
+  assert.deepEqual([pass.tds, pass.deducted, pass.net], [4318, 4318, 5315678]);
 });
 
 const grn = { id: 'grn-1', type: 'E7', site: 'Jayant OC', status: 'Posted', rev: 1, day, number: 'CMLL/GRN/JOC/26-27/00001',
@@ -69,6 +69,7 @@ test('the Supplier bill match form opens blank in the template layout', () => {
   const doc = { id: 'n', type: 'E8', site: 'Jayant OC', day, rev: 0, status: 'Draft', data: {}, result: {} };
   const actor = { site: 'Jayant OC', businessDay: day, supplierBills: { bills: [], drafts: [] }, tdsRates: [{ label: 'TDS ON PURCHASE · 194Q', names: ['TDS ON PURCHASE'], rate: 0.1 }] };
   const html = supplierBillFields(actor, doc, byId.E8, []);
+  assert.doesNotMatch(html, /Surcharge on TDS|Cess on TDS|surchargePercent|cessPercent/);
   for (const text of ['Bill Details', 'Material &amp; GRN', 'Pass', 'Basic Excise Duty', 'P.B. Amount', 'Net Balance', 'Passed on challan quantity', 'TDS ON PURCHASE · 194Q'])
     assert.ok(html.includes(text), text);
   assert.match(html, /<select name="location"[^>]*><option value="" selected>/);

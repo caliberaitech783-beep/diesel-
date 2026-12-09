@@ -73,14 +73,14 @@ import { billFigures, passFigures, gstinTail } from './supplier-bill-figures.js'
     }
     function refresh() {
       const rows = chosen?.lines ?? [], bill = billFigures(rows, { bedRate: box('bedRate').value, vatPercent: box('vat').value, roundOff: box('roundOff').value });
-      const pass = passFigures(bill, { tdsPercent: box('tdsPercent').value, surchargePercent: box('surchargePercent').value, cessPercent: box('cessPercent').value });
+      const pass = passFigures(bill, { tdsPercent: box('tdsPercent').value });
       put('chq', rows.length ? whole(bill.qty) : '—'); put('rec', rows.length ? whole(bill.received) : '—'); put('lineAmount', rows.length ? two(bill.base) : '—');
       put('base', two(bill.base)); put('bed', two(bill.bed)); put('vat', two(bill.vat)); put('pb', two(bill.pb));
       const round = sheet.querySelector('[data-pb="roundOff"]');
       if (!round.querySelector('input')) round.textContent = two(bill.roundOff);
       round.classList.toggle('man', bill.typedRoundOff);
       round.title = bill.typedRoundOff ? 'Edited · auto ' + two(bill.auto) + ' · double-click to change' : 'Double-click to edit';
-      put('pass', two(pass.pass)); put('tdsOn', two(pass.tdsOn)); put('tds', two(pass.tds)); put('surcharge', two(pass.surcharge)); put('cess', two(pass.cess)); put('net', two(pass.net));
+      put('pass', two(pass.pass)); put('tdsOn', two(pass.tdsOn)); put('tds', two(pass.tds)); put('net', two(pass.net));
       return { bill, pass };
     }
 
@@ -132,7 +132,7 @@ import { billFigures, passFigures, gstinTail } from './supplier-bill-figures.js'
       location.addEventListener('change', () => { if (chosen && location.value && chosen.location !== location.value) pick(null); partyNote(); });
       box('gstinLast3').addEventListener('input', () => { box('gstinLast3').value = box('gstinLast3').value.toUpperCase(); gstCheck(); });
       box('tdsNature').addEventListener('change', () => { const option = box('tdsNature').selectedOptions[0]; if (option?.dataset.rate !== '' && option?.dataset.rate !== undefined) box('tdsPercent').value = option.dataset.rate; refresh(); });
-      for (const name of ['bedRate', 'vat', 'tdsPercent', 'surchargePercent', 'cessPercent']) box(name).addEventListener('input', refresh);
+      for (const name of ['bedRate', 'vat', 'tdsPercent']) box(name).addEventListener('input', refresh);
       box('invoiceFile').addEventListener('change', () => {
         const files = [...box('invoiceFile').files], drop = sheet.querySelector('[data-pb-drop]');
         drop.classList.toggle('has', files.length > 0 || JSON.parse(box('invoiceFile').dataset.saved || '[]').length > 0);

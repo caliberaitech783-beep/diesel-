@@ -23,11 +23,10 @@ export function billFigures(lines, { bedRate, vatPercent, roundOff } = {}) {
   return { base, qty, received, bed, vat, auto, roundOff: rnd, typedRoundOff: typed !== null && typed !== auto, pb: r2(sub + rnd) };
 }
 
-// The pass: TDS on the material total, surcharge on the TDS, cess on both, each to the whole rupee; net balance is the P.B. amount less them.
-export function passFigures(bill, { tdsPercent, surchargePercent, cessPercent } = {}) {
-  const tds = Math.round(bill.base * figure(tdsPercent) / 100), surcharge = Math.round(tds * figure(surchargePercent) / 100);
-  const cess = Math.round((tds + surcharge) * figure(cessPercent) / 100);
-  return { pass: bill.pb, tdsOn: bill.base, tds, surcharge, cess, deducted: tds + surcharge + cess, net: r2(bill.pb - tds - surcharge - cess) };
+// The pass: TDS on the material total, to the whole rupee; net balance is the P.B. amount less the TDS.
+export function passFigures(bill, { tdsPercent } = {}) {
+  const tds = Math.round(bill.base * figure(tdsPercent) / 100);
+  return { pass: bill.pb, tdsOn: bill.base, tds, deducted: tds, net: r2(bill.pb - tds) };
 }
 
 // The last three characters of a GSTIN, as typed on the bill.
