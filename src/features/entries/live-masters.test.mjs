@@ -49,10 +49,10 @@ test('the saved masters are read again before a form opens, but not on every req
   let reads = 0;
   const read = async slug => { reads += 1; return slug === 'account-master' ? [record('7001', { 'A/C Code': '7001', 'A/C Name': 'FRESH PARTY', Status: 'Active' })] : []; };
   await refreshLiveMasters(read, { now: 1e12 });
-  assert.equal(reads, 2, 'both masters are read');
+  assert.equal(reads, 3, 'the three live masters are read');
   assert.ok(accountVendor('FRESH PARTY'));
   await refreshLiveMasters(read, { now: 1e12 + 3000 });
-  assert.equal(reads, 2, 'a second page moments later reuses what was read');
+  assert.equal(reads, 3, 'a second page moments later reuses what was read');
   await refreshLiveMasters(async () => { throw Error('storage unavailable'); }, { now: 1e12 + 60_000 });
   assert.ok(accountVendor('FRESH PARTY'), 'a failed read keeps the last list');
   setSavedMaster('account-master', []);

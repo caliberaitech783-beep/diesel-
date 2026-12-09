@@ -38,7 +38,8 @@ import { createInvoiceAi, invoiceKind } from './invoice-ai.mjs';
 import { createStockCardAi } from './stock-card-ai.mjs';
 import { randomUUID } from 'node:crypto';
 import { dayBefore } from './entry-rules.mjs';
-import { fuelIssueDefinition, isFuelIssueData, fleetVehicles, driverNames, fuelLocations, fuelStorages, lastReadings, shiftRow, checkFuelIssue } from './fuel-issue-masters.mjs';
+import { fuelIssueDefinition, isFuelIssueData, fleetVehicles, driverNames, fuelLocations, fuelStorages, lastReadings, shiftRow, checkFuelIssue, tankCapacities } from './fuel-issue-masters.mjs';
+import { masterRows } from './live-masters.mjs';
 import { createRemoteApproval } from './remote-approval.mjs';
 import { registerRemoteApproval } from './remote-approval-routes.mjs';
 import { registerPaymentAdvice } from '../payment-advice/payment-routes.mjs';
@@ -305,7 +306,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     if (!fuelForm(a)) return next();
     const fleet=await fleetOf(req,true), stock=store.transferStock(), issues=store.fuelIssues(), today=a.businessDay??store.dayFor(a.site);
     const locations=fuelLocations(a);
-    a.fuelIssue={ vehicles:fleetVehicles(fleet.equipment,fleet.drivers), drivers:driverNames(fleet.drivers), locations,
+    a.fuelIssue={ vehicles:fleetVehicles(fleet.equipment,fleet.drivers,tankCapacities(masterRows('cost-centre-vehicle-master'))), drivers:driverNames(fleet.drivers), locations,
       storages:Object.fromEntries(locations.map(location=>[location,fuelStorages(location,stock)])), last:lastReadings(issues),
       entries:issues.filter(doc=>doc.day>=dayBefore(today,7)).map(shiftRow), reading:stockCardAi.enabled, today };
     res.set('Content-Security-Policy',fuelPolicy).send(detailPage(a,store.fresh('E11',a),store.list(a.site),[],null,fuelIssueDefinition()));

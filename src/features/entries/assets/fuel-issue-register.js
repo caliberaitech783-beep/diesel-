@@ -48,7 +48,6 @@ function setPage(p) {
 $('pages')?.addEventListener('click', e => { const b = e.target.closest('button'); if (b) setPage(b.dataset.p); });
 
 /* =========================================== SCAN & REVIEW =========================================== */
-const TANK = g => ({ 'Dumpers': 300, 'Tippers': 200, 'Drill Machine': 250, 'Grader': 300, 'Dozer': 400, 'Excavator': 450 }[g] || 300);
 const OVR = ['Meter replaced / reset', 'Code to be added to Equipment Master', 'Confirmed with supervisor', 'Other'];
 const SHEET_OVR = ['Card total written wrong', 'Pump meter misread', 'Entries corrected after review', 'Confirmed with supervisor', 'Other'];
 let LEFT = { need: 0, err: 0, sheetBad: 0 }, R = [], filter = 'all', uploaded = [], previews = []; const ACC = {};
@@ -122,7 +121,8 @@ function check(r) {
   if (!r.eq) p.push('Equipment missing');
   else if (!findVeh(r.eq)) p.push('Not in Equipment Master');
   if (isNaN(q) || q <= 0) p.push('Qty missing');
-  else if (q > TANK(r.g)) p.push(`Qty above tank size (${TANK(r.g)} L)`);
+  // Checked against the machine's own fuel tank capacity in the Cost Centre / Vehicle Master; no capacity there, no check.
+  else if (findVeh(r.eq)?.cap > 0 && q > findVeh(r.eq).cap) p.push(`Qty above tank capacity (${fmt(findVeh(r.eq).cap, 0)} L)`);
   if (isNaN(h) && isNaN(m)) p.push('No HMR or KMR');
   if (!isNaN(h) && L.hmr != null && h <= L.hmr) p.push(`HMR below last (${fmt(L.hmr, 1)})`);
   if (!isNaN(m) && L.kmr != null && m <= L.kmr) p.push(`KMR below last (${fmt(L.kmr, 1)})`);
