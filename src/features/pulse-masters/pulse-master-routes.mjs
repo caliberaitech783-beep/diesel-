@@ -17,14 +17,16 @@ const cell = value => /^[=+\-@\t\r]/.test(value) ? "'" + value : value;
 
 // Offices that hold diesel but are not Pulse sites. They start in the Location Master and can be removed there.
 const startingLocations = [
-  { name: 'CMPL Madhya Pradesh', region: '', regionCode: '', state: 'MP' },
-  { name: 'CMPL Nagpur', region: '', regionCode: '', state: 'MH' },
-  { name: 'CMPL Chandrapur', region: '', regionCode: '', state: 'MH' },
+  { name: 'CMPL Madhya Pradesh', region: '', regionCode: '', state: 'MP', gstNo: '23AAFCC6938B2ZX' },
+  { name: 'CMPL Nagpur', region: '', regionCode: '', state: 'MH', gstNo: '27AAFCC6938B2ZP' },
+  { name: 'CMPL Chandrapur', region: '', regionCode: '', state: 'MH', gstNo: '27AAFCC6938B1ZQ' },
 ];
 
 export function registerPulseMasters(app, { db, getAccess, fetchMasters, startSignIn, publicOrigin, now = Date.now }) {
   const store = createPulseMasterStore(db);
   store.seed('cmpl-locations', 'site', startingLocations, new Date(now()).toISOString());
+  // Offices added before the GST No. column existed get their numbers once; a number typed later is kept.
+  store.fillOnce('cmpl-gst', 'site', 'gstNo', startingLocations);
   let refreshing;
   let retryAt = 0;
   // Keep Pulse's ERP availability notice while automatically retrying the feed.
