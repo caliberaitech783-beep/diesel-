@@ -425,12 +425,13 @@ test('E7 Goods receipt note is the merged gate entry and GRN form, and Gate entr
   for (const label of ['<h1>GRN &amp; Department Inspection</h1>','Diesel Department · Goods Receipt','GRN &amp; Document Details','<span>Site <b','Select site','Jayant OC','Sasti OC','Document Type','GRN Date','<p class="grn-number"><span>GRN No.</span><strong>Auto-generated</strong></p>','name="materialIn" data-grn-material-in','Purchase Order No.',
     'Supplier &amp; Vehicle Details','Party Name','Transporter Name','Vehicle No.','Driver Name','LR No.','LR Date','Freight Type','Freight Rate','Unloaded By',
     'Invoice &amp; Reference Details','Invoice / Reference Document No.','Invoice / Reference Date','Invoice / Reference Amount (₹)','Freight Voucher No.',
-    'Inspection &amp; Measurement Details','At supplier depot','Unloading at site','Temperature (°C)','Dip Time',
+    'Inspection &amp; Measurement Details','At supplier depot','Unloading at site','Temperature (°C)',
     'Material Details','Material Name','Diesel Invoice Qty (L)','Diesel Received Qty (L)','Discrepancy Type','Diesel Rate (₹/L)','Amount (₹)',
     '＋ Add Material','Storage Allocation','Storage Location','Diesel Qty (L)','＋ Add Allocation','Attachments','Unloading Slip','Invoice','Save as Draft','✓ Save &amp; Submit','✕ Cancel',
     '<option>Purchase</option></select>','name="unloadedBy" data-grn-unloaded','data-grn-fetch-note']) {
     assert.ok(form.includes(label),label);
   }
+  assert.ok(!form.includes('Dip Time')&&!form.includes('name="dipTime"'),'no Dip Time on the GRN');
   // A new receipt opens with no location chosen, six empty compartment rows, and none of the earlier inspection boxes.
   assert.match(form,/<select name="receivingSite" data-grn-site data-required="true"><option value="" selected>Select site<\/option>/);
   assert.doesNotMatch(form,/Unloader|Freight Include in Bill|Reference Document Type|Freight Entry No\.|Other Substance|Diesel Compartment Details|Add Compartment|name="compartments"|name="unloader"|name="freightInBill"|name="refDocType"|name="otherSubstance"/,'the removed boxes and the compartment block are gone');

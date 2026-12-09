@@ -101,11 +101,11 @@ export function grnFields(actor, doc, meta, rows) {
       ${input('refDocDate', 'Invoice / Reference Date', '', { required: true, type: 'date' })}${input('refAmount', 'Invoice / Reference Amount (₹)', '0.00', { required: true, type: 'number' })}
       ${input('freightVoucherNo', 'Freight Voucher No.', 'Freight voucher no.', { attrs: 'maxlength="60" autocomplete="off"' })}</div>`)}
     ${panel('04', 'Inspection &amp; Measurement Details', 'Density, temperature and unloading checks', `<div class="grn-matrix">
-      <span></span><span class="grn-mh">Date${star}</span><span class="grn-mh">Time${star}</span><span class="grn-mh">Density${star}</span><span class="grn-mh">Temperature (°C)${star}</span><span class="grn-mh">Dip Time${star}</span>
+      <span></span><span class="grn-mh">Date${star}</span><span class="grn-mh">Time${star}</span><span class="grn-mh">Density${star}</span><span class="grn-mh">Temperature (°C)${star}</span>
       <div class="grn-rl">Loading<small>At supplier depot</small></div>${plain('loadingDate', 'date', 'Loading date')}${plain('loadingTime', 'time', 'Loading time')}
-      ${plain('loadingDensity', 'number', 'Loading density', 'min="0" step="any" inputmode="decimal" placeholder="0.000"')}${plain('loadingTemperature', 'number', 'Loading temperature', 'min="0" step="any" inputmode="decimal" placeholder="0.0"')}<div class="grn-na">—</div>
+      ${plain('loadingDensity', 'number', 'Loading density', 'min="0" step="any" inputmode="decimal" placeholder="0.000"')}${plain('loadingTemperature', 'number', 'Loading temperature', 'min="0" step="any" inputmode="decimal" placeholder="0.0"')}
       <div class="grn-rl">Receiving<small>Unloading at site</small></div>${plain('receiveDate', 'date', 'Receiving date')}${plain('receiveTime', 'time', 'Receiving time')}
-      ${plain('unloadingDensity', 'number', 'Receiving density', 'min="0" step="any" inputmode="decimal" placeholder="0.000"')}${plain('unloadingTemperature', 'number', 'Receiving temperature', 'min="0" step="any" inputmode="decimal" placeholder="0.0"')}${plain('dipTime', 'time', 'Dip time')}</div>`)}
+      ${plain('unloadingDensity', 'number', 'Receiving density', 'min="0" step="any" inputmode="decimal" placeholder="0.000"')}${plain('unloadingTemperature', 'number', 'Receiving temperature', 'min="0" step="any" inputmode="decimal" placeholder="0.0"')}</div>`)}
     ${panel('05', 'Material Details', 'Diesel rate is the Landed Rate of the purchase order', `<div class="grn-table"><table data-grn-rows="materials"><thead><tr><th>#</th><th>Material Name${star}</th><th class="n">Diesel Invoice Qty (L)${star}</th>
       <th class="n">Diesel Received Qty (L)${star}</th><th>Discrepancy Type</th><th class="n">Diesel Rate (₹/L)${star}</th><th class="n">Amount (₹)</th><th></th></tr></thead>
       <tbody>${(materials.length ? materials : [{}]).map(materialRow).join('')}</tbody>
