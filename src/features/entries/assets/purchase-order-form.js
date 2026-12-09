@@ -17,10 +17,13 @@ if (form?.querySelector('[name="litres"]')) {
     el('landedRate').value = el('rateAfter').value;
     let kept = []; try { kept = JSON.parse(footStore.value || '[]'); } catch { kept = []; }
     const t = purchaseOrderTotals({ litres: el('litres').value, rateAfter: el('rateAfter').value, footerRows: kept, basis: el('basis').value, freightRate: el('freightRate').value, landedRate: el('landedRate').value });
-    out('amount').textContent = t.total ? rupee(t.total) : '';
     out('total').textContent = rupee(t.total);
     out('words').textContent = rupeesInWords(t.total);
-    breakup(t.total);
+    // Basic Rate is the Rate Master's basic rate; Basic Amount is quantity × Basic Rate.
+    const basic = breakup(t.total).find(row => /^basic rate$/i.test(row.label ?? ''));
+    const litres = Number(el('litres').value) || 0;
+    out('basicRate').textContent = basic ? fourDp(basic.rate) : '';
+    out('amount').textContent = basic && litres > 0 ? rupee(Math.round(litres * Number(basic.rate) * 100) / 100) : '';
   }
   // The breakup under the P.O. Amount: the Rate Master's components per litre and for this quantity. It is saved with the order.
   const breakupBox = form.querySelector('[data-breakup]'), fourDp = value => Number(value).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
@@ -37,6 +40,7 @@ if (form?.querySelector('[name="litres"]')) {
       line.append(head, Object.assign(document.createElement('td'), { textContent: fourDp(row.rate) }), Object.assign(document.createElement('td'), { textContent: plain(row.amount) }));
       return line;
     }));
+    return rows;
   }
 
   // Location, then site. The site list shows the sites under the chosen location; choosing a site reopens the form

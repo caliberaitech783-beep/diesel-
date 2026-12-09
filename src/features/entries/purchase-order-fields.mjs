@@ -13,6 +13,10 @@ import { breakupAmounts, breakupOf } from './assets/purchase-order-rates.js';
 import { paymentKeys, paymentPath } from './purchase-order-payment.mjs';
 
 // The breakup of the P.O. Amount: each rate component per litre and for the order's quantity.
+// The Rate Master's basic rate in a breakup, or undefined when the order has none.
+export const basicRateOf = rows => { const row = breakupOf(rows).find(item => /^basic rate$/i.test(item.label ?? '')); return row ? Number(row.rate) : undefined; };
+const money = value => '₹ ' + Number(value || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const rate4 = value => value === undefined ? '' : Number(value).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
 export const breakupRows = (rows, litres, total) => breakupAmounts(rows, litres, total).map(row =>
   `<tr${row.total ? ' class="total"' : ''}><th scope="row">${esc(row.total ? 'Landed Rate / P.O. Amount' : row.label)}</th><td>${esc(Number(row.rate).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 4 }))}</td><td>${esc(Number(row.amount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))}</td></tr>`).join('');
 
@@ -75,7 +79,7 @@ export function purchaseOrderFields(actor, doc, meta, rows) {
   const item = meta.orderItem, itemName = item ? item.code + ' · ' + item.name : review.item;
   const created = new Date(doc.created ?? Date.now());
   const stamp = options => new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', ...options }).format(created);
-  const totals = purchaseOrderTotals(d);
+  const totals = purchaseOrderTotals(d), basic = basicRateOf(d.rateBreakup);
   const deliveries = d.deliveries ?? [];
   // Footer heads are no longer entered: the Landed Rate already carries duties and tax. An order saved earlier with
   // footer heads keeps them, so its amount does not change when it is reopened.
@@ -119,21 +123,22 @@ export function purchaseOrderFields(actor, doc, meta, rows) {
     </div>
     ${card('tax', 'Tax &amp; Supply', `<div class="order-grid three">${select('transactionType', 'Transaction Type', { required: true })}${select('supplyNature', 'Supply Nature', { required: true, offer: ['Non-GST Supplies', 'Taxable Supplies'] })}${select('type', 'PO Type', { required: true })}</div>`)}
     ${card('material', 'Material Details', `<div class="order-table"><table><thead><tr><th>#</th><th>Particular (Material Name)</th><th>HSN Code</th><th>Diesel Qty (L)${star}</th>
-      <th>Landed Rate${star}</th><th>P.O. Amount</th><th>GRN No.</th></tr></thead>
+      <th>Basic Rate</th><th>Basic Amount</th><th>GRN No.</th></tr></thead>
       <tbody><tr><td>1</td><td><input type="text" readonly tabindex="-1" aria-label="Particular" value="${esc(itemName)}"></td>
       <td><input type="text" readonly tabindex="-1" aria-label="HSN Code" value="${esc(item?.hsn ?? '—')}"></td>
       <td><input name="litres" type="number" step="any" min="0" inputmode="decimal" data-required="true" aria-label="Diesel Qty (L)" value="${esc(d.litres ?? '')}"></td>
-      <td><input name="rateAfter" type="number" step="any" min="0" inputmode="decimal" data-required="true" aria-label="Landed Rate" value="${esc(d.rateAfter ?? '')}"><input type="hidden" name="landedRate" value="${esc(d.landedRate ?? '')}"></td>
-      <td><output class="po-amount" data-order="amount">${esc(totals.total ? rupee(totals.total) : '')}</output></td><td>—</td></tr></tbody></table></div>
+      <td><output class="po-basic" data-order="basicRate" title="Basic rate from the Rate Master">${esc(rate4(basic))}</output></td>
+      <td><output class="po-amount" data-order="amount">${esc(basic !== undefined && Number(d.litres) > 0 ? money(Number(d.litres) * basic) : '')}</output></td><td>—</td></tr></tbody></table></div>
       <p class="order-hint" data-rate-note data-rates="${esc(JSON.stringify(actor.dieselRates ?? []))}" data-location="${esc(locationName(doc.site) ?? '')}" hidden></p>`, 'layers')}
     <div class="order-calc">
     <input type="hidden" name="footerRows" value="${esc(JSON.stringify(saved.filter(row => row.head)))}">
-    <div class="order-totals po-total"><div class="grand"><span>P.O. Amount</span><output data-order="total">${rupee(totals.total)}</output></div>
-      <div class="words"><span>PO Amount in Words</span><output data-order="words">${esc(rupeesInWords(totals.total))}</output></div></div>
     <div class="order-table po-breakup" data-breakup${breakupOf(d.rateBreakup).length ? '' : ' hidden'}><table><caption>Breakup of the P.O. Amount</caption>
       <thead><tr><th scope="col">Component</th><th scope="col">₹ per litre</th><th scope="col">Amount (₹)</th></tr></thead>
       <tbody>${breakupRows(d.rateBreakup, d.litres, totals.total)}</tbody></table>
       <input type="hidden" name="rateBreakup" value="${esc(JSON.stringify(breakupOf(d.rateBreakup)))}"></div>
+    <div class="order-totals po-total"><div class="grand"><span>P.O. Amount</span><output data-order="total">${rupee(totals.total)}</output></div>
+      <label class="po-landed"><span>Landed Rate (₹/L)${star}</span><input name="rateAfter" type="number" step="any" min="0" inputmode="decimal" data-required="true" aria-label="Landed Rate" value="${esc(d.rateAfter ?? '')}"><input type="hidden" name="landedRate" value="${esc(d.landedRate ?? '')}"></label>
+      <div class="words"><span>PO Amount in Words</span><output data-order="words">${esc(rupeesInWords(totals.total))}</output></div></div>
     </div>
     <div class="po-commercial">
     ${card('freight', 'Freight &amp; Logistics', `<div class="order-grid two">${field('depot').options ? select('depot', 'Lifting Location', { required: !field('depot').optional }) : input('depot', 'Lifting Location', { required: true, type: 'text', attrs: 'maxlength="200" readonly tabindex="-1" placeholder="Chosen under the indent"', value: d.depot === review.depot ? '' : d.depot })}
