@@ -22,11 +22,7 @@ export function supplierBillHeading(doc, actor) {
       <p>Bills saved · pass pending</p>${drafts.map(row => `<a href="/entries/record/${esc(row.id)}"><b>${esc(row.bill || 'Bill')}</b><small>${esc(row.party)} · ${esc(row.site)}</small></a>`).join('')}</div></details>`;
   return `<div class="order-heading pb-heading"><span class="pb-mark" aria-hidden="true">PB</span>
     <div><p class="pb-eyebrow">Purchase · Bill Entry &amp; Pass</p><h1>Purchase Bill <span class="pb-status${tone ? ' ' + tone : ''}">${esc(label)}</span></h1></div>
-    ${pending}<div class="pb-docs">
-      <div${doc.number ? '' : ' class="pend"'}><span>Bill Entry No.</span><b>${esc(doc.number ? formatIndentNumber(doc.number) : 'Auto-generated')}</b><small>${doc.number ? 'Passed' : 'On pass'}</small></div>
-      <div${doc.status === 'Posted' ? '' : ' class="pend"'}><span>Pass Date</span><b>${esc(doc.status === 'Posted' && doc.data?.passDate ? doc.data.passDate.split('-').reverse().join('-') : 'Pending')}</b><small>&nbsp;</small></div>
-      <div><span>Created On</span><b>${esc(doc.created ? stamp(doc.created).split(' ')[0] : '—')}</b><small>${esc(doc.created ? stamp(doc.created).split(' ').slice(1).join(' ') : ' ')}</small></div>
-      <div><span>Created By</span><b>${esc(creator || '—')}</b><small>${esc(actor?.employee?.designation ?? 'Accounts')}</small></div></div></div>`;
+    ${pending}</div>`;
 }
 
 export function supplierBillFields(actor, doc, meta, rows) {

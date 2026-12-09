@@ -54,9 +54,10 @@ const SHEET_OVR = ['Card total written wrong', 'Pump meter misread', 'Entries co
 let LEFT = { need: 0, err: 0, sheetBad: 0 }, R = [], filter = 'all', uploaded = [], previews = []; const ACC = {};
 
 function renderDocs() {
-  $('docs').innerHTML = `<div class="${posted ? '' : 'pend'}"><span>Issue No.</span><b>${posted ? esc(posted.no) : 'Pending'}</b><small>${posted ? esc(posted.at) : '&nbsp;'}</small></div>`
-   + `<div><span>Status</span><b>${posted ? 'Posted' : R.length ? 'Under Review' : 'New'}</b><small>&nbsp;</small></div>`
-   + `<div><span>Reviewed By</span><b>${posted ? esc(posted.by) : '—'}</b><small>&nbsp;</small></div>`;
+  // The same three as every form: number, created on, created by.
+  $('docs').innerHTML = `<div class="${posted ? '' : 'pend'}"><span>Entry No.</span><b>${posted ? esc(posted.no) : 'Auto-generated'}</b><small>${posted ? 'Posted' : 'On post'}</small></div>`
+   + `<div class="${posted ? '' : 'pend'}"><span>Created On</span><b>${posted ? esc(posted.at.split(' ')[0]) : '—'}</b><small>${posted ? esc(posted.at.split(' ').slice(1).join(' ')) : '&nbsp;'}</small></div>`
+   + `<div class="${posted ? '' : 'pend'}"><span>Created By</span><b>${posted ? esc(posted.by) : '—'}</b><small>&nbsp;</small></div>`;
 }
 $('h_loc').innerHTML = '<option value="">Select</option>' + LOCS.map(l => `<option>${esc(l)}</option>`).join('');
 function bowsers(selected) {
@@ -264,9 +265,10 @@ const V = () => findVeh($('m_veh').value);
 const RD = () => ({ kmr: num($('m_kmr').value), hmr: num($('m_hmr').value) });
 function inShift(e) { return e.loc === $('m_loc').value && e.date === $('m_date').value && e.shift === mShift; }
 function mDocs() {
-  $('docs').innerHTML = `<div class="${mLastNo ? '' : 'pend'}"><span>Entry No.</span><b>${mLastNo ? esc(mLastNo.no) : 'Pending'}</b><small>${mLastNo ? 'Saved' : 'Auto · on save'}</small></div>`
-   + `<div><span>Created On</span><b>${mLastNo ? esc(mLastNo.at.split(' ')[0]) : '—'}</b><small>${mLastNo ? esc(mLastNo.at.split(' ').slice(1).join(' ')) : '&nbsp;'}</small></div>`
-   + `<div><span>Created By</span><b>${esc(ME.name)}</b><small>${esc([ME.code, D.role].filter(Boolean).join(' · '))}</small></div>`;
+  // The same three as every form; Created By stays blank until the entry is saved.
+  $('docs').innerHTML = `<div class="${mLastNo ? '' : 'pend'}"><span>Entry No.</span><b>${mLastNo ? esc(mLastNo.no) : 'Auto-generated'}</b><small>${mLastNo ? 'Saved' : 'On save'}</small></div>`
+   + `<div class="${mLastNo ? '' : 'pend'}"><span>Created On</span><b>${mLastNo ? esc(mLastNo.at.split(' ')[0]) : '—'}</b><small>${mLastNo ? esc(mLastNo.at.split(' ').slice(1).join(' ')) : '&nbsp;'}</small></div>`
+   + `<div class="${mLastNo ? '' : 'pend'}"><span>Created By</span><b>${mLastNo ? esc(ME.name) : '—'}</b><small>${mLastNo ? esc([ME.code, D.role].filter(Boolean).join(' · ')) : '&nbsp;'}</small></div>`;
 }
 $('m_loc').innerHTML = '<option value="">Select</option>' + LOCS.map(l => `<option>${esc(l)}</option>`).join('');
 $('vehList').innerHTML = VEH.map(v => `<option value="${esc(v.no)}">${esc([v.type, v.reg].filter(Boolean).join(' · '))}</option>`).join('');

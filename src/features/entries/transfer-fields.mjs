@@ -11,7 +11,6 @@ const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&a
 const star = '<b class="req" aria-hidden="true">*</b>';
 const fmt = (value, digits = 2) => Number(value || 0).toLocaleString('en-IN', { minimumFractionDigits: digits, maximumFractionDigits: digits });
 const dmy = value => /^\d{4}-\d{2}-\d{2}/.test(value ?? '') ? value.slice(0, 10).split('-').reverse().join('-') : '—';
-const when = stamp => stamp ? new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }).format(new Date(stamp)).replace(/\//g, '-').replace(',', '').toUpperCase() : '';
 const rowsOf = value => { if (Array.isArray(value)) return value; try { const rows = JSON.parse(value || '[]'); return Array.isArray(rows) ? rows : []; } catch { return []; } };
 const choices = (list, chosen, first) => (first === undefined ? '' : `<option value="">${esc(first)}</option>`)
   + [...new Set([...list, ...(chosen && !list.includes(chosen) ? [chosen] : [])])].map(value => `<option${value === chosen ? ' selected' : ''}>${esc(value)}</option>`).join('');
@@ -38,19 +37,15 @@ const lotTable = (lots, empty) => {
 };
 // Storage locations of a site with the stock lots in each, for the page's own arithmetic.
 const stores = (stock, site) => grnStorages(site).map(place => ({ code: place.code, name: place.name && place.name !== place.code ? place.code + ' · ' + place.name : place.code, lots: lotsAt(stock, site, place.code) }));
-const docTile = (label, number, stamp) => number ? `<div><span>${label}</span><b>${esc(number)}</b><small>${esc(stamp)}</small></div>` : `<div class="pend"><span>${label}</span><b>Pending</b><small>&nbsp;</small></div>`;
-const heading = (mark, title, tiles) => `<div class="order-heading tr-heading"><span class="tr-mark" aria-hidden="true">${mark}</span>
-    <div><p class="tr-eyebrow">Diesel Department · Stock Storage Management</p><h1>${title}</h1></div><div class="tr-docs">${tiles}</div></div>`;
+const heading = (mark, title) => `<div class="order-heading tr-heading"><span class="tr-mark" aria-hidden="true">${mark}</span>
+    <div><p class="tr-eyebrow">Diesel Department · Stock Storage Management</p><h1>${title}</h1></div></div>`;
 
 export function siteTransferHeading(doc) {
-  const number = doc.number ? formatIndentNumber(doc.number) : '', sent = doc.result?.dispatch, got = doc.result?.receipt;
-  return heading('IUT', 'Inter Unit Transfer', docTile('Request No.', number, when(doc.created))
-    + docTile('Transfer Challan No.', sent?.challanNo, when(sent?.at)) + docTile('Receive No.', got?.receiveNo, when(got?.at)));
+  // The numbers, dates and maker show in the document strip beside this heading, as on every form.
+  return heading('IUT', 'Inter Unit Transfer');
 }
 export function internalTransferHeading(doc) {
-  const number = doc.number ? formatIndentNumber(doc.number) : '';
-  return heading('IT', 'Internal Transfer', docTile('Transfer No.', number, when(doc.updated ?? doc.created))
-    + `<div><span>Status</span><b>${esc(doc.rev ? doc.status : 'New')}</b><small>&nbsp;</small></div>`);
+  return heading('IT', 'Internal Transfer');
 }
 
 // The buttons a person may press on a transfer now, for the bar at the bottom of the page.

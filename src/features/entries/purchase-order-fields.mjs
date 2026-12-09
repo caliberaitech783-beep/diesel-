@@ -37,8 +37,7 @@ const rupee = value => '₹ ' + Number(value || 0).toLocaleString('en-IN', { min
 const undersigned = (doc, actor) => doc.data.undersigned || (actor.employee ? actor.employee.name + ' · ' + actor.employee.empId : actor.requestedBy ?? actor.name ?? actor.login ?? '');
 export function purchaseOrderHeading(doc, actor = {}) {
   return `<div class="order-heading po-heading"><span class="order-heading-icon" aria-hidden="true">${icons.order}</span>
-    <div><h1>Diesel Purchase Order</h1><p>${doc.rev ? 'Edit this PO for diesel purchase' : 'Create a new PO for diesel purchase'}</p></div>
-    <div class="po-employee"><span>Prepared by</span><strong>${doc.rev ? esc(undersigned(doc, actor) || 'Employee details unavailable') : ''}</strong></div></div>`;
+    <div><h1>Diesel Purchase Order</h1><p>${doc.rev ? 'Edit this PO for diesel purchase' : 'Create a new PO for diesel purchase'}</p></div></div>`;
 }
 
 export function purchaseOrderFields(actor, doc, meta, rows) {
