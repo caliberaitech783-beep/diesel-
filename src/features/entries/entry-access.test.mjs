@@ -131,6 +131,15 @@ test('verified Pulse role grants share pilot entries by site and require a diffe
   // "All locations" on a records list holds every site the person may open, not only the site they are working at.
   const elsewhere = await request('/entries/type/E2', 'w', { context: 'Sasti.' + roleKey('Procurement Executive') });
   assert.match(await elsewhere.text(), new RegExp('/entries/record/' + po), 'a Jayant order is listed while working at Sasti');
+  // ...and it opens from that list, instead of saying Not Found.
+  const opened = await request('/entries/record/' + po, 'w', { context: 'Sasti.' + roleKey('Procurement Executive') });
+  assert.equal(opened.status, 200, 'a listed record of another allowed site opens');
+  const gone = await request('/entries/record/' + randomUUID(), 'w', { context: 'Sasti.' + roleKey('Procurement Executive') });
+  assert.equal(gone.status, 404);
+  assert.match(await gone.text(), /This record is not in Diesel/);
+  const notMine = await request('/entries/record/' + po, 'o');
+  assert.equal(notMine.status, 404);
+  assert.match(await notMine.text(), /filed under Jayant, which your login is not working in/);
   profiles.h.dieselEntryAccess = [];
   assert.equal((await request('/entries/record/' + po, 'h')).status, 403);
 });

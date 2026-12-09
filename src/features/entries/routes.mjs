@@ -418,12 +418,26 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
       res.json({url:paymentPath(doc)+'?saved=1'});
     } catch (e) { res.status(422).json({error:e.message}); }
   });
+  // A record that does not open says why, in words, instead of a bare Not Found.
+  const recordNotice=(res,status,message)=>res.status(status).type('html').send('<!doctype html><meta charset="utf-8"><title>Record not opened</title><style>body{font:15px system-ui,sans-serif;margin:48px auto;max-width:640px;padding:0 20px;color:#1f2937}a{color:#4c1d95}</style><h1 style="font-size:20px">This record did not open</h1><p>'+String(message).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c])+'</p><p><a href="/entries/">← Back to Diesel entries</a></p>');
   router.get('/record/:id',(req,res)=>{
     const a=req.dieselActor;
+    const where=store.whereIs(req.params.id);
+    if (!where) return recordNotice(res,404,'This record is not in Diesel. It may have been deleted, or the link is incomplete.');
+    // A record filed under another site this person may open (a location's purchase order, a register across sites)
+    // opens as that site, as the lists that show it do.
+    if (where.site!==a.site) {
+      const places=new Set([...openSites(a).map(([site])=>site),...materialInSites(a),...deliveryScheduleSites(a)]);
+      if (places.has(where.site)) a.site=where.site;
+    }
+    let doc;
+    try { doc=store.read(req.params.id,a.site,a); }
+    catch { return recordNotice(res,404,'This record is filed under '+where.site+', which your login is not working in. Choose '+where.site+' in the site and role picker, then open it again.'); }
+    // An Inter Unit Transfer opens for the people who approve or receive it, whatever role they are working in.
+    if (!canRead(doc,a) && !transferOpenTo(doc,a,approverLogins)) return recordNotice(res,404,doc.status==='Draft'
+      ? 'This is a draft, and a draft opens only for the person who saved it.'
+      : 'Your role ('+(a.role??a.profile??'')+') does not open this kind of entry. Switch to a role that works on it.');
     try {
-      const doc = store.read(req.params.id,a.site,a);
-      // An Inter Unit Transfer opens for the people who approve or receive it, whatever role they are working in.
-      if (!canRead(doc,a) && !transferOpenTo(doc,a,approverLogins)) return res.sendStatus(404);
       withApproval([doc],a);
       if (['E19','E20'].includes(doc.type)) a.transferStock=store.transferStock(doc.id);
       if (doc.type==='E8') a.supplierBills=supplierBillChoices(a,site=>store.list(site),{recordId:doc.id,savedGrn:doc.data.grn});
@@ -435,7 +449,10 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
       res.send(detailPage(a,doc,store.list(a.site),store.history(doc.id),picture,store.definition(doc.type,a.site),
         remoteApproval?.enabled(doc,a)));
     }
-    catch { res.sendStatus(404); }
+    catch (error) {
+      console.error('Record page failed', req.params.id, error);
+      recordNotice(res,500,'Diesel could not draw this record: '+(error?.message||'unknown error')+'. Send this message to support with the record link.');
+    }
   });
   router.get('/file/:id',(req,res)=>{
     try {
