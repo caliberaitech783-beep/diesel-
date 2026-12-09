@@ -496,6 +496,8 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     // Every posted Vehicle fuel issue made on the Diesel Issue Register form, whichever site it is filed under.
     fuelIssues:()=>all().filter(row=>row.status==='Posted'&&isFuelIssue(row)),
     transferNotices:actor=>transferNotices(all(),actor,approverLogins),
+    // Where a saved entry is filed, so a record page can say why it does not open rather than a bare Not Found.
+    whereIs:id=>{ const doc=get(id); return doc?{site:doc.site,type:doc.type,status:doc.status,maker:doc.maker}:undefined; },
     currentShift:(site,now=new Date())=>calendarFor?.(site).shift(now)?.name,list:site=>all().filter(r=>visible(r,site)),history:id=>
     db.prepare('SELECT actor,action,stamp,snapshot FROM entry_review_history WHERE doc=? ORDER BY seq').all(id)
       .map(({snapshot,...row})=>{
