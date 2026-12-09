@@ -63,7 +63,7 @@ export function supplierBillFields(actor, doc, meta, rows) {
         <input type="hidden" name="bill" value="${value('bill')}"><input type="hidden" name="billDate" value="${value('billDate')}"><input type="hidden" name="grn" value="${value('grn')}">`, current ? `GRN <b>${esc(current.grn.no)}</b>` : '', ' pb-cb')}
       ${field('P.O. No.', ro('po', current?.po))}${field('Bill Date', ro('billDate', current?.billDate?.split('-').reverse().join('-')))}
       ${field('Party GSTIN', ro('gstin', current?.gstin))}${field('Party PAN', ro('pan', current?.pan))}
-      ${field('Transaction Type', ro('transactionType', current?.transactionType))}${field('Currency', ro('currency', current ? 'Rs. · 1' : ''))}
+      ${field('Transaction Type', ro('transactionType', current?.transactionType))}
       ${field('Nature of Supply' + star, `<select name="supplyNature" data-required="true"><option value=""${d.supplyNature ? '' : ' selected'}>Select</option>${natureOfSupply.map(kind => `<option${kind === d.supplyNature ? ' selected' : ''}>${esc(kind)}</option>`).join('')}</select>`)}
       ${field('Last 3 Digit GSTIN' + star, `<input name="gstinLast3" data-required="true" data-pb-gstin maxlength="3" autocomplete="off" autocapitalize="characters" value="${value('gstinLast3')}">`, '', ' pb-gst')}
       ${field('Remark', `<input name="remark" maxlength="500" placeholder="Optional" value="${value('remark')}">`, '', ' pb-s2')}

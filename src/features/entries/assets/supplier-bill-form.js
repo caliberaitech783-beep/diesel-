@@ -55,7 +55,7 @@ import { billFigures, passFigures, gstinTail } from './supplier-bill-figures.js'
         chooseNature(bill.tdsNature, bill.tdsPayee);
       }
       search.setCustomValidity('');
-      put('po', bill?.po || '—'); put('billDate', dmy(bill?.billDate)); put('transactionType', bill?.transactionType || '—'); put('currency', bill ? 'Rs. · 1' : '—');
+      put('po', bill?.po || '—'); put('billDate', dmy(bill?.billDate)); put('transactionType', bill?.transactionType || '—');
       put('grnNo', bill?.grn.no || '—'); put('grnDay', dmy(bill?.grn.day)); put('challan', bill?.grn.challan || '—'); put('vehicle', bill?.grn.vehicle || '—');
       help(search, bill ? 'GRN <b>' + esc(bill.grn.no) + '</b>' + (bill.siteName ? ' · ' + esc(bill.siteName) : '') : '');
       lines(); partyNote(); refresh();
