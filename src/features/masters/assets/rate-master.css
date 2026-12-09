@@ -61,3 +61,32 @@
 @media (max-width:1300px) { .rm-g6, .rm-g7 { grid-template-columns:repeat(3,minmax(0,1fr)); } }
 @media (max-width:700px) { .rm-g6, .rm-g7 { grid-template-columns:1fr; } .rm-footbar .rm-sp { display:none; } .rm-footbar :is(.rm-btn, button) { flex:1 1 auto; text-align:center; } }
 @media print { .rm-footbar, .rm-filters, .rm-links, .rm-register th:last-child, .masters-back, .new-entry { display:none !important; } }
+
+/* One page: the whole form and its button bar fit a laptop screen; the register follows below. */
+.rm-top { margin:0 0 8px; }
+.rm-top h1 { font-size:19px; }
+.rm-sub { font-size:12px; }
+.rm-idbox { padding:4px 12px; }
+.rm-idbox b { font-size:14px; }
+.rm-card { margin-bottom:8px; }
+.rm-sh { padding:7px 14px; font-size:13.5px; }
+.rm-body { padding:8px 14px 10px; }
+.rm-grid { gap:6px 12px; }
+.rm .master-field { gap:3px; }
+.rm .master-field > label { font-size:12.5px; }
+.rm .master-field :is(input, select) { min-height:34px; padding:5px 10px; font-size:14px; }
+.rm .field-hint { font-size:11px; line-height:1.3; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.rm .field-hint:hover { white-space:normal; }
+.rm-breakup { margin-top:8px; padding:6px 10px; font-size:12px; gap:6px; }
+.rm-footbar { padding:7px 14px; margin-bottom:10px; }
+.rm-footbar :is(.rm-btn, button) { padding:6px 14px; font-size:13px; }
+.rm-msg { margin-bottom:8px; padding:7px 12px; }
+.rm .record-meta { margin:-4px 0 6px; font-size:12px; }
+/* Boxes in a row line up even when a long label takes two lines. */
+.rm .rm-grid .master-field > label { min-height:2.7em; display:flex; align-items:flex-end; line-height:1.3; }
+/* Never wider than the screen: a long rate register scrolls inside its own box instead of stretching the page. */
+.rm { min-width:0; width:100%; box-sizing:border-box; }
+.rm-top { flex-wrap:wrap; min-width:0; }
+.rm-actions-top { flex-wrap:wrap; justify-content:flex-end; min-width:0; }
+.rm-card, .rm-register, .rm-register .rm-body { min-width:0; max-width:100%; }
+.rm-scroll { overflow-x:auto; max-width:100%; }
