@@ -25,7 +25,7 @@ import { supplierBillFields, supplierBillHeading } from './supplier-bill-fields.
 import { voucherFields, voucherHeading } from './voucher-fields.mjs';
 import { withDocStrip } from './doc-strip.mjs';
 // The Inter Unit Transfer carries its challan and receive numbers beside its request number.
-const stripOptions=d=>d.type==='E19'?{extra:[['Transfer Challan No.',d.result?.dispatch?.challanNo,d.result?.dispatch?.voucher?'Sale voucher '+d.result.dispatch.voucher.number:''],['Receive No.',d.result?.receipt?.receiveNo,d.result?.receipt?.voucher?'Journal voucher '+d.result.receipt.voucher.number:'']]}:{};
+const stripOptions=d=>d.type==='E7'&&d.result?.voucher?{extra:[['Purchase Voucher No.',d.result.voucher.number,'Journal · GR/IR']]}:d.type==='E19'?{extra:[['Transfer Challan No.',d.result?.dispatch?.challanNo,d.result?.dispatch?.voucher?'Sale voucher '+d.result.dispatch.voucher.number:''],['Receive No.',d.result?.receipt?.receiveNo,d.result?.receipt?.voucher?'Journal voucher '+d.result.receipt.voucher.number:'']]}:{};
 import { purchaseOrderView } from './purchase-order-view.mjs';
 import { indentStatus, formatIndentNumber, formatIndentDate, indentFormData } from './indent-details.mjs';
 import { statusTone, approvalTones } from './status-tone.mjs';

@@ -463,6 +463,11 @@ test('E7 Goods receipt note is the merged gate entry and GRN form, and Gate entr
   assert.deepEqual([saved.status,saved.number,saved.result.invoiceLitres,saved.result.received,saved.result.accepted,saved.result.shortage,saved.result.discrepancy,saved.result.rate,saved.result.freight,saved.result.landed,saved.result.value,saved.result.vehicle,saved.result.basis],
     ['Posted','CMLL/GRN/JOC/26-27/00001',12000,11950,11900,100,'Shortage',92500,1500,94000,1105375,'MH34BZ4428',po.data.basis]);
   assert.deepEqual(saved.result.stockBookedTo,['JCS 1','JCS 2']);
+  // Posting the GRN makes its purchase Journal voucher at the net (accepted) 11,900 L: ₹92.50 cost and ₹1.50 To Pay freight a litre.
+  const purchase=store.list('Jayant').find(row=>row.type==='E21'&&row.data.grn===saved.id);
+  assert.equal(saved.result.voucher.id,purchase.id);
+  assert.deepEqual([purchase.status,purchase.maker,purchase.data.voucherType,purchase.data.autoRef],['Posted','Pulse','Journal','CMLL/GRN/JOC/26-27/00001']);
+  assert.deepEqual(purchase.data.lines.map(line=>[line.side,line.account,line.amount]),[['Dr','INVENTORY DIESEL',1118600],['Cr','GR/IR ACCOUNT COST',1100750],['Cr','GR/IR ACCOUNT FREIGHT',17850]]);
   // The inspection form: everything received is accepted, storage totals the received quantity, and the compartments are kept.
   const rest={...grn}; delete rest.acceptedQty; delete rest.inspector; delete rest.vehicleType;
   const inspected={...rest,location:'CMPL Madhya Pradesh',docType:'Other',refDocType:'Bill',refDocDate:day,refAmount:1105375,driverName:'R. Singh',lrNo:'LR-9',lrDate:day,otherSubstance:'No',unloadedBy:'Required',freightInBill:'Yes',
@@ -479,6 +484,7 @@ test('E7 Goods receipt note is the merged gate entry and GRN form, and Gate entr
   // A saved receipt opens in the layout of its form, every box locked; attached files are links, and what an older
   // receipt holds that the form has no box for is listed below, so nothing saved is hidden.
   const opened=detailPage(keeper,done,store.list('Jayant'),[],null,store.definition('E7','Jayant'));
+  assert.match(opened,/Purchase Voucher No\.<\/span><b>CMLL\/VCH\/JOC\/26-27\/\d+<\/b><small>Journal · GR\/IR<\/small>/,'the GRN shows its purchase voucher, which opens on double-click');
   // The document number sits at the top right with the site, and dates read as DD/MM/YY.
   const short=day.replace(/^\d{2}(\d{2})-(\d{2})-(\d{2})$/,'$3/$2/$1');
   assert.ok(opened.includes('<strong class="record-number">'+done.number.replaceAll('&','&amp;')+'</strong> · Jayant · '+short+'</span>'),'number, site and date at the right');
