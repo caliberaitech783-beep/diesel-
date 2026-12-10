@@ -29,7 +29,7 @@ export function voucherTotals(lines) {
 
 export function voucherRule(d) {
   const type = d.voucherType, lines = voucherLines(d.lines);
-  check(voucherTypes.includes(type), 'Choose the Doc Type: Payment, Receipt, Journal or Contra.');
+  check(voucherTypes.includes(type), 'Choose the Doc Type: Payment, Receipt, Journal, Contra or Sale.');
   check(d.location, 'Select the location.');
   const banked = type === 'Payment' || type === 'Receipt';
   if (banked) {

@@ -14,6 +14,7 @@ import { transferTarget } from './transfer-destination.mjs';
 import { readingMoment } from './entry-calendar.mjs';
 import { entryReasons, reasonError } from './entry-reasons.mjs';
 import { paymentReferences } from '../payment-advice/payment-references.mjs';
+import { transferVoucher } from './branch-vouchers.mjs';
 import { siteTransferStep, transferSeenAt, transferOpenTo, transferNotices } from './site-transfer.mjs';
 import { transferStock } from './transfer-stock.mjs';
 import { fuelIssueDefinition, isFuelIssueData, isFuelIssue } from './fuel-issue-masters.mjs';
@@ -228,6 +229,17 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
       debit.day=doc.day; debit.data={grn:doc.id}; persist(debit,'Pulse','Debit note opened for shortage');
     }
   }
+  // The branch entry of an Inter Unit Transfer step, posted as a Voucher by Pulse at the site whose books it belongs to.
+  function branchVoucher(source,step) {
+    const made=transferVoucher(source,step);
+    if (made.missing) return 'Branch voucher not made: the Account Master has no account '+made.missing+'. Add it and pass this entry as a Voucher by hand.';
+    const now=new Date();
+    const doc={id:randomUUID(),type:'E21',site:made.site,maker:'Pulse',role:'System',day:made.day,created:now.toISOString(),rev:0,status:'Posted',number:'',data:made.data,result:made.result,stage:0};
+    assignNumber(doc);
+    persist(doc,'Pulse','Branch voucher for the Inter Unit Transfer '+formatIndentNumber(source.number));
+    source.result[step].voucher={id:doc.id,number:formatIndentNumber(doc.number)};
+    return (step==='dispatch'?'Sale':'Journal')+' voucher '+formatIndentNumber(doc.number)+' at '+made.data.location;
+  }
   function correct(doc) {
     const original=get(doc.data.target);
     check(original?.status==='Posted','Original has already been revised.');
@@ -400,6 +412,8 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
       } else if (doc.type==='E19' && ['Dispatch transfer','Reject request','Post receipt'].includes(action)) {
         checkLocks(doc);
         log=siteTransferStep({doc,actor,body,action,all:all(),files,today:dayFor(actor.site,now),now,approverLogins});
+        if (action==='Dispatch transfer' && doc.status==='In transit') log+=' · '+branchVoucher(doc,'dispatch');
+        if (action==='Post receipt' && doc.status==='Posted') log+=' · '+branchVoucher(doc,'receipt');
       } else throw Error('Choose an available action.');
       if(channel==='Local Telegram') log+=' · Local Telegram / OTP';
       if(channel==='Telegram / SMS OTP') log+=' · '+channel;

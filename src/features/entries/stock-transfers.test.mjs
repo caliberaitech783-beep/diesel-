@@ -58,6 +58,13 @@ test('a Inter Unit Transfer goes from request to dispatch to receipt, moving its
   assert.equal(doc.result.dispatch.value, 464000);
   assert.equal(doc.result.dispatch.vehicleNo, 'T04');
   assert.match(doc.result.dispatch.challanNo, /-TC$/);
+  // Branch accounting: the giving site books a Sale voucher, the receiving site's branch Dr and its inventory Cr.
+  const out = entries.list('Jayant').find(row => row.type === 'E21');
+  assert.equal(doc.result.dispatch.voucher.id, out.id);
+  assert.match(out.number, /^CMLL\/VCH\/JOC\//);
+  assert.deepEqual([out.status, out.maker, out.data.voucherType, out.data.location], ['Posted', 'Pulse', 'Sale', 'Jayant OC']);
+  assert.deepEqual(out.data.lines.map(line => [line.side, line.account, line.amount]), [['Dr', 'CMPL BRANCH OFFICE SASTI OB', 464000], ['Cr', 'INVENTORY DIESEL', 464000]]);
+  assert.match(out.data.narration, /Inter Unit Transfer Out of 19726 · DIESEL \(HSD BS VI\) to Sasti OC · Qty 5000 L @ 92\.80 per LITER/);
   assert.equal(lotsAt(entries.transferStock(), 'Jayant OC', 'JCS 1').reduce((sum, lot) => sum + lot.qty, 0), 7000, 'the sending storage is reduced at dispatch');
 
   const receipt = { receivedQty: '4900', arrivalAt: day + 'T14:00', allocations: JSON.stringify([{ storage: 'SCS', litres: 4900 }]) };
@@ -67,6 +74,11 @@ test('a Inter Unit Transfer goes from request to dispatch to receipt, moving its
   assert.equal(doc.status, 'Posted');
   assert.equal(doc.result.receipt.difference, -100);
   assert.equal(doc.result.receipt.differenceValue, 9280);
+  // The receiving site books a Journal voucher at the litres received: its inventory Dr, the giving site's branch Cr.
+  const into = entries.list('Sasti').find(row => row.type === 'E21' && row.data.voucherType === 'Journal');
+  assert.equal(doc.result.receipt.voucher.id, into.id);
+  assert.deepEqual([into.status, into.data.location], ['Posted', 'Sasti OC']);
+  assert.deepEqual(into.data.lines.map(line => [line.side, line.account, line.amount]), [['Dr', 'INVENTORY DIESEL', 454720], ['Cr', 'CMPL BRANCH OFFICE JAYANT OB', 454720]]);
   const arrived = lotsAt(entries.transferStock(), 'Sasti OC', 'SCS');
   assert.deepEqual(arrived.map(lot => [lot.ref, lot.qty, lot.rate]), [['CMLL/GRN/JOC/26-27/00001', 2940, 92], ['CMLL/GRN/JOC/26-27/00002', 1960, 94]], 'the lots keep their GRN and rate at the receiving site');
   assert.throws(() => entries.write(id, asker, { action: 'Post receipt', rev: doc.rev, ...receipt }), /is posted, so a receipt cannot be posted now/);
@@ -74,6 +86,8 @@ test('a Inter Unit Transfer goes from request to dispatch to receipt, moving its
   const page = detailPage({ ...asker, transferStock: entries.transferStock(id) }, doc, entries.list('Sasti'), [], null);
   assert.match(page, /<h1>Inter Unit Transfer<\/h1>/);
   assert.match(page, /Shortage · 100\.00 L/);
+  assert.match(page, /Sale voucher CMLL\/VCH\/JOC\/[^<]*00001/);
+  assert.match(page, /Journal voucher CMLL\/VCH\/SCO\//);
   assert.match(page, /<span class="status-pill posted">Posted<\/span>/);
   assert.match(registerPage(sender, entries.list('Jayant'), 'E19', {}), /CMLL\/IUT\//);
   db.close();
