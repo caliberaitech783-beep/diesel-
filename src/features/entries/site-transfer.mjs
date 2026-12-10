@@ -45,12 +45,20 @@ export function transferNotices(all, actor, approverLogins, now = new Date()) {
   const number = doc => formatIndentNumber(doc.number), quantity = value => Number(value).toLocaleString('en-IN', { maximumFractionDigits: 2 }) + ' L';
   return all.filter(doc => doc.type === 'E19').flatMap(doc => {
     const sent = doc.result?.dispatch;
-    if (doc.status === 'Requested' && mayDispatchTransfer(actor, doc, approverLogins)) return [{ id: doc.id, kind: 'approve', number: number(doc),
-      text: receivingSite(doc) + ' asks ' + givingSite(doc) + ' for ' + quantity(doc.data.litres) + '. '
-        + (transferGstProblem(receivingSite(doc), givingSite(doc)) ? 'The two sites are under different GST numbers, so it cannot be dispatched. Reject it.' : 'Approve and dispatch it, or reject it.') }];
-    if (doc.status === 'In transit' && mayReceiveTransfer(actor, doc)) return [{ id: doc.id, kind: 'receive', number: number(doc),
+    // Each notice carries its route, quantity and the one thing to read (message) for the card, besides a sentence (text).
+    const route = { from: givingSite(doc), to: receivingSite(doc), day: doc.day };
+    if (doc.status === 'Requested' && mayDispatchTransfer(actor, doc, approverLogins)) {
+      const gst = transferGstProblem(receivingSite(doc), givingSite(doc));
+      return [{ id: doc.id, kind: 'approve', number: number(doc), ...route, litres: doc.data.litres, by: doc.data.requestedBy ?? '', blocked: Boolean(gst),
+        message: gst ? 'Different GST numbers — this request cannot be dispatched. Reject it.' : 'Approve and dispatch, or reject this request.',
+        text: receivingSite(doc) + ' asks ' + givingSite(doc) + ' for ' + quantity(doc.data.litres) + '. '
+          + (gst ? 'The two sites are under different GST numbers, so it cannot be dispatched. Reject it.' : 'Approve and dispatch it, or reject it.') }];
+    }
+    if (doc.status === 'In transit' && mayReceiveTransfer(actor, doc)) return [{ id: doc.id, kind: 'receive', number: number(doc), ...route, litres: sent.qty, vehicle: sent.vehicleNo, sentOn: sent.date,
+      message: 'Post the receipt when the diesel arrives at ' + receivingSite(doc) + '.',
       text: givingSite(doc) + ' dispatched ' + quantity(sent.qty) + ' on vehicle ' + sent.vehicleNo + '. Post the receipt when it arrives at ' + receivingSite(doc) + '.' }];
-    if (doc.status === 'Rejected' && mayReceiveTransfer(actor, doc) && now - new Date(sent?.at ?? 0) < 3 * 864e5) return [{ id: doc.id, kind: 'rejected', number: number(doc),
+    if (doc.status === 'Rejected' && mayReceiveTransfer(actor, doc) && now - new Date(sent?.at ?? 0) < 3 * 864e5) return [{ id: doc.id, kind: 'rejected', number: number(doc), ...route, litres: doc.data.litres,
+      by: sent?.by ?? '', reason: sent?.reason ?? '', message: sent?.reason || 'No reason given',
       text: givingSite(doc) + ' rejected the request for ' + quantity(doc.data.litres) + ': ' + (sent?.reason ?? '') }];
     return [];
   });
