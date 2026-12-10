@@ -15,6 +15,7 @@ import { readingMoment } from './entry-calendar.mjs';
 import { entryReasons, reasonError } from './entry-reasons.mjs';
 import { paymentReferences } from '../payment-advice/payment-references.mjs';
 import { transferVoucher } from './branch-vouchers.mjs';
+import { grnVoucher } from './grn-voucher.mjs';
 import { siteTransferStep, transferSeenAt, transferOpenTo, transferNotices } from './site-transfer.mjs';
 import { transferStock } from './transfer-stock.mjs';
 import { fuelIssueDefinition, isFuelIssueData, isFuelIssue } from './fuel-issue-masters.mjs';
@@ -229,6 +230,16 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
       debit.day=doc.day; debit.data={grn:doc.id}; persist(debit,'Pulse','Debit note opened for shortage');
     }
   }
+  // The purchase entry of a posted GRN: a Journal voucher made by Pulse at the GRN's site (Example A).
+  function purchaseVoucher(grn) {
+    const made=grnVoucher(grn);
+    if (made.missing) return;
+    const now=new Date();
+    const doc={id:randomUUID(),type:'E21',site:made.site,maker:'Pulse',role:'System',createdBy:'Pulse',createdByRole:'Auto · GRN',day:made.day,created:now.toISOString(),rev:0,status:'Posted',number:'',data:made.data,result:made.result,stage:0};
+    assignNumber(doc);
+    persist(doc,'Pulse','Purchase voucher for the GRN '+formatIndentNumber(grn.number));
+    grn.result.voucher={id:doc.id,number:formatIndentNumber(doc.number)};
+  }
   // The branch entry of an Inter Unit Transfer step, posted as a Voucher by Pulse at the site whose books it belongs to.
   function branchVoucher(source,step) {
     const made=transferVoucher(source,step);
@@ -263,6 +274,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     // A request for diesel waits for the sending site; nothing is posted until the diesel is received.
     if (doc.type==='E19') { doc.status='Requested';return; }
     doc.status='Posted';
+    if (doc.type==='E7') purchaseVoucher(doc);
     if (doc.result.generateGRN) autoGrn(doc);
     if (doc.type==='E16') correct(doc);
   }

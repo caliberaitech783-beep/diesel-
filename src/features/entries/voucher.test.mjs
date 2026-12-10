@@ -86,3 +86,19 @@ test('each site books its Inter Unit Transfers against its own branch office acc
     'Lalpeth OC': 'CMPL BRANCH OFFICE LALPETH OB', 'Dudhichua OC': 'CMPL BRANCH OFFICE DUDHICHUA OB', 'Dudhichua East OC': 'CMPL BRANCH OFFICE DUDHICHUA EAST OB' });
   assert.equal(branchAccount('Nowhere OC'), undefined);
 });
+
+test('a posted GRN makes the purchase Journal voucher of Example A: inventory Dr, GR/IR cost and freight Cr', async () => {
+  const { grnVoucher } = await import('./grn-voucher.mjs');
+  // To Pay: 9,000 L received at ₹465.10 and freight ₹16.466 per litre.
+  const grn = { id: 'g1', type: 'E7', site: 'Sasti', day, number: 'CMLL/GRN/SCO/26-27/00007',
+    data: { receivingSite: 'Sasti', refDocNo: '606197225', transporter: 'RADHA MIRA LOGISTICS(DIESEL)', freightType: 'To Pay' },
+    result: { received: 9000, accepted: 9000, value: 4185959.04, freightCost: 148197.5, supplier: 'NAYARA ENERGY LIMITED', vehicle: 'GJ03BZ8343' } };
+  const made = grnVoucher(grn);
+  assert.deepEqual(made.data.lines.map(line => [line.side, line.account, line.amount]),
+    [['Dr', 'INVENTORY DIESEL', 4334156.54], ['Cr', 'GR/IR ACCOUNT COST', 4185959.04], ['Cr', 'GR/IR ACCOUNT FREIGHT', 148197.5]]);
+  assert.deepEqual([made.site, made.data.location, made.data.voucherType, made.data.autoRef], ['Sasti', 'Sasti OC', 'Journal', 'CMLL/GRN/SCO/26-27/00007']);
+  assert.equal(made.data.narration, 'Being debit towards purchase from Supplier NAYARA ENERGY LIMITED BILL No 606197225 VehicleNo GJ03BZ8343 Transporter RADHA MIRA LOGISTICS(DIESEL)');
+  // FOR / To Bill: no freight line. Net received below received: both lines follow the net quantity.
+  const forBill = grnVoucher({ ...grn, result: { ...grn.result, freightCost: 0, accepted: 8000 } });
+  assert.deepEqual(forBill.data.lines.map(line => [line.account, line.amount]), [['INVENTORY DIESEL', 3720852.48], ['GR/IR ACCOUNT COST', 3720852.48]]);
+});
