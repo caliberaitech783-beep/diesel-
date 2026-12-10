@@ -3,7 +3,7 @@
 // challan and receive numbers. /entries/open looks the number up and opens the record with its own access checks.
 {
   const pattern = /\bCM[A-Z]{2}\/[A-Z0-9]{2,6}\/[A-Z0-9]{2,6}\/\d{2}-\d{2}\/\d{1,6}(?:-(?:TC|RC))?\b/g, one = new RegExp(pattern.source);
-  const skip = 'script,style,textarea,select,option,input,button,a,[contenteditable],.doc-number';
+  const skip = 'script,style,textarea,select,option,input,button,a,[contenteditable],.doc-open';
   const open = number => { location.href = '/entries/open?number=' + encodeURIComponent(number); };
   const tip = 'Double-click to open';
 
@@ -19,7 +19,7 @@
       let last = 0;
       for (const match of text.matchAll(pattern)) {
         if (match.index > last) parts.push(document.createTextNode(text.slice(last, match.index)));
-        parts.push(Object.assign(document.createElement('span'), { className: 'doc-number', textContent: match[0], title: tip }));
+        parts.push(Object.assign(document.createElement('span'), { className: 'doc-open', textContent: match[0], title: tip }));
         last = match.index + match[0].length;
       }
       if (last < text.length) parts.push(document.createTextNode(text.slice(last)));
@@ -42,19 +42,19 @@
     for (const box of root.querySelectorAll('input,select,textarea')) {
       const number = boxNumber(box);
       if (!number) continue;
-      box.classList.add('doc-number-box'); box.title = tip;
+      box.classList.add('doc-open-box'); box.title = tip;
       if (!box.disabled && !box.closest('fieldset[disabled]')) continue;
       let cover = covers.get(box);
-      if (!cover) { cover = Object.assign(document.createElement('span'), { className: 'doc-number-cover', title: tip }); cover.dataset.number = number; covers.set(box, cover); }
+      if (!cover) { cover = Object.assign(document.createElement('span'), { className: 'doc-open-cover', title: tip }); cover.dataset.number = number; covers.set(box, cover); }
       place(box, cover);
     }
   }
   addEventListener('resize', () => covers.forEach((cover, box) => place(box, cover)));
 
   document.addEventListener('dblclick', event => {
-    const span = event.target.closest?.('.doc-number');
+    const span = event.target.closest?.('.doc-open');
     if (span) { event.preventDefault(); getSelection()?.removeAllRanges(); return open(span.textContent); }
-    const cover = event.target.closest?.('.doc-number-cover');
+    const cover = event.target.closest?.('.doc-open-cover');
     if (cover) { event.preventDefault(); return open(cover.dataset.number); }
     const number = boxNumber(event.target);
     if (number) { event.preventDefault(); return open(number); }
@@ -64,6 +64,6 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run); else run();
   // Numbers drawn later (a list filled by script, a saved entry's reply) are marked as they appear.
   let pending = false;
-  new MutationObserver(records => { if (pending || records.every(record => [...record.addedNodes].every(node => node.classList?.contains('doc-number-cover') || node.classList?.contains('doc-number')))) return; pending = true; requestAnimationFrame(() => { pending = false; run(); }); })
+  new MutationObserver(records => { if (pending || records.every(record => [...record.addedNodes].every(node => node.classList?.contains('doc-open-cover') || node.classList?.contains('doc-open')))) return; pending = true; requestAnimationFrame(() => { pending = false; run(); }); })
     .observe(document.body, { childList: true, subtree: true });
 }

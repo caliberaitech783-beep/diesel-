@@ -74,7 +74,10 @@ main:has(> #entry-form) h1 { font-size: 22px; line-height: 1.2; }
 .transfer-notices a span { font-size: 13px; color: var(--muted); }
 .transfer-notices a:hover strong { text-decoration: underline; }
 /* Document numbers open their document on double-click (assets/document-links.js). */
-.doc-number { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 2px; text-decoration-thickness: 1px; }
-.doc-number:hover { text-decoration-style: solid; color: var(--accent, #286494); }
-.doc-number-box { cursor: pointer; }
-.doc-number-cover { position: absolute; z-index: 2; cursor: pointer; background: transparent; }
+.doc-open { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 2px; text-decoration-thickness: 1px; }
+.doc-open:hover { text-decoration-style: solid; color: var(--accent, #286494); }
+.doc-open-box { cursor: pointer; }
+.doc-open-cover { position: absolute; z-index: 2; cursor: pointer; background: transparent; }
+/* A marked number keeps the look of the text around it (the number strip styles its own labels as spans). */
+span.doc-open { display: inline; font: inherit; color: inherit; text-transform: inherit; letter-spacing: inherit; }
+span.doc-open:hover { color: var(--accent, #286494); }
