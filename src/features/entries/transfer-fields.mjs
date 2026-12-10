@@ -6,6 +6,7 @@ import { entryDayMin, businessDay } from './entry-rules.mjs';
 import { grnStorages } from './grn-fields.mjs';
 import { lotsAt, available } from './transfer-stock.mjs';
 import { mayDispatchTransfer, mayReceiveTransfer, vehicleTypes, receiptReasons, chargedTo, transitTolerancePercent } from './site-transfer.mjs';
+import { siteGst } from './transfer-gst.mjs';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const star = '<b class="req" aria-hidden="true">*</b>';
@@ -14,6 +15,11 @@ const dmy = value => /^\d{4}-\d{2}-\d{2}/.test(value ?? '') ? value.slice(0, 10)
 const rowsOf = value => { if (Array.isArray(value)) return value; try { const rows = JSON.parse(value || '[]'); return Array.isArray(rows) ? rows : []; } catch { return []; } };
 const choices = (list, chosen, first) => (first === undefined ? '' : `<option value="">${esc(first)}</option>`)
   + [...new Set([...list, ...(chosen && !list.includes(chosen) ? [chosen] : [])])].map(value => `<option${value === chosen ? ' selected' : ''}>${esc(value)}</option>`).join('');
+// Site options carrying the GST No. of their office, so To Site can offer only sites of From Site's GST No.
+const siteChoices = (list, chosen, first) => choices(list, chosen, first).replace(/<option(?: selected)?>([^<]*)<\/option>/g, (whole, name) => {
+  const { office, gst } = siteGst(name.replace(/&amp;/g, '&'));
+  return whole.replace('<option', `<option data-gst="${esc(gst)}" data-office="${esc(office)}"`);
+});
 const field = (label, control, required = false, extra = '') => `<div class="tr-field"${extra}><label><span>${label}${required ? star : ''}</span>${control}</label></div>`;
 const shown = (label, value) => `<div class="tr-field"><span class="tr-lbl">${label}</span><div class="tr-ro">${esc(value ?? '') || '—'}</div></div>`;
 const panel = (title, body, sub = '') => `<section class="tr-panel"><div class="tr-panel-head"><h2>${title}</h2>${sub ? `<span class="tr-sub">${sub}</span>` : ''}</div><div class="tr-panel-body">${body}</div></section>`;
@@ -77,8 +83,8 @@ export function siteTransferFields(actor, doc, meta, rows, { editable = false } 
 
   const request = panel('Transfer Request', `<div class="tr-grid">
       ${field('Request Date', `<input name="day" type="date" required min="${entryDayMin(today, doc)}" max="${today}" value="${esc(doc.day)}"${lock}>`, true)}
-      ${field('From Site', `<select name="fromSite" required data-tr-from${lock}>${choices(names, d.fromSite, 'Select site')}</select>`, true)}
-      ${field('To Site', `<select name="toSite" required data-tr-to${lock}>${choices(names, d.toSite, 'Select site')}</select>`, true)}
+      ${field('From Site', `<select name="fromSite" required data-tr-from${lock}>${siteChoices(names, d.fromSite, 'Select site')}</select>`, true)}
+      ${field('To Site', `<select name="toSite" required data-tr-to${lock}>${siteChoices(names, d.toSite, 'Select site')}</select>`, true)}
       ${field('Item', `<select name="item" required${lock}>${choices([review.item], d.item ?? review.item)}</select>`, true)}
       ${field('Qty Requested (L)', `<input name="litres" type="number" required min="1" step="1" placeholder="0" value="${esc(d.litres ?? '')}"${lock}>`, true)}
       ${field('Requested By', person('requestedBy', d.requestedBy, crew, 'required data-tr-crew="from"' + lock), true)}

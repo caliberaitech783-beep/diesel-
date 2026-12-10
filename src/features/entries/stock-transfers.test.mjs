@@ -17,8 +17,8 @@ const grn = (db, site, number, storage, litres, landedRate, on = day) => {
   const doc = { id: randomUUID(), type: 'E7', site, day: on, status: 'Posted', rev: 1, number, created: on + 'T00:00:00Z', data: { storage: [{ storage, litres }] }, result: { landedRate } };
   db.prepare('INSERT INTO entry_review_docs VALUES(?,?)').run(doc.id, JSON.stringify(doc));
 };
-// Sasti asks (From Site) and Jayant is asked (To Site): Jayant gives the diesel from its stock.
-const request = { fromSite: 'Sasti OC', toSite: 'Jayant OC', item: '19726 · Diesel (HSD BS VI)', litres: 5000, requestedBy: 'Asha Rao' };
+// Dudhichua asks (From Site) and Jayant is asked (To Site): Jayant gives the diesel from its stock.
+const request = { fromSite: 'Dudhichua OC', toSite: 'Jayant OC', item: '19726 · Diesel (HSD BS VI)', litres: 5000, requestedBy: 'Asha Rao' };
 const dispatch = { approvedQty: '5000', dispatchDate: day, dispatchEmployee: 'Ravi Kumar', vehicleType: 'DIESEL BOWSER', vehicleNo: 't04', driverName: 'Ram', loadingAt: day + 'T09:30', dispatchStorage: 'JCS 1' };
 
 test('the two transfers sit first under Stock Storage Management', () => {
@@ -40,8 +40,8 @@ test('a Inter Unit Transfer goes from request to dispatch to receipt, moving its
   const db = openDieselDatabase(':memory:'), entries = createEntryStore(db);
   grn(db, 'Jayant', 'CMLL/GRN/JOC/26-27/00001', 'JCS 1', 3000, 92);
   grn(db, 'Jayant', 'CMLL/GRN/JOC/26-27/00002', 'JCS 1', 9000, 94);
-  const asker = store('Sasti'), sender = store('Jayant'), id = randomUUID();
-  assert.throws(() => entries.write(id, asker, { type: 'E19', action: 'Submit', day, rev: 0, data: { ...request, toSite: 'Sasti OC' } }), /From Site and To Site are the same \(Sasti OC\)/);
+  const asker = store('Dudhichua OC'), sender = store('Jayant'), id = randomUUID();
+  assert.throws(() => entries.write(id, asker, { type: 'E19', action: 'Submit', day, rev: 0, data: { ...request, toSite: 'Dudhichua OC' } }), /From Site and To Site are the same \(Dudhichua OC\)/);
   let doc = entries.write(id, asker, { type: 'E19', action: 'Submit', day, rev: 0, data: request });
   assert.equal(doc.status, 'Requested');
   assert.match(doc.number, /^CMLL\/IUT\//);
@@ -63,32 +63,32 @@ test('a Inter Unit Transfer goes from request to dispatch to receipt, moving its
   assert.equal(doc.result.dispatch.voucher.id, out.id);
   assert.match(out.number, /^CMLL\/VCH\/JOC\//);
   assert.deepEqual([out.status, out.maker, out.data.voucherType, out.data.location], ['Posted', 'Pulse', 'Sale', 'Jayant OC']);
-  assert.deepEqual(out.data.lines.map(line => [line.side, line.account, line.amount]), [['Dr', 'CMPL BRANCH OFFICE SASTI OB', 464000], ['Cr', 'INVENTORY DIESEL', 464000]]);
-  assert.match(out.data.narration, /Inter Unit Transfer Out of DIESEL \(HSD BS VI\) to Sasti OC · Qty 5000 L @ 92\.80 per LITER/);
+  assert.deepEqual(out.data.lines.map(line => [line.side, line.account, line.amount]), [['Dr', 'CMPL BRANCH OFFICE DUDHICHUA OB', 464000], ['Cr', 'INVENTORY DIESEL', 464000]]);
+  assert.match(out.data.narration, /Inter Unit Transfer Out of DIESEL \(HSD BS VI\) to Dudhichua OC · Qty 5000 L @ 92\.80 per LITER/);
   assert.deepEqual([out.createdBy, out.createdByRole], ['Pulse', 'Auto · Inter Unit Transfer']);
   assert.equal(lotsAt(entries.transferStock(), 'Jayant OC', 'JCS 1').reduce((sum, lot) => sum + lot.qty, 0), 7000, 'the sending storage is reduced at dispatch');
 
-  const receipt = { receivedQty: '4900', arrivalAt: day + 'T14:00', allocations: JSON.stringify([{ storage: 'SCS', litres: 4900 }]) };
+  const receipt = { receivedQty: '4900', arrivalAt: day + 'T14:00', allocations: JSON.stringify([{ storage: 'T7', litres: 4900 }]) };
   assert.throws(() => entries.write(id, asker, { action: 'Post receipt', rev: doc.rev, ...receipt }), /differs from the dispatched 5,000 L by 100 L, which is more than 0\.5%\. Choose a Reason Code/);
-  assert.throws(() => entries.write(id, asker, { action: 'Post receipt', rev: doc.rev, ...receipt, receiptReason: 'Transit loss', allocations: JSON.stringify([{ storage: 'SCS', litres: 4000 }]) }), /Storage Allocation totals 4,000 L but 4,900 L was received/);
+  assert.throws(() => entries.write(id, asker, { action: 'Post receipt', rev: doc.rev, ...receipt, receiptReason: 'Transit loss', allocations: JSON.stringify([{ storage: 'T7', litres: 4000 }]) }), /Storage Allocation totals 4,000 L but 4,900 L was received/);
   doc = entries.write(id, asker, { action: 'Post receipt', rev: doc.rev, ...receipt, receiptReason: 'Transit loss', chargedTo: 'Transporter' });
   assert.equal(doc.status, 'Posted');
   assert.equal(doc.result.receipt.difference, -100);
   assert.equal(doc.result.receipt.differenceValue, 9280);
   // The receiving site books a Journal voucher at the litres received: its inventory Dr, the giving site's branch Cr.
-  const into = entries.list('Sasti').find(row => row.type === 'E21' && row.data.voucherType === 'Journal');
+  const into = entries.list('Dudhichua OC').find(row => row.type === 'E21' && row.data.voucherType === 'Journal');
   assert.equal(doc.result.receipt.voucher.id, into.id);
-  assert.deepEqual([into.status, into.data.location], ['Posted', 'Sasti OC']);
+  assert.deepEqual([into.status, into.data.location], ['Posted', 'Dudhichua OC']);
   assert.deepEqual(into.data.lines.map(line => [line.side, line.account, line.amount]), [['Dr', 'INVENTORY DIESEL', 454720], ['Cr', 'CMPL BRANCH OFFICE JAYANT OB', 454720]]);
-  const arrived = lotsAt(entries.transferStock(), 'Sasti OC', 'SCS');
+  const arrived = lotsAt(entries.transferStock(), 'Dudhichua OC', 'T7');
   assert.deepEqual(arrived.map(lot => [lot.ref, lot.qty, lot.rate]), [['CMLL/GRN/JOC/26-27/00001', 2940, 92], ['CMLL/GRN/JOC/26-27/00002', 1960, 94]], 'the lots keep their GRN and rate at the receiving site');
   assert.throws(() => entries.write(id, asker, { action: 'Post receipt', rev: doc.rev, ...receipt }), /is posted, so a receipt cannot be posted now/);
 
-  const page = detailPage({ ...asker, transferStock: entries.transferStock(id) }, doc, entries.list('Sasti'), [], null);
+  const page = detailPage({ ...asker, transferStock: entries.transferStock(id) }, doc, entries.list('Dudhichua OC'), [], null);
   assert.match(page, /<h1>Inter Unit Transfer<\/h1>/);
   assert.match(page, /Shortage · 100\.00 L/);
   assert.match(page, /Sale voucher CMLL\/VCH\/JOC\/[^<]*00001/);
-  assert.match(page, /Journal voucher CMLL\/VCH\/SCO\//);
+  assert.match(page, /Journal voucher CMLL\/VCH\/DOB\//);
   assert.match(page, /<span class="status-pill posted">Posted<\/span>/);
   assert.match(registerPage(sender, entries.list('Jayant'), 'E19', {}), /CMLL\/IUT\//);
   db.close();
@@ -96,12 +96,12 @@ test('a Inter Unit Transfer goes from request to dispatch to receipt, moving its
 
 test('a request can be rejected by the sending site with a reason, which closes it', () => {
   const db = openDieselDatabase(':memory:'), entries = createEntryStore(db), id = randomUUID();
-  let doc = entries.write(id, store('Sasti'), { type: 'E19', action: 'Submit', day, rev: 0, data: request });
+  let doc = entries.write(id, store('Dudhichua OC'), { type: 'E19', action: 'Submit', day, rev: 0, data: request });
   assert.throws(() => entries.write(id, store('Jayant'), { action: 'Reject request', rev: doc.rev, rejectReason: ' ' }), /Enter the reason the request is rejected/);
   doc = entries.write(id, store('Jayant'), { action: 'Reject request', rev: doc.rev, rejectReason: 'No spare stock this week' });
   assert.equal(doc.status, 'Rejected');
   assert.throws(() => entries.write(id, store('Jayant'), { action: 'Dispatch transfer', rev: doc.rev, ...dispatch }), /is rejected, so it cannot be dispatched now/);
-  assert.match(detailPage(store('Sasti'), doc, [doc], [], null), /No spare stock this week/);
+  assert.match(detailPage(store('Dudhichua OC'), doc, [doc], [], null), /No spare stock this week/);
   db.close();
 });
 
@@ -130,12 +130,12 @@ test('only the people listed for the giving site approve its requests, and each 
   const approverLogins = site => listed[site] ?? [];
   const entries = createEntryStore(db, { approverLogins }), id = randomUUID();
   grn(db, 'Jayant', 'CMLL/GRN/JOC/26-27/00001', 'JCS 1', 9000, 94);
-  const asker = { ...store('Sasti'), login: 'babulal' }, colleague = { ...store('Jayant'), login: 'ravi' };
+  const asker = { ...store('Dudhichua OC'), login: 'babulal' }, colleague = { ...store('Jayant'), login: 'ravi' };
   // The approver is on the list for Jayant but is working at another site in another role.
   const approver = { ...store('Majri OC', 'Site In-charge'), login: 'anil', assignments: [{ site: 'Majri OC', profile: roleKey('Site In-charge') }] };
   let doc = entries.write(id, asker, { type: 'E19', action: 'Submit', day, rev: 0, data: request });
   assert.deepEqual(entries.transferNotices(approver).map(notice => [notice.kind, notice.id]), [['approve', id]], 'the listed approver is told');
-  assert.match(entries.transferNotices(approver)[0].text, /Sasti OC asks Jayant OC for 5,000 L/);
+  assert.match(entries.transferNotices(approver)[0].text, /Dudhichua OC asks Jayant OC for 5,000 L/);
   assert.deepEqual(entries.transferNotices(colleague), [], 'a person at the giving site who is not listed is not');
   assert.deepEqual(entries.transferNotices(asker), [], 'the requester has nothing to do yet');
   assert.throws(() => entries.write(id, colleague, { action: 'Dispatch transfer', rev: doc.rev, ...dispatch }), /Only the people on the Inter Unit Transfer approver list for Jayant OC can do this, and you are not on it/);
@@ -146,7 +146,7 @@ test('only the people listed for the giving site approve its requests, and each 
   const open = detailPage({ ...approver, approverLogins, transferStock: entries.transferStock(id) }, doc, [doc], [], null);
   assert.match(open, /name="approvedQty"/);
   assert.match(open, /<option value="JCS 1">JCS 1 · JAYANT CAMP STORAGE 1 · 9,000\.00 L<\/option>/, 'the storage list is the giving site’s, with its stock');
-  assert.match(open, /<strong>Jayant OC → Sasti OC<\/strong>/, 'the route reads the way the diesel travels');
+  assert.match(open, /<strong>Jayant OC → Dudhichua OC<\/strong>/, 'the route reads the way the diesel travels');
 
   doc = entries.write(id, approver, { action: 'Dispatch transfer', rev: doc.rev, ...dispatch });
   assert.equal(doc.status, 'In transit');
@@ -154,10 +154,10 @@ test('only the people listed for the giving site approve its requests, and each 
   assert.deepEqual(entries.transferNotices(asker).map(notice => notice.kind), ['receive'], 'the requester is told the diesel is on its way');
   assert.match(entries.transferNotices(asker)[0].text, /Jayant OC dispatched 5,000 L on vehicle T04/);
   assert.equal(lotsAt(entries.transferStock(), 'Jayant OC', 'JCS 1')[0].qty, 4000, 'the giving site’s stock is reduced');
-  doc = entries.write(id, asker, { action: 'Post receipt', rev: doc.rev, receivedQty: '5000', arrivalAt: day + 'T15:00', allocations: JSON.stringify([{ storage: 'SCS', litres: 5000 }]) });
+  doc = entries.write(id, asker, { action: 'Post receipt', rev: doc.rev, receivedQty: '5000', arrivalAt: day + 'T15:00', allocations: JSON.stringify([{ storage: 'T7', litres: 5000 }]) });
   assert.equal(doc.status, 'Posted');
   assert.deepEqual(entries.transferNotices(asker), []);
-  assert.equal(lotsAt(entries.transferStock(), 'Sasti OC', 'SCS')[0].qty, 5000, 'the requesting site receives it');
+  assert.equal(lotsAt(entries.transferStock(), 'Dudhichua OC', 'T7')[0].qty, 5000, 'the requesting site receives it');
 
   const second = randomUUID();
   doc = entries.write(second, asker, { type: 'E19', action: 'Submit', day, rev: 0, data: request });
@@ -182,4 +182,33 @@ test('the administrator’s list says who approves for each site', async () => {
   list.remove(list.all().find(row => row.pulse_login === 'anil').id);
   assert.deepEqual(list.logins('Jayant OC'), ['ho.store']);
   db.close();
+});
+
+test('an Inter Unit Transfer is allowed only between sites under the same GST No.', async () => {
+  const { transferGstProblem, siteGst } = await import('./transfer-gst.mjs');
+  assert.deepEqual(siteGst('Dudhichua East OC'), { office: 'CMPL Madhya Pradesh', gst: '23AAFCC6938B2ZX' });
+  assert.deepEqual(siteGst('Lalpeth OC'), { office: 'CMPL Nagpur', gst: '27AAFCC6938B2ZP' });
+  assert.equal(transferGstProblem('Dudhichua OC', 'Jayant OC'), undefined);
+  assert.equal(transferGstProblem('Sasti OC', 'Majri OC'), undefined);
+  assert.match(transferGstProblem('Sasti OC', 'Jayant OC'), /Sasti OC is under CMPL Nagpur \(GST No\. 27AAFCC6938B2ZP\) and Jayant OC is under CMPL Madhya Pradesh \(GST No\. 23AAFCC6938B2ZX\)\. An Inter Unit Transfer between different GST numbers is not allowed/);
+  assert.match(transferGstProblem('Parsa OC', 'Jayant OC'), /Parsa OC is not under an office with a GST No\./);
+
+  const db = openDieselDatabase(':memory:'), entries = createEntryStore(db);
+  grn(db, 'Jayant', 'CMLL/GRN/JOC/26-27/00001', 'JCS 1', 9000, 92);
+  assert.throws(() => entries.write(randomUUID(), store('Sasti'), { type: 'E19', action: 'Submit', day, rev: 0, data: { ...request, fromSite: 'Sasti OC' } }),
+    /The request was not saved\. Sasti OC is under CMPL Nagpur .* not allowed\. Choose a To Site under CMPL Nagpur/);
+  // A request saved before the rule, between two GST numbers, is refused at dispatch and can still be rejected.
+  const old = { id: randomUUID(), type: 'E19', site: 'Sasti', day, status: 'Requested', rev: 1, number: 'CMLL/IUT/SCO/26-27/00009', maker: 'Sasti-x', created: day + 'T00:00:00Z',
+    data: { ...request, fromSite: 'Sasti OC' }, result: {} };
+  db.prepare('INSERT INTO entry_review_docs VALUES(?,?)').run(old.id, JSON.stringify(old));
+  assert.throws(() => entries.write(old.id, store('Jayant'), { action: 'Dispatch transfer', rev: 1, ...dispatch }), /was not dispatched\. .*different GST numbers is not allowed.* Reject this request instead\./);
+  assert.equal(entries.write(old.id, store('Jayant'), { action: 'Reject request', rev: 1, rejectReason: 'Different GST No.' }).status, 'Rejected');
+  assert.ok(!entries.list('Jayant').some(row => row.type === 'E21'), 'no branch voucher is made');
+  db.close();
+});
+
+test('the request form offers To Sites with their GST No. so the browser can keep to one GST No.', () => {
+  const page = detailPage({ ...store('Jayant'), transferStock: {} }, { id: randomUUID(), type: 'E19', site: 'Jayant', day, rev: 0, status: 'Draft', number: '', data: {}, result: {} }, [], [], null);
+  assert.match(page, /<option data-gst="23AAFCC6938B2ZX" data-office="CMPL Madhya Pradesh">Dudhichua OC<\/option>/);
+  assert.match(page, /<option data-gst="27AAFCC6938B2ZP" data-office="CMPL Nagpur">Sasti OC<\/option>/);
 });

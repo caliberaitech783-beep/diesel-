@@ -2,6 +2,7 @@
 import { canonicalSite } from '../pulse-masters/site-names.mjs';
 import { entrySiteDirectory } from './entry-sites.mjs';
 import { formatIndentNumber } from './indent-details.mjs';
+import { transferGstProblem } from './transfer-gst.mjs';
 import { transferStock, lotsAt, takeLots, available, siteKey } from './transfer-stock.mjs';
 
 const check = (test, message) => { if (!test) throw Error(message); };
@@ -57,6 +58,8 @@ export function transferNotices(all, actor, approverLogins, now = new Date()) {
 export const transferRules = {
   E19(d) {
     check(canonicalSite(d.fromSite) !== canonicalSite(d.toSite), 'From Site and To Site are the same (' + d.toSite + '). Choose two different sites.');
+    const gst = transferGstProblem(d.fromSite, d.toSite);
+    check(!gst, gst);
     return { litres: d.litres, giver: d.toSite, receiver: d.fromSite, item: d.item, approvals: [] };
   },
   E20(d, c) {
@@ -85,6 +88,9 @@ export function siteTransferStep({ doc, actor, body, action, all, files, today, 
       doc.status = 'Rejected';
       return 'Request rejected · ' + reason;
     }
+    // A request raised before the GST rule, between two GST numbers, cannot be dispatched; it can still be rejected.
+    const gst = transferGstProblem(receiver, giver);
+    check(!gst, name + ' was not dispatched. ' + gst + ' Reject this request instead.');
     const qty = Number(body.approvedQty);
     check(Number.isFinite(qty) && qty > 0, 'Enter the Approved Qty in litres.');
     check(qty <= d.litres, 'The Approved Qty of ' + litres(qty) + ' is more than the ' + litres(d.litres) + ' requested. Approve up to the requested quantity.');

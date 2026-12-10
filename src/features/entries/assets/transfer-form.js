@@ -143,3 +143,20 @@ if (sheet?.hasAttribute('data-tr-internal') && !form.elements.namedItem('place')
   rows.addEventListener('click', event => { if (event.target.closest('[data-tr-del]') && rows.rows.length > 1) { event.target.closest('tr').remove(); work(); } });
   work();
 }
+
+// Inter Unit Transfer: To Site offers only the sites under From Site's GST No.; a transfer between GST numbers is not allowed.
+{
+  const from = sheet?.querySelector('select[data-tr-from]'), to = sheet?.querySelector('select[data-tr-to]');
+  if (from && to && !from.disabled) {
+    const note = Object.assign(document.createElement('small'), { className: 'tr-note tr-gst-note' });
+    to.closest('.tr-field').append(note);
+    const limit = () => {
+      const chosen = from.selectedOptions[0], gst = chosen?.dataset.gst ?? '', office = chosen?.dataset.office ?? '';
+      for (const option of to.options) if (option.value) option.disabled = Boolean(from.value) && (!gst || option.dataset.gst !== gst || option.value === from.value);
+      if (to.selectedOptions[0]?.disabled) to.value = '';
+      note.textContent = !from.value ? '' : gst ? 'Only sites under ' + office + ' (GST No. ' + gst + ') can be chosen.'
+        : from.value + ' is not under an office with a GST No., so it cannot make an Inter Unit Transfer.';
+    };
+    from.addEventListener('change', limit); limit();
+  }
+}
