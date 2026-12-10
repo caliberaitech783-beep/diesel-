@@ -4,6 +4,7 @@ import { breakupColumns, deliveryColumns, footerColumns } from './purchase-order
 import { accountVendors } from './account-vendors.mjs';
 import { entrySites } from './entry-sites.mjs';
 import { natureOfSupply } from './assets/supplier-bill-figures.js';
+import { voucherTypes, voucherModes } from './voucher-kinds.mjs';
 
 const text = (key,label,optional=false) => ({key,label,type:'text',optional});
 const number = (key,label,optional=false) => ({key,label,type:'number',optional});
@@ -116,6 +117,11 @@ export const entries = [
   ['E20','Internal Transfer','Store and issue','Site Store',[text('place','Location'),text('item','Item'),text('fromStorage','From (Bowser / Tanker)'),text('transferredBy','Transferred By'),remarks,
     {key:'transfers',label:'Transfer To',type:'rows',columns:[text('to','To (Bowser / Tanker)'),number('litres','Diesel Qty (L)')]}]],
   ['E13','Contractor recovery','Money','Accounts Executive',[pick('party','Recovery party',Object.keys(review.recoveryParties)),date('fromDate','Period from'),date('toDate','Period to'),pick('method','Recovery method',['Deduct from hire bill','Chargeable debit note'])]],
+  // A Payment, Receipt, Journal or Contra voucher: Dr and Cr account lines from the Account Master that must balance.
+  ['E21','Voucher','Money','Accounts Executive',[text('location','Location'),pick('voucherType','Doc type',voucherTypes),text('autoRef','Auto Ref',true),
+    pick('mode','Mode',voucherModes,true),text('bank','Bank',true),text('instrumentNo','Cheque / DD / UTR No.',true),{...date('instrumentDate','Instrument date'),optional:true},
+    {key:'lines',label:'Account entries',type:'rows',columns:[pick('side','Dr / Cr',['Dr','Cr']),text('account','Account'),number('amount','Amount (₹)'),text('bank','Bank line',true)]},
+    text('narration','Narration'),{...photo('attachment','Attachment'),optional:true}]],
   ['E14','Retail pump purchase','Store and issue','Site Store',[pick('pump','Retail pump',[review.pump]),vehicle,text('slip','Slip number'),date('slipDate','Slip date'),number('litres','Litres'),number('rate','Rate on slip (₹/L)'),number('total','Slip amount (₹)'),number('reading','Kilometre reading'),photo('evidence','Slip photo')]],
   ['E15','Daily count and reconciliation','Control','Point operator',[number('dip','UG tank dip (cm)'),number('bowserCount','Bowser measured stock (L)'),reason,{...photo('evidence','Variance evidence'),optional:true}]],
   ['E16','Correction request','Control','Original maker',[link('target','Posted entry','correctable'),pick('field','Field to correct',['remarks','reading','rate','total','litres','discount']),text('value','Corrected value'),{...reason,optional:false},photo('evidence','Correction evidence')]],

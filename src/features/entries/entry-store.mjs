@@ -72,7 +72,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
       check(!all().some(row=>formatIndentNumber(row.number)===doc.number),'This indent number already exists.');
       return;
     }
-    if (['E2','E4','E7','E18','E19','E20'].includes(doc.type)) {
+    if (['E2','E4','E7','E18','E19','E20','E21'].includes(doc.type)) {
       // Purchase orders, delivery schedules, Material In and GRNs use the same location and financial-year scheme.
       const series=indentSeries(doc), label=series.label;
       let number;

@@ -27,7 +27,7 @@ export const icons = {
 const purposes = {
   E1: 'Diesel requirement raised by a site', E2: 'Order placed on the supplier', E3: 'Payment instruction against a PO',
   E4: 'Allocate tanker vehicle to a site', E6: 'Quality and quantity check of the tanker', E7: 'Gate entry and final receipt of diesel',
-  E8: 'Book supplier bills against receipts', E9: 'Debit notes and transporter freight bills', E13: 'Recover diesel issued to contractors',
+  E8: 'Book supplier bills against receipts', E9: 'Debit notes and transporter freight bills', E13: 'Recover diesel issued to contractors', E21: 'Payment, receipt, journal and contra vouchers',
   E10A: 'Fill a bowser from the underground tank', E10B: 'Fill a bowser from the tank truck', E10C: 'Confirm the tank truck is empty',
   E11: 'Diesel issued to a vehicle or machine', E12: 'Transfer diesel from one site to another', E14: 'Diesel bought at a retail pump',
   E18: 'Record the tanker and invoice at the gate',
@@ -43,7 +43,7 @@ export const categories = [
   { id: 'stock', name: 'STOCK STORAGE MANAGEMENT', icon: 'stock', about: 'Movement of diesel between sites and storages', types: ['E19', 'E20'],
     reports: [{ id: 'stock-statement', name: 'Stock Statement', href: '/entries/stock-statement', about: 'Opening, stock in, stock out and closing of a storage location' }] },
   { id: 'vehicle-fuel', name: 'VEHICLE FUEL ENTRY', icon: 'fuel', about: 'Diesel issued to vehicles and equipment', types: ['E11'] },
-  { id: 'accounts', name: 'ACCOUNTS & BILLING', icon: 'accounts', about: 'Supplier bills, debit notes and recoveries', types: ['E8', 'E9', 'E13'] },
+  { id: 'accounts', name: 'ACCOUNTS & BILLING', icon: 'accounts', about: 'Supplier bills, debit notes, recoveries and vouchers', types: ['E8', 'E9', 'E13', 'E21'] },
   { id: 'control', name: 'CONTROL', icon: 'control', about: 'Daily count, corrections and month-end close', types: ['E15', 'E16', 'E17'] },
 ];
 export const categoryOf = type => categories.find(category => category.types.includes(type));

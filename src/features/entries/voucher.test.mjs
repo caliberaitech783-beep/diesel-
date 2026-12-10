@@ -1,0 +1,75 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { accountsAndClose } from './accounts-and-close.mjs';
+import { byId } from './catalog.mjs';
+import { businessDay } from './entry-rules.mjs';
+import { voucherAccounts, voucherLines, voucherTotals } from './voucher.mjs';
+import { voucherChoices, voucherWriter } from './voucher-choices.mjs';
+import { voucherFields, voucherHeading } from './voucher-fields.mjs';
+import { numberLabels } from './doc-strip.mjs';
+import { documentModuleCodes } from './document-numbering.mjs';
+
+const day = businessDay();
+const payment = { location: 'Jayant OC', voucherType: 'Payment', mode: 'NEFT', bank: 'SBI Current A/c', narration: 'Payment against diesel bill 606189449',
+  lines: JSON.stringify([{ side: 'Dr', account: 'GUL PETROLEUM', amount: 5319996 }, { side: 'Cr', account: 'SBI Current A/c', amount: 5319996, bank: 'true' }]) };
+
+test('Voucher sits in Accounts & Billing with its own number series', () => {
+  assert.equal(byId.E21.name, 'Voucher');
+  assert.equal(byId.E21.maker, 'Accounts Executive');
+  assert.equal(numberLabels.E21, 'Voucher No.');
+  assert.equal(documentModuleCodes.E21, 'VCH');
+});
+
+test('a balanced payment voucher posts on save', () => {
+  const result = accountsAndClose.E21(payment);
+  assert.deepEqual(result.approvals, []);
+  assert.equal(result.total, 5319996);
+  assert.equal(result.voucherType, 'Payment');
+  assert.deepEqual(result.lines.map(line => line.side), ['Dr', 'Cr']);
+});
+
+test('a journal voucher may split one debit across several credits', () => {
+  const [a, b, c] = voucherAccounts();
+  const lines = [{ side: 'Dr', account: a.name, amount: 1000 }, { side: 'Cr', account: b.name, amount: 600.5 }, { side: 'Cr', account: c.name, amount: 399.5 }];
+  const result = accountsAndClose.E21({ location: 'Jayant OC', voucherType: 'Journal', narration: 'Transfer', lines });
+  assert.equal(result.total, 1000);
+  assert.deepEqual(voucherTotals(voucherLines(lines)), { debit: 1000, credit: 1000, difference: 0 });
+});
+
+test('a voucher is refused with the reason when it does not balance or uses an unknown account', () => {
+  const rule = data => accountsAndClose.E21({ ...payment, ...data });
+  assert.throws(() => rule({ lines: JSON.stringify([{ side: 'Dr', account: 'GUL PETROLEUM', amount: 100 }, { side: 'Cr', account: 'SBI Current A/c', amount: 90, bank: 'true' }]) }),
+    /Debit total ₹ 100\.00 and Credit total ₹ 90\.00 differ by ₹ 10\.00/);
+  assert.throws(() => rule({ lines: JSON.stringify([{ side: 'Dr', account: 'NOBODY TRADERS', amount: 100 }, { side: 'Cr', account: 'SBI Current A/c', amount: 100, bank: 'true' }]) }),
+    /Line 1: NOBODY TRADERS is not in the Account Master/);
+  assert.throws(() => rule({ mode: '' }), /Select the Mode/);
+  assert.throws(() => rule({ bank: '' }), /Select the Bank/);
+  assert.throws(() => rule({ narration: ' ' }), /Enter the narration/);
+  assert.throws(() => rule({ lines: JSON.stringify([{ side: 'Cr', account: 'GUL PETROLEUM', amount: 100 }, { side: 'Dr', account: 'SBI Current A/c', amount: 100, bank: 'true' }]) }),
+    /A payment voucher debits the party/);
+  assert.throws(() => rule({ lines: JSON.stringify([{ side: 'Dr', account: 'GUL PETROLEUM', amount: 100 }]) }), /at least one Dr and one Cr/);
+});
+
+test('the form offers the Account Master, banks used before and passed documents for Auto Ref', () => {
+  const actor = { site: 'Jayant OC', profile: 'accounts-executive', id: 'Jayant OC-accounts-executive', entrySites: [{ site: 'Jayant OC', name: 'Jayant OC' }] };
+  const posted = { id: 'v-1', type: 'E21', site: 'Jayant OC', status: 'Posted', day, data: payment, result: {} };
+  const bill = { id: 'b-1', type: 'E8', site: 'Jayant OC', status: 'Posted', day, number: 'CMLL/SBM/JOC/26-27/00001', data: { party: 'GUL PETROLEUM', bill: '606189449' }, result: { pbAmount: 5319996 } };
+  const choices = voucherChoices(actor, () => [posted, bill]);
+  assert.deepEqual(choices.sites, ['Jayant OC']);
+  assert.equal(choices.accounts.length, voucherAccounts().length);
+  assert.equal(choices.accounts.find(row => row.name === 'GUL PETROLEUM').balance, 5319996);
+  assert.deepEqual(choices.banks, [{ name: 'SBI Current A/c', balance: -5319996 }]);
+  assert.equal(choices.refs[0].kind, 'Purchase Bill Pass');
+  assert.equal(choices.refs[0].amount, 5319996);
+  assert.equal(voucherWriter(actor, 'Jayant OC').site, 'Jayant OC');
+  assert.throws(() => voucherWriter(actor, 'Elsewhere'), /Select a Location you pass vouchers for/);
+
+  const html = voucherFields({ ...actor, businessDay: day, voucherChoices: choices }, { id: 'new', day, rev: 0, status: 'Draft', data: {} });
+  for (const name of ['location', 'day', 'voucherType', 'autoRef', 'mode', 'bank', 'instrumentNo', 'instrumentDate', 'lines', 'narration', 'attachment'])
+    assert.match(html, new RegExp(`name="${name}"`), name);
+  assert.match(html, /<option selected>Payment<\/option>/, 'a new voucher starts as a Payment');
+  assert.match(html, /Voucher Details[\s\S]*Account Entries[\s\S]*Narration &amp; Attachment/);
+  assert.match(html, /form="vch-ref-search"/, 'the Auto Ref search box is not a field of the entry');
+  assert.match(voucherHeading({ status: 'Posted', rev: 1 }), /Voucher <span class="vch-status saved">Saved/);
+  assert.match(voucherHeading({ status: 'Draft', rev: 0 }), /Draft/);
+});
