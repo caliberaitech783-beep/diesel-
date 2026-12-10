@@ -64,7 +64,8 @@ test('a Inter Unit Transfer goes from request to dispatch to receipt, moving its
   assert.match(out.number, /^CMLL\/VCH\/JOC\//);
   assert.deepEqual([out.status, out.maker, out.data.voucherType, out.data.location], ['Posted', 'Pulse', 'Sale', 'Jayant OC']);
   assert.deepEqual(out.data.lines.map(line => [line.side, line.account, line.amount]), [['Dr', 'CMPL BRANCH OFFICE SASTI OB', 464000], ['Cr', 'INVENTORY DIESEL', 464000]]);
-  assert.match(out.data.narration, /Inter Unit Transfer Out of 19726 · DIESEL \(HSD BS VI\) to Sasti OC · Qty 5000 L @ 92\.80 per LITER/);
+  assert.match(out.data.narration, /Inter Unit Transfer Out of DIESEL \(HSD BS VI\) to Sasti OC · Qty 5000 L @ 92\.80 per LITER/);
+  assert.deepEqual([out.createdBy, out.createdByRole], ['Pulse', 'Auto · Inter Unit Transfer']);
   assert.equal(lotsAt(entries.transferStock(), 'Jayant OC', 'JCS 1').reduce((sum, lot) => sum + lot.qty, 0), 7000, 'the sending storage is reduced at dispatch');
 
   const receipt = { receivedQty: '4900', arrivalAt: day + 'T14:00', allocations: JSON.stringify([{ storage: 'SCS', litres: 4900 }]) };

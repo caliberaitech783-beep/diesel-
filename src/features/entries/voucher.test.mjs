@@ -70,6 +70,9 @@ test('the form offers the Account Master, banks used before and passed documents
   assert.match(html, /<option selected>Payment<\/option>/, 'a new voucher starts as a Payment');
   assert.match(html, /Voucher Details[\s\S]*Account Entries[\s\S]*Narration &amp; Attachment/);
   assert.match(html, /form="vch-ref-search"/, 'the Auto Ref search box is not a field of the entry');
+  const journal = voucherFields({ ...actor, businessDay: day, voucherChoices: choices }, { id: 'j', day, rev: 1, status: 'Posted', data: { voucherType: 'Journal' } });
+  assert.equal((journal.match(/class="vch-field vch-pay" hidden/g) ?? []).length, 4, 'a journal voucher has no Mode, Bank or instrument boxes');
+  assert.doesNotMatch(html, /vch-pay" hidden/, 'a payment voucher keeps them');
   assert.match(voucherHeading({ status: 'Posted', rev: 1 }), /Voucher <span class="vch-status saved">Saved/);
   assert.match(voucherHeading({ status: 'Draft', rev: 0 }), /Draft/);
 });

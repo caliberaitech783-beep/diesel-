@@ -89,3 +89,4 @@ html[data-theme=dark] :is(.vch,.vch-heading){--v-navy:#cfe0f1;--v-blue:#8fbfe8;-
 /* A saved voucher shows no editing hints. */
 [data-locked] .vch :is(.vch-add,.vch-sub,.vch-foot){display:none}
 [data-locked] .vch .vch-panel{border:0}
+[data-locked] .vch :is(.req,.vch-field>label .req){display:none}

@@ -19,10 +19,12 @@ export function voucherFields(actor, doc) {
   const value = key => esc(d[key] ?? '');
   const sites = [...choices.sites]; if (d.location && !sites.includes(d.location)) sites.push(d.location);
   const option = (list, current, blank = true) => (blank ? `<option value=""${current ? '' : ' selected'}>Select</option>` : '') + list.map(item => `<option${item === current ? ' selected' : ''}>${esc(item)}</option>`).join('');
-  const field = (label, control, extra = '', help = '') => `<div class="vch-field${extra}"><label>${label}</label>${control}<span class="vch-help">${help || '&nbsp;'}</span></div>`;
+  const field = (label, control, extra = '', help = '') => `<div class="vch-field${extra}"${extra === ' vch-pay' && payHidden ? ' hidden' : ''}><label>${label}</label>${control}<span class="vch-help">${help || '&nbsp;'}</span></div>`;
   const files = Array.isArray(d.attachment) ? d.attachment : [];
   const type = d.voucherType ?? (doc.rev ? '' : 'Payment');
   const totals = voucherTotals(lines);
+  // Mode, Bank and instrument belong to Payment and Receipt only.
+  const pay = ' vch-pay', payHidden = !['Payment', 'Receipt'].includes(type);
   return `<div class="vch" data-vch data-saved="${doc.rev > 0 ? 'true' : 'false'}">
   <script type="application/json" data-vch-data>${json({ accounts: choices.accounts, banks: choices.banks, refs: choices.refs, lines })}</script>
   <section class="vch-panel"><div class="vch-panel-head"><h2>Voucher Entry</h2><span class="vch-sub">Fields marked <b class="req">*</b> are required · Enter moves to the next field</span></div>
@@ -31,10 +33,10 @@ export function voucherFields(actor, doc) {
     ${field('Voucher Date' + star, `<input name="day" type="date" data-required="true" min="${esc(entryDayMin(actor.businessDay ?? doc.day, doc))}" max="${esc(actor.businessDay ?? doc.day)}" value="${esc(doc.day)}">`)}
     ${field('Doc Type' + star, `<select name="voucherType" data-required="true" data-vch-type>${option(voucherTypes, type, false)}</select>`)}
     ${field('Auto Ref', `<input form="vch-ref-search" data-vch-ref-search placeholder="Pass / GRN / PO no." autocomplete="off" value="${value('autoRef')}"><div class="vch-cbl" data-vch-ref-list hidden></div><input type="hidden" name="autoRef" value="${value('autoRef')}">`, ' vch-cb')}
-    ${field('Mode' + star, `<select name="mode" data-vch-mode>${option(voucherModes, d.mode ?? '')}</select>`, ' vch-pay')}
-    ${field('Bank' + star, `<input name="bank" list="vch-banks" data-vch-bank placeholder="Type or pick bank" autocomplete="off" maxlength="160" value="${value('bank')}"><datalist id="vch-banks">${choices.banks.map(bank => `<option value="${esc(bank.name)}">`).join('')}</datalist>`, ' vch-pay')}
-    ${field('<span data-vch-ch-label>Cheque / DD / UTR No.</span>', `<input name="instrumentNo" maxlength="60" value="${value('instrumentNo')}">`, ' vch-pay')}
-    ${field('Instrument Date', `<input name="instrumentDate" type="date" value="${value('instrumentDate')}">`, ' vch-pay')}
+    ${field('Mode' + star, `<select name="mode" data-vch-mode>${option(voucherModes, d.mode ?? '')}</select>`, pay)}
+    ${field('Bank' + star, `<input name="bank" list="vch-banks" data-vch-bank placeholder="Type or pick bank" autocomplete="off" maxlength="160" value="${value('bank')}"><datalist id="vch-banks">${choices.banks.map(bank => `<option value="${esc(bank.name)}">`).join('')}</datalist>`, pay)}
+    ${field('<span data-vch-ch-label>Cheque / DD / UTR No.</span>', `<input name="instrumentNo" maxlength="60" value="${value('instrumentNo')}">`, pay)}
+    ${field('Instrument Date', `<input name="instrumentDate" type="date" value="${value('instrumentDate')}">`, pay)}
    </div></section>
    <section class="vch-sec"><div class="vch-mh"><i>2</i>Account Entries<span class="vch-mhs">Row 1 sets Dr / Cr · other rows take the opposite side</span></div>
     <div class="vch-table"><table><thead><tr><th class="c">#</th><th>Dr / Cr</th><th>Account</th><th class="n">Current Balance</th><th class="n">Debit (Rs.)</th><th class="n">Credit (Rs.)</th><th><span class="sr-only">Remove</span></th></tr></thead>
