@@ -634,3 +634,15 @@ test('a purchase order saved as a draft and reopened can be saved: its delivery 
   const saved=store.write(id,maker,{type:'E2',rev:draft.rev,day,action:'Submit',data:{...order,deliveries:sent}});
   assert.equal(saved.status,'Awaiting approval');
 });
+
+test('a draft purchase order with no footer heads reopens and saves: its empty footer is not refilled with rate-less rows',t=>{
+  const {store,order}=setup(t);
+  const maker=actor(byId.E2.maker), id=randomUUID();
+  const plain={...order}; delete plain.exciseRate; delete plain.vatPercent; delete plain.footerRows;
+  const draft=store.write(id,maker,{type:'E2',rev:0,day,action:'Save draft',data:{...plain,deliveries:'[]',footerRows:'[]'}});
+  const page=detailPage(maker,store.read(id,maker.site,maker),store.list(maker.site),[],null);
+  const footer=page.match(/<input type="hidden" name="footerRows" value="([^"]*)">/)?.[1].replace(/&quot;/g,'"');
+  assert.ok(footer===undefined || footer==='[]', 'no footer rows go back to the form, got '+footer);
+  const saved=store.write(id,maker,{type:'E2',rev:draft.rev,day,action:'Submit',data:{...plain,deliveries:'[]',...(footer===undefined?{}:{footerRows:footer})}});
+  assert.equal(saved.status,'Awaiting approval');
+});

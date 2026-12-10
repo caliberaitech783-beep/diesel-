@@ -83,7 +83,10 @@ export function purchaseOrderFields(actor, doc, meta, rows) {
   const deliveries = (() => { let rows = d.deliveries ?? []; for (let i = 0; i < 2 && typeof rows === 'string'; i++) { try { rows = JSON.parse(rows || '[]'); } catch { rows = []; } } return Array.isArray(rows) ? rows : []; })();
   // Footer heads are no longer entered: the Landed Rate already carries duties and tax. An order saved earlier with
   // footer heads keeps them, so its amount does not change when it is reopened.
-  const saved = d.footerRows?.length || d.exciseRate !== undefined || d.vatPercent !== undefined ? footerRowsOf(d) : [];
+  // A draft keeps its footer rows as the text the form sent ("[]" when there are none): read it as a list first, so an
+  // empty draft is not mistaken for saved heads and refilled with rate-less default rows that Save PO then refuses.
+  const footerList = (() => { let rows = d.footerRows; for (let i = 0; i < 2 && typeof rows === 'string'; i++) { try { rows = JSON.parse(rows || '[]'); } catch { rows = []; } } return Array.isArray(rows) ? rows : []; })();
+  const saved = footerList.length ? footerList : d.exciseRate !== undefined || d.vatPercent !== undefined ? footerRowsOf(d) : [];
   // A purchase order belongs to a location, the office that buys, and is raised for one site under it.
   // A new order chooses both; choosing the site opens that site's indents. A saved order keeps its site.
   const directory = entrySiteDirectory(actor).filter(row => row.allowed);
