@@ -1,0 +1,91 @@
+/* Voucher: the Voucher template — voucher details, Dr/Cr account lines with totals, narration and attachment. */
+.vch,.vch-heading{--v-navy:#173452;--v-blue:#286494;--v-line:#dbe3ec;--v-line2:#e9eef4;--v-ink:#1f3245;--v-label:#4a5f73;--v-muted:#738597;--v-red:#d24350;--v-ro:#f3f6f9;--v-head:#f8fafc;--v-focus:#3d7ab3;--v-card:#fff;
+  --v-green:#2f7254;--v-greens:#eaf6f0;--v-reds:#fdeef0;--v-blues:#eaf2fa;--v-input:#cdd7e1;color:var(--v-ink)}
+html[data-theme=dark] :is(.vch,.vch-heading){--v-navy:#cfe0f1;--v-blue:#8fbfe8;--v-line:#33455a;--v-line2:#2a3a4d;--v-ink:#e3ecf5;--v-label:#b3c3d3;--v-muted:#8ea0b3;--v-ro:#1c2a3a;--v-head:#1a2838;--v-card:#15212f;
+  --v-greens:#173528;--v-reds:#3a1c22;--v-blues:#1f3246;--v-input:#3b4e63}
+/* heading */
+.vch-heading{display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.vch-mark{width:40px;height:40px;border-radius:9px;background:#173452;color:#fff;display:grid;place-items:center;font-weight:700;font-size:12px;flex:none}
+.vch-eyebrow{margin:0;font-size:11px;letter-spacing:.9px;color:var(--v-muted);font-weight:700;text-transform:uppercase}
+.vch-heading h1{margin:2px 0 0;font-size:20px;line-height:1.2;color:var(--v-navy);display:flex;align-items:center;gap:10px;letter-spacing:0}
+.vch-status{display:inline-flex;align-items:center;height:24px;padding:0 10px;border-radius:12px;font-size:12px;font-weight:700;background:var(--v-ro);color:var(--v-muted);letter-spacing:0}
+.vch-status.saved{background:var(--v-greens);color:var(--v-green)}
+/* panel */
+.vch-panel{background:var(--v-card);border:1px solid var(--v-line);border-radius:10px;margin-bottom:12px}
+.vch-panel-head{display:flex;align-items:center;gap:10px;padding:9px 16px;border-bottom:1px solid var(--v-line2);flex-wrap:wrap}
+.vch-panel-head h2{margin:0;font-size:14.5px;font-weight:700;color:var(--v-navy)}
+.vch-sub{margin-left:auto;font-size:12.5px;color:var(--v-muted)}
+.vch .req{color:var(--v-red);margin-left:2px}
+.vch-sec{padding:10px 16px 6px;border-bottom:1px solid var(--v-line2)}
+.vch-mh{display:flex;align-items:center;gap:8px;font-size:11.5px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--v-navy);margin-bottom:7px}
+.vch-mh i{font-style:normal;width:18px;height:18px;border-radius:50%;background:#173452;color:#fff;display:grid;place-items:center;font-size:10.5px;letter-spacing:0}
+.vch-mhs{margin-left:auto;font-size:11.5px;font-weight:500;letter-spacing:0;text-transform:none;color:var(--v-muted)}
+.vch-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px 16px}
+.vch-nar .vch-s3{grid-column:span 3}
+.vch-field{min-width:0;position:relative}
+.vch-field[hidden]{display:none}
+.vch-field>label{display:block;font-size:12.5px;font-weight:600;color:var(--v-label);margin:0 0 4px;white-space:nowrap}
+.vch :is(input,select){width:100%;height:34px;border:1px solid var(--v-input);border-radius:6px;background:var(--v-card);color:var(--v-ink);padding:0 10px;outline:none;min-width:0;font:inherit;font-size:14px}
+.vch :is(input,select):focus{border-color:var(--v-focus);box-shadow:0 0 0 3px #3d7ab31f}
+.vch input::placeholder{color:#a2afbc}
+.vch :is(input,select):disabled{background:var(--v-ro);color:var(--v-muted);border-color:var(--v-line);opacity:1}
+.vch input[type=number]{text-align:right;font-variant-numeric:tabular-nums}
+.vch-help{display:block;font-size:11.5px;color:var(--v-muted);margin-top:3px;min-height:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vch-help b{color:var(--v-label);font-weight:600}
+/* type-ahead list */
+.vch-cb input{padding-right:28px}
+.vch-cbl{position:absolute;left:0;top:calc(100% + 2px);z-index:30;width:max(100%,420px);background:var(--v-card);border:1px solid var(--v-line);border-radius:8px;box-shadow:0 10px 28px #17345226;padding:4px;max-height:280px;overflow:auto}
+.vch-field>.vch-cbl{top:58px}
+.vch-cbi{display:grid;grid-template-columns:1fr auto;gap:0 12px;padding:6px 9px;border-radius:6px;cursor:pointer}
+.vch-cbi b{font-size:13px;color:var(--v-navy)}.vch-cbi small{font-size:11.5px;color:var(--v-muted)}
+.vch-cbi em{grid-row:1/3;grid-column:2;align-self:center;font-style:normal;font-size:12px;font-weight:600;color:var(--v-label);font-variant-numeric:tabular-nums}
+.vch-cbi.on{background:var(--v-blues);box-shadow:inset 3px 0 0 var(--v-blue)}
+.vch-cbe{padding:10px;font-size:12.5px;color:var(--v-muted)}
+/* lines */
+.vch-table{border:1px solid var(--v-line);border-radius:8px;overflow:visible}
+.vch-table table{width:100%;border-collapse:collapse}
+.vch-table th{background:var(--v-head);color:var(--v-label);font-size:12px;font-weight:600;padding:7px 9px;border-bottom:1px solid var(--v-line);text-align:left;white-space:nowrap}
+.vch-table :is(th,td).n{text-align:right}
+.vch-table :is(th,td).c{text-align:center;width:36px}
+.vch-table td{border-bottom:1px solid var(--v-line2);font-variant-numeric:tabular-nums;font-size:13px;padding:4px 6px;vertical-align:top}
+.vch-table td.c{color:var(--v-muted);font-weight:600;padding-top:11px}
+.vch-table td input{height:32px}
+.vch-table td.dc{width:92px}
+.vch-table td.amt{width:170px}
+.vch-table td.bal{width:170px;padding-top:10px;color:var(--v-label);white-space:nowrap}
+.vch-table td.del{width:36px;text-align:center;padding-top:6px}
+.vch-table td.acc{position:relative}
+.vch-table td.acc .vch-help{min-height:0;margin-top:2px}
+.vch-table td.acc .vch-cb{position:relative}
+.vch-table .del button{border:0;background:none;color:#b8c3ce;font-size:18px;cursor:pointer;width:28px;height:28px;border-radius:6px}
+.vch-table .del button:hover{color:var(--v-red);background:var(--v-reds)}
+.vch-seg{display:flex;height:32px;border:1px solid var(--v-input);border-radius:6px;overflow:hidden}
+.vch-seg button{flex:1;border:0;background:var(--v-card);font-weight:600;font-size:13px;color:var(--v-label);cursor:pointer;border-right:1px solid var(--v-input);padding:0 6px}
+.vch-seg button:last-child{border-right:0}
+.vch-seg button.on{background:var(--v-blues);color:var(--v-navy);box-shadow:inset 0 -2px 0 var(--v-blue)}
+.vch-seg button:disabled{background:var(--v-ro);color:#a2afbc;cursor:not-allowed}
+.vch-seg button.on:disabled{color:var(--v-muted)}
+.vch-dctag{display:flex;align-items:center;justify-content:center;height:32px;border:1px solid var(--v-line);border-radius:6px;background:var(--v-ro);color:var(--v-muted);font-weight:700;font-size:13px}
+.vch-table tfoot td{background:var(--v-head);font-weight:700;color:var(--v-navy);padding:9px 10px;border-bottom:0;vertical-align:middle}
+.vch-diff{display:inline-flex;height:22px;align-items:center;padding:0 9px;border-radius:11px;font-size:12px;font-weight:700;margin-left:10px}
+.vch-diff[hidden]{display:none}
+.vch-diff.ok{background:var(--v-greens);color:var(--v-green)}.vch-diff.no{background:var(--v-reds);color:var(--v-red)}
+.vch-add{display:flex;align-items:center;gap:10px;padding:6px 0 4px;font-size:12px;color:var(--v-muted)}
+.vch-btn-sm{height:30px;border:1px solid var(--v-input);background:var(--v-card);color:var(--v-navy);border-radius:6px;padding:0 12px;font-weight:600;font-size:12.5px;cursor:pointer}
+.vch-btn-sm:hover{background:var(--v-blues)}
+/* attachment */
+.vch-drop{height:34px;border:1.5px dashed var(--v-input);border-radius:6px;background:var(--v-head);display:flex;align-items:center;gap:8px;padding:0 10px;cursor:pointer;margin:0;font-size:13px;color:var(--v-muted);font-weight:500;white-space:nowrap;overflow:hidden}
+.vch-drop:hover{border-color:var(--v-focus)}
+.vch-drop b{color:var(--v-navy);font-weight:600;overflow:hidden;text-overflow:ellipsis}
+.vch-drop.has{border-style:solid;border-color:#cfe6d9;background:var(--v-greens);color:var(--v-green)}
+.vch-drop input{display:none}
+.vch-foot{display:flex;align-items:center;gap:10px;padding:10px 16px;background:var(--v-head);border-radius:0 0 10px 10px}
+.vch-fnote{font-size:12.5px;color:var(--v-label)}.vch-fnote b{color:var(--v-navy)}
+@media(max-width:1000px){.vch-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.vch-nar .vch-s3{grid-column:span 2}.vch-table{overflow-x:auto}.vch-cbl{width:100%}}
+/* The entry form's own label layout stacks label parts; the voucher keeps the star on the label line. */
+.vch .vch-field>label{display:block}
+.vch .vch-field>label .req{display:inline}
+.vch label.vch-drop{display:flex;flex-direction:row}
+/* A saved voucher shows no editing hints. */
+[data-locked] .vch :is(.vch-add,.vch-sub,.vch-foot){display:none}
+[data-locked] .vch .vch-panel{border:0}
