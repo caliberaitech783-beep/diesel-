@@ -4,6 +4,11 @@ import { paymentActor, paymentSites } from '../payment-advice/payment-sites.mjs'
 import { locationName } from './site-locations.mjs';
 import { accountVendor } from './account-vendors.mjs';
 import { formatIndentNumber } from './indent-details.mjs';
+import { breakupOf } from './assets/purchase-order-rates.js';
+
+// The supplier bills diesel at its basic rate; duty and VAT are added in the bill footer. The basic rate is the one in the
+// purchase order's rate breakup (from the Rate Master). An order without a breakup falls back to the GRN's rate.
+const basicRate = order => { const row = breakupOf(order?.data?.rateBreakup).find(item => /^basic rate$/i.test(item.label ?? '')); return row && Number(row.rate) > 0 ? Number(row.rate) : undefined; };
 
 const open = row => !['Draft','Returned','Superseded'].includes(row.status);
 const rowsOf = value => {
@@ -20,7 +25,7 @@ export const supplierBillActor = paymentActor;
 // What the bill takes from its GRN and the GRN's purchase order: party, bill number and date, and the material lines.
 export function grnBill(grn, rows, siteName = grn.site) {
   const order = rows.find(row => row.id === grn.data?.po && row.type === 'E2');
-  const d = grn.data ?? {}, party = d.supplier ?? grn.result?.supplier ?? '', vendor = accountVendor(party);
+  const d = grn.data ?? {}, party = d.supplier ?? grn.result?.supplier ?? '', vendor = accountVendor(party), basic = basicRate(order);
   return { id: grn.id, site: grn.site, siteName, location: locationName(grn.site) || grn.site, party,
     city: vendor?.city ?? '', gstin: vendor?.gstin ?? '', pan: vendor?.pan ?? '', tdsNature: vendor?.tdsNature ?? '', tdsPayee: vendor?.tdsPayee ?? '',
     bill: String(d.refDocNo ?? grn.result?.invoice ?? ''), billDate: d.refDocDate ?? '', day: grn.day,
@@ -28,7 +33,7 @@ export function grnBill(grn, rows, siteName = grn.site) {
     bedRate: order?.data?.exciseRate ?? '', vatPercent: order?.data?.vatPercent ?? '',
     grn: { no: formatIndentNumber(grn.number || ''), day: grn.day, challan: String(d.refDocNo ?? ''), vehicle: d.vehicleNo ?? grn.result?.vehicle ?? '' },
     lines: rowsOf(d.materials).map(line => ({ po: order ? formatIndentNumber(order.number) : '', material: materialName(line.material), hsn: hsnOf(line.material), unit: 'Litre',
-      rate: Number(line.rate) || 0, chq: Number(line.invoiceQty) || 0, rec: Number(line.receivedQty) || 0 })) };
+      rate: basic ?? (Number(line.rate) || 0), rateSource: basic ? 'Basic rate' : 'GRN rate', chq: Number(line.invoiceQty) || 0, rec: Number(line.receivedQty) || 0 })) };
 }
 
 // The posted GRNs of every site this person may pass bills for that have no bill yet, and the bills they saved but have not passed.
