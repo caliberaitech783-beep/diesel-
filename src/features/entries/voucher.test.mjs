@@ -73,3 +73,13 @@ test('the form offers the Account Master, banks used before and passed documents
   assert.match(voucherHeading({ status: 'Posted', rev: 1 }), /Voucher <span class="vch-status saved">Saved/);
   assert.match(voucherHeading({ status: 'Draft', rev: 0 }), /Draft/);
 });
+
+test('each site books its Inter Unit Transfers against its own branch office account', async () => {
+  const { branchAccount } = await import('./branch-vouchers.mjs');
+  const { entrySites } = await import('./entry-sites.mjs');
+  assert.deepEqual(Object.fromEntries(entrySites.map(row => [row.name, branchAccount(row.name)])), {
+    'Jayant OC': 'CMPL BRANCH OFFICE JAYANT OB', 'Sasti OC': 'CMPL BRANCH OFFICE SASTI OB', 'Majri OC': 'CMPL BRANCH OFFICE MAJRI OB',
+    'Dhoptala OC (2nd)': 'CMLL BRANCH OFFICE DHOPTALA OB 2ND', 'Gauri Pauni OC (2nd)': 'CMLL BRANCH OFFICE GOURI POUNI OB (2ND)',
+    'Lalpeth OC': 'CMPL BRANCH OFFICE LALPETH OB', 'Dudhichua OC': 'CMPL BRANCH OFFICE DUDHICHUA OB', 'Dudhichua East OC': 'CMPL BRANCH OFFICE DUDHICHUA EAST OB' });
+  assert.equal(branchAccount('Nowhere OC'), undefined);
+});
