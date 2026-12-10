@@ -234,7 +234,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     const made=transferVoucher(source,step);
     if (made.missing) return 'Branch voucher not made: the Account Master has no account '+made.missing+'. Add it and pass this entry as a Voucher by hand.';
     const now=new Date();
-    const doc={id:randomUUID(),type:'E21',site:made.site,maker:'Pulse',role:'System',day:made.day,created:now.toISOString(),rev:0,status:'Posted',number:'',data:made.data,result:made.result,stage:0};
+    const doc={id:randomUUID(),type:'E21',site:made.site,maker:'Pulse',role:'System',createdBy:'Pulse',createdByRole:'Auto · Inter Unit Transfer',day:made.day,created:now.toISOString(),rev:0,status:'Posted',number:'',data:made.data,result:made.result,stage:0};
     assignNumber(doc);
     persist(doc,'Pulse','Branch voucher for the Inter Unit Transfer '+formatIndentNumber(source.number));
     source.result[step].voucher={id:doc.id,number:formatIndentNumber(doc.number)};

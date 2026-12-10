@@ -29,7 +29,7 @@ export function transferVoucher(doc, step) {
   const d = doc.data, sent = doc.result.dispatch, giver = d.toSite, receiver = d.fromSite;
   const outward = step === 'dispatch', branch = branchAccount(outward ? receiver : giver);
   if (!branch) return { missing: 'CMPL BRANCH OFFICE ' + String(outward ? receiver : giver).toUpperCase() };
-  const qty = outward ? sent.qty : doc.result.receipt.qty, item = String(d.item || 'Diesel').toUpperCase();
+  const qty = outward ? sent.qty : doc.result.receipt.qty, item = String(d.item || 'Diesel').replace(/^\s*\d+\s*·\s*/, '').toUpperCase();
   const amount = money(outward ? sent.value ?? sent.qty * sent.rate : doc.result.receipt.amount ?? qty * sent.rate);
   const lines = outward ? [{ side: 'Dr', account: branch, amount }, { side: 'Cr', account: inventoryAccount, amount }]
     : [{ side: 'Dr', account: inventoryAccount, amount }, { side: 'Cr', account: branch, amount }];
