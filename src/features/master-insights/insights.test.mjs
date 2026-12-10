@@ -110,7 +110,7 @@ test('Master Data shows the overview, site checklist, data checks, counts, colum
   const counts = await (await get('/api/master-insights/counts', undefined, 'application/json')).json();
   assert.deepEqual(counts.pulse, { site: 5, region: 1, equipment: 3, employee: 0, driver: 1, shift: 1, company: 0 });
   assert.equal(counts.masters['storage-location-master'], 71);
-  assert.equal(counts.masters['account-master'], 165);
+  assert.equal(counts.masters['account-master'], 186);
   assert.equal(counts.masters['gst-master'], 4);
   assert.equal(counts.masters['tax-master-tds'], 3);
 

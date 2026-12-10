@@ -76,7 +76,10 @@ test('the Material In form lists the site\'s schedules and saves under the sched
   assert.match(form,/<span>Site <b class="req"/);
   assert.match(form,/<select id="mi-location" name="receivingSite" data-mi-location data-required="true"><option value="">Select site<\/option>/);
   for (const name of ['Jayant OC','Sasti OC','Majri OC','Dhoptala OC (2nd)','Gauri Pauni OC (2nd)','Lalpeth OC','Dudhichua OC','Dudhichua East OC']) assert.ok(form.includes('<option value="'+name+'">'),name+' is offered');
-  assert.doesNotMatch(form,/<option value="CMPL|name="location"|<option value="[^"]+" selected>[^<]*OC/,'sites, not locations, and none chosen on a new entry');
+  // The Site list offers sites only (Account Master names such as CMPL BRANCH OFFICE … belong to other lists).
+  const siteList=form.match(/<select id="mi-location"[\s\S]*?<\/select>/)[0];
+  assert.doesNotMatch(siteList,/<option value="CMPL|<option value="[^"]+" selected>/,'sites, not locations, and none chosen on a new entry');
+  assert.doesNotMatch(form,/name="location"/);
   assert.doesNotMatch(form,/value="Save draft"/);
   // One page: four and five boxes to a row under a single heading, with no helper lines repeated under the dates.
   for (const text of ['material-in-workspace','order-grid mi-four','order-grid mi-five','class="mi-attach"']) assert.ok(form.includes(text),text);
