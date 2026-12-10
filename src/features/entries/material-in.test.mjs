@@ -108,7 +108,9 @@ test('the Material In form lists the site\'s schedules and saves under the sched
   const view=await (await fetch(origin+'/entries/record/'+id,{headers:{Cookie:moved}})).text();
   for (const text of ['Material In No.','Delivery Schedule No.','INV-88','MH34BZ5172','Dispatched Quantity (L)','Material Name']) assert.ok(view.includes(text),text);
   // On screen the number shows once, in its own block; the top right carries who made the entry and when.
-  const screen=view.slice(view.indexOf('class="bar"'));
+  // (The Document Reference strip at the bottom lists it again among its chain.)
+  const screen=view.slice(view.indexOf('class="bar"')).split('<section class="doc-references"')[0];
+  assert.match(view,/<h2>Document Reference<\/h2>[\s\S]*Delivery Schedule[\s\S]*\(this document\)/,'the record ends with its chain');
   assert.equal(screen.split(doc.number).length-1,1,'the number shows in one place');
   assert.match(view,/<div class="bar"><strong><span class="status-pill posted">Posted<\/span><\/strong>/);
   assert.match(view,/<span class="ds-number-inline mi-created">(Created by [^<]+ · )?\d{2} \w{3} \d{4}, \d{2}:\d{2} [ap]m<\/span>/);
