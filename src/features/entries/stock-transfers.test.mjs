@@ -74,14 +74,15 @@ test('a Inter Unit Transfer goes from request to dispatch to receipt, moving its
   doc = entries.write(id, asker, { action: 'Post receipt', rev: doc.rev, ...receipt, receiptReason: 'Transit loss', chargedTo: 'Transporter' });
   assert.equal(doc.status, 'Posted');
   assert.equal(doc.result.receipt.difference, -100);
-  assert.equal(doc.result.receipt.differenceValue, 9280);
+  assert.equal(doc.result.receipt.differenceValue, 9400, 'FIFO: the oldest lot arrives whole, so the 100 L short is the newest lot at ₹94');
+  assert.equal(doc.result.receipt.amount, 454600);
   // The receiving site books a Journal voucher at the litres received: its inventory Dr, the giving site's branch Cr.
   const into = entries.list('Dudhichua OC').find(row => row.type === 'E21' && row.data.voucherType === 'Journal');
   assert.equal(doc.result.receipt.voucher.id, into.id);
   assert.deepEqual([into.status, into.data.location], ['Posted', 'Dudhichua OC']);
-  assert.deepEqual(into.data.lines.map(line => [line.side, line.account, line.amount]), [['Dr', 'INVENTORY DIESEL', 454720], ['Cr', 'CMPL BRANCH OFFICE JAYANT OB', 454720]]);
+  assert.deepEqual(into.data.lines.map(line => [line.side, line.account, line.amount]), [['Dr', 'INVENTORY DIESEL', 454600], ['Cr', 'CMPL BRANCH OFFICE JAYANT OB', 454600]]);
   const arrived = lotsAt(entries.transferStock(), 'Dudhichua OC', 'T7');
-  assert.deepEqual(arrived.map(lot => [lot.ref, lot.qty, lot.rate]), [['CMLL/GRN/JOC/26-27/00001', 2940, 92], ['CMLL/GRN/JOC/26-27/00002', 1960, 94]], 'the lots keep their GRN and rate at the receiving site');
+  assert.deepEqual(arrived.map(lot => [lot.ref, lot.qty, lot.rate]), [['CMLL/GRN/JOC/26-27/00001', 3000, 92], ['CMLL/GRN/JOC/26-27/00002', 1900, 94]], 'the lots keep their GRN and rate, and the oldest arrives first');
   assert.throws(() => entries.write(id, asker, { action: 'Post receipt', rev: doc.rev, ...receipt }), /is posted, so a receipt cannot be posted now/);
 
   const page = detailPage({ ...asker, transferStock: entries.transferStock(id) }, doc, entries.list('Dudhichua OC'), [], null);
@@ -211,4 +212,27 @@ test('the request form offers To Sites with their GST No. so the browser can kee
   const page = detailPage({ ...store('Jayant'), transferStock: {} }, { id: randomUUID(), type: 'E19', site: 'Jayant', day, rev: 0, status: 'Draft', number: '', data: {}, result: {} }, [], [], null);
   assert.match(page, /<option data-gst="23AAFCC6938B2ZX" data-office="CMPL Madhya Pradesh">Dudhichua OC<\/option>/);
   assert.match(page, /<option data-gst="27AAFCC6938B2ZP" data-office="CMPL Nagpur">Sasti OC<\/option>/);
+});
+
+test('transfers keep FIFO strictly: a storage is booked in date order and receipts take the oldest lots first', async () => {
+  const { receivedLots, allocateLots, fifoDateProblem } = await import('./transfer-stock.mjs');
+  const sent = [{ ref: 'G2', date: '2026-12-05', rate: 94, take: 2000 }, { ref: 'G1', date: '2026-12-01', rate: 92, take: 3000 }];
+  assert.deepEqual(receivedLots(sent, 4000).map(lot => [lot.ref, lot.qty]), [['G1', 3000], ['G2', 1000]], 'the oldest lot arrives first');
+  assert.deepEqual(receivedLots(sent, 5010).map(lot => [lot.ref, lot.qty]), [['G1', 3000], ['G2', 2010]], 'an excess goes on the newest lot');
+  assert.deepEqual(allocateLots(receivedLots(sent, 4000), [{ storage: 'A', litres: 3500 }, { storage: 'B', litres: 500 }]).map(row => [row.storage, row.lot.ref, row.lot.qty]),
+    [['A', 'G1', 3000], ['A', 'G2', 500], ['B', 'G2', 500]]);
+
+  const db = openDieselDatabase(':memory:'), entries = createEntryStore(db);
+  const yesterday = new Date(Date.parse(day) - 864e5).toISOString().slice(0, 10), before = new Date(Date.parse(day) - 2 * 864e5).toISOString().slice(0, 10);
+  grn(db, 'Jayant', 'CMLL/GRN/JOC/26-27/00001', 'JCS 1', 3000, 92, before);
+  grn(db, 'Jayant', 'CMLL/GRN/JOC/26-27/00002', 'JCS 1', 9000, 94, day);
+  assert.match(fifoDateProblem(entries.list('Jayant'), 'Jayant OC', 'JCS 1', yesterday), /Stock in JCS 1 \(Jayant OC\) last moved on .* \(GRN CMLL\/GRN\/JOC\/26-27\/00002\)\. Stock is taken strictly first in, first out/);
+  assert.equal(fifoDateProblem(entries.list('Jayant'), 'Jayant OC', 'JCS 1', day), undefined);
+  const id = randomUUID(), asker = store('Dudhichua OC'), sender = store('Jayant');
+  let doc = entries.write(id, asker, { type: 'E19', action: 'Submit', day: before, rev: 0, data: request });
+  assert.throws(() => entries.write(id, sender, { action: 'Dispatch transfer', rev: doc.rev, ...dispatch, dispatchDate: yesterday }),
+    /was not dispatched\. Stock in JCS 1 \(Jayant OC\) last moved on .*cannot be dated before/);
+  doc = entries.write(id, sender, { action: 'Dispatch transfer', rev: doc.rev, ...dispatch });
+  assert.deepEqual(doc.result.dispatch.lots.map(lot => [lot.ref, lot.take]), [['CMLL/GRN/JOC/26-27/00001', 3000], ['CMLL/GRN/JOC/26-27/00002', 2000]]);
+  db.close();
 });

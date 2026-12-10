@@ -88,12 +88,23 @@ if (sheet?.hasAttribute('data-tr-sheet')) {
   const receive = sheet.querySelector('[data-tr-receive]');
   if (receive) {
     const dispatched = num(receive.dataset.dispatched), rate = num(receive.dataset.rate), tolerance = num(receive.dataset.tolerance);
+    // FIFO: the oldest dispatched lots arrive first, so a shortage is valued at the newest lot's rate; excess at the newest rate.
+    let sentLots = []; try { sentLots = JSON.parse(receive.dataset.lots || '[]'); } catch {}
+    sentLots.sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.ref).localeCompare(String(b.ref), 'en', { numeric: true }));
+    const sentValue = receive.dataset.value ? num(receive.dataset.value) : dispatched * rate;
+    const arrivedValue = got => {
+      if (!sentLots.length) return got * rate;
+      let left = got, value = 0;
+      for (const lot of sentLots) { const take = Math.min(num(lot.take ?? lot.qty), Math.max(left, 0)); value += take * num(lot.rate); left -= take; }
+      return value + Math.max(left, 0) * num(sentLots[sentLots.length - 1].rate);
+    };
     const box = sheet.querySelector('[data-tr-received]'), tag = sheet.querySelector('[data-tr-tag]'), reason = sheet.querySelector('[data-tr-reason]');
     const rows = sheet.querySelector('[data-tr-alloc]'), template = sheet.querySelector('[data-tr-alloc-row]'), hidden = form.elements.namedItem('allocations');
     const work = () => {
       const got = num(box.value), difference = got - dispatched, percent = dispatched ? difference / dispatched * 100 : 0, beyond = box.value !== '' && Math.abs(percent) > tolerance;
-      sheet.querySelector('[data-tr-amount]').textContent = fmt(got * rate);
-      sheet.querySelector('[data-tr-diff-value]').textContent = fmt(Math.abs(difference) * rate);
+      const amount = arrivedValue(got);
+      sheet.querySelector('[data-tr-amount]').textContent = fmt(amount);
+      sheet.querySelector('[data-tr-diff-value]').textContent = fmt(Math.abs(amount - sentValue));
       if (box.value === '') { tag.className = 'tr-tag none'; tag.textContent = '—'; }
       else if (Math.abs(difference) < 0.005) { tag.className = 'tr-tag ok'; tag.textContent = 'No Discrepancy'; }
       else if (difference < 0) { tag.className = 'tr-tag ' + (beyond ? 'short' : 'ok'); tag.textContent = 'Shortage · ' + fmt(-difference) + ' L (' + fmt(-percent) + '%)'; }

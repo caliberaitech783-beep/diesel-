@@ -3,7 +3,7 @@ import { canonicalSite } from '../pulse-masters/site-names.mjs';
 import { entrySiteDirectory } from './entry-sites.mjs';
 import { formatIndentNumber } from './indent-details.mjs';
 import { transferGstProblem } from './transfer-gst.mjs';
-import { transferStock, lotsAt, takeLots, available, siteKey } from './transfer-stock.mjs';
+import { transferStock, lotsAt, takeLots, available, siteKey, fifoDateProblem, receivedLots, lotsValue } from './transfer-stock.mjs';
 
 const check = (test, message) => { if (!test) throw Error(message); };
 const round = value => Math.round((Number(value) + Number.EPSILON) * 10000) / 10000;
@@ -67,6 +67,8 @@ export const transferRules = {
     for (const [index, row] of rows.entries()) check(row.to !== d.fromStorage, 'Transfer To row ' + (index + 1) + ': ' + row.to + ' is also the From bowser / tanker. Choose a different one.');
     check(new Set(rows.map(row => row.to)).size === rows.length, 'The same bowser / tanker appears twice in Transfer To. Keep one row for each.');
     const total = round(rows.reduce((sum, row) => sum + row.litres, 0));
+    const order = fifoDateProblem(c.all, d.place, d.fromStorage, c.doc.day, c.doc.id);
+    check(!order, order);
     const lots = lotsAt(transferStock(c.all, { exclude: c.doc.id }), d.place, d.fromStorage), stock = available(lots);
     check(total <= stock, 'Not enough stock in ' + d.fromStorage + ': ' + litres(total) + ' is to be transferred but ' + litres(stock) + ' is available. Stock here is what GRNs and earlier transfers put into this storage.');
     const taken = takeLots(lots, total);
@@ -97,6 +99,8 @@ export function siteTransferStep({ doc, actor, body, action, all, files, today, 
     check(validDay(body.dispatchDate) && body.dispatchDate >= doc.day && body.dispatchDate <= today, 'Choose a Dispatch Date from the request date to today.');
     check(vehicleTypes.includes(body.vehicleType), 'Choose the Vehicle Type.');
     const storage = text(body.dispatchStorage, 'the Storage Location the diesel is taken from');
+    const order = fifoDateProblem(all, giver, storage, body.dispatchDate, doc.id);
+    check(!order, name + ' was not dispatched. ' + order);
     const lots = lotsAt(transferStock(all), giver, storage), stock = available(lots);
     check(qty <= stock, 'Not enough stock at ' + storage + ' (' + giver + '): ' + litres(qty) + ' is to be dispatched but ' + litres(stock) + ' is available. Stock here is what GRNs and earlier transfers put into this storage.');
     const taken = takeLots(lots, qty);
@@ -119,7 +123,9 @@ export function siteTransferStep({ doc, actor, body, action, all, files, today, 
   check(new Set(allocations.map(row => row.storage)).size === allocations.length, 'The same storage location appears twice in Storage Allocation. Keep one row for each.');
   const allocated = round(allocations.reduce((sum, row) => sum + row.litres, 0));
   check(Math.abs(allocated - received) < 0.005, 'Storage Allocation totals ' + litres(allocated) + ' but ' + litres(received) + ' was received. The two must be equal.');
-  doc.result.receipt = { qty: received, difference, differenceValue: money(Math.abs(difference) * sent.rate), amount: money(received * sent.rate), arrivalAt: moment(body.arrivalAt, 'the Arrival Date & Time'),
+  // Under FIFO the oldest dispatched lots are what arrived; a shortage comes off the newest lot.
+  const arrived = receivedLots(sent.lots, received), amount = lotsValue(arrived);
+  doc.result.receipt = { qty: received, difference, differenceValue: money(Math.abs(amount - sent.value)), amount, lots: arrived, arrivalAt: moment(body.arrivalAt, 'the Arrival Date & Time'),
     ...(beyond ? { reason: body.receiptReason } : {}), ...(body.chargedTo ? { chargedTo: body.chargedTo } : {}), allocations, day: today,
     challan: files(doc, 'challanCopy', body.challanCopy ?? []), slip: files(doc, 'unloadingSlip', body.unloadingSlip ?? []), receiveNo: formatIndentNumber(doc.number) + '-RC', by, at: now.toISOString() };
   doc.status = 'Posted';

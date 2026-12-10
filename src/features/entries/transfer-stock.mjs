@@ -1,5 +1,7 @@
 // Stock by storage location, as lots: each lot is the diesel of one GRN at that GRN's landed rate.
-// Inter Unit Transfer and Internal Transfer take the oldest lot first, and the lots they move keep their GRN and rate.
+// Inter Unit Transfer and Internal Transfer follow FIFO strictly: they take the oldest lot first, the lots they move keep
+// their GRN and rate, a storage's movements are booked in date order (fifoDateProblem), and what arrives on a receipt
+// is the oldest of what was dispatched, so a shortage comes off the newest lot (receivedLots).
 import { canonicalSite } from '../pulse-masters/site-names.mjs';
 import { entrySites } from './entry-sites.mjs';
 import { formatIndentNumber } from './indent-details.mjs';
@@ -19,6 +21,32 @@ export function takeLots(lots, litres) {
   }
   const quantity = round(taken.reduce((sum, lot) => sum + lot.take, 0)), value = money(taken.reduce((sum, lot) => sum + lot.take * lot.rate, 0));
   return { taken, short: Math.max(0, left), quantity, value, rate: quantity ? Math.round(value / quantity * 1e5) / 1e5 : 0 };
+}
+
+// What arrives on a receipt under FIFO: the oldest dispatched lots first, up to the received quantity. Litres received
+// beyond what was dispatched are added to the newest lot. Returns [{ ref, date, rate, qty }].
+export function receivedLots(sentLots, received) {
+  const lots = [...(sentLots ?? [])].sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.ref).localeCompare(String(b.ref), 'en', { numeric: true }));
+  const taken = takeLots(lots.map(lot => ({ ...lot, qty: Number(lot.take ?? lot.qty) })), received).taken.map(lot => ({ ref: lot.ref, date: lot.date, rate: lot.rate, qty: lot.take }));
+  const excess = round(received - taken.reduce((sum, lot) => sum + lot.qty, 0));
+  if (excess > 0 && lots.length) {
+    const newest = lots[lots.length - 1], same = taken.find(lot => lot.ref === newest.ref && lot.date === newest.date);
+    if (same) same.qty = round(same.qty + excess); else taken.push({ ref: newest.ref, date: newest.date, rate: newest.rate, qty: excess });
+  }
+  return taken;
+}
+export const lotsValue = lots => money((lots ?? []).reduce((sum, lot) => sum + Number(lot.qty ?? lot.take) * Number(lot.rate), 0));
+// The received lots split over the storage allocation rows in order, the oldest lots into the first row.
+export function allocateLots(lots, allocations) {
+  const queue = (lots ?? []).map(lot => ({ ...lot })), rows = [];
+  for (const row of allocations ?? []) {
+    let left = round(Number(row.litres));
+    for (const lot of queue) {
+      const take = round(Math.min(lot.qty, Math.max(left, 0)));
+      if (take > 0) { rows.push({ storage: String(row.storage), lot: { ref: lot.ref, date: lot.date, rate: lot.rate, qty: take } }); lot.qty = round(lot.qty - take); left = round(left - take); }
+    }
+  }
+  return rows;
 }
 
 // { site key: { storage: [{ ref, date, qty, rate }] } } from every saved entry, leaving out the entry being worked on.
@@ -69,8 +97,10 @@ export function transferStock(all, { exclude, log } = {}) {
       { date: sent.date, type: 'Inter Unit Transfer Out', doc: formatIndentNumber(doc.number), party: 'To ' + doc.data.fromSite })]);
     const got = sent && doc.status === 'Posted' ? doc.result.receipt : null;
     if (got) events.push([got.day, got.at ?? stamp, () => {
-      for (const row of got.allocations ?? []) for (const lot of share(sent.lots, Number(row.litres), sent.qty)) add(siteKey(doc.data.fromSite), String(row.storage), lot,
-        { date: got.day, type: 'Inter Unit Transfer In', doc: formatIndentNumber(doc.number), party: 'From ' + doc.data.toSite });
+      const move = { date: got.day, type: 'Inter Unit Transfer In', doc: formatIndentNumber(doc.number), party: 'From ' + doc.data.toSite };
+      // A receipt posted under strict FIFO keeps the lots that arrived; one posted before shares the dispatched lots out.
+      if (got.lots) for (const { storage, lot } of allocateLots(got.lots, got.allocations)) add(siteKey(doc.data.fromSite), storage, lot, move);
+      else for (const row of got.allocations ?? []) for (const lot of share(sent.lots, Number(row.litres), sent.qty)) add(siteKey(doc.data.fromSite), String(row.storage), lot, move);
     }]);
   }
   events.sort((a, b) => a[0].localeCompare(b[0]) || String(a[1]).localeCompare(String(b[1])));
@@ -79,3 +109,15 @@ export function transferStock(all, { exclude, log } = {}) {
 }
 export const lotsAt = (stock, site, storage) => stock[siteKey(site)]?.[storage] ?? [];
 export const available = lots => round(lots.reduce((sum, lot) => sum + lot.qty, 0));
+
+// FIFO is kept only if a storage's movements are booked in date order: a transfer dated before the last movement already
+// booked in or out of its storage would take lots that are not there yet, or that a later entry has already taken.
+// Undefined when the date is fine; otherwise the reason.
+export function fifoDateProblem(all, site, storage, day, exclude) {
+  const log = [];
+  transferStock(all, { exclude, log });
+  const last = log.filter(move => move.site === siteKey(site) && move.storage === storage).reduce((latest, move) => !latest || move.date > latest.date ? move : latest, undefined);
+  if (!last || day >= last.date) return undefined;
+  const dmy = value => value.split('-').reverse().join('-');
+  return `Stock in ${storage} (${site}) last moved on ${dmy(last.date)} (${last.type} ${last.doc}). Stock is taken strictly first in, first out, so a transfer out of ${storage} cannot be dated before ${dmy(last.date)}. Date it ${dmy(last.date)} or later.`;
+}
