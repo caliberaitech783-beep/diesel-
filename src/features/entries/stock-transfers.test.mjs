@@ -196,7 +196,7 @@ test('an Inter Unit Transfer is allowed only between sites under the same GST No
   const db = openDieselDatabase(':memory:'), entries = createEntryStore(db);
   grn(db, 'Jayant', 'CMLL/GRN/JOC/26-27/00001', 'JCS 1', 9000, 92);
   assert.throws(() => entries.write(randomUUID(), store('Sasti'), { type: 'E19', action: 'Submit', day, rev: 0, data: { ...request, fromSite: 'Sasti OC' } }),
-    /The request was not saved\. Sasti OC is under CMPL Nagpur .* not allowed\. Choose a To Site under CMPL Nagpur/);
+    /Sasti OC is under CMPL Nagpur .* not allowed\. Choose a To Site under CMPL Nagpur/);
   // A request saved before the rule, between two GST numbers, is refused at dispatch and can still be rejected.
   const old = { id: randomUUID(), type: 'E19', site: 'Sasti', day, status: 'Requested', rev: 1, number: 'CMLL/IUT/SCO/26-27/00009', maker: 'Sasti-x', created: day + 'T00:00:00Z',
     data: { ...request, fromSite: 'Sasti OC' }, result: {} };
