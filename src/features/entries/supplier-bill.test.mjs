@@ -66,7 +66,7 @@ test('pending bills list unbilled posted GRNs with their materials, and a bill i
   assert.throws(() => supplierBillWriter(actor, { grn: '', siteOf: () => undefined }), /Choose a pending bill/);
 });
 
-test('the Supplier bill match form opens blank in the template layout', () => {
+test('the Purchase bill form opens blank in the template layout', () => {
   const doc = { id: 'n', type: 'E8', site: 'Jayant OC', day, rev: 0, status: 'Draft', data: {}, result: {} };
   const actor = { site: 'Jayant OC', businessDay: day, supplierBills: { bills: [], drafts: [] }, tdsRates: [{ label: 'TDS ON PURCHASE · 194Q', names: ['TDS ON PURCHASE'], rate: 0.1 }] };
   const html = supplierBillFields(actor, doc, byId.E8, []);
@@ -99,4 +99,8 @@ test('the bill takes the basic rate from the purchase order breakup, not the lan
   assert.equal(bill.lines[0].rate, 88.5);
   assert.equal(bill.lines[0].rateSource, 'Basic rate');
   assert.equal(supplierBillChoices(actor, () => [grn, order]).bills[0].lines[0].rate, 107.95274, 'an order without a breakup keeps the GRN rate');
+});
+
+test('E8 is called Purchase bill everywhere it is listed', () => {
+  assert.equal(byId.E8.name, 'Purchase bill');
 });
