@@ -382,7 +382,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     }
     const blank=store.fresh(t.id,a);
     // The transfers show the stock lots of each storage location.
-    if (['E19','E20'].includes(t.id)) a.transferStock=store.transferStock();
+    if (['E19','E20','E22'].includes(t.id)) a.transferStock=store.transferStock();
     // A new purchase order shows a site only after the person has picked it on the form.
     if (t.id==='E2') blank.selectedSite=req.query.site===a.site?a.site:'';
     // A supplier bill offers the pending GRN bills of every site this person passes bills for.
@@ -448,7 +448,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
       : 'Your role ('+(a.role??a.profile??'')+') does not open this kind of entry. Switch to a role that works on it.');
     try {
       withApproval([doc],a);
-      if (['E19','E20'].includes(doc.type)) a.transferStock=store.transferStock(doc.id);
+      if (['E19','E20','E22'].includes(doc.type)) a.transferStock=store.transferStock(doc.id);
       if (doc.type==='E8') a.supplierBills=supplierBillChoices(a,site=>store.list(site),{recordId:doc.id,savedGrn:doc.data.grn});
       if (doc.type==='E21') a.voucherChoices=voucherChoices(a,site=>store.list(site));
       let picture=null;

@@ -257,7 +257,7 @@ test('site Entry reconciles approved opening stock, purchasing and receipts thro
   assert.equal(close.result.journal[0].account,'EXP');
   assert.equal(close.result.journal[0].debit+close.result.journal[1].debit,close.result.journal[2].credit);
   // Include the optional Delivery Schedule so its live numbering is covered too.
-  assert.deepEqual(new Set(store.list('Jayant').map(row=>row.type)),new Set(siteEntryTypes.filter(type=>!['E19','E20','E21'].includes(type))));
+  assert.deepEqual(new Set(store.list('Jayant').map(row=>row.type)),new Set(siteEntryTypes.filter(type=>!['E19','E20','E21','E22'].includes(type))));
   // The two stock transfers work on GRN storage lots and have their own test.
   // The voucher has its own test (voucher.test.mjs).
   assert.equal(createEntryStore(mastersDb).list('Jayant').length,0);

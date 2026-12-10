@@ -114,6 +114,10 @@ export const entries = [
     text('requestedBy','Requested By'),pick('freightType','Freight Type',['EX-PLANT','FOR'],true),pick('dispatchCategory','Dispatch Category',['GST Intra State','GST Inter State'],true),
     pick('supplyNature','Supply Nature',['Non-GST supplies'],true)]],
   // Diesel moved between the bowsers, tankers and tanks of one site.
+  // Stock Journal: an excess (Increase, at a typed rate) or shortage (Decrease, at the stock's own rate) in storage locations of a site.
+  ['E22','Stock Journal','Store and issue','Site Store',[text('location','Location'),pick('adjustment','Stock adjustment',['Increase','Decrease']),
+    number('litres','Diesel Qty (L)'),{...number('rate','Rate (₹/L)'),optional:true},remarks,
+    {key:'allocations',label:'Storage Location',type:'rows',columns:[text('storage','Storage Location'),number('litres','Qty (L)')]}]],
   ['E20','Internal Transfer','Store and issue','Site Store',[text('place','Location'),text('item','Item'),text('fromStorage','From (Bowser / Tanker)'),text('transferredBy','Transferred By'),remarks,
     {key:'transfers',label:'Transfer To',type:'rows',columns:[text('to','To (Bowser / Tanker)'),number('litres','Diesel Qty (L)')]}]],
   ['E13','Contractor recovery','Money','Accounts Executive',[pick('party','Recovery party',Object.keys(review.recoveryParties)),date('fromDate','Period from'),date('toDate','Period to'),pick('method','Recovery method',['Deduct from hire bill','Chargeable debit note'])]],

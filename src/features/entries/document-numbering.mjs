@@ -6,7 +6,7 @@ import { entrySites, siteInitials } from './entry-sites.mjs';
 export const documentModuleCodes = Object.freeze({
   E1:'IND', E2:'POD', E3:'PAD', E4:'DSD', E5:'MIN', E6:'INS', E7:'GRN',
   E8:'SBM', E9:'DNF', E10A:'UTB', E10B:'TTB', E10C:'TEC', E11:'VFI',
-  E12:'IST', E13:'CRN', E14:'RPP', E15:'DCR', E16:'COR', E17:'MEC', E18:'MTI', E19:'IUT', E20:'ITR', E21:'VCH',
+  E12:'IST', E13:'CRN', E14:'RPP', E15:'DCR', E16:'COR', E17:'MEC', E18:'MTI', E19:'IUT', E20:'ITR', E21:'VCH', E22:'SJN',
 });
 
 const shortNames = new Map([

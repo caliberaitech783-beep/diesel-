@@ -57,6 +57,7 @@ export function transferNotices(all, actor, approverLogins, now = new Date()) {
 }
 
 export const transferRules = {
+  E22: (d, c) => stockJournalRule(d, c),
   E19(d) {
     check(canonicalSite(d.fromSite) !== canonicalSite(d.toSite), 'From Site and To Site are the same (' + d.toSite + '). Choose two different sites.');
     const gst = transferGstProblem(d.fromSite, d.toSite);
@@ -76,6 +77,31 @@ export const transferRules = {
     return { litres: total, place: d.place, from: d.fromStorage, lots: taken.taken, value: taken.value, rate: taken.rate, approvals: [] };
   },
 };
+
+// Stock Journal: the storage rows must add up to the Diesel Qty. An Increase is valued at the typed rate; a Decrease
+// takes each storage's oldest lots, so it is valued at the stock's own rate and cannot take more than is there.
+export function stockJournalRule(d, c) {
+  const rows = d.allocations ?? [], increase = d.adjustment === 'Increase';
+  check(rows.length > 0, 'Add at least one Storage Location with its quantity.');
+  check(new Set(rows.map(row => row.storage)).size === rows.length, 'The same storage location appears twice. Keep one row for each.');
+  for (const [index, row] of rows.entries()) check(row.litres > 0, 'Storage row ' + (index + 1) + ': enter a quantity above 0.');
+  const total = round(rows.reduce((sum, row) => sum + row.litres, 0));
+  check(Math.abs(total - d.litres) < 0.001, 'The storage quantities add up to ' + litres(total) + ' but the Diesel Qty is ' + litres(d.litres) + '. Make them equal.');
+  if (increase) {
+    check(d.rate > 0, 'Enter the Rate (₹/L) for an Increase.');
+    const allocations = rows.map(row => ({ storage: row.storage, litres: row.litres, rate: d.rate, amount: Math.round(row.litres * d.rate * 100) / 100 }));
+    return { adjustment: 'Increase', litres: total, rate: d.rate, amount: Math.round(total * d.rate * 100) / 100, allocations, approvals: [] };
+  }
+  const stock = transferStock(c.all, { exclude: c.doc.id });
+  const allocations = rows.map(row => {
+    const lots = lotsAt(stock, d.location, row.storage), have = available(lots);
+    check(row.litres <= have + 0.0005, 'Not enough stock in ' + row.storage + ': ' + litres(row.litres) + ' is to be decreased but ' + litres(have) + ' is available.');
+    const taken = takeLots(lots, row.litres);
+    return { storage: row.storage, litres: row.litres, lots: taken.taken, rate: taken.rate, amount: taken.value };
+  });
+  const amount = Math.round(allocations.reduce((sum, row) => sum + row.amount, 0) * 100) / 100;
+  return { adjustment: 'Decrease', litres: total, rate: total ? Math.round(amount / total * 1e5) / 1e5 : 0, amount, allocations, approvals: [] };
+}
 
 // The second and third steps of a Inter Unit Transfer. Returns the line for the entry's history.
 export function siteTransferStep({ doc, actor, body, action, all, files, today, now, approverLogins }) {
