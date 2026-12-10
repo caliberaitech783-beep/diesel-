@@ -520,6 +520,8 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     // Every movement in or out of a storage, in date order, for the Stock Statement.
     stockMovements:()=>{ const log=[]; transferStock(all(),{log}); return log; },
     // Every posted Vehicle fuel issue made on the Diesel Issue Register form, whichever site it is filed under.
+    // Every saved entry of every site, for the Document Reference strip; opening one still checks access.
+    everyEntry:()=>all(),
     fuelIssues:()=>all().filter(row=>row.status==='Posted'&&isFuelIssue(row)),
     transferNotices:actor=>transferNotices(all(),actor,approverLogins),
     // Where a saved entry is filed, so a record page can say why it does not open rather than a bare Not Found.

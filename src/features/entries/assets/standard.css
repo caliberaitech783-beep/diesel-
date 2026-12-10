@@ -84,3 +84,23 @@ main:has(> #entry-form) h1 { font-size: 22px; line-height: 1.2; }
 /* A marked number keeps the look of the text around it (the number strip styles its own labels as spans). */
 span.doc-open { display: inline; font: inherit; color: inherit; text-transform: inherit; letter-spacing: inherit; }
 span.doc-open:hover { color: var(--accent, #286494); }
+/* Document Reference: the earlier and later documents of a record's chain, at the bottom of the record. */
+.doc-references{margin:14px 0 0;padding:12px 16px;background:var(--surface,#fff);border:1px solid var(--line,#e2e8f0);border-radius:10px}
+.doc-references h2{margin:0;font-size:14.5px}
+.doc-references .doc-ref-hint{margin:2px 0 8px;font-size:12px;color:var(--muted,#64748b)}
+.doc-ref-table table{width:100%;border-collapse:collapse;font-size:13px}
+.doc-ref-table th{text-align:left;font-size:12px;font-weight:600;padding:6px 9px;border-bottom:1px solid var(--line,#e2e8f0);background:var(--head,#f8fafc)}
+.doc-ref-table td{padding:6px 9px;border-bottom:1px solid var(--line,#eef2f6)}
+.doc-ref-table tr.self td{background:var(--blues,#eaf2fa);font-weight:600}
+.doc-ref-table small,.doc-ref-table .muted{color:var(--muted,#64748b);font-weight:400}
+@media print{.doc-references .doc-ref-hint{display:none}}
+/* Compact forms: panels that draw their own head and body do not take the page's section padding as well, and
+   cards, grids and gaps are tightened so a form reads on as few screens as possible. */
+body.order-workspace .order-form-panel section:has(> [class*="panel-head"]),
+body.order-workspace .order-form-panel section:has(> [class*="panel-body"]) { padding:0; }
+body.order-workspace .order-form-panel section:has(> [class*="panel-head"]) { margin-block:0 10px; }
+body.order-workspace .order-card { padding:10px 14px 12px; }
+body.order-workspace .order-card legend { margin-bottom:8px; }
+body.order-workspace .order-grid { gap:8px 12px; }
+body.order-workspace [class*="panel-body"] { padding-top:10px; padding-bottom:10px; }
+body.order-workspace [class*="panel-head"] { padding-top:8px; padding-bottom:8px; }
