@@ -86,6 +86,13 @@ test('a Inter Unit Transfer goes from request to dispatch to receipt, moving its
   assert.throws(() => entries.write(id, asker, { action: 'Post receipt', rev: doc.rev, ...receipt }), /is posted, so a receipt cannot be posted now/);
 
   const page = detailPage({ ...asker, transferStock: entries.transferStock(id) }, doc, entries.list('Dudhichua OC'), [], null);
+  // Double-clicking a document number opens it: the voucher numbers, and the challan and receive numbers (the transfer).
+  assert.equal(entries.byNumber(doc.result.dispatch.voucher.number), out.id);
+  assert.equal(entries.byNumber(doc.result.receipt.voucher.number.toLowerCase()), into.id);
+  assert.equal(entries.byNumber(doc.result.dispatch.challanNo), id);
+  assert.equal(entries.byNumber(doc.result.receipt.receiveNo), id);
+  assert.equal(entries.byNumber('CMLL/VCH/JOC/26-27/99999'), undefined);
+  assert.match(page, /src="\/entries\/assets\/document-links\.js"/, 'every Diesel page carries the double-click script');
   assert.match(page, /<h1>Inter Unit Transfer<\/h1>/);
   assert.match(page, /Shortage · 100\.00 L/);
   assert.match(page, /Sale voucher CMLL\/VCH\/JOC\/[^<]*00001/);
