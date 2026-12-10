@@ -8,10 +8,10 @@ import { createApp } from '../../server.mjs';
 import { openItemSubmissions } from '../masters/item-submissions.mjs';
 import { companyRecord, companyRecords } from './company-records.mjs';
 
-test('the ERP sheets load as 71 storage locations and 165 accounts with unique codes', () => {
+test('the ERP sheets load as 71 storage locations and 186 accounts with unique codes', () => {
   const storage = companyRecords('storage-location-master'), accounts = companyRecords('account-master');
   assert.equal(storage.length, 71);
-  assert.equal(accounts.length, 165);
+  assert.equal(accounts.length, 186);
   for (const list of [storage, accounts]) {
     assert.equal(new Set(list.map(record => record.code.toLowerCase())).size, list.length);
     assert.equal(new Set(list.map(record => record.id)).size, list.length);
@@ -45,7 +45,7 @@ test('every signed-in person sees the company ERP records in Storage Location an
   assert.match(await (await get('/master-data?master=storage-location-master&q=T33')).text(), /MH34CQ1699/);
 
   const exported = await (await get('/api/master-data/records?master=account-master')).json();
-  assert.equal(exported.records.length, 165);
+  assert.equal(exported.records.length, 186);
   const account = exported.records.find(record => record.code === '2708');
   assert.equal(account.name, 'INVENTORY DIESEL');
   assert.equal(new Map(account.fields).get('Parent Group'), 'INVENTORY');
