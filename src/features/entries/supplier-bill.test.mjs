@@ -91,3 +91,12 @@ test('a passed bill is offered to the payment advice at its P.B. amount', () => 
   const bill = paymentReferences(advice, [grn, { ...order, result: { value: 1 } }, passed]).find(row => row.id === 'bill-1');
   assert.equal(bill.total, 5319996);
 });
+
+test('the bill takes the basic rate from the purchase order breakup, not the landed rate', () => {
+  const actor = { site: 'Jayant OC', profile: 'accounts-executive', id: 'Jayant OC-accounts-executive', entrySites: [{ site: 'Jayant OC', name: 'Jayant OC' }] };
+  const priced = { ...order, data: { ...order.data, rateBreakup: [{ label: 'Basic rate', rate: 88.5 }, { label: 'Excise duty', rate: 7.8 }, { label: 'Landed Rate', rate: 115 }] } };
+  const [bill] = supplierBillChoices(actor, () => [grn, priced]).bills;
+  assert.equal(bill.lines[0].rate, 88.5);
+  assert.equal(bill.lines[0].rateSource, 'Basic rate');
+  assert.equal(supplierBillChoices(actor, () => [grn, order]).bills[0].lines[0].rate, 107.95274, 'an order without a breakup keeps the GRN rate');
+});
