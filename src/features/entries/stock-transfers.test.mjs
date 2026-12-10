@@ -236,3 +236,19 @@ test('transfers keep FIFO strictly: a storage is booked in date order and receip
   assert.deepEqual(doc.result.dispatch.lots.map(lot => [lot.ref, lot.take]), [['CMLL/GRN/JOC/26-27/00001', 3000], ['CMLL/GRN/JOC/26-27/00002', 2000]]);
   db.close();
 });
+
+test('a request between two GST numbers saved before the rule offers only Reject, with the reason', () => {
+  const db = openDieselDatabase(':memory:'), entries = createEntryStore(db);
+  const old = { id: randomUUID(), type: 'E19', site: 'Jayant', day, status: 'Requested', rev: 1, number: 'CMLL/IUT/JOC/26-27/00010', maker: 'Jayant-x', created: day + 'T00:00:00Z',
+    data: { ...request, fromSite: 'Jayant OC', toSite: 'Majri OC', litres: 500 }, result: {} };
+  db.prepare('INSERT INTO entry_review_docs VALUES(?,?)').run(old.id, JSON.stringify(old));
+  const giver = store('Majri OC');
+  const page = detailPage({ ...giver, transferStock: {} }, old, [old], [], null);
+  assert.match(page, /This request cannot be approved\.<\/b> Jayant OC is under CMPL Madhya Pradesh/);
+  assert.match(page, /name="rejectReason" required maxlength="2000" value="Different GST No\.: Jayant OC \(23AAFCC6938B2ZX\) and Majri OC \(27AAFCC6938B2ZP\)"/);
+  assert.doesNotMatch(page, /value="Dispatch transfer"|name="approvedQty"|name="dispatchStorage"/, 'no Approve & Dispatch form or button');
+  assert.match(page, /<button class="secondary tr-danger" type="submit" value="Reject request">Reject Request<\/button>/);
+  assert.match(entries.transferNotices(giver)[0].text, /different GST numbers, so it cannot be dispatched\. Reject it\./);
+  assert.equal(entries.write(old.id, giver, { action: 'Reject request', rev: 1, rejectReason: 'Different GST No.' }).status, 'Rejected');
+  db.close();
+});
