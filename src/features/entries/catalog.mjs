@@ -95,7 +95,7 @@ export const entries = [
     {...photo('unloadingSlip','Unloading slip'),optional:true},{...photo('invoiceFile','Invoice'),optional:true}]],
   // The Purchase Bill & Pass form: the bill of one posted GRN, saved first and then passed. Bill quantity, rate and invoice
   // discount belong to bills matched before that form and stay readable on them.
-  ['E8','Supplier bill match','Money','Accounts Executive',[grn,text('location','Location',true),text('party','Party name',true),text('bill','Bill No.'),date('billDate','Bill date'),
+  ['E8','Purchase bill','Money','Accounts Executive',[grn,text('location','Location',true),text('party','Party name',true),text('bill','Bill No.'),date('billDate','Bill date'),
     pick('supplyNature','Nature of supply',natureOfSupply,true),text('companyGstin','Company GSTIN',true),text('remark','Remark',true),
     number('bedRate','Basic excise duty (₹/L)',true),number('vat','VAT (%)',true),text('roundOff','Round off (₹)',true),
     {...date('passDate','Pass date'),optional:true},text('tdsNature','TDS nature',true),number('tdsPercent','TDS (%)',true),
