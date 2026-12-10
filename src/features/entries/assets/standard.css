@@ -73,3 +73,8 @@ main:has(> #entry-form) h1 { font-size: 22px; line-height: 1.2; }
 .transfer-notices a { display: grid; gap: 2px; padding: 10px 14px; color: var(--ink); text-decoration: none; }
 .transfer-notices a span { font-size: 13px; color: var(--muted); }
 .transfer-notices a:hover strong { text-decoration: underline; }
+/* Document numbers open their document on double-click (assets/document-links.js). */
+.doc-number { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 2px; text-decoration-thickness: 1px; }
+.doc-number:hover { text-decoration-style: solid; color: var(--accent, #286494); }
+.doc-number-box { cursor: pointer; }
+.doc-number-cover { position: absolute; z-index: 2; cursor: pointer; background: transparent; }

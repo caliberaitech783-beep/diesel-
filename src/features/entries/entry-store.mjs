@@ -511,6 +511,13 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     fuelIssues:()=>all().filter(row=>row.status==='Posted'&&isFuelIssue(row)),
     transferNotices:actor=>transferNotices(all(),actor,approverLogins),
     // Where a saved entry is filed, so a record page can say why it does not open rather than a bare Not Found.
+    // The entry a document number belongs to. A transfer's challan (-TC) and receive (-RC) numbers open the transfer.
+    byNumber:number=>{
+      const wanted=formatIndentNumber(String(number??'').trim()).toUpperCase().replace(/-(TC|RC)$/,'');
+      if(!wanted) return undefined;
+      const found=all().filter(row=>row.number&&formatIndentNumber(row.number).toUpperCase()===wanted);
+      return (found.find(row=>row.status!=='Superseded')??found[0])?.id;
+    },
     whereIs:id=>{ const doc=get(id); return doc?{site:doc.site,type:doc.type,status:doc.status,maker:doc.maker}:undefined; },
     currentShift:(site,now=new Date())=>calendarFor?.(site).shift(now)?.name,list:site=>all().filter(r=>visible(r,site)),history:id=>
     db.prepare('SELECT actor,action,stamp,snapshot FROM entry_review_history WHERE doc=? ORDER BY seq').all(id)
