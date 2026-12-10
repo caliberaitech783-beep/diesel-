@@ -23,7 +23,7 @@ const siteChoices = (list, chosen, first) => choices(list, chosen, first).replac
 const field = (label, control, required = false, extra = '') => `<div class="tr-field"${extra}><label><span>${label}${required ? star : ''}</span>${control}</label></div>`;
 const shown = (label, value) => `<div class="tr-field"><span class="tr-lbl">${label}</span><div class="tr-ro">${esc(value ?? '') || '—'}</div></div>`;
 const panel = (title, body, sub = '') => `<section class="tr-panel"><div class="tr-panel-head"><h2>${title}</h2>${sub ? `<span class="tr-sub">${sub}</span>` : ''}</div><div class="tr-panel-body">${body}</div></section>`;
-const siteNames = actor => entrySiteDirectory(actor).map(row => row.name);
+export const siteNames = actor => entrySiteDirectory(actor).map(row => row.name);
 // Names of the Employee Master's people, by their site.
 const crewOf = actor => {
   const crew = {};
@@ -42,7 +42,7 @@ const lotTable = (lots, empty) => {
     <tfoot><tr><td colspan="2">Total</td><td class="n" data-tr-lot-qty>${fmt(quantity)}</td><td class="n" data-tr-lot-rate>${fmt(quantity ? value / quantity : 0)}</td><td class="n" data-tr-lot-value>${fmt(value)}</td></tr></tfoot></table></div>`;
 };
 // Storage locations of a site with the stock lots in each, for the page's own arithmetic.
-const stores = (stock, site) => grnStorages(site).map(place => ({ code: place.code, name: place.name && place.name !== place.code ? place.code + ' · ' + place.name : place.code, lots: lotsAt(stock, site, place.code) }));
+export const stores = (stock, site) => grnStorages(site).map(place => ({ code: place.code, name: place.name && place.name !== place.code ? place.code + ' · ' + place.name : place.code, lots: lotsAt(stock, site, place.code) }));
 const heading = (mark, title) => `<div class="order-heading tr-heading"><span class="tr-mark" aria-hidden="true">${mark}</span>
     <div><p class="tr-eyebrow">Diesel Department · Stock Storage Management</p><h1>${title}</h1></div></div>`;
 
@@ -57,7 +57,7 @@ export function internalTransferHeading(doc) {
 // The buttons a person may press on a transfer now, for the bar at the bottom of the page.
 export function transferButtons(actor, doc, editable) {
   const button = (value, label, kind = 'primary', extra = '') => `<button class="${kind}" type="submit" value="${value}"${extra}>${label}</button>`;
-  if (editable) return button('Save draft', 'Save as Draft', 'secondary', ' formnovalidate') + button('Submit', doc.type === 'E19' ? 'Send Request' : 'Post Transfer');
+  if (editable) return button('Save draft', 'Save as Draft', 'secondary', ' formnovalidate') + button('Submit', doc.type === 'E19' ? 'Send Request' : doc.type === 'E22' ? 'Save Journal' : 'Post Transfer');
   if (doc.type !== 'E19') return '';
   if (doc.status === 'Requested' && mayDispatchTransfer(actor, doc) && transferGstProblem(doc.data.fromSite, doc.data.toSite)) return button('Reject request', 'Reject Request', 'secondary tr-danger');
   if (doc.status === 'Requested' && mayDispatchTransfer(actor, doc)) return button('Reject request', 'Reject Request', 'secondary tr-danger', ' data-tr-reject hidden') + button('Dispatch transfer', 'Approve &amp; Dispatch', 'primary', ' data-tr-approve');

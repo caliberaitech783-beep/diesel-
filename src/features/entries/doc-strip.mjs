@@ -9,7 +9,7 @@ const stamp = value => value ? new Intl.DateTimeFormat('en-IN', { timeZone: 'Asi
 
 // What each form calls its number.
 export const numberLabels = { E1: 'Indent No.', E2: 'P.O. No.', E3: 'Payment Advice No.', E4: 'Delivery Schedule No.', E7: 'GRN No.', E8: 'Bill Entry No.',
-  E11: 'Entry No.', E18: 'Material In No.', E19: 'Request No.', E20: 'Transfer No.', E21: 'Voucher No.' };
+  E11: 'Entry No.', E18: 'Material In No.', E19: 'Request No.', E20: 'Transfer No.', E22: 'Journal No.', E21: 'Voucher No.' };
 
 const tile = (label, value, note, pending = false) => `<div${pending ? ' class="pend"' : ''}><span>${esc(label)}</span><b>${esc(value)}</b><small>${note ? esc(note) : '&nbsp;'}</small></div>`;
 

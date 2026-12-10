@@ -87,6 +87,15 @@ export function transferStock(all, { exclude, log } = {}) {
       remove(site, doc.data.fromStorage, doc.result.lots, { date: doc.day, type: 'Internal Transfer Out', doc: no, party: 'To ' + rows.map(row => row.to).join(', ') });
       for (const row of rows) for (const lot of share(doc.result.lots, Number(row.litres), total)) add(site, String(row.to), lot, { date: doc.day, type: 'Internal Transfer In', doc: no, party: 'From ' + doc.data.fromStorage });
     }]);
+    // A Stock Journal adds an excess to its storages at the typed rate, or takes a shortage out of them oldest lot first.
+    if (doc.type === 'E22' && doc.status === 'Posted') events.push([doc.day, stamp, () => {
+      const site = siteKey(doc.data.location), no = formatIndentNumber(doc.number), increase = doc.result.adjustment === 'Increase';
+      for (const row of doc.result.allocations ?? []) {
+        const move = { date: doc.day, type: increase ? 'Stock Journal Increase' : 'Stock Journal Decrease', doc: no, party: doc.data.remarks ?? '' };
+        if (increase) add(site, String(row.storage), { ref: no, date: doc.day, qty: Number(row.litres), rate: Number(doc.result.rate) }, move);
+        else remove(site, String(row.storage), row.lots, move);
+      }
+    }]);
     // A Vehicle fuel issue made on the Diesel Issue Register form takes its lots out of the storage it was issued from.
     if (doc.type === 'E11' && doc.status === 'Posted' && doc.data?.storage && Array.isArray(doc.result?.lots)) events.push([doc.day, stamp, () => {
       remove(siteKey(doc.data.location), String(doc.data.storage), doc.result.lots, { date: doc.day, type: 'Diesel Issue', doc: formatIndentNumber(doc.number), party: doc.data.vehicle ?? '' });
