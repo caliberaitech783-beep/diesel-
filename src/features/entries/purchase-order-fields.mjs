@@ -79,7 +79,8 @@ export function purchaseOrderFields(actor, doc, meta, rows) {
   const created = new Date(doc.created ?? Date.now());
   const stamp = options => new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', ...options }).format(created);
   const totals = purchaseOrderTotals(d), basic = basicRateOf(d.rateBreakup);
-  const deliveries = d.deliveries ?? [];
+  // A draft keeps its rows as the text the form sent; a submitted order keeps them as a list. Either way the box gets the list.
+  const deliveries = (() => { let rows = d.deliveries ?? []; for (let i = 0; i < 2 && typeof rows === 'string'; i++) { try { rows = JSON.parse(rows || '[]'); } catch { rows = []; } } return Array.isArray(rows) ? rows : []; })();
   // Footer heads are no longer entered: the Landed Rate already carries duties and tax. An order saved earlier with
   // footer heads keeps them, so its amount does not change when it is reopened.
   const saved = d.footerRows?.length || d.exciseRate !== undefined || d.vatPercent !== undefined ? footerRowsOf(d) : [];

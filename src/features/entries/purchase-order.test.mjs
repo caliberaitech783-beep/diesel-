@@ -623,3 +623,14 @@ test('delivery days by location: 4 for Chandrapur and Nagpur, 6 for Madhya Prade
   assert.equal(deliveryDays('Somewhere else'), null);
   assert.equal(addDays('2026-12-30', 4), '2027-01-03');
 });
+
+test('a purchase order saved as a draft and reopened can be saved: its delivery rows go back as a list, not as quoted text',t=>{
+  const {store,order}=setup(t);
+  const maker=actor(byId.E2.maker), id=randomUUID();
+  const draft=store.write(id,maker,{type:'E2',rev:0,day,action:'Save draft',data:{...order,deliveries:'[]'}});
+  const page=detailPage(maker,store.read(id,maker.site,maker),store.list(maker.site),[],null);
+  const sent=page.match(/<input type="hidden" name="deliveries" value="([^"]*)">/)[1].replace(/&quot;/g,'"');
+  assert.equal(sent,'[]');
+  const saved=store.write(id,maker,{type:'E2',rev:draft.rev,day,action:'Submit',data:{...order,deliveries:sent}});
+  assert.equal(saved.status,'Awaiting approval');
+});
