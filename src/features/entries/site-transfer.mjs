@@ -46,7 +46,8 @@ export function transferNotices(all, actor, approverLogins, now = new Date()) {
   return all.filter(doc => doc.type === 'E19').flatMap(doc => {
     const sent = doc.result?.dispatch;
     if (doc.status === 'Requested' && mayDispatchTransfer(actor, doc, approverLogins)) return [{ id: doc.id, kind: 'approve', number: number(doc),
-      text: receivingSite(doc) + ' asks ' + givingSite(doc) + ' for ' + quantity(doc.data.litres) + '. Approve and dispatch it, or reject it.' }];
+      text: receivingSite(doc) + ' asks ' + givingSite(doc) + ' for ' + quantity(doc.data.litres) + '. '
+        + (transferGstProblem(receivingSite(doc), givingSite(doc)) ? 'The two sites are under different GST numbers, so it cannot be dispatched. Reject it.' : 'Approve and dispatch it, or reject it.') }];
     if (doc.status === 'In transit' && mayReceiveTransfer(actor, doc)) return [{ id: doc.id, kind: 'receive', number: number(doc),
       text: givingSite(doc) + ' dispatched ' + quantity(sent.qty) + ' on vehicle ' + sent.vehicleNo + '. Post the receipt when it arrives at ' + receivingSite(doc) + '.' }];
     if (doc.status === 'Rejected' && mayReceiveTransfer(actor, doc) && now - new Date(sent?.at ?? 0) < 3 * 864e5) return [{ id: doc.id, kind: 'rejected', number: number(doc),

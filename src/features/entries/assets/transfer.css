@@ -97,3 +97,4 @@
 #entry-form > .form-actions button[hidden] { display:none; }
 @media (max-width:1100px) { .tr-docs { margin-left:0; width:100%; flex-wrap:wrap; } .tr-row2 { grid-template-columns:1fr; } .tr-strip { grid-template-columns:repeat(3,1fr); } .tr-lotbox { margin-left:0; max-width:none; } }
 @media (max-width:700px) { .tr-grid, .tr-grid.g3 { grid-template-columns:minmax(0,1fr); } .tr-track { grid-template-columns:1fr; } .tr-strip { grid-template-columns:1fr 1fr; } .tr-drops { grid-template-columns:1fr; } .tr-split { display:block; } .tr-lotbox { margin-top:12px; } .tr-table .tr-qty { width:auto; } }
+.tr-gst-block { background:var(--t-reds); border-color:var(--t-red); }

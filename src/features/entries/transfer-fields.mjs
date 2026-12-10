@@ -6,7 +6,7 @@ import { entryDayMin, businessDay } from './entry-rules.mjs';
 import { grnStorages } from './grn-fields.mjs';
 import { lotsAt, available } from './transfer-stock.mjs';
 import { mayDispatchTransfer, mayReceiveTransfer, vehicleTypes, receiptReasons, chargedTo, transitTolerancePercent } from './site-transfer.mjs';
-import { siteGst } from './transfer-gst.mjs';
+import { siteGst, transferGstProblem } from './transfer-gst.mjs';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const star = '<b class="req" aria-hidden="true">*</b>';
@@ -59,6 +59,7 @@ export function transferButtons(actor, doc, editable) {
   const button = (value, label, kind = 'primary', extra = '') => `<button class="${kind}" type="submit" value="${value}"${extra}>${label}</button>`;
   if (editable) return button('Save draft', 'Save as Draft', 'secondary', ' formnovalidate') + button('Submit', doc.type === 'E19' ? 'Send Request' : 'Post Transfer');
   if (doc.type !== 'E19') return '';
+  if (doc.status === 'Requested' && mayDispatchTransfer(actor, doc) && transferGstProblem(doc.data.fromSite, doc.data.toSite)) return button('Reject request', 'Reject Request', 'secondary tr-danger');
   if (doc.status === 'Requested' && mayDispatchTransfer(actor, doc)) return button('Reject request', 'Reject Request', 'secondary tr-danger', ' data-tr-reject hidden') + button('Dispatch transfer', 'Approve &amp; Dispatch', 'primary', ' data-tr-approve');
   if (doc.status === 'In transit' && mayReceiveTransfer(actor, doc)) return button('Post receipt', 'Post Receipt');
   return '';
@@ -94,7 +95,12 @@ export function siteTransferFields(actor, doc, meta, rows, { editable = false } 
     </div>`);
 
   let dispatch;
-  if (mayDispatch) {
+  // A request between two GST numbers (saved before the rule) cannot be dispatched: it offers only Reject, with the reason.
+  const gstBlock = status === 'Requested' ? transferGstProblem(receiver, giver) : undefined;
+  if (mayDispatch && gstBlock) {
+    dispatch = panel('Approve &amp; Dispatch', `<p class="tr-notice tr-gst-block"><b>This request cannot be approved.</b> ${esc(gstBlock)} Reject it below; nothing is dispatched and no stock or voucher is booked.</p>
+      <div class="tr-grid g3">${field('Reject Reason', `<input name="rejectReason" required maxlength="2000" value="Different GST No.: ${esc(receiver)} (${esc(siteGst(receiver).gst || 'no GST No.')}) and ${esc(giver)} (${esc(siteGst(giver).gst || 'no GST No.')})">`, true, ' style="grid-column:1/-1"')}</div>`);
+  } else if (mayDispatch) {
     const places = stores(stock, giver);
     dispatch = panel('Approve &amp; Dispatch', `<div class="tr-split"><div class="tr-grid g3">
         <div class="tr-field"><span class="tr-lbl">Decision${star}</span><div class="tr-decide"><label><input type="radio" data-tr-decision value="approve" checked>Approve</label><label class="rj"><input type="radio" data-tr-decision value="reject">Reject</label></div></div>
