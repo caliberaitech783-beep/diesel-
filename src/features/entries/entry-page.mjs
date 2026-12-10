@@ -81,17 +81,10 @@ export function approvalsPage(actor, rows, type, notices = []) {
   const module=typeof type==='string'&&Object.hasOwn(byId,type)?byId[type]:null;
   const waiting = rows.filter(doc => doc.type!=='E1'&&(!module||doc.type===type)&&mayApproveEntry(doc, actor));
   // Inter Unit Transfers that need this person: a request to approve, diesel to receive, or a request of theirs that was rejected.
-  // Each card: what it is and the route on the left; the one thing to read (the reason, or what to do) large on the right.
-  const titles={approve:'Approve & Dispatch',receive:'Receive',rejected:'Rejected'};
-  const labels={approve:'What to do',receive:'What to do',rejected:'Reason'}, actions={approve:'Open to approve',receive:'Post receipt',rejected:'View request'};
-  const litres=value=>Number(value??0).toLocaleString('en-IN',{maximumFractionDigits:2})+' L', dmy=day=>day?String(day).slice(0,10).split('-').reverse().join('-'):'';
-  const fact=(label,value)=>value?`<span class="tn-fact"><small>${esc(label)}</small><b>${esc(value)}</b></span>`:'';
-  const card=notice=>`<li class="tn-card ${esc(notice.kind)}${notice.blocked?' blocked':''}"><a href="/entries/record/${esc(notice.id)}" aria-label="${esc(titles[notice.kind]+' '+notice.number+': '+notice.text)}">
-      <div class="tn-main"><span class="tn-kind">${esc(titles[notice.kind])}</span><strong class="tn-number">${esc(notice.number)}</strong>
-        ${notice.from?`<span class="tn-route">${esc(notice.from)} <i aria-hidden="true">→</i> ${esc(notice.to)}</span>`:''}
-        <span class="tn-facts">${fact(notice.kind==='receive'?'Dispatched':'Quantity',notice.litres!==undefined?litres(notice.litres):'')}${fact('Vehicle',notice.vehicle)}${fact(notice.kind==='rejected'?'Rejected by':'Requested by',notice.by)}${fact(notice.kind==='receive'?'Sent on':'Request date',dmy(notice.sentOn??notice.day))}</span></div>
-      <div class="tn-message"><small>${esc(labels[notice.kind])}</small><p>${esc(notice.message??notice.text)}</p><span class="tn-action">${esc(notice.blocked?'Open to reject':actions[notice.kind])} <i aria-hidden="true">→</i></span></div></a></li>`;
-  const transfers=!module&&notices.length?`<section class="transfer-notices"><h2>Inter Unit Transfers <small>${notices.length}</small></h2><ul>${notices.map(card).join('')}</ul></section>`:'';
+  const titles={approve:'Approve & dispatch',receive:'Receive',rejected:'Rejected'};
+  // Each notice: what it is and its number on the left, the detail (who did what, and the reason) on the right.
+  const transfers=!module&&notices.length?`<section class="transfer-notices"><h2>Inter Unit Transfers <small>${notices.length}</small></h2><ul>${notices.map(notice=>
+    `<li class="${notice.kind}"><a href="/entries/record/${esc(notice.id)}"><strong>${esc(titles[notice.kind])} · ${esc(notice.number)}</strong><span>${esc(notice.text)}</span></a></li>`).join('')}</ul></section>`:'';
   return page(module?module.name+' · Approval':'My approvals', actor, 'approvals', '/entries/approvals'+(module?'?type='+type:''), transfers+(waiting.length
     ? `<p class="inbox-count">${waiting.length} waiting for you as ${esc(entryRole(actor))}</p><div class="approval-list">${waiting.map(doc => approvalCard(doc, rows)).join('')}</div>`
     : transfers?'':'<p class="empty">Nothing is waiting for your approval.</p>'));

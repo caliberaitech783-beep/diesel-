@@ -171,13 +171,10 @@ test('only the people listed for the giving site approve its requests, and each 
   doc = entries.write(second, asker, { type: 'E19', action: 'Submit', day, rev: 0, data: request });
   doc = entries.write(second, approver, { action: 'Reject request', rev: doc.rev, rejectReason: 'No spare stock' });
   assert.deepEqual(entries.transferNotices(asker).map(notice => [notice.kind, notice.text]), [['rejected', 'Jayant OC rejected the request for 5,000 L: No spare stock']]);
-  // On My approvals the reason is the large text on the right of the card, beside the route and quantity.
+  // On My approvals the number is on the left and the detail, with the reason, on the right.
   const { approvalsPage } = await import('./entry-page.mjs');
   const inbox = approvalsPage(asker, [], undefined, entries.transferNotices(asker));
-  assert.match(inbox, /<span class="tn-kind">Rejected<\/span><strong class="tn-number">CMLL\/IUT\//);
-  assert.match(inbox, /<span class="tn-route">Jayant OC <i aria-hidden="true">→<\/i> Dudhichua OC<\/span>/);
-  assert.match(inbox, /<div class="tn-message"><small>Reason<\/small><p>No spare stock<\/p><span class="tn-action">View request/);
-  assert.match(inbox, /<small>Quantity<\/small><b>5,000 L<\/b>/);
+  assert.match(inbox, /<li class="rejected"><a href="\/entries\/record\/[^"]+"><strong>Rejected · CMLL\/IUT\/[^<]+<\/strong><span>Jayant OC rejected the request for 5,000 L: No spare stock<\/span><\/a><\/li>/);
   db.close();
 });
 
