@@ -415,3 +415,14 @@ section.dash-card { padding: 18px 20px; border-radius: 12px; box-shadow: 0 1px 2
 .hbars progress { width: 100%; height: 20px; border: 0; border-radius: 3px; background: transparent; accent-color: #2563eb; }
 .hbars progress::-webkit-progress-bar { background: transparent; } .hbars progress::-webkit-progress-value { background: #2563eb; border-radius: 3px; }
 .hbars progress::-moz-progress-bar { background: #2563eb; border-radius: 3px; }
+/* Chart hover (assets/dashboard.js): guide line, marked point and the box with the date and figures. */
+section.dash-card { position: relative; } .chart[data-tip] { cursor: crosshair; touch-action: pan-y; }
+.chart-cursor { stroke: #94a3b8; stroke-width: 1; } .chart-focus { fill: #fff; stroke: #2563eb; stroke-width: 2.5; } .chart-focus.accent { stroke: #f97316; }
+.chart-cursor[hidden], .chart-focus[hidden] { display: none; }
+.chart-tip { position: absolute; z-index: 5; display: grid; gap: 6px; min-width: 170px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface);
+  box-shadow: 0 12px 32px #0b1f3a1f; pointer-events: none; font-size: 13px; }
+.chart-tip[hidden] { display: none; } .chart-tip b { font-size: 13.5px; color: var(--ink); margin-bottom: 2px; }
+.chart-tip span { display: flex; align-items: center; gap: 8px; } .chart-tip i { font-style: normal; color: var(--muted); flex: 1; }
+.chart-tip i::before { content: ""; display: inline-block; width: 12px; height: 3px; margin-right: 8px; border-radius: 2px; vertical-align: middle; background: #2563eb; }
+.chart-tip .accent i::before { background: #f97316; } .chart-tip strong { color: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hbars li:hover progress::-webkit-progress-value { background: #1d4ed8; } .hbars li:hover progress::-moz-progress-bar { background: #1d4ed8; } .hbars li:hover .hbar-name { color: var(--blue); }

@@ -80,7 +80,7 @@ test('dashboard figures come only from saved entries in the period, and closing 
   const sites = [['Jayant', 'Jayant OC'], ['Sasti', 'Sasti OC']], base = { sites, site: 'all', today: '2026-11-27', movements, vehicleType: vehicle => type[vehicle] };
   const page = tab => dashboardPage(actor, rows, { tab, from: '2026-11-18', to: '2026-11-27' }, base);
   const expect = {
-    overview: ['Diesel Received', 'Diesel Issued', 'Closing Stock', 'Purchase Value', 'Shortage', 'Days of Cover', 'Diesel Received vs Issued', 'Average Purchase Rate', '40.8<small>KL</small>', '<strong>21.7</strong> KL · all storage locations', '<em>53%</em>', 'class="chart-line accent"', '₹ 27.06<small>lakh</small>'],
+    overview: ['Diesel Received', 'Diesel Issued', 'Closing Stock', 'Purchase Value', 'Shortage', 'Days of Cover', 'Diesel Received vs Issued', 'Average Purchase Rate', '40.8<small>KL</small>', '<strong>21.7</strong> KL · all storage locations', '<em>53%</em>', 'class="chart-line accent"', '₹ 27.06<small>lakh</small>', 'class="chart-cursor"', '&quot;l&quot;:&quot;22 Nov&quot;,&quot;v&quot;:[[&quot;Received&quot;,&quot;19.9 KL&quot;,&quot;series-0&quot;],[&quot;Issued&quot;,&quot;0 KL&quot;,&quot;accent&quot;]]'],
     buy: ['Indents Raised', 'Purchase Orders', 'Ordered Qty', 'PO Value', 'Average Rate', 'Payment Advices', 'PO Qty and Value by Supplier', 'Average Rate by Supplier', 'Average Purchase Rate Trend', 'Recent PO Records'],
     receive: ['GRNs Made', 'Qty Received', 'Invoice Qty', 'Received Value', 'Diesel Received', 'Shortage % by Supplier', 'GRNs Made by Site', 'Recent GRNs'],
     stock: ['Closing Stock', 'Days of Cover', 'Site to Site Transfers', 'Internal Transfers', 'Closing Stock by Site', 'Closing Stock Trend', 'Recent Transfers'],
