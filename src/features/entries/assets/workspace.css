@@ -378,3 +378,40 @@ html[data-theme=dark] .record-locked :disabled { background-color: #1c2a3a; }
 @media (max-width: 1200px) { .kpi-grid.n5, .kpi-grid.n6 { grid-template-columns: repeat(3, minmax(0, 1fr)); } .kpi-grid.n4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 720px) { .kpi-grid:is(.n3, .n4, .n5, .n6) { grid-template-columns: 1fr 1fr; } }
 .dash-site { display: inline-flex; } .dash-site > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Diesel Dashboard: the Diesel Department prototype's look. */
+.dash-head h1 { font-size: 24px; letter-spacing: -.02em; font-weight: 700; margin: 0; } .dash-head p { margin: 4px 0 0; color: var(--muted); font-size: 13.5px; }
+.dash-filter { gap: 12px; padding: 10px; border-radius: 12px; box-shadow: 0 1px 2px #0b1f3a0d, 0 1px 3px #0b1f3a0a; }
+.dash-presets { margin-right: 0; background: #f1f5fb; } :root[data-theme="dark"] .dash-presets { background: #1c283a; }
+.dash-presets a { color: var(--ink-2, var(--ink)); font-weight: 500; } .dash-presets a:hover { color: var(--blue); } .dash-presets a[aria-current] { font-weight: 650; }
+.dash-range { color: var(--muted); } .dash-range svg, .dash-site svg { flex: none; color: var(--muted); }
+.dash-site { align-items: center; gap: 8px; height: 38px; padding: 0 10px; margin-left: auto; border: 1px solid var(--border); border-radius: 9px; }
+.dash-site select { height: 34px; min-width: 150px; border: 0; background: transparent; padding: 0 4px; font-weight: 500; box-shadow: none; }
+.dash-filter.live .dash-show { display: none; }
+.dash-tabs a { font-weight: 500; } .dash-tabs a[aria-current] { font-weight: 650; }
+.kpi { position: relative; overflow: hidden; border-left: 1px solid var(--border); gap: 0; box-shadow: 0 1px 2px #0b1f3a0d, 0 1px 3px #0b1f3a0a; }
+.kpi::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--blue); opacity: .85; } .kpi.warn::after { background: #d97706; }
+.kpi-value { margin: 8px 0 4px; font-size: 24px; color: var(--ink); } .kpi-note { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
+.kpi-note svg { flex: none; } .kpi.warn .kpi-note { color: #b45309; }
+section.dash-card { padding: 18px 20px; border-radius: 12px; box-shadow: 0 1px 2px #0b1f3a0d, 0 1px 3px #0b1f3a0a; }
+.chart { max-height: 300px; } .chart-axis { font-size: 11.5px; } .chart-bar.series-0 { fill: #2563eb; }
+.chart-line { fill: none; stroke-width: 2.25; stroke-linejoin: round; stroke-linecap: round; } .chart-line.series-0 { stroke: #2563eb; } .chart-line.accent { stroke: #f97316; stroke-width: 2; }
+.chart-area { fill: #2563eb; opacity: .08; } .chart-hit { fill: transparent; } .chart-hit:hover { fill: #2563eb; }
+.chart.hbar { max-height: none; } .chart-name { fill: var(--ink); font-size: 13px; } .chart-value { fill: var(--ink); font-size: 12.5px; font-weight: 650; }
+.chart-legend { justify-content: center; } .chart-legend span::before { border-radius: 2px; } .chart-legend .accent::before { background: #f97316; } .chart-legend .series-0::before { background: #2563eb; }
+.site-stock { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.site-stock li { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; margin: 0; font-size: 13px; }
+.site-stock b { grid-column: 1 / -1; font-size: 13.5px; } .site-stock em { font-style: normal; font-weight: 700; color: var(--blue); align-self: center; }
+.site-stock span { color: var(--muted); } .site-stock strong { color: var(--ink); }
+.site-stock progress { grid-column: 1 / -1; width: 100%; height: 8px; border: 0; border-radius: 99px; overflow: hidden; background: #e8eef7; accent-color: #2563eb; }
+.site-stock progress::-webkit-progress-bar { background: #e8eef7; border-radius: 99px; } .site-stock progress::-webkit-progress-value { background: #2563eb; border-radius: 99px; } .site-stock progress::-moz-progress-bar { background: #2563eb; }
+:root[data-theme="dark"] .site-stock progress, :root[data-theme="dark"] .site-stock progress::-webkit-progress-bar { background: #26344a; }
+@media (max-width: 720px) { .dash-site { margin-left: 0; width: 100%; } .dash-site select { flex: 1; } }
+.dash-head { margin-bottom: 18px; }
+.hbars { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 14px; }
+.hbars li { display: grid; grid-template-columns: minmax(80px, 34%) minmax(0, 1fr) auto; align-items: center; gap: 10px; margin: 0; font-size: 13px; }
+.hbar-name { text-align: right; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hbars b { font-size: 12.5px; font-weight: 650; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.hbars progress { width: 100%; height: 20px; border: 0; border-radius: 3px; background: transparent; accent-color: #2563eb; }
+.hbars progress::-webkit-progress-bar { background: transparent; } .hbars progress::-webkit-progress-value { background: #2563eb; border-radius: 3px; }
+.hbars progress::-moz-progress-bar { background: #2563eb; border-radius: 3px; }
