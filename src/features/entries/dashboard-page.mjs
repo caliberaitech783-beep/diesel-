@@ -94,16 +94,21 @@ const smooth = dots => dots.length < 2 ? '' : dots.map(([px, py], index) => {
 }).join(' ');
 const legend = items => `<p class="chart-legend">${items.map(([name, kind]) => `<span class="${kind}">${esc(name)}</span>`).join('')}</p>`;
 // Bars for one series, and optionally a line for a second one drawn over them (Received bars, Issued line).
+// The hover box: for each point its place on the chart, its date and each series' figure. assets/dashboard.js draws
+// the guide line, the highlighted dot and the box from it, as the prototype's charts do.
+const hover = (tips, top) => ` data-tip="${esc(JSON.stringify(tips))}" data-top="${top}"`;
+const marks = `<line class="chart-cursor" x1="0" x2="0" y1="${TOP}" y2="${H - BOTTOM}" hidden/><circle class="chart-focus" r="5" hidden/>`;
 function barChart(points, [key, name, unit], line) {
   const values = points.flatMap(point => [point[key] ?? 0, line ? point[line[0]] ?? 0 : 0]);
   if (!values.some(Boolean)) return empty;
   const high = niceTop(Math.max(...values)), { y, x, slot, grid, labels } = frame(points, 0, high);
   const bar = Math.max(2, Math.min(18, slot * .62));
   const bars = points.map((point, index) => { const value = point[key] ?? 0;
-    return `<rect class="chart-bar series-0" x="${(x(index) - bar / 2).toFixed(1)}" y="${y(value).toFixed(1)}" width="${bar.toFixed(1)}" height="${(y(0) - y(value)).toFixed(1)}" rx="3"><title>${esc(point.label)} · ${esc(name)}: ${tick(value)} ${esc(unit)}</title></rect>`; }).join('');
-  const over = line ? `<path class="chart-line accent" d="${smooth(points.map((point, index) => [x(index), y(point[line[0]] ?? 0)]))}"/>`
-    + points.map((point, index) => `<circle class="chart-hit" cx="${x(index).toFixed(1)}" cy="${y(point[line[0]] ?? 0).toFixed(1)}" r="5"><title>${esc(point.label)} · ${esc(line[1])}: ${tick(point[line[0]] ?? 0)} ${esc(unit)}</title></circle>`).join('') : '';
-  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(name + (line ? ' and ' + line[1] : ''))}">${grid}${bars}${over}${labels}</svg>${line ? legend([[line[1], 'accent'], [name, 'series-0']]) : ''}`;
+    return `<rect class="chart-bar series-0" x="${(x(index) - bar / 2).toFixed(1)}" y="${y(value).toFixed(1)}" width="${bar.toFixed(1)}" height="${(y(0) - y(value)).toFixed(1)}" rx="3"/>`; }).join('');
+  const over = line ? `<path class="chart-line accent" d="${smooth(points.map((point, index) => [x(index), y(point[line[0]] ?? 0)]))}"/>` : '';
+  const tips = points.map((point, index) => ({ x: +x(index).toFixed(1), y: line ? +y(point[line[0]] ?? 0).toFixed(1) : null, l: point.label,
+    v: [[name, tick(point[key] ?? 0) + ' ' + unit, 'series-0'], ...(line ? [[line[1], tick(point[line[0]] ?? 0) + ' ' + unit, 'accent']] : [])] }));
+  return `<svg class="chart"${hover(tips, TOP)} viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(name + (line ? ' and ' + line[1] : ''))}">${grid}${bars}${over}${labels}${marks}</svg>${line ? legend([[line[1], 'accent'], [name, 'series-0']]) : ''}`;
 }
 function lineChart(points, [key, name, unit], digits = 0) {
   const values = points.map(point => point[key]).filter(value => typeof value === 'number');
@@ -114,8 +119,8 @@ function lineChart(points, [key, name, unit], digits = 0) {
   const { y, x, grid, labels } = frame(points, low, high, digits);
   const dots = points.map((point, index) => typeof point[key] === 'number' ? [x(index), y(point[key]), point] : null).filter(Boolean);
   const area = dots.length > 1 ? `<path class="chart-area" d="${smooth(dots)} L${dots.at(-1)[0].toFixed(1)},${y(low).toFixed(1)} L${dots[0][0].toFixed(1)},${y(low).toFixed(1)} Z"/>` : '';
-  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(name)}">${grid}${area}<path class="chart-line series-0" d="${smooth(dots)}"/>`
-    + dots.map(([px, py, point]) => `<circle class="chart-hit" cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="5"><title>${esc(point.label)} · ${esc(name)}: ${digits ? two(point[key]) : tick(point[key])} ${esc(unit)}</title></circle>`).join('') + `${labels}</svg>`;
+  const tips = dots.map(([px, py, point]) => ({ x: +px.toFixed(1), y: +py.toFixed(1), l: point.label, v: [[name, (digits ? two(point[key]) : tick(point[key])) + ' ' + unit, 'series-0']] }));
+  return `<svg class="chart"${hover(tips, TOP)} viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(name)}">${grid}${area}<path class="chart-line series-0" d="${smooth(dots)}"/>${labels}${marks}</svg>`;
 }
 // Horizontal bars with the name on the left and the figure at the end, as the prototype's supplier charts.
 // Drawn as page elements, not a scaled picture, so the text stays full size in a narrow card.
