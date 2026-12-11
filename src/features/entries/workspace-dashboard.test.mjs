@@ -74,13 +74,13 @@ test('dashboard figures come only from saved entries in the period, and closing 
   assert.deepEqual(figures.issueByShift.map(row => row.name), ['Morning', 'Evening']);
   assert.deepEqual(figures.poBySupplier.map(row => [row.name, row.litres, row.rate]), [['NAYARA', 20000, 90], ['BPCL', 10000, 92]]);
   assert.deepEqual(figures.shortageBySupplier.map(row => [row.name, row.percent]), [['NAYARA', 0.5], ['BPCL', 0.5]]);
-  assert.equal(figures.trend.find(point => point.label === '24-11').closing, 40800);
+  assert.equal(figures.trend.find(point => point.label === '24 Nov').closing, 40800);
   assert.equal(dashboardFigures(rows, { from: '2026-04-01', to: '2026-11-27' }).per, 'monthly');
 
   const sites = [['Jayant', 'Jayant OC'], ['Sasti', 'Sasti OC']], base = { sites, site: 'all', today: '2026-11-27', movements, vehicleType: vehicle => type[vehicle] };
   const page = tab => dashboardPage(actor, rows, { tab, from: '2026-11-18', to: '2026-11-27' }, base);
   const expect = {
-    overview: ['Diesel Received', 'Diesel Issued', 'Closing Stock', 'Purchase Value', 'Shortage', 'Days of Cover', 'Diesel Received vs Issued', 'Average Purchase Rate', '40,800', '21,700 L', 'Total of all storage locations'],
+    overview: ['Diesel Received', 'Diesel Issued', 'Closing Stock', 'Purchase Value', 'Shortage', 'Days of Cover', 'Diesel Received vs Issued', 'Average Purchase Rate', '40.8<small>KL</small>', '<strong>21.7</strong> KL · all storage locations', '<em>53%</em>', 'class="chart-line accent"', '₹ 27.06<small>lakh</small>'],
     buy: ['Indents Raised', 'Purchase Orders', 'Ordered Qty', 'PO Value', 'Average Rate', 'Payment Advices', 'PO Qty and Value by Supplier', 'Average Rate by Supplier', 'Average Purchase Rate Trend', 'Recent PO Records'],
     receive: ['GRNs Made', 'Qty Received', 'Invoice Qty', 'Received Value', 'Diesel Received', 'Shortage % by Supplier', 'GRNs Made by Site', 'Recent GRNs'],
     stock: ['Closing Stock', 'Days of Cover', 'Site to Site Transfers', 'Internal Transfers', 'Closing Stock by Site', 'Closing Stock Trend', 'Recent Transfers'],
