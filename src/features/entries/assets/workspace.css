@@ -347,3 +347,34 @@ html[data-theme=dark] .record-locked :disabled { background-color: #1c2a3a; }
 @media print { .record-locked-panel { display: none; } }
 .record-locked .req, .record-locked .grn-hint, .record-locked [data-required] + .required-mark { display: none; }
 .record-bar .record-number { font-size: 1.05em; font-variant-numeric: tabular-nums; }
+
+/* Diesel Dashboard, as the Diesel Department prototype: icon on each figure card, cards in one row, line charts,
+   ranked bars by supplier or site, and recent-record tables. */
+.kpi-grid.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } .kpi-grid.n4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.kpi-grid.n5 { grid-template-columns: repeat(5, minmax(0, 1fr)); } .kpi-grid.n6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.kpi-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.kpi-ic { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 8px; background: #eef4ff; color: var(--blue); }
+.kpi-ic svg { width: 17px; height: 17px; } .kpi.warn .kpi-ic { background: #fdf1e3; color: #b45309; }
+:root[data-theme="dark"] .kpi-ic { background: #1f3250; } :root[data-theme="dark"] .kpi.warn .kpi-ic { background: #3d2c17; color: #f2b46b; }
+.dash-filter { align-items: center; } .dash-range { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 10px; border: 1px solid var(--border); border-radius: 9px; font-size: 13px; }
+.dash-range input { border: 0; background: transparent; color: var(--ink); font: inherit; font-weight: 500; padding: 0; min-height: 0; }
+.dash-site select { height: 38px; min-width: 160px; border-radius: 9px; }
+.dash-card header { margin-bottom: 14px; } .dash-card header h2 { font-size: 15px; } .dash-card header .dash-note { margin: 3px 0 0; font-size: 12.5px; }
+.chart-line { fill: none; stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; } .chart-line.series-0 { stroke: var(--blue); } .chart-line.series-1 { stroke: #0e9488; }
+.chart-dot { stroke: var(--surface); stroke-width: 1.5; } .chart-dot.series-0 { fill: var(--blue); } .chart-dot.series-1 { fill: #0e9488; }
+.rank-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 13px; }
+.rank-bars li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 5px 12px; margin: 0; font-size: 13.5px; }
+.rank-name { min-width: 0; font-weight: 600; overflow-wrap: anywhere; } .rank-name small { display: block; color: var(--muted); font-size: 11.5px; font-weight: 500; }
+.rank-bars b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rank-bars progress { grid-column: 1 / -1; width: 100%; height: 8px; border: 0; border-radius: 99px; overflow: hidden; background: #eef2f7; accent-color: var(--blue); }
+.rank-bars progress::-webkit-progress-bar { background: #eef2f7; border-radius: 99px; } .rank-bars progress::-webkit-progress-value { background: var(--blue); border-radius: 99px; }
+.rank-bars progress::-moz-progress-bar { background: var(--blue); border-radius: 99px; }
+:root[data-theme="dark"] .rank-bars progress, :root[data-theme="dark"] .rank-bars progress::-webkit-progress-bar { background: #26344a; }
+.dash-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.dash-table th { background: var(--readonly-bg); color: var(--muted); font-size: 11.5px; font-weight: 650; text-transform: uppercase; letter-spacing: .04em; text-align: left; padding: 10px 12px; white-space: nowrap; }
+.dash-table td { padding: 11px 12px; border-top: 1px solid var(--border); white-space: nowrap; } .dash-table .number { text-align: right; font-variant-numeric: tabular-nums; }
+.dash-table tbody tr:hover { background: #f6f9ff; } :root[data-theme="dark"] .dash-table tbody tr:hover { background: #1c2a3d; }
+.dash-hint { margin: 14px 0 0; color: var(--muted); font-size: 12.5px; }
+@media (max-width: 1200px) { .kpi-grid.n5, .kpi-grid.n6 { grid-template-columns: repeat(3, minmax(0, 1fr)); } .kpi-grid.n4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 720px) { .kpi-grid:is(.n3, .n4, .n5, .n6) { grid-template-columns: 1fr 1fr; } }
+.dash-site { display: inline-flex; } .dash-site > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

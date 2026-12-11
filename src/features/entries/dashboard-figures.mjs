@@ -1,5 +1,5 @@
-// Figures for the Diesel Dashboard, worked out from saved entries only. Nothing here is estimated:
-// a figure with no entries behind it is zero, and stock is left empty when a site's stock is not set up.
+// Figures for the Diesel Dashboard, worked out from saved entries and the stock book only. Nothing here is estimated:
+// a figure with no entries behind it is zero, and a figure that cannot be worked out is null (shown as —).
 
 const iso = date => date.toISOString().slice(0, 10);
 const addDays = (day, days) => iso(new Date(Date.parse(day + 'T00:00:00Z') + days * 864e5));
@@ -35,10 +35,12 @@ export function previousPeriod({ from, to }) {
   return { from: addDays(from, -days), to: addDays(from, -1) };
 }
 
-const number = value => typeof value === 'number' && Number.isFinite(value) ? value : 0;
-const total = (rows, pick) => Math.round(rows.reduce((sum, row) => sum + number(pick(row)), 0) * 100) / 100;
+const number = value => typeof value === 'number' && Number.isFinite(value) ? value : Number.isFinite(Number(value)) && value !== '' && value !== null ? Number(value) : 0;
+const round2 = value => Math.round(value * 100) / 100;
+const total = (rows, pick) => round2(rows.reduce((sum, row) => sum + number(pick(row)), 0));
+const rate = (value, litres) => litres > 0 ? round2(value / litres) : null;
 
-// One bar for each day, week or month, depending on how long the period is.
+// One point for each day, week or month, depending on how long the period is.
 function buckets(from, to) {
   const days = Math.round((Date.parse(to) - Date.parse(from)) / 864e5) + 1, list = [];
   if (days <= 31) for (let day = from; day <= to; day = addDays(day, 1)) list.push({ from: day, to: day, label: day.slice(8) + '-' + day.slice(5, 7) });
@@ -54,34 +56,78 @@ function buckets(from, to) {
   return { list, per: days <= 31 ? 'daily' : days <= 120 ? 'weekly' : 'monthly', days };
 }
 
-// rows: saved entries of the chosen sites. stock: [{ site, litres, daily }] for sites whose stock is set up.
-export function dashboardFigures(rows, { from, to }, stock = []) {
-  const inPeriod = rows.filter(row => row.rev > 0 && row.day >= from && row.day <= to && !['Draft', 'Superseded'].includes(row.status));
-  const of = type => inPeriod.filter(row => row.type === type);
-  const posted = type => of(type).filter(row => row.status === 'Posted');
-  const grns = posted('E7'), issues = posted('E11'), orders = posted('E2');
-  const received = total(grns, row => row.result?.accepted), issued = total(issues, row => row.result?.litres ?? row.data?.litres);
+// Rows grouped by a name, summed, largest first.
+function grouped(rows, nameOf, fields) {
+  const groups = new Map();
+  for (const row of rows) {
+    const name = String(nameOf(row) ?? '').trim() || 'Not recorded', group = groups.get(name) ?? { name, count: 0 };
+    group.count += 1;
+    for (const [key, pick] of Object.entries(fields)) group[key] = round2((group[key] ?? 0) + number(pick(row)));
+    groups.set(name, group);
+  }
+  return [...groups.values()];
+}
+
+const supplierOf = row => row.result?.supplier ?? row.data?.supplier ?? row.data?.party;
+const litresOf = row => row.result?.litres ?? row.data?.litres;
+
+// rows: saved entries of the chosen sites (all dates, so a bill booked later still clears its GRN).
+// movements: the stock book's movements [{ site, storage, qty, date, ... }] of the chosen sites.
+// siteName: site key → name. vehicleType: vehicle number → equipment type, from the Equipment Master.
+export function dashboardFigures(rows, { from, to }, { movements = [], siteName = site => site, vehicleType = () => '' } = {}) {
+  const saved = rows.filter(row => row.rev > 0 && !['Draft', 'Superseded'].includes(row.status));
+  const inPeriod = saved.filter(row => row.day >= from && row.day <= to);
+  const of = (...types) => inPeriod.filter(row => types.includes(row.type));
+  const posted = (...types) => of(...types).filter(row => row.status === 'Posted');
+  const grns = posted('E7'), issues = posted('E11'), orders = of('E2').filter(row => row.status !== 'Rejected'), bills = posted('E8');
+  const received = total(grns, row => row.result?.accepted), issued = total(issues, litresOf);
   const invoiced = total(grns, row => row.result?.invoiceLitres), shortage = total(grns, row => row.result?.shortage);
+  const receivedValue = total(grns, row => row.result?.value);
   const ordered = total(orders, row => row.result?.litres), orderValue = total(orders, row => row.result?.value);
-  const closing = stock.length ? total(stock, row => row.litres) : null, daily = total(stock, row => row.daily);
   const { list, per, days } = buckets(from, to);
-  const between = (set, bucket, pick) => total(set.filter(row => row.day >= bucket.from && row.day <= bucket.to), pick);
+  const between = (set, bucket) => set.filter(row => row.day >= bucket.from && row.day <= bucket.to);
+
+  // A site's closing stock is the total of all its storage locations: everything moved in less everything moved out, to that day.
+  const stockOn = day => {
+    const sites = new Map();
+    for (const move of movements) if (move.date <= day) sites.set(move.site, round2((sites.get(move.site) ?? 0) + number(move.qty)));
+    return sites;
+  };
+  const closingSites = stockOn(to), closing = movements.length ? round2([...closingSites.values()].reduce((sum, qty) => sum + qty, 0)) : null;
+  const daily = issued / days, daysOfCover = closing !== null && daily > 0 ? Math.round(closing / daily * 10) / 10 : null;
+
+  // A GRN is pending a bill until a posted purchase bill points to it.
+  const billed = new Set(saved.filter(row => row.type === 'E8' && row.status === 'Posted').map(row => row.data?.grn));
+  const pending = grns.filter(row => !billed.has(row.id));
+  const siteTransfers = of('E19', 'E12'), internalTransfers = of('E20', 'E10A', 'E10B');
+
   return {
     per, days,
-    overview: { received, tankers: grns.length, issued, fuelEntries: issues.length, closing, orderValue,
-      averageRate: ordered ? Math.round(orderValue / ordered * 100) / 100 : null, shortage,
-      shortagePercent: invoiced ? Math.round(shortage / invoiced * 10000) / 100 : null,
-      daysOfCover: closing !== null && daily > 0 ? Math.round(closing / daily * 10) / 10 : null },
-    buy: { indents: of('E1').length, indentLitres: total(of('E1'), row => row.result?.requested ?? row.result?.litres), orders: of('E2').length, approvedOrders: orders.length,
-      ordered, orderValue, payments: of('E3').length, paid: total(posted('E3'), row => row.result?.amount), schedules: of('E4').length,
-      scheduled: total(posted('E4'), row => row.data?.litres) },
-    receive: { grns: grns.length, received, invoiced, inspections: of('E6').length, shortage, value: total(grns, row => row.result?.value) },
-    stock: { closing, siteTransfers: of('E12').length, internalTransfers: of('E10A').length + of('E10B').length + of('E10C').length, retail: of('E14').length },
-    vehicle: { issued, fuelEntries: issues.length, perEntry: issues.length ? Math.round(issued / issues.length) : null, perDay: Math.round(issued / days) },
-    accounts: { bills: of('E8').length, debitNotes: of('E9').length, recoveries: of('E13').length, payments: of('E3').length, paid: total(posted('E3'), row => row.result?.amount) },
-    trend: list.map(bucket => ({ label: bucket.label, received: between(grns, bucket, row => row.result?.accepted),
-      issued: between(issues, bucket, row => row.result?.litres ?? row.data?.litres), value: between(orders, bucket, row => row.result?.value) })),
-    recent: type => of(type).toSorted((a, b) => (b.day + (b.updated ?? b.created ?? '')).localeCompare(a.day + (a.updated ?? a.created ?? ''))).slice(0, 8),
-    stockBySite: stock.toSorted((a, b) => b.litres - a.litres),
+    overview: { received, grns: grns.length, issued, fuelEntries: issues.length, closing, purchaseValue: receivedValue,
+      averageRate: rate(receivedValue, received), shortage, shortagePercent: invoiced ? round2(shortage / invoiced * 100) : null, daysOfCover },
+    buy: { indents: of('E1').length, orders: orders.length, ordered, orderValue, averageRate: rate(orderValue, ordered), payments: of('E3').length,
+      paid: total(posted('E3'), row => row.result?.amount) },
+    receive: { grns: grns.length, received, invoiced, shortage, shortagePercent: invoiced ? round2(shortage / invoiced * 100) : null, value: receivedValue },
+    stock: { closing, daysOfCover, siteTransfers: siteTransfers.length, internalTransfers: internalTransfers.length },
+    issue: { issued, fuelEntries: issues.length, perDay: round2(issued / days) },
+    accounts: { bills: bills.length, billValue: total(bills, row => row.result?.pbAmount ?? row.result?.payable ?? row.result?.amount),
+      pending: pending.length, pendingValue: total(pending, row => row.result?.value), payments: of('E3').length },
+    trend: list.map(bucket => {
+      const g = between(grns, bucket), o = between(orders, bucket), gl = total(g, row => row.result?.accepted), gv = total(g, row => row.result?.value);
+      const ol = total(o, row => row.result?.litres), ov = total(o, row => row.result?.value);
+      return { label: bucket.label, received: gl, issued: total(between(issues, bucket), litresOf), purchaseValue: gv, purchaseRate: rate(gv, gl),
+        ordered: ol, orderRate: rate(ov, ol), closing: movements.length ? round2([...stockOn(bucket.to).values()].reduce((sum, qty) => sum + qty, 0)) : null };
+    }),
+    stockBySite: [...closingSites].map(([site, litres]) => ({ name: siteName(site), litres })).sort((a, b) => b.litres - a.litres),
+    poBySupplier: grouped(orders, supplierOf, { litres: row => row.result?.litres, value: row => row.result?.value })
+      .map(row => ({ ...row, rate: rate(row.value, row.litres) })).sort((a, b) => b.value - a.value),
+    shortageBySupplier: grouped(grns, supplierOf, { shortage: row => row.result?.shortage, invoiced: row => row.result?.invoiceLitres })
+      .map(row => ({ ...row, percent: row.invoiced ? round2(row.shortage / row.invoiced * 100) : 0 })).sort((a, b) => b.percent - a.percent),
+    grnsBySite: grouped(grns, row => siteName(row.site), {}).sort((a, b) => b.count - a.count),
+    issueByType: grouped(issues, row => vehicleType(row.data?.vehicle) || 'Not in Equipment Master', { litres: litresOf }).sort((a, b) => b.litres - a.litres),
+    issueByShift: grouped(issues, row => row.data?.shift, { litres: litresOf }).sort((a, b) => ['Morning', 'Evening', 'Night'].indexOf(a.name) - ['Morning', 'Evening', 'Night'].indexOf(b.name)),
+    pendingBySite: grouped(pending, row => siteName(row.site), { value: row => row.result?.value }).sort((a, b) => b.value - a.value),
+    billBySupplier: grouped(bills, supplierOf, { value: row => row.result?.pbAmount ?? row.result?.payable ?? row.result?.amount }).sort((a, b) => b.value - a.value),
+    recent: (...types) => of(...types).toSorted((a, b) => (b.day + (b.updated ?? b.created ?? '')).localeCompare(a.day + (a.updated ?? a.created ?? ''))).slice(0, 7),
   };
 }

@@ -40,7 +40,8 @@ import { createInvoiceAi, invoiceKind } from './invoice-ai.mjs';
 import { createStockCardAi } from './stock-card-ai.mjs';
 import { randomUUID } from 'node:crypto';
 import { dayBefore } from './entry-rules.mjs';
-import { fuelIssueDefinition, isFuelIssueData, fleetVehicles, driverNames, fuelLocations, fuelStorages, lastReadings, shiftRow, checkFuelIssue, tankCapacities } from './fuel-issue-masters.mjs';
+import { siteKey } from './transfer-stock.mjs';
+import { fuelIssueDefinition, isFuelIssueData, fleetVehicles, driverNames, fuelLocations, fuelStorages, lastReadings, shiftRow, checkFuelIssue, tankCapacities, plate } from './fuel-issue-masters.mjs';
 import { masterRows } from './live-masters.mjs';
 import { createRemoteApproval } from './remote-approval.mjs';
 import { registerRemoteApproval } from './remote-approval-routes.mjs';
@@ -231,21 +232,20 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
   // The dashboard reads the saved entries of one site, or of every site this person may open.
   // Stock Statement (Stock Storage Management): a storage location's stock over a period, from every saved movement.
   router.get('/stock-statement',(req,res)=>res.send(stockStatementPage(req.dieselActor,store.stockMovements())));
-  router.get('/dashboard',(req,res)=>{
+  router.get('/dashboard',async (req,res)=>{
     const actor=req.dieselActor, sites=openSites(actor);
     const requested=req.query.site??actor.selectedSite??'';
     const site=requested==='all'||sites.some(([value])=>value===requested)?requested:'', chosen=!site||site==='all'?sites.map(([value])=>value):[site];
     const found=new Map(recordsOf(actor,chosen).map(doc=>[doc.id,doc]));
-    // Stock is shown only where a site's real opening stock is set up; review sample stock is never presented as a figure.
-    const stock=opening ? chosen.flatMap(place=>{
-      try {
-        if (!siteFor(place)) return [];
-        const picture=store.stockPicture(place);
-        return [{site:place,litres:picture['Tank and bowser stock (L)'],daily:picture['Average daily issue (L)']}];
-      } catch { return []; }
-    }) : [];
-    const waiting=actor.selectedSite===''?undefined:waitingFor(actor);
-    res.send(dashboardPage(actor,[...found.values()],req.query,{sites,site,stock,today:actor.businessDay??store.dayFor(actor.site),waiting}));
+    // Closing stock is the stock book's movements of every storage location at the chosen sites.
+    const keys=new Set(chosen.map(place=>siteKey(place))), movements=store.stockMovements().filter(move=>keys.has(move.site));
+    // Issue by equipment type: the type of each vehicle, from the Equipment Master.
+    const fleet=req.query.tab==='issue'?await fleetOf(req,false):{equipment:[]};
+    const types=new Map(fleetVehicles(fleet.equipment,[]).flatMap(vehicle=>[[plate(vehicle.no),vehicle.type],...(vehicle.reg?[[plate(vehicle.reg),vehicle.type]]:[])]));
+    // The stock book keys a site by its short name; show it by the site's full name.
+    const names=sites.map(([value,name])=>[siteKey(value),name]);
+    res.send(dashboardPage(actor,[...found.values()],req.query,{sites,site,today:actor.businessDay??store.dayFor(actor.site),
+      movements,names,vehicleType:vehicle=>types.get(plate(vehicle))??''}));
   });
   // Shift and stock for the role home screen. Stock waits until the site's opening stock is set up.
   function siteToday(actor) {

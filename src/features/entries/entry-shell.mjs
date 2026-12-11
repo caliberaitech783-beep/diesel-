@@ -69,8 +69,8 @@ export const shellParts = actor => `<template id="shell-parts"><button type="but
 // "How to use this page": what the page is for and the steps on it, plus the shortcuts that work everywhere.
 const pageHelp = {
   dashboard: ['Figures and charts for the period and site you choose, worked out from saved entries.',
-    ['Pick a period (Today, 7 Days … or your own From and To dates) and a site, then press Show.', 'Use the tabs to look at Buy, Receive, Stock Storage, Vehicle Fuel or Accounts & Billing.',
-      'Click any card to open the records behind it.', '“Waiting for you” shows approvals to give and entries returned to you.']],
+    ['Pick a period (Today, 7 Days … or your own From and To dates) and a site, then press Show.', 'Use the tabs to look at Overview, Buy, Receive, Stock Storage, Fuel Issued or Accounts & Billing.',
+      'Click any card to open the records behind it.', 'Double-click a document number to open it.', 'Closing stock of a site is the total of all its storage locations, as on the To date.']],
   workspace: ['Every entry as a card, grouped the way the department works.', ['Click a card to open that entry’s register.', 'Press + New on a card to start an entry your role makes.', 'Use the filter box to find an entry by name.']],
   approvals: ['Entries waiting for your approval in the role you are signed in as.', ['Open an entry to read it in full.', 'Approve it, or return it to its maker with a reason.']],
   alerts: ['Things at your site that need attention, such as late approvals or low stock.', ['Open the entry named in the alert and act on it.']],
