@@ -35,8 +35,8 @@
   });
 })();
 
-// One Back button on every page: it returns to the screen the person came from, with its filters and place kept.
-// A page that has none in its own bar gets one at the start of its heading. Opened directly, it goes to the page's list.
+// One Back button on every page: it returns to the previous different page the person was on, with its filters kept.
+// A page that has none in its own bar gets one at the start of its heading. Opened directly, it goes up one step of the page path.
 // A box too narrow for what it holds shows the whole of it on hover.
 (() => {
   document.addEventListener('DOMContentLoaded', () => {
@@ -48,10 +48,26 @@
         heading.prepend(back);
       }
     }
+    // The pages visited in this tab, one per page: a page opened again with other filters replaces its earlier visit,
+    // so Back never steps through filter changes. A new-entry form that was saved is skipped, so Back from the saved
+    // record goes to where the person was before the form, not to a blank form.
+    const here = location.pathname + location.search, page = location.pathname;
+    let trail = [];
+    try { trail = JSON.parse(sessionStorage.getItem('pulse-trail') || '[]'); } catch { trail = []; }
+    const going = sessionStorage.getItem('pulse-back');
+    sessionStorage.removeItem('pulse-back');
+    if (going) { const at = trail.findLastIndex(step => step.page === page); trail = at >= 0 ? trail.slice(0, at) : trail; }
+    else {
+      const last = trail.at(-1);
+      if (last && last.page === page) trail.pop();
+      else if (last && last.page.startsWith('/entries/new/') && page.startsWith('/entries/record/')) trail.pop();
+    }
+    trail.push({ page, url: here });
+    try { sessionStorage.setItem('pulse-trail', JSON.stringify(trail.slice(-30))); } catch { /* storage unavailable: Back uses its fallback */ }
     back?.addEventListener('click', () => {
-      let within = false;
-      try { within = Boolean(document.referrer) && new URL(document.referrer).origin === location.origin; } catch { /* no usable referrer */ }
-      if (within && history.length > 1) history.back(); else location.href = back.dataset.fallback || '/';
+      const previous = trail.slice(0, -1).findLast(step => step.page !== page);
+      try { sessionStorage.setItem('pulse-back', '1'); } catch { /* storage unavailable */ }
+      location.href = previous ? previous.url : back.dataset.fallback || '/';
     });
   });
   document.addEventListener('mouseover', event => {

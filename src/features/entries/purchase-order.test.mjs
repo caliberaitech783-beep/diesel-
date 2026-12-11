@@ -516,7 +516,7 @@ test('with the gate entry merged, Inspection shows as E5 and the goods receipt n
   // The short menu lists no entries or codes: entries are opened from Diesel Workspace, where Inspection no longer appears.
   assert.ok(!page.includes('/entries/type/E6')&&!page.includes('<small>E6</small>'));
   assert.match(page,/<p class="heading-meta">Receive<\/p><h1>GRN &amp; Department Inspection<\/h1>/);
-  assert.match(page,/<span>GRN &amp; Department Inspection<\/span><\/div>/,'the breadcrumb names the entry instead of its code');
+  assert.match(page,/<a href="\/entries\/dashboard">Home<\/a><i aria-hidden="true">›<\/i><a href="\/entries\/workspace">Diesel Workspace<\/a><i aria-hidden="true">›<\/i><a href="\/entries\/workspace#cat-receive">RECEIVE<\/a><i aria-hidden="true">›<\/i>(<a href="\/entries\/type\/E7">|<span aria-current="page">)GRN &amp; Department Inspection/,'the page path names the entry instead of its code, as Home › Diesel Workspace › RECEIVE › the entry');
   assert.deepEqual([byId.E2.code,byId.E6.code,byId.E7.code,byId.E8.code],['E2','E5','E6','E8']);
 });
 
