@@ -227,7 +227,7 @@ function editableFields(meta, doc, rows, actor) {
 }
 export function detailPage(actor,d,rows,history,picture,meta=byId[d.type],remoteApproval=false) {
   // Vehicle fuel issue: a new entry opens the Diesel Issue Register form, and an entry made on it opens in that layout.
-  if (d.type==='E11'&&actor.fuelIssue&&!d.rev) return page(meta.name,actor,'E11','/entries/type/E11',fuelIssuePage(actor,actor.fuelIssue),fuelIssueHeading(d));
+  if (d.type==='E11'&&actor.fuelIssue&&!d.rev) return page(meta.name,actor,'E11','/entries/new/E11',fuelIssuePage(actor,actor.fuelIssue),fuelIssueHeading(d));
   if (d.rev>0&&isFuelIssue(d)) return page(meta.name,actor,'E11',recordPath(d),`<p class="record-back"><a href="/entries/type/E11">← ${esc(meta.code)} register</a></p>${fuelIssueView(d)}
     ${history.length?`<section class="record-history"><h2>History</h2><ol>${history.map(h=>`<li>${esc(h.action)} · ${esc(h.actor)} · <time>${esc(h.stamp)}</time></li>`).join('')}</ol></section>`:''}`,fuelIssueHeading(d));
   const indent=d.type==='E1', payment=d.type==='E3';
@@ -235,7 +235,7 @@ export function detailPage(actor,d,rows,history,picture,meta=byId[d.type],remote
   if (indent) remoteApproval=false;
   const role=entryRole(actor);
   const editable=(['Draft','Returned'].includes(d.status)||(indent&&['Saved','Awaiting approval'].includes(d.status)))&&d.maker===actor.id&&(meta.maker===role||d.type==='E16'||(d.type==='E15'&&role==='Site Store'));
-  const back=d.rev?recordPath(d):'/entries/type/'+d.type, next=indent?undefined:d.result.approvals?.[d.stage];
+  const back=d.rev?recordPath(d):'/entries/new/'+d.type, next=indent?undefined:d.result.approvals?.[d.stage];
   // A purchase order sent to the listed approvers is decided by them, so the review roles get no Approve or Return here.
   const listed=d.type==='E2'&&Boolean(d.approval);
   const reviewable=!indent&&!listed&&mayApproveEntry(d,actor);

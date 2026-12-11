@@ -26,7 +26,7 @@ test('the workspace groups every menu entry under the department headings and ke
   const html = workspacePage(buyer, [row('E2', '2026-11-27', 'Posted'), { ...row('E2', '2026-11-26', 'Awaiting approval'), id: 'w' }, { ...row('E2', '2026-11-25', 'Returned'), id: 'r' }, { ...row('E2', '2026-11-24', 'Draft'), id: 'd', rev: 0 }]);
   assert.match(html, /<h1>Workspace<\/h1>/);
   assert.doesNotMatch(html, /everything the department records|Requirement, ordering, payment and tanker allocation|ws-badge|<small>3 records/);
-  assert.match(html, /<section class="ws-group cat-buy"><h2><span class="ws-icon small">.*?<\/span>BUY<\/h2>/s);
+  assert.match(html, /<section class="ws-group cat-buy" id="cat-buy"><h2><span class="ws-icon small">.*?<\/span>BUY<\/h2>/s);
   assert.match(html, /<a class="ws-card-open" href="\/entries\/type\/E2">[\s\S]*?<b>Purchase order<\/b><\/span>/);
   assert.match(html, /<a class="ws-new" href="\/entries\/new\/E2" title="Start a new Purchase order">New entry<\/a>/);
   assert.match(html, /method="post" action="\/entries\/start\/E7"><button class="ws-new"/, 'another module opens its form through a verified assignment');

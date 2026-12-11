@@ -426,3 +426,8 @@ section.dash-card { position: relative; } .chart[data-tip] { cursor: crosshair; 
 .chart-tip i::before { content: ""; display: inline-block; width: 12px; height: 3px; margin-right: 8px; border-radius: 2px; vertical-align: middle; background: #2563eb; }
 .chart-tip .accent i::before { background: #f97316; } .chart-tip strong { color: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .hbars li:hover progress::-webkit-progress-value { background: #1d4ed8; } .hbars li:hover progress::-moz-progress-bar { background: #1d4ed8; } .hbars li:hover .hbar-name { color: var(--blue); }
+/* The page path, as the prototype: Home › Diesel Workspace › BUY › Purchase Order. */
+.crumb-path { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 10px; font-size: 14px; }
+.crumb-path a { color: var(--muted); text-decoration: none; } .crumb-path a:hover { color: var(--blue); text-decoration: underline; }
+.crumb-path i { font-style: normal; color: var(--muted); font-size: 16px; line-height: 1; } .crumb-path span { color: var(--ink); font-weight: 650; }
+.ws-group { scroll-margin-top: 80px; } .ws-group:target h2 { color: var(--blue); }

@@ -1,7 +1,7 @@
 import { themeHead, themeToggle } from '../theme/theme-toggle.mjs';
 import { byId } from './catalog.mjs';
 import { indentSiteForm } from './indent-fields.mjs';
-import { icons, menuEntries, workspaceFor } from './workspace-map.mjs';
+import { categories, categoryOf, icons, menuEntries, workspaceFor } from './workspace-map.mjs';
 import { listedMasters as masters } from '../masters/catalog.mjs';
 
 export const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({
@@ -10,7 +10,25 @@ export const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({
 export const option = (value, label, selected) =>
   `<option value="${esc(value)}"${selected ? ' selected' : ''}>${esc(label)}</option>`;
 const groups = ['Buy', 'Receive', 'Store and issue', 'Money', 'Control'];
-const sections = { workspace: 'Workspace', dashboard: 'Dashboard', 'stock-statement': 'Stock Statement' };
+const sections = { workspace: 'Workspace', dashboard: 'Dashboard', 'stock-statement': 'Stock Statement', approvals: 'My approvals', alerts: 'My alerts', home: 'My work',
+  'opening-stock': 'Opening stock' };
+
+// The page path, as the Diesel Department prototype shows it: Home › Diesel Workspace › BUY › Purchase Order.
+// Each step but the last links to its page; Back falls back to the step before this page when there is no earlier page.
+export function crumbs(active, back) {
+  const path = String(back ?? ''), steps = [['Home', '/entries/dashboard']];
+  const workspace = ['Diesel Workspace', '/entries/workspace'], category = id => { const found = categories.find(row => row.id === id); return [found.name, '/entries/workspace#cat-' + found.id]; };
+  if (active === 'dashboard') steps.push(['Dashboard']);
+  else if (active === 'workspace') steps.push(['Diesel Workspace']);
+  else if (byId[active]) {
+    const group = categoryOf(active), register = '/entries/type/' + active;
+    steps.push(workspace, ...(group ? [category(group.id)] : []));
+    if (path.startsWith('/entries/record/') || path.startsWith('/entries/new/')) steps.push([byId[active].name, register], [path.startsWith('/entries/new/') ? 'New entry' : 'Saved record']);
+    else steps.push([byId[active].name]);
+  } else if (active === 'stock-statement') steps.push(workspace, category('stock'), ['Stock Statement']);
+  else if (active) steps.push([sections[active] ?? active]);
+  return steps;
+}
 
 // Everything the search box can open: pages, the entries on this person's menu, and the masters.
 function searchItems(actor, active) {
@@ -113,7 +131,7 @@ export function page(title, actor, active, back, body, heading, remoteApproval =
     <header class="masthead"><a class="brand" href="/"><img src="/masters/assets/pulse.png" alt="" width="34" height="34"><span>Caliber <b>Pulse</b></span><em>Diesel</em></a>
     <div class="tools"><a class="pending-bell" id="pending-bell" href="/entries/approvals" title="Waiting for you" hidden>${icons.bell}<b id="pending-count"></b><span class="sr-only">items waiting for you</span></a><span class="today-clock" id="today-clock" hidden>${icons.calendar}<time id="today-date"></time>${icons.clock}<time id="today-time"></time></span><span class="environment">${actor.siteEntryTypes ? (actor.hosted?'Site stock workspace':'Local site stock workspace') : actor.assignments ? 'Role-based pilot · sample data' : actor.trial ? 'Trial workspace · sample data · not live records' : actor.hosted?'Personal review · sample data':'Local review · sample data'}</span>${themeToggle}${actor.assignments ? '<form method="post" action="/api/sign-out"><button>Sign out</button></form>' : ''}</div></header>
     <div class="shell">${navigation(active,actor)}<main id="workspace" tabindex="-1">
-    <div class="context-bar"><div class="crumb"><button type="button" id="rail-show" title="Show the menu" hidden>☰ Show menu</button><button type="button" id="go-back" title="Back to the screen you came from" data-fallback="${byId[active]?'/entries/type/'+active:'/entries'}">← Back</button><a href="/">Diesel</a><i aria-hidden="true">/</i><a href="/entries">Entry</a>${active ? `<i aria-hidden="true">/</i><span>${esc(byId[active]?.name ?? sections[active] ?? active)}</span>` : ''}</div><div class="page-tools">${printable ? '<button type="button" id="print-page" class="page-tool" title="Print this record" hidden>Print</button>' : ''}<button type="button" id="help-open" class="page-tool" title="How to use this page" hidden>? Help</button></div></div>${active==='E1'&&indentSiteInForm?indentSiteForm(actor,true):''}
+    <div class="context-bar"><div class="crumb"><button type="button" id="rail-show" title="Show the menu" hidden>☰ Show menu</button><button type="button" id="go-back" title="Back to the screen you came from" data-fallback="${esc(crumbs(active, back).filter(([, href]) => href).at(-1)?.[1] ?? '/entries/dashboard')}">← Back</button><nav class="crumb-path" aria-label="You are here">${crumbs(active, back).map(([name, href], index, all) => (index ? '<i aria-hidden="true">›</i>' : '') + (href && index < all.length - 1 ? `<a href="${esc(href)}">${esc(name)}</a>` : `<span aria-current="page">${esc(name)}</span>`)).join('')}</nav></div><div class="page-tools">${printable ? '<button type="button" id="print-page" class="page-tool" title="Print this record" hidden>Print</button>' : ''}<button type="button" id="help-open" class="page-tool" title="How to use this page" hidden>? Help</button></div></div>${active==='E1'&&indentSiteInForm?indentSiteForm(actor,true):''}
     ${heading ?? `<h1>${esc(title)}</h1>`}${body}<output id="sync-status" aria-live="polite"></output>
     <section id="offline-entries" hidden><h2>Entries waiting to sync</h2><ul></ul></section></main></div>${searchDialog(actor, active)}${helpDialog(active)}</body></html>`;
 }
