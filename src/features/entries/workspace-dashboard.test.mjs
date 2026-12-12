@@ -296,3 +296,14 @@ test('the shared workspace styles leave a master form’s field hints under thei
   assert.doesNotMatch(css, /\.field-hint\s*\{[^}]*position:\s*fixed/);
   assert.doesNotMatch(css.replace(/@media print \{[^\n]*\n/g, ''), /\.field-hint/);
 });
+
+test('Fuel Issued shows second fillings in a shift for review', () => {
+  const rows = [row('E11', '2026-11-23', 'Posted', { litres: 300 }, { shift: 'Morning', vehicle: 'V-335' }),
+    { ...row('E11', '2026-11-23', 'Posted', { litres: 120, secondFill: { reason: 'Tank top-up after breakdown', earlier: 'CMLL/VFI/JOC/26-27/00001', earlierLitres: 300, count: 2 } }, { shift: 'Morning', vehicle: 'V-335' }), id: 'second' }];
+  const figures = dashboardFigures(rows, { from: '2026-11-18', to: '2026-11-27' });
+  assert.equal(figures.issue.secondFills, 1);
+  const html = dashboardPage(actor, rows, { tab: 'issue', from: '2026-11-18', to: '2026-11-27' }, { sites: [['Jayant', 'Jayant OC']], site: 'all', today: '2026-11-27' });
+  assert.match(html, /<div class="kpi warn">[^]*?Second Fillings[^]*?<strong class="kpi-value">1<\/strong>/);
+  assert.match(html, /<section class="dash-card span-3 exception"><header><h2>Second Fillings in a Shift<\/h2>/);
+  assert.ok(html.includes('CMLL/VFI/JOC/26-27/00001 · 300 L') && html.includes('Tank top-up after breakdown'));
+});

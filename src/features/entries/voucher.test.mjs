@@ -102,3 +102,26 @@ test('a posted GRN makes the purchase Journal voucher of Example A: inventory Dr
   const forBill = grnVoucher({ ...grn, result: { ...grn.result, freightCost: 0, accepted: 8000 } });
   assert.deepEqual(forBill.data.lines.map(line => [line.account, line.amount]), [['INVENTORY DIESEL', 3720852.48], ['GR/IR ACCOUNT COST', 3720852.48]]);
 });
+
+test('the Ledger shows an account\'s opening, every voucher line with its running balance, and closing', async () => {
+  const { ledger, ledgerAccountNames } = await import('./ledger.mjs');
+  const { ledgerPage } = await import('./ledger-page.mjs');
+  const voucher = (day, number, lines, extra = {}) => ({ id: number, type: 'E21', site: 'Jayant', status: 'Posted', day, number, created: day + 'T00:00:00Z', data: { voucherType: 'Journal', location: 'Jayant OC', autoRef: 'REF-' + number, narration: 'N ' + number, lines }, ...extra });
+  const vouchers = [
+    voucher('2026-11-05', 'CMLL/VCH/JOC/26-27/00001', [{ side: 'Dr', account: 'GR/IR ACCOUNT COST', amount: 500 }, { side: 'Cr', account: 'NAYARA ENERGY LIMITED', amount: 500 }]),
+    voucher('2026-12-02', 'CMLL/VCH/JOC/26-27/00002', [{ side: 'Dr', account: 'GR/IR ACCOUNT COST', amount: 1000 }, { side: 'Cr', account: 'nayara energy limited', amount: 1000 }]),
+    voucher('2026-12-05', 'CMLL/VCH/JOC/26-27/00003', [{ side: 'Dr', account: 'NAYARA ENERGY LIMITED', amount: 600 }, { side: 'Cr', account: 'SBI Current A/c', amount: 600 }]),
+    voucher('2026-12-06', 'CMLL/VCH/JOC/26-27/00004', [{ side: 'Dr', account: 'NAYARA ENERGY LIMITED', amount: 99 }, { side: 'Cr', account: 'SBI Current A/c', amount: 99 }], { status: 'Draft' }),
+    voucher('2026-12-20', 'CMLL/VCH/JOC/26-27/00005', [{ side: 'Dr', account: 'NAYARA ENERGY LIMITED', amount: 50 }, { side: 'Cr', account: 'SBI Current A/c', amount: 50 }]),
+  ];
+  const book = ledger(vouchers, { account: 'NAYARA ENERGY LIMITED', from: '2026-12-01', to: '2026-12-10' });
+  assert.equal(book.opening, -500, 'the November bill is the opening balance, a credit');
+  assert.deepEqual(book.rows.map(row => [row.number, row.dr, row.cr, row.balance]), [['CMLL/VCH/JOC/26-27/00002', 0, 1000, -1500], ['CMLL/VCH/JOC/26-27/00003', 600, 0, -900]]);
+  assert.deepEqual([book.debit, book.credit, book.closing], [600, 1000, -900], 'drafts and vouchers after the To date are left out; names match whatever their case');
+  assert.deepEqual(ledgerAccountNames(vouchers), ['GR/IR ACCOUNT COST', 'NAYARA ENERGY LIMITED', 'SBI Current A/c']);
+  const html = ledgerPage({ id: 'x', site: 'Jayant', profile: 'accounts-executive' }, vouchers, { account: 'NAYARA ENERGY LIMITED', from: '2026-12-01', to: '2026-12-10', site: 'all' }, { sites: [['Jayant', 'Jayant OC']], today: '2026-12-12' });
+  for (const part of ['<h1>Ledger</h1>', 'Opening balance', '500.00 Cr', '1,500.00 Cr', '900.00 Cr', '<a class="record-link" href="/entries/record/CMLL/VCH/JOC/26-27/00003">CMLL/VCH/JOC/26-27/00003</a>', 'REF-CMLL/VCH/JOC/26-27/00002'])
+    assert.ok(html.includes(part), part);
+  assert.ok(!html.includes(' style='), 'no inline styles');
+  assert.match(ledgerPage({ id: 'x', site: 'Jayant' }, vouchers, {}, { sites: [['Jayant', 'Jayant OC']], today: '2026-12-12' }), /Choose an account to see its ledger\./);
+});

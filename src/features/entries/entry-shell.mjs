@@ -10,7 +10,7 @@ export const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({
 export const option = (value, label, selected) =>
   `<option value="${esc(value)}"${selected ? ' selected' : ''}>${esc(label)}</option>`;
 const groups = ['Buy', 'Receive', 'Store and issue', 'Money', 'Control'];
-const sections = { workspace: 'Workspace', dashboard: 'Dashboard', 'stock-statement': 'Stock Statement', approvals: 'My approvals', alerts: 'My alerts', home: 'My work',
+const sections = { workspace: 'Workspace', dashboard: 'Dashboard', 'stock-statement': 'Stock Statement', ledger: 'Ledger', approvals: 'My approvals', alerts: 'My alerts', home: 'My work',
   'opening-stock': 'Opening stock' };
 
 // The page path, as the Diesel Department prototype shows it: Home › Diesel Workspace › BUY › Purchase Order.
@@ -26,6 +26,7 @@ export function crumbs(active, back) {
     if (path.startsWith('/entries/record/') || path.startsWith('/entries/new/')) steps.push([byId[active].name, register], [path.startsWith('/entries/new/') ? 'New entry' : 'Saved record']);
     else steps.push([byId[active].name]);
   } else if (active === 'stock-statement') steps.push(workspace, category('stock'), ['Stock Statement']);
+  else if (active === 'ledger') steps.push(workspace, category('accounts'), ['Ledger']);
   else if (active) steps.push([sections[active] ?? active]);
   return steps;
 }

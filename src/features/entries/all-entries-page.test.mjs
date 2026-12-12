@@ -14,7 +14,7 @@ test('All entries uses the Workspace module cards with register links and no cre
   const html=allEntriesPage(actor), workspace=workspacePage(actor);
   const links=view=>[...view.matchAll(/class="ws-card-open" href="([^"]+)"/g)].map(match=>match[1]);
   assert.deepEqual(links(html),links(workspace));
-  assert.equal(links(html).length,18,'17 entry registers and the Stock Statement');
+  assert.equal(links(html).length,19,'17 entry registers, the Stock Statement and the Ledger');
   assert.match(html,/<h1>All entries<\/h1>/);
   assert.doesNotMatch(html,/class="ws-new"|id="site-context"|details class="context"/);
   const restricted=allEntriesPage({...actor,assignments:[{site:'Jayant',profile:'entry-0',key:'Jayant.entry-0'}]});

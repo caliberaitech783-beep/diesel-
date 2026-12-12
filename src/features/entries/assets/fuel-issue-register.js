@@ -284,7 +284,7 @@ $('m_shift').addEventListener('keydown', e => { const k = e.key.toLowerCase();
 
 /* ----- vehicle & reading ----- */
 function onVehicle() {
-  const v = V(), L = v ? lastOf(v.no) : {}; clr($('m_veh'));
+  const v = V(), L = v ? lastOf(v.no) : {}; clr($('m_veh')); twice();
   if (v && v.drv && (!$('m_drv').value || $('m_drv').dataset.auto)) { $('m_drv').value = v.drv; $('m_drv').dataset.auto = '1'; }
   $('m_vehH').innerHTML = v ? `<b>${esc(v.type || v.name || 'Equipment Master')}</b>${v.loc ? ' · ' + esc(v.loc) : ''}` : '&nbsp;';
   $('m_kmrH').innerHTML = L.kmr != null ? `Last <b>${fmt(L.kmr, 1)}</b> · ${esc(dmy(L.kmrAt))}` : '&nbsp;';
@@ -378,6 +378,7 @@ function validate() { const er = [], v = V(), q = num($('m_qty').value);
     ['kmr', 'hmr'].forEach(k => { if (!isNaN(r[k]) && r[k] < 0) er.push([$('m_' + k), 'Cannot be negative']); else if (!isNaN(r[k]) && L[k] != null && r[k] <= L[k]) er.push([$('m_' + k), `Must be above last (${fmt(L[k], 1)})`]); }); }
   if (!mStore) er.push([$('m_sto'), 'Select bowser / tank']);
   else if ($('m_loc').value && mStore.at !== $('m_loc').value) er.push([$('m_sto'), `Not at ${$('m_loc').value}`]);
+  if (!$('m_twiceF').hidden && !$('m_twice').value) er.push([$('m_twice'), 'Choose the reason for a second filling']);
   if (isNaN(q) || q <= 0) er.push([$('m_qty'), 'Enter diesel quantity']);
   else if (mStore && q > mStore.stock) er.push([$('m_qty'), `Only ${fmt(mStore.stock, 1)} L in ${mStore.code}`]);
   return er; }
@@ -389,6 +390,7 @@ async function mSave(andNew) {
   const v = V(), r = RD(), q = num($('m_qty').value), sto = mStore;
   const data = { source: 'Manual Entry', location: $('m_loc').value, shift: mShift, vehicle: v.no, driver: $('m_drv').value.trim(), storage: sto.code, litres: q, time: clock() };
   if (!isNaN(r.kmr)) data.kmr = r.kmr; if (!isNaN(r.hmr)) data.hmr = r.hmr; if ($('m_rm').value.trim()) data.remarks = $('m_rm').value.trim();
+  if (!$('m_twiceF').hidden && $('m_twice').value) data.secondFillReason = $('m_twice').value;
   saving = true; ['mSave', 'mSaveNew'].forEach(id => $(id).disabled = true);
   try {
     const done = await send('/entries/record/' + uuid(), { actor, type: 'E11', action: 'Submit', rev: 0, day: $('m_date').value, data });
@@ -398,20 +400,32 @@ async function mSave(andNew) {
     ENTRIES.unshift(e); mLastNo = { no: e.no, at: stamp(e.at) }; renderList(e.no); mDocs();
     toast(`${e.no} saved · ${v.no} · ${fmt(q, 0)} L from ${sLabel(sto)}`);
     if (andNew) { mClear(true); mLastNo = null; mDocs(); $('m_veh').focus(); } else showSto();
-  } catch (error) { toast(error.message, true); }
+  } catch (error) {
+    // Filled earlier this shift from another device: show the reason box with the server's message.
+    if (/second filling/.test(error.message)) { $('m_twiceF').hidden = false; $('m_twiceH').textContent = error.message; bad($('m_twice'), error.message); $('m_twice').focus(); }
+    toast(error.message, true);
+  }
   finally { saving = false; ['mSave', 'mSaveNew'].forEach(id => $(id).disabled = false); }
 }
 function mClear(keepHead) { ['m_veh', 'm_drv', 'm_kmr', 'm_hmr', 'm_qty', 'm_rm', 'm_rate', 'm_amt'].forEach(k => $(k).value = ''); delete $('m_drv').dataset.auto;
-  document.querySelectorAll('#manPage .field.bad').forEach(f => clr(f.querySelector('input,select,.seg')));
+  document.querySelectorAll('#manPage .field.bad').forEach(f => clr(f.querySelector('input,select,.seg'))); $('m_twice').value = '';
   if (!keepHead) { pickSto(null); mLastNo = null; mDocs(); } else showSto();
   onVehicle(); }
-function renderList(newNo) { const L = ENTRIES.filter(inShift);
+// A vehicle already filled in this shift: the reason box appears, naming the earlier filling.
+function twice() {
+  const v = V(), prior = v && ENTRIES.filter(inShift).find(e => plate(e.veh) === plate(v.no)), box = $('m_twiceF');
+  box.hidden = !prior;
+  if (prior) $('m_twiceH').textContent = `${v.no} was already filled ${fmt(prior.qty, 0)} L this shift${prior.time ? ' at ' + prior.time : ''} (${prior.no})${prior.store ? ' from ' + prior.store : ''}. Choose why it is filled again.`;
+  else $('m_twice').value = '';
+}
+function renderList(newNo) { twice(); const L = ENTRIES.filter(inShift);
   $('m_listSub').textContent = $('m_loc').value ? `${$('m_loc').value} · ${dmy($('m_date').value)} · ${mShift}` : '';
   $('mRows').innerHTML = L.length ? L.map(e => `<tr class="${e.no === newNo ? 'newrow' : ''}"><td class="t"><b class="no">${esc(e.no)}</b></td><td class="t">${esc(e.time || (e.at ? stamp(e.at).split(' ').slice(1).join(' ') : ''))}</td><td class="t">${esc(e.veh)}</td><td class="t">${esc(e.drv || '—')}</td>
      <td class="t n">${[e.kmr != null ? fmt(e.kmr, 1) + ' km' : '', e.hmr != null ? fmt(e.hmr, 1) + ' hr' : ''].filter(Boolean).join(' · ')}</td><td class="t n">${esc(e.run || '—')}</td><td class="t n">${esc(e.avg || '—')}</td><td class="t n"><b>${fmt(e.qty, 0)}</b></td><td class="t n">${e.rate == null ? '—' : fmt(e.rate)}</td><td class="t n">${e.amount == null ? '—' : fmt(e.amount)}</td><td class="t">${esc(e.rm || '—')}</td><td class="t">${esc(e.store)}</td></tr>`).join('')
     : '<tr class="empty"><td colspan="12">No entries saved for this shift yet</td></tr>';
   $('m_foot').innerHTML = `This shift: <b>${L.length}</b> entries · <b>${fmt(L.reduce((a, e) => a + e.qty, 0), 0)} L</b> issued · <b>₹ ${fmt(L.reduce((a, e) => a + (e.amount || 0), 0))}</b>`; }
 $('m_date').addEventListener('change', () => { clr($('m_date')); renderList(); });
+$('m_twice').addEventListener('change', () => clr($('m_twice')));
 $('mSave').onclick = () => mSave(false); $('mSaveNew').onclick = () => mSave(true); $('mClear').onclick = () => mClear(false);
 /* Enter moves to next field; Enter on Remark saves & new */
 function nextOnEnter(e) { if (e.key !== 'Enter') return; e.preventDefault();

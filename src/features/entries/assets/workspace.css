@@ -431,3 +431,11 @@ section.dash-card { position: relative; } .chart[data-tip] { cursor: crosshair; 
 .crumb-path a { color: var(--muted); text-decoration: none; } .crumb-path a:hover { color: var(--blue); text-decoration: underline; }
 .crumb-path i { font-style: normal; color: var(--muted); font-size: 16px; line-height: 1; } .crumb-path span { color: var(--ink); font-weight: 650; }
 .ws-group { scroll-margin-top: 80px; } .ws-group:target h2 { color: var(--blue); }
+.dash-card.exception { border-color: #f3c98b; } .dash-card.exception header h2 { color: #b45309; }
+:root[data-theme="dark"] .dash-card.exception { border-color: #7a5320; } :root[data-theme="dark"] .dash-card.exception header h2 { color: #f2b46b; }
+/* Ledger report. */
+.ledger-account { display: inline-flex; align-items: center; gap: 8px; flex: 1 1 320px; } .ledger-account span { font-size: 13px; font-weight: 600; color: var(--muted); }
+.ledger-account input { height: 38px; flex: 1; min-width: 220px; border-radius: 9px; }
+.ledger-table { font-size: 13px; } .ledger-table :is(th, td) { padding-left: 9px; padding-right: 9px; }
+.ledger-table .ledger-narration { max-width: 220px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ledger-table .ledger-edge td { background: var(--readonly-bg); font-weight: 700; } .ledger-empty { padding: 40px 0; }

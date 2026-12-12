@@ -24,6 +24,7 @@ export const fuelIssueDefinition = () => definition ??= Object.freeze({
     text('storage', 'Storage Location'), number('litres', 'Diesel Quantity (L)'), text('remarks', 'Remark', true),
     text('time', 'Time', true), text('group', 'Equipment group', true), text('override', 'Accepted with reason', true),
     text('reviewedBy', 'Reviewed by', true), text('register', 'Issue register', true),
+    text('secondFillReason', 'Reason for second filling', true),
   ],
 });
 

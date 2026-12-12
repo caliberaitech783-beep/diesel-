@@ -62,7 +62,8 @@ function cards(tab, f, p, link) {
       { label: 'Internal Transfers', icon: 'repeat', value: whole(s.internalTransfers), note: 'Tank ↔ bowser movements', type: 'E20', now: s.internalTransfers, was: p.stock.internalTransfers }],
     issue: [{ label: 'Diesel Issued', icon: 'fuel', value: kl(v.issued), unit: 'KL', note: 'To vehicles & equipment', type: 'E11', now: v.issued, was: p.issue.issued },
       { label: 'Fuel Entries', icon: 'list', value: whole(v.fuelEntries), note: 'Individual fillings', type: 'E11', now: v.fuelEntries, was: p.issue.fuelEntries },
-      { label: 'Average Daily Issue', icon: 'calendar', value: kl(v.perDay), unit: 'KL', note: 'Over ' + f.days + ' day' + (f.days > 1 ? 's' : '') }],
+      { label: 'Average Daily Issue', icon: 'calendar', value: kl(v.perDay), unit: 'KL', note: 'Over ' + f.days + ' day' + (f.days > 1 ? 's' : '') },
+      { label: 'Second Fillings', icon: 'alert', value: whole(v.secondFills), note: v.secondFills ? 'Same vehicle twice in a shift · review' : 'None in this period', warn: v.secondFills > 0 }],
     accounts: [{ label: 'Purchase Bills Booked', icon: 'receipt', value: whole(a.bills), note: 'Purchase bills entered', type: 'E8', now: a.bills, was: p.accounts.bills },
       moneyCard(a.billValue, { label: 'Bills Value', icon: 'rupee', note: 'Booked in period', type: 'E8', now: a.billValue, was: p.accounts.billValue }),
       { label: 'Pending Bills', icon: 'hourglass', value: whole(a.pending), note: 'Receipts awaiting bill', warn: a.pending > 15, type: 'E7' },
@@ -179,6 +180,9 @@ function charts(tab, f, range, siteNameOf) {
     issue: () => panel('Issue by Equipment Type', 'KL', hbarChart(f.issueByType, row => row.litres, row => one(row.litres / 1000) + ' KL'))
       + panel('Issue by Shift', 'KL', narrow(() => barChart(f.issueByShift.map(row => ({ label: row.name, issued: row.litres / 1000 })), ['issued', 'Issued', 'KL'])))
       + panel('Diesel Issue Trend', 'KL, ' + per, narrow(() => lineChart(trendKl, ['issued', 'Issued', 'KL'])))
+      + (f.secondFills.length ? panel('Second Fillings in a Shift', 'Same vehicle filled again in one shift · for the in-charge to review', recentTable(f.secondFills.slice(0, 10), [siteCol, dayCol, ['Shift', row => row.data?.shift],
+        ['Vehicle', row => row.data?.vehicle], ['Litres', row => amount(row.result?.litres ?? row.data?.litres), true], ['Earlier filling', row => row.result.secondFill.earlier + ' · ' + amount(row.result.secondFill.earlierLitres) + ' L'],
+        ['Reason', row => row.result.secondFill.reason]]), ' span-3 exception') : '')
       + panel('Recent Fuel Issue Records', 'Latest 7 in selected period', recentTable(f.recent('E11'), [siteCol, dayCol, ['Shift', row => row.data?.shift],
         ['Vehicle', row => row.data?.vehicle], ['Storage', row => row.data?.storage], ['Litres', row => amount(row.result?.litres ?? row.data?.litres), true]]), ' span-3'),
     accounts: () => panel('Pending Bills by Site', '₹ lakh not yet billed', hbarChart(f.pendingBySite, row => row.value, row => lakh(row.value) + ' · ' + row.count))

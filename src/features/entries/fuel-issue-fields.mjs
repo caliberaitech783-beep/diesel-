@@ -139,6 +139,7 @@ export function fuelIssuePage(actor, data) {
       <div class="field"><label for="m_rate">Rate (₹/L)</label><input id="m_rate" readonly tabindex="-1" placeholder="From GRN · FIFO"><span class="help" id="m_rateH">&nbsp;</span></div>
       <div class="field"><label for="m_amt">Amount (₹)</label><input id="m_amt" readonly tabindex="-1" placeholder="Qty × rate"><span class="help"></span></div>
       <div class="field s2"><label for="m_rm">Remark</label><input id="m_rm" placeholder="Optional" maxlength="2000"><span class="help"></span></div>
+      <div class="field s2 twice" id="m_twiceF" hidden><label for="m_twice">Reason for second filling${req}</label><select id="m_twice"><option value="">Select reason</option><option>Tank top-up after breakdown</option><option>Double shift on the same vehicle</option><option>Moved to another face or job</option><option>First filling was short</option><option>Confirmed with supervisor</option></select><span class="help" id="m_twiceH">&nbsp;</span></div>
     </div>
    </div>
   </div>
