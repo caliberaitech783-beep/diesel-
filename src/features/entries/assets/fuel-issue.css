@@ -341,3 +341,7 @@ html[data-theme=dark] .fir :is(input,select,textarea){color:var(--ink)}
 html[data-theme=dark] .fir input[readonly],html[data-theme=dark] .fir .ro{color:var(--label)}
 html[data-theme=dark] .fir .step.done .dot,html[data-theme=dark] .fir .step.ready .dot{color:#0f1924}
 html[data-theme=dark] .fir .cbi mark{background:#5c4a12}
+/* A second filling in the same shift: the reason box stands out in amber. */
+.fir .field.twice > label { color: #b45309; } .fir .field.twice select { border-color: #f0b46b; background: #fff8ee; }
+html[data-theme=dark] .fir .field.twice select { background: #3a2c18; border-color: #a8692a; }
+.fir .field.twice .help { color: #b45309; }

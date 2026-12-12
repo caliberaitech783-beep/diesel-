@@ -43,7 +43,8 @@ export const categories = [
   { id: 'stock', name: 'STOCK STORAGE MANAGEMENT', icon: 'stock', about: 'Movement of diesel between sites and storages', types: ['E19', 'E20', 'E22'],
     reports: [{ id: 'stock-statement', name: 'Stock Statement', href: '/entries/stock-statement', about: 'Opening, stock in, stock out and closing of a storage location' }] },
   { id: 'vehicle-fuel', name: 'VEHICLE FUEL ENTRY', icon: 'fuel', about: 'Diesel issued to vehicles and equipment', types: ['E11'] },
-  { id: 'accounts', name: 'ACCOUNTS & BILLING', icon: 'accounts', about: 'Supplier bills, debit notes, recoveries and vouchers', types: ['E8', 'E9', 'E13', 'E21'] },
+  { id: 'accounts', name: 'ACCOUNTS & BILLING', icon: 'accounts', about: 'Supplier bills, debit notes, recoveries and vouchers', types: ['E8', 'E9', 'E13', 'E21'],
+    reports: [{ id: 'ledger', name: 'Ledger', href: '/entries/ledger', about: 'Opening, every voucher line with its running balance, and closing of an account' }] },
   { id: 'control', name: 'CONTROL', icon: 'control', about: 'Daily count, corrections and month-end close', types: ['E15', 'E16', 'E17'] },
 ];
 export const categoryOf = type => categories.find(category => category.types.includes(type));

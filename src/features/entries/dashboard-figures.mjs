@@ -111,7 +111,9 @@ export function dashboardFigures(rows, { from, to }, { movements = [], siteName 
       paid: total(posted('E3'), row => row.result?.amount) },
     receive: { grns: grns.length, received, invoiced, shortage, shortagePercent: invoiced ? round2(shortage / invoiced * 100) : null, value: receivedValue },
     stock: { closing, daysOfCover, siteTransfers: siteTransfers.length, internalTransfers: internalTransfers.length },
-    issue: { issued, fuelEntries: issues.length, perDay: round2(issued / days) },
+    issue: { issued, fuelEntries: issues.length, perDay: round2(issued / days), secondFills: issues.filter(row => row.result?.secondFill).length },
+    // Second fillings of a vehicle in one shift, for the in-charge to review: newest first.
+    secondFills: issues.filter(row => row.result?.secondFill).toSorted((a, b) => (b.day + (b.created ?? '')).localeCompare(a.day + (a.created ?? ''))),
     accounts: { bills: bills.length, billValue: total(bills, row => row.result?.pbAmount ?? row.result?.payable ?? row.result?.amount),
       pending: pending.length, pendingValue: total(pending, row => row.result?.value), payments: of('E3').length },
     trend: list.map(bucket => {

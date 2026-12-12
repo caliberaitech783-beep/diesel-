@@ -41,6 +41,7 @@ import { createStockCardAi } from './stock-card-ai.mjs';
 import { randomUUID } from 'node:crypto';
 import { dayBefore } from './entry-rules.mjs';
 import { siteKey } from './transfer-stock.mjs';
+import { ledgerPage } from './ledger-page.mjs';
 import { fuelIssueDefinition, isFuelIssueData, fleetVehicles, driverNames, fuelLocations, fuelStorages, lastReadings, shiftRow, checkFuelIssue, tankCapacities, plate } from './fuel-issue-masters.mjs';
 import { masterRows } from './live-masters.mjs';
 import { createRemoteApproval } from './remote-approval.mjs';
@@ -232,6 +233,13 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
   // The dashboard reads the saved entries of one site, or of every site this person may open.
   // Stock Statement (Stock Storage Management): a storage location's stock over a period, from every saved movement.
   router.get('/stock-statement',(req,res)=>res.send(stockStatementPage(req.dieselActor,store.stockMovements())));
+  // Ledger of an account from the vouchers of the sites this person may open; only for those who see vouchers.
+  router.get('/ledger',(req,res)=>{
+    const actor=req.dieselActor;
+    if (!mayViewEntryType('E21',actor)) return res.status(403).send('The Ledger is for Accounts, Finance and the CFO. Ask a Diesel administrator if you need it.');
+    const sites=openSites(actor), vouchers=recordsOf(actor,sites.map(([value])=>value)).filter(doc=>doc.type==='E21');
+    res.send(ledgerPage(actor,vouchers,req.query,{sites,today:actor.businessDay??store.dayFor(actor.site)}));
+  });
   router.get('/dashboard',async (req,res)=>{
     const actor=req.dieselActor, sites=openSites(actor);
     const requested=req.query.site??actor.selectedSite??'';
