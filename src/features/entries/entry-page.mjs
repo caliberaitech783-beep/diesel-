@@ -11,7 +11,8 @@ import { approvalCard } from './approval-inbox.mjs';
 import { decisionForm } from '../indent-approval/approver-page.mjs';
 import { orderKind } from '../indent-approval/approval-kinds.mjs';
 import { waiting, waitingStates, filterRegister, registerFilters, traceEntries, isRegisterRecord } from './entry-register.mjs';
-import { locations } from './site-locations.mjs';
+import { locations, locationName } from './site-locations.mjs';
+import { entrySiteDirectory } from './entry-sites.mjs';
 import { formSteps } from './phone-form-steps.mjs';
 import { transferLabel } from './transfer-destination.mjs';
 import { localReadingTime } from './entry-calendar.mjs';
@@ -143,7 +144,7 @@ export function registerPage(actor,rows,type,query={},sources=rows) {
   rows=rows.filter(isRegisterRecord);
   const meta=byId[type], path=meta?'/entries/type/'+type:'/entries';
   const filters=registerFilters(type==='E1'?{...query,status:'Saved'}:query);
-  const { q: text, status, location, from, to, truck, vehicle } = filters;
+  const { q: text, status, from, to, truck, vehicle } = filters, location = filters.site || filters.location;
   // All entries carries a tab for each kind of entry that has records; kind is the tab chosen.
   const matching=filterRegister(rows, type, filters,sources);
   const kind=!type&&byId[query.kind]&&matching.some(r=>r.type===query.kind)?query.kind:'';
@@ -183,7 +184,7 @@ export function registerPage(actor,rows,type,query={},sources=rows) {
     <a class="export" href="${esc('/entries/export.csv?'+exportQuery)}">Export CSV</a>
     <a class="export" href="${esc('/entries/export.pdf?'+exportQuery)}">Export PDF</a></div></div>
     ${tabs}<form class="filters"><label class="search-field"><span${type==='E1'?'':' class="sr-only"'}>Search</span><input type="search" name="q" value="${esc(text)}" placeholder="${type==='E1'?'Search indent number':'Search number, party or vehicle'}"></label><label><span${type==='E1'?'':' class="sr-only"'}>Status</span><select name="status">${(type==='E1'?['Saved']:['','Draft',waiting,'Saved','Awaiting approval','Awaiting Treasury','In transit','Receipt review','Requested','Rejected','Returned','Posted','Superseded']).map(s=>option(s,s===waiting?'Waiting (all kinds)':s||'All statuses',s===status)).join('')}</select></label>${type==='E1'?'':'<button>Filter</button>'}
-    <label><span${type==='E1'?'':' class="sr-only"'}>Location</span><select name="location" aria-label="Location">${option('','All locations',!location)}${locations.map(place=>option(place.name,place.name,location===place.name)).join('')}</select></label>
+    <label><span${type==='E1'?'':' class="sr-only"'}>Location</span><select name="location" aria-label="Location">${option('','All locations',!location)}${locationChoices(actor,location)}</select></label>
     <label>From <input name="from" type="date" value="${esc(from)}"></label><label>To <input name="to" type="date" value="${esc(to)}"></label>
     ${truck ? `<input type="hidden" name="truck" value="${esc(truck)}"><span>Truck · ${esc(truck)}</span>` : ''}
     ${vehicle ? `<input type="hidden" name="vehicle" value="${esc(vehicle)}"><span>Vehicle · ${esc(vehicle)}</span>` : ''}
@@ -255,6 +256,14 @@ function otpPanel(d) {
     <p>Each approver got this ${esc(byId[d.type]?.name??'entry')} and their own OTP on Telegram${until?`, valid till ${esc(until)}`:''}. Ask them for it and type it below. It is approved when every OTP is in, or the approver approves in Diesel.</p>
     <div class="otp-rows">${rows}</div><div class="otp-actions"><button type="button" class="primary" data-otp-confirm>Confirm OTP</button><button type="button" class="secondary" data-otp-resend>Resend OTP</button></div>
     <output class="otp-message" aria-live="polite"></output></section>`;
+}
+// The Location list of a register: each location, then the sites under it that this person may open.
+function locationChoices(actor,chosen) {
+  const sites=[...new Map(entrySiteDirectory(actor).filter(row=>row.allowed!==false).map(row=>[row.name,row])).values()];
+  return locations.map(place=>{
+    const under=sites.filter(row=>locationName(row.site)===place.name||locationName(row.name)===place.name);
+    return `<optgroup label="${esc(place.name)}">${option(place.name,'All of '+place.name,chosen===place.name)}${under.map(row=>option(row.name,row.name,chosen===row.name)).join('')}</optgroup>`;
+  }).join('');
 }
 export function detailPage(actor,d,rows,history,picture,meta=byId[d.type],remoteApproval=false) {
   // Vehicle fuel issue: a new entry opens the Diesel Issue Register form, and an entry made on it opens in that layout.

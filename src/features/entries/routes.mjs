@@ -27,7 +27,7 @@ import { createLocalApproval } from './local-approval.mjs';
 import { pilotEntry } from './entry-access.mjs';
 import { entryPolicy } from './entry-policy.mjs';
 import { entryAlerts } from './entry-alerts.mjs';
-import { registerFilters, filterRegister, locationFilter, entryCsv, entryExcel, entryExportRows, entryCsvRows, purchaseOrderExportRows, purchaseOrdersOnly, createdCells } from './entry-register.mjs';
+import { registerFilters, filterRegister, locationFilter, siteFilter, sameSite, entryCsv, entryExcel, entryExportRows, entryCsvRows, purchaseOrderExportRows, purchaseOrdersOnly, createdCells } from './entry-register.mjs';
 import { mayViewEntry, mayViewEntryType } from './entry-visibility.mjs';
 import { closeJournalCsv } from './accounting-export.mjs';
 import { purchaseOrderPdf, purchaseOrdersPdf, registerPdf } from './purchase-order-pdf.mjs';
@@ -251,7 +251,9 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     // A location filter lists every site this person may open under that location.
     const under=locationFilter(query.location);
     // With no location chosen ("All locations") the list holds every site this person may open, unless a link names one site.
-    const chosen=under ? places.filter(site=>locationName(site)===under) : places.includes(query.sites) ? [query.sites] : [...new Set([actor.site,...places])];
+    // A site chosen in the same list lists that one site.
+    const one=siteFilter(query.location);
+    const chosen=one ? places.filter(site=>sameSite(site,one)) : under ? places.filter(site=>locationName(site)===under) : places.includes(query.sites) ? [query.sites] : [...new Set([actor.site,...places])];
     return withApproval(recordsOf(actor,chosen),actor);
   };
   // The dashboard reads the saved entries of one site, or of every site this person may open.

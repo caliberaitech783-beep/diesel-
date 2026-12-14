@@ -1,3 +1,5 @@
+import { entrySites } from './entry-sites.mjs';
+import { canonicalSite } from '../pulse-masters/site-names.mjs';
 import { byId } from './catalog.mjs';
 import { locations } from './site-locations.mjs';
 import { letterheadRows } from './letterhead.mjs';
@@ -22,8 +24,12 @@ export const waiting = 'Waiting', waitingStates = ['Awaiting approval', 'Saved',
 export const locationFilter = value => locations.some(location => location.name === value) ? value : '';
 export const recordLocation = row => (typeof row.data?.location === 'string' && locationFilter(row.data.location)) || locationName(row.site);
 
+// Or to one site: the Location list also offers every site under each location.
+export const siteFilter = value => { const found = typeof value === 'string' && value ? entrySites.find(row => row.name === value || canonicalSite(row.name) === canonicalSite(value)) : null; return found && !locationFilter(value) ? found.name : ''; };
+export const sameSite = (site, name) => site === name || canonicalSite(site) === canonicalSite(name) || entrySites.some(row => row.site === site && row.name === name);
+
 export function registerFilters(query) {
-  return { q: text(query.q), status: text(query.status), location: locationFilter(query.location), from: date(query.from), to: date(query.to),
+  return { q: text(query.q), status: text(query.status), location: locationFilter(query.location), site: siteFilter(query.location), from: date(query.from), to: date(query.to),
     truck: text(query.truck), vehicle: text(query.vehicle) };
 }
 
@@ -50,6 +56,7 @@ export function filterRegister(rows, type, filters, sources=rows) {
     if ((type && row.type !== type) || (filters.status && (filters.status===waiting ? !waitingStates.includes(row.status) : (filters.status==='Saved'?indentStatus(row):row.status) !== filters.status))
       || (filters.from && row.day < filters.from) || (filters.to && row.day > filters.to)) return false;
     if (filters.location && recordLocation(row) !== filters.location) return false;
+    if (filters.site && !sameSite(row.site, filters.site)) return false;
     const { truck, vehicle } = trace(row);
     if ((filters.truck && filters.truck.toLowerCase() !== truck?.toLowerCase())
       || (filters.vehicle && filters.vehicle.toLowerCase() !== vehicle?.toLowerCase())) return false;
