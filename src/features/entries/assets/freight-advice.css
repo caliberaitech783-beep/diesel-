@@ -43,6 +43,7 @@ html[data-theme=dark] .fa-table input.fa-capped { background: #3a2a10 !important
   .fa-sheet .fa-wide { grid-column: span 2; }
   .fa-foot { grid-template-columns: 1fr; }
 }
+.fa-plain { display: flex; align-items: center; gap: 12px; }
 .fa-heading .fa-delete { margin-left: auto; align-self: center; height: 32px; padding: 0 14px; border: 1px solid #e0a3a3; border-radius: 6px; background: #fff; color: #c62828; font: inherit; font-weight: 600; cursor: pointer; }
 .fa-heading .fa-delete:hover { background: #fde8e8; }
 html[data-theme=dark] .fa-heading .fa-delete { background: transparent; border-color: #8a3a3a; color: #ff9b9b; }

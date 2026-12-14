@@ -103,3 +103,21 @@ test('deleting a Freight Advice removes its freight voucher and debit note, and 
   assert.deepEqual(db.prepare('SELECT id FROM entry_review_docs ORDER BY id').all().map(row => row.id), ['v3'], 'other vouchers stay');
   assert.deepEqual(db.prepare("SELECT type,n FROM entry_review_numbers ORDER BY type").all().map(row => [row.type, row.n]), [['E21', 6], ['E9', 0]]);
 });
+
+test('an older one-GRN debit note can be deleted too, and its page shows only its own boxes', async () => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const { createEntryStore } = await import('./entry-store.mjs');
+  const db = new DatabaseSync(':memory:'), store = createEntryStore(db);
+  db.prepare('INSERT INTO entry_review_docs(id,document) VALUES(?,?)').run('old', JSON.stringify({ id: 'old', type: 'E9', site: 'Jayant', day, rev: 1, status: 'Posted', maker: 'Jayant-accounts', number: 'CMLL/DNF/JOC/26-27/00009', data: { grn: 'g1', bill: '012', billDate: day }, result: { party: 'Transporter', debit: 9000 } }));
+  store.removeFreightAdvice('old', { id: 'Jayant-accounts' });
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM entry_review_docs').get().n, 0);
+  const { debitNoteHeading } = await import('./freight-advice-fields.mjs');
+  assert.match(debitNoteHeading({ id: 'old', rev: 1 }, 'Debit note and freight bill'), /data-fa-delete="old"/);
+});
+
+test('every Diesel page shows the person signed in, with Log out', async () => {
+  const { profileMenu } = await import('./entry-shell.mjs');
+  const html = profileMenu({ hosted: true, site: 'Majri', profile: 'entry-5', person: { name: 'Ashish Kumar Thakur', email: 'ashish@cmll.in' }, employee: { empId: 'CMLL0123' } });
+  for (const text of ['Ashish Kumar Thakur', '>AK<', 'CMLL0123', 'Accounts Executive', 'Majri', 'action="/api/sign-out"', 'Log out']) assert.ok(html.includes(text), text);
+  assert.equal(profileMenu({ site: 'Jayant', profile: 'entry-5' }), '', 'no menu on the local review, which has no sign-in');
+});

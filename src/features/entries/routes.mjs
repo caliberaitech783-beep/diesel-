@@ -580,7 +580,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     const actor=req.dieselActor;
     if (req.body?.actor!==(actor.actionContext ?? actor.id)) return res.status(403).json({error:'This page was opened under another site or role. Refresh the page and try again.'});
     const doc=openSites(actor).flatMap(([site])=>store.list(site)).find(row=>row.id===req.params.id&&row.type==='E9');
-    if (!doc) return res.status(404).json({error:'This Freight Advice is no longer there. It may already have been deleted. Refresh the list.'});
+    if (!doc) return res.status(404).json({error:'This debit note or freight advice is no longer there. It may already have been deleted. Refresh the list.'});
     try {
       const writer=paymentActor(actor,doc.site)??actor;
       store.removeFreightAdvice(doc.id,writer,{admin:actor.admin===true});

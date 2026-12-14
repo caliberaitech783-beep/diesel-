@@ -292,3 +292,26 @@ html[data-theme="dark"] :is(.bar, .entry-record-heading, .pb-heading, .order-hea
 @keyframes bell-ring { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-14deg); } 40% { transform: rotate(12deg); } 60% { transform: rotate(-8deg); } 80% { transform: rotate(5deg); } }
 @media (prefers-reduced-motion: reduce) { .notice-pop, .pending-bell.ringing { animation: none; } }
 @media print { .notice-pop, .save-confirm, .export-columns { display: none !important; } }
+
+/* Profile menu at the top right: initials and name; opens to the person's code, role and site, and Log out. */
+.profile-menu { position: relative; }
+.profile-menu > summary { display: flex; align-items: center; gap: 8px; list-style: none; cursor: pointer; padding: 3px 10px 3px 3px; border: 1px solid var(--line, #dbe3ec); border-radius: 999px; background: var(--card, #fff); }
+.profile-menu > summary::-webkit-details-marker { display: none; }
+.profile-avatar { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--primary-bg, #1f5fe0); color: #fff; font-size: 12px; font-weight: 600; flex: none; }
+.profile-avatar.big { width: 40px; height: 40px; font-size: 14px; }
+.profile-name { font-size: 13px; font-weight: 600; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.profile-pop { position: absolute; right: 0; top: calc(100% + 8px); z-index: 60; width: 290px; padding: 14px; border: 1px solid var(--line, #dbe3ec); border-radius: 10px; background: var(--card, #fff); box-shadow: 0 12px 32px #17345230; }
+.profile-head { display: flex; align-items: center; gap: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--line, #e9eef4); }
+.profile-head b { display: block; font-size: 14px; }
+.profile-head small { display: block; font-size: 12px; color: var(--muted, #738597); overflow-wrap: anywhere; }
+.profile-lines { display: grid; gap: 6px; padding: 10px 0; }
+.profile-lines div { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; }
+.profile-lines span { color: var(--muted, #738597); }
+.profile-lines b { font-weight: 600; text-align: right; }
+.profile-pop form { margin: 0; }
+.profile-logout { width: 100%; height: 34px; border: 1px solid #e0a3a3 !important; border-radius: 6px; background: transparent !important; color: #c62828 !important; font: inherit; font-weight: 600; cursor: pointer; }
+.profile-logout:hover { background: #fde8e8 !important; }
+html[data-theme=dark] .profile-menu > summary, html[data-theme=dark] .profile-pop { background: #18212e; border-color: #33455a; }
+html[data-theme=dark] .profile-logout { color: #ff9b9b !important; border-color: #8a3a3a !important; }
+@media (max-width: 720px) { .profile-name { display: none; } .profile-menu > summary { padding: 3px; } }
+@media print { .profile-menu { display: none !important; } }

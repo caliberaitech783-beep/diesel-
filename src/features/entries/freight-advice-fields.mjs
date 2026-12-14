@@ -104,3 +104,9 @@ export function freightAdviceFields(actor, doc, meta, rows) {
         <tr class="net"><td>Net Payable Amount</td><td></td><td></td><td class="n" data-fa="net"></td></tr></tbody></table></div></div>`)}
     <p class="grn-hint">Fields marked ${star} are required. Save keeps the advice for passing later; Save &amp; Pass posts it with its freight voucher and, for a shortage, a debit note.</p></div>`;
 }
+
+// An older one-GRN debit note keeps its plain heading, with Delete for the person who made it or an administrator.
+export function debitNoteHeading(doc, name) {
+  return `<div class="order-heading fa-heading fa-plain"><h1>${esc(name)}</h1>
+    ${doc.rev > 0 ? `<button type="button" class="fa-delete" data-fa-delete="${esc(doc.id)}" title="Delete this debit note">Delete</button>` : ''}</div>`;
+}
