@@ -136,3 +136,8 @@ html[data-theme=dark] .attention.calm { background: color-mix(in srgb, #052e16 4
 :root { --primary-bg: #1f5fe0; }
 .register-heading { background: linear-gradient(108deg, #132a47, #1b3a63 58%, #244b7d); }
 .register-heading .heading-meta { color: #d6e3f5; }
+
+/* ---- Indent Required date: a plain date box, typed digit by digit or picked from the calendar ---- */
+.indent-card .indent-date-picker input[data-indent-date] { position: static; inset: auto; width: 100%; height: auto; opacity: 1; cursor: text; }
+.indent-card .indent-date-picker [data-indent-due] { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.indent-date-picker svg { display: none; }

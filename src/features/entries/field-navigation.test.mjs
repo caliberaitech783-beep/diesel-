@@ -14,7 +14,7 @@ function setup(specs, type = '') {
     createElement: () => ({ setAttribute() {}, remove() { this.removed = true; } }) };
   const fields = specs.map(spec => {
     const attributes = Object.fromEntries(Object.entries({ 'data-field-picker': spec.fieldPicker, 'data-required': spec.requiredData,
-      'data-loading-gross': spec.gross, 'data-terms': spec.terms, 'data-dispatch-po-number': spec.lookup, 'data-indent-toggle': spec.indentToggle })
+      'data-loading-gross': spec.gross, 'data-terms': spec.terms, 'data-dispatch-po-number': spec.lookup, 'data-indent-toggle': spec.indentToggle, 'data-indent-date': spec.indentDate })
       .filter(([, value]) => value).map(([name]) => [name, 'true']));
     const field = { tagName: 'INPUT', type: 'text', size: spec.tagName === 'SELECT' ? 0 : 20, value: 'Filled', offsetParent: {}, form, validity: { valid: true }, ...spec,
       focus() {
@@ -259,4 +259,14 @@ test('custom dropdown fields open on one click without advancing', () => {
   const view = setup([{ fieldPicker: true, value: '', requiredData: true }, {}], 'E2'), [choice] = view.fields;
   view.click(choice); view.tick(500);
   assert.equal(choice.opened, 1); assert.equal(view.document.activeElement, choice);
+});
+
+test('an indent Required date can be typed while Required by (days) is still empty: the two boxes are either-or', () => {
+  const view = setup([{ name: 'requiredBy', value: '', requiredData: true, dataset: { either: '[data-indent-date]' } }, { type: 'date', value: '', indentDate: true }, {}]);
+  const [days, date, after] = view.fields;
+  days.focus();
+  date.focus();
+  assert.equal(view.document.activeElement, date, 'the Required date takes the typing');
+  assert.equal(view.fire('beforeinput', date).defaultPrevented, undefined, 'its digits are not blocked');
+  assert.equal(view.fire('beforeinput', after).defaultPrevented, true, 'a later box still waits for the days or the date');
 });
