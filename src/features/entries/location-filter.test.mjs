@@ -22,7 +22,12 @@ test('a register can be narrowed to one location, on the page and in its downloa
 
   const actor = { site: 'Jayant', profile: 'site-in-charge', id: 'Jayant-site-in-charge', name: 'Site In-charge' };
   const page = registerPage(actor, rows, 'E1', { location: 'CMPL Nagpur' });
-  assert.match(page, /<select name="location" aria-label="Location"><option value="">All locations<\/option><option value="CMPL Chandrapur">CMPL Chandrapur<\/option><option value="CMPL Madhya Pradesh">CMPL Madhya Pradesh<\/option><option value="CMPL Nagpur" selected>CMPL Nagpur<\/option><\/select>/);
+  assert.match(page, /<select name="location" aria-label="Location"><option value="">All locations<\/option><optgroup label="CMPL Chandrapur"><option value="CMPL Chandrapur">All of CMPL Chandrapur<\/option><\/optgroup><optgroup label="CMPL Madhya Pradesh">.*<optgroup label="CMPL Nagpur"><option value="CMPL Nagpur" selected>All of CMPL Nagpur<\/option>/);
+  // Each site under a location is in the same list, and narrows the register to that site.
+  assert.match(page, /<option value="Jayant OC">Jayant OC<\/option>/);
+  assert.deepEqual(under('Majri OC'), ['majri']);
+  assert.deepEqual(under('Jayant OC'), ['jay', 'ds']);
+  assert.match(registerPage(actor, rows, 'E1', { location: 'Majri OC' }), /<option value="Majri OC" selected>Majri OC<\/option>|<h2>Records <small>1<\/small>/);
   assert.match(page, /<h2>Records <small>2<\/small><\/h2>/);
   assert.match(page, /export\.xlsx\?[^"]*location=CMPL\+Nagpur/, 'the downloads carry the location');
   assert.match(page, /Clear filters/);
