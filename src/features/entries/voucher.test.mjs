@@ -125,3 +125,23 @@ test('the Ledger shows an account\'s opening, every voucher line with its runnin
   assert.ok(!html.includes(' style='), 'no inline styles');
   assert.match(ledgerPage({ id: 'x', site: 'Jayant' }, vouchers, {}, { sites: [['Jayant', 'Jayant OC']], today: '2026-12-12' }), /Choose an account to see its ledger\./);
 });
+
+test('the Ledger opens for whoever sees the Voucher register, and its card shows only to them', async () => {
+  const { once } = await import('node:events');
+  const { openDieselDatabase } = await import('../../data/database.mjs');
+  const { createLocalWorkspace } = await import('../local-workspace/app.mjs');
+  const { workspaceFor } = await import('./workspace-map.mjs');
+  // The local workspace assigns no entries by role, as on a login that sees every register: the Ledger opens.
+  const db = openDieselDatabase(':memory:'), server = createLocalWorkspace(db).listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  try {
+    const response = await fetch('http://127.0.0.1:' + server.address().port + '/entries/ledger');
+    assert.equal(response.status, 200);
+    assert.match(await response.text(), /<h1>Ledger<\/h1>[^]*Choose an account to see its ledger\./);
+  } finally { await new Promise(resolve => server.close(resolve)); db.close(); }
+  // Where entries are assigned by role, a role without vouchers has no Ledger card, and an Accounts role has it.
+  const cards = profile => workspaceFor({ site: 'Jayant', profile, assignments: [{ site: 'Jayant', profile, key: 'Jayant.' + profile }], siteEntryTypes: ['E7', 'E8', 'E21'] })
+    .find(category => category.id === 'accounts')?.modules.map(module => module.name) ?? [];
+  assert.ok(cards('entry-5').includes('Ledger'), 'Accounts Executive sees the Ledger');
+  assert.ok(!cards('entry-9').includes('Ledger'), 'Site Store does not');
+});
