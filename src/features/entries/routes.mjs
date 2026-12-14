@@ -1,5 +1,6 @@
 import { transferOpenTo } from './site-transfer.mjs';
 import { documentChain, documentReferences } from './document-references.mjs';
+import { quickView } from './quick-view.mjs';
 import { formatIndentNumber } from './indent-details.mjs';
 import { locationName } from './site-locations.mjs';
 import { entrySiteDirectory } from './entry-sites.mjs';
@@ -438,6 +439,25 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     const id=store.byNumber(req.query.number);
     if(!id) return recordNotice(res,404,'No document numbered '+String(req.query.number??'').slice(0,80)+' is in Diesel. It may be a number from another system, or the entry was deleted.');
     res.redirect(303,'/entries/record/'+id);
+  });
+  // Quick view of a document by its number, for the side panel: the same access checks as opening the record.
+  router.get('/peek.json',(req,res)=>{
+    res.set('Cache-Control','no-store');
+    const number=String(req.query.number??'').slice(0,80), id=store.byNumber(number);
+    const refuse=(status,message)=>res.status(status).json({message});
+    if (!id) return refuse(404,'No document numbered '+number+' is in Diesel. It may be a number from another system, or the entry was deleted.');
+    const where=store.whereIs(id), a={...req.dieselActor};
+    if (where && where.site!==a.site) {
+      const places=new Set([...openSites(a).map(([site])=>site),...materialInSites(a),...deliveryScheduleSites(a)]);
+      if (places.has(where.site)) a.site=where.site;
+    }
+    let doc;
+    try { doc=store.read(id,a.site,a); }
+    catch { return refuse(403,'The document '+number+' is filed under '+(where?.site??'another site')+', which your login is not working in. Choose that site in the site and role picker to open it.'); }
+    if (!canRead(doc,a) && !transferOpenTo(doc,a,approverLogins)) return refuse(403,doc.status==='Draft'
+      ? 'The document '+number+' is a draft, and a draft opens only for the person who saved it.'
+      : 'Your role ('+(a.role??a.profile??'')+') does not open the '+(byId[doc.type]?.name??'document')+' '+number+'. Switch to a role that works on it.');
+    res.json(quickView(doc,store.everyEntry()));
   });
   router.get('/record/:id',(req,res)=>{
     const a=req.dieselActor;
