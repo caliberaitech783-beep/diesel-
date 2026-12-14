@@ -22,7 +22,7 @@ export function docStrip(doc, { extra = [] } = {}) {
     + tile(numberLabels[doc.type] ?? 'Entry No.', number || 'Auto-generated', number ? '' : saved ? 'On submit' : 'On save', !number)
     + tile('Created On', day || '—', time.join(' '), !day)
     + tile('Created By', saved ? doc.createdBy || '—' : '—', saved ? role : '', !saved)
-    + extra.map(([label, value, note]) => tile(label, value || 'Pending', note, !value)).join('')
+    + extra.map(([label, value, note]) => tile(label, value || 'Not yet', note, !value)).join('')
     + `</div>`;
 }
 

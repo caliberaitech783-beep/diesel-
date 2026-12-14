@@ -141,3 +141,86 @@ html[data-theme=dark] .attention.calm { background: color-mix(in srgb, #052e16 4
 .indent-card .indent-date-picker input[data-indent-date] { position: static; inset: auto; width: 100%; height: auto; opacity: 1; cursor: text; }
 .indent-card .indent-date-picker [data-indent-due] { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .indent-date-picker svg { display: none; }
+
+/* ==== Colour and design pass ==== */
+/* 1. One palette: links and exports in the same blue as the main buttons (dark mode keeps its own light link). */
+:root:not([data-theme="dark"]) { --link: #1f5fe0; }
+.export, .record-back a, .legacy-link { color: var(--link); }
+
+/* 2. A thin accent colour for each department: on the register title and the form's badge. */
+body { --dept: #1f5fe0; }
+body[data-dept="receive"] { --dept: #0f8a72; }
+body[data-dept="stock"] { --dept: #5a4fcf; }
+body[data-dept="vehicle-fuel"] { --dept: #d97012; }
+body[data-dept="accounts"] { --dept: #2f8a3a; }
+body[data-dept="control"] { --dept: #64748b; }
+:is(.grn-mark, .pb-mark, .vch-mark, .sj-mark, .advice-mark, .indent-heading-icon, .order-heading-icon, .fir .mark) { box-shadow: inset 0 -3px 0 var(--dept); }
+
+/* 3. Quieter dashboard tiles: no coloured edge; only a warning is coloured. */
+.kpi-grid .kpi { border-left: 1px solid var(--border); }
+.kpi-grid .kpi::after { display: none; }
+.kpi-grid .kpi.warn::after { display: block; background: #b42323; }
+.kpi-grid .kpi.warn { border-color: #f0b4b4; background: color-mix(in srgb, #fdecec 55%, var(--surface, #fff)); }
+.kpi-grid .kpi.warn .kpi-value { color: #b42323; }
+html[data-theme="dark"] .kpi-grid .kpi.warn { border-color: #7a2a2a; background: color-mix(in srgb, #4a1515 40%, var(--surface, #111)); }
+html[data-theme="dark"] .kpi-grid .kpi.warn .kpi-value { color: #f39a9a; }
+
+/* 4. Money: credits in blue, a credit balance in red. */
+.vch-table tbody td.n:nth-of-type(6), .ledger-table tbody td:nth-child(8) { color: #1f5fe0; }
+.ledger-table .is-cr { color: #b42323; font-weight: 600; }
+html[data-theme="dark"] :is(.vch-table tbody td.n:nth-of-type(6), .ledger-table tbody td:nth-child(8)) { color: #8db4ff; }
+html[data-theme="dark"] .ledger-table .is-cr { color: #f39a9a; }
+
+/* 5. You type in white; Diesel fills grey; Diesel works out light blue. */
+#entry-form :is(input, select, textarea):not([readonly]):not(:disabled):not([type=checkbox]):not([type=radio]) { background-color: var(--control-bg, #fff); }
+#entry-form :is(input[readonly], select:disabled, input:disabled):not([type=checkbox]):not([type=radio]) { background-color: #f0f2f5; color: #334155; }
+#entry-form :is(input[type=number][readonly], input[readonly].num, input[readonly][data-calc]), #entry-form output.num { background-color: #e9f2fd; color: #0c3c78; }
+[data-locked] :is(input, select, textarea) { background-color: #f6f7f9 !important; color: #1f2937 !important; }
+html[data-theme="dark"] #entry-form :is(input[readonly], select:disabled, input:disabled):not([type=checkbox]):not([type=radio]) { background-color: #232b36; color: #cbd5e1; }
+html[data-theme="dark"] #entry-form :is(input[type=number][readonly], input[readonly].num, input[readonly][data-calc]) { background-color: #14284a; color: #cfe0ff; }
+html[data-theme="dark"] [data-locked] :is(input, select, textarea) { background-color: #1d242e !important; color: #e2e8f0 !important; }
+
+/* 6. Dark mode: readable labels and numbers on cards and panels. */
+html[data-theme="dark"] :is(.kpi-label, .kpi-note, .qv-meta, .qv-facts dt, .doc-chain small) { color: #b3c3d3; }
+html[data-theme="dark"] :is(.kpi-value, .qv-facts dd, .attention b) { color: #f1f5f9; }
+
+/* 7. A slim register title instead of the big banner. */
+.register-heading { min-height: 0; padding: 8px 14px; background: var(--surface, #fff) !important; color: var(--ink, #0f172a); border: 1px solid var(--border); border-left: 4px solid var(--dept); border-radius: 10px; }
+.register-heading::before { display: none; }
+.register-heading h1 { font-size: 20px; color: var(--ink, #0f172a); }
+.register-heading .heading-meta { color: var(--muted, #64748b) !important; font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; margin: 0; }
+.register-heading .heading-meta::after { content: " ›"; }
+
+/* 8. One-row record header: register link, status and site · date. */
+.bar .record-back.in-bar { margin: 0 6px 0 0; display: inline-flex; gap: 10px; align-items: center; font-size: 13.5px; }
+.bar:has(.record-back.in-bar) { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-bottom: 8px; }
+.bar:has(.record-back.in-bar) > span:last-child { margin-left: auto; }
+
+/* 9. Section icons. */
+.sec-ic { width: 16px; height: 16px; flex: none; color: var(--dept); vertical-align: -3px; margin: 0 6px 0 2px; }
+
+/* 11. "Not yet" is quiet grey; orange stays for things waiting on someone. */
+.doc-strip .pend b { color: #94a3b8; font-style: italic; font-weight: 500; }
+
+/* 12. Fuel Issue: a large saved card. */
+#fi-saved { position: fixed; z-index: 70; left: 50%; bottom: 84px; transform: translateX(-50%); display: grid; justify-items: center; gap: 2px; min-width: 240px;
+  padding: 14px 22px; border-radius: 14px; background: #eaf6e4; border: 1px solid #8cc76a; color: #173404; box-shadow: 0 16px 40px -12px rgb(15 23 42 / .35); cursor: pointer; text-align: center; }
+#fi-saved[hidden] { display: none; }
+#fi-saved b { font-size: 22px; } #fi-saved span { font-size: 15px; font-weight: 600; } #fi-saved small { font-size: 12px; color: #3b6d11; }
+#fi-saved.show { animation: fi-pop .25s ease-out; }
+@keyframes fi-pop { from { transform: translate(-50%, 12px); opacity: 0; } to { transform: translate(-50%, 0); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { #fi-saved.show { animation: none; } }
+
+/* 13. Every printed document carries the same navy header band. */
+@media print {
+  .doc-head { border-top: 10px solid #173452; padding-top: 8px; }
+  .doc-head::before { content: "Caliber Mining and Logistics Ltd · Diesel"; display: block; width: 100%; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #173452; margin-bottom: 4px; }
+  .doc-head { flex-wrap: wrap; }
+  .doc-chain, .quick-view, #fi-saved, .top-search { display: none !important; }
+}
+
+/* 14. One label size and one value size on every form. */
+#entry-form :is(label, .lbl) { font-size: 12.5px; font-weight: 500; color: var(--muted, #475569); }
+#entry-form :is(input, select, textarea) { font-size: 14px; color: var(--ink, #0f172a); }
+#entry-form :is(label, .lbl) :is(b, strong) { color: inherit; }
+.order-card > legend > svg.sec-ic { display: inline-block !important; }

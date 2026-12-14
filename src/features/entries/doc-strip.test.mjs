@@ -18,5 +18,5 @@ test('extra numbers follow the three, and the strip sits beside the form heading
   const html = withDocStrip('<h1>Inter Unit Transfer</h1>', { type: 'E19', rev: 1, number: 'CMLL/JOC/IUT/26-27/004', created: '2026-12-09T05:00:00Z', createdBy: 'A' },
     { extra: [['Transfer Challan No.', 'TC/7', ''], ['Receive No.', '', '']] });
   assert.match(html, /^<div class="doc-head"><h1>Inter Unit Transfer<\/h1><div class="doc-strip"/);
-  assert.match(text(html), /Request No\. .* Created On .* Created By A Transfer Challan No\. TC\/7 Receive No\. Pending$/);
+  assert.match(text(html), /Request No\. .* Created On .* Created By A Transfer Challan No\. TC\/7 Receive No\. Not yet$/);
 });
