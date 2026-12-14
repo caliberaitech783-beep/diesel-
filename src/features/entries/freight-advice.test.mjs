@@ -86,3 +86,20 @@ test('the location is chosen on the form; trips of another location, or of two s
   assert.match(html, /<select name="location"[^>]*>.*<option selected>CMPL Madhya Pradesh<\/option>/s);
   assert.match(html, /<option>CMPL Nagpur<\/option>/);
 });
+
+test('deleting a Freight Advice removes its freight voucher and debit note, and gives its numbers again', async () => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const { createEntryStore } = await import('./entry-store.mjs');
+  const db = new DatabaseSync(':memory:'), store = createEntryStore(db);
+  const put = doc => db.prepare('INSERT INTO entry_review_docs(id,document) VALUES(?,?)').run(doc.id, JSON.stringify(doc));
+  const base = { site: 'Jayant', day, rev: 2, status: 'Posted', created: new Date().toISOString() };
+  put({ ...base, id: 'fa', type: 'E9', maker: 'Jayant-accounts', number: 'CMLL/DNF/JOC/26-27/00001', data: { location: 'CMPL Madhya Pradesh', trips: [] }, result: { voucher: { id: 'v1' }, debitNote: { id: 'v2' } } });
+  put({ ...base, id: 'v1', type: 'E21', maker: 'Pulse', number: 'CMLL/VCH/JOC/26-27/00007', data: { freightAdvice: 'fa' }, result: {} });
+  put({ ...base, id: 'v2', type: 'E21', maker: 'Pulse', number: 'CMLL/VCH/JOC/26-27/00008', data: { freightAdvice: 'fa' }, result: {} });
+  put({ ...base, id: 'v3', type: 'E21', maker: 'Pulse', number: 'CMLL/VCH/JOC/26-27/00006', data: {}, result: {} });
+  db.exec("INSERT INTO entry_review_numbers VALUES('JOC','E21','26-27',8),('JOC','E9','26-27',1)");
+  assert.throws(() => store.removeFreightAdvice('fa', { id: 'someone-else' }), /only the person who made it/);
+  store.removeFreightAdvice('fa', { id: 'Jayant-accounts' });
+  assert.deepEqual(db.prepare('SELECT id FROM entry_review_docs ORDER BY id').all().map(row => row.id), ['v3'], 'other vouchers stay');
+  assert.deepEqual(db.prepare("SELECT type,n FROM entry_review_numbers ORDER BY type").all().map(row => [row.type, row.n]), [['E21', 6], ['E9', 0]]);
+});
