@@ -409,9 +409,10 @@ if (entryForm) {
     const field = event.target;
     if (numeric(field) && field.name !== 'temperature' && Number(field.value) < 0) { field.value = ''; field.dispatchEvent(new Event('input', { bubbles: true })); }
   });
-  // A date typed by hand outside the allowed days is pulled back to the nearest allowed day.
+  // A date typed by hand outside the allowed days is pulled back to the nearest allowed day when the box is left,
+  // not while it is being typed: typing 05-12-2026 passes through other days on the way.
   const day = entryForm.querySelector('input[name=day]');
-  day?.addEventListener('change', () => {
+  day?.addEventListener('blur', () => {
     if (!day.value) return;
     const allowed = day.min && day.value < day.min ? day.min : day.max && day.value > day.max ? day.max : '';
     if (!allowed) return;

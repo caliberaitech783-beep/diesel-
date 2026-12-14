@@ -15,20 +15,27 @@ function updateIndentDue() {
   indentDate.value=due;
 }
 if(indentDue){
+  form.elements.namedItem('requiredBy')?.setAttribute('data-either','[data-indent-date]');
   form.addEventListener('input',event=>{if(['day','requiredBy'].includes(event.target.name))updateIndentDue();});
+  // The required date can be typed digit by digit or picked. While it is being typed nothing is cleared; a complete
+  // date inside the allowed days sets Required by (days), and a date outside them is refused when the box is left.
+  const outside=()=>{const day=form.elements.namedItem('day').value;return indentDate.value&&(indentDate.value<day||indentDate.validity.rangeOverflow);};
   indentDate.addEventListener('change',()=>{
     const day=form.elements.namedItem('day').value;
-    if(indentDate.value && (indentDate.value<day || indentDate.validity.rangeOverflow)) {
-      indentDate.value='';
-      form.elements.namedItem('requiredBy').value='';
-      updateIndentDue();
-      indentDate.setCustomValidity('Choose a required date on or after the indent date, within 3650 days.');
-      indentDate.reportValidity();
-      return;
-    }
+    if(outside()) { indentDate.setCustomValidity('Choose a required date on or after the indent date, within 3650 days.'); return; }
     indentDate.setCustomValidity('');
     form.elements.namedItem('requiredBy').value=indentDate.value?Math.round((Date.parse(indentDate.value)-Date.parse(day))/86400000):'';
+    const due=indentDate.value;
     updateIndentDue();
+    if(due&&indentDate.value!==due) indentDate.value=due;
+  });
+  indentDate.addEventListener('blur',()=>{
+    if(!outside()) return;
+    indentDate.value='';
+    form.elements.namedItem('requiredBy').value='';
+    updateIndentDue();
+    indentDate.setCustomValidity('Choose a required date on or after the indent date, within 3650 days.');
+    indentDate.reportValidity();
   });
   form.addEventListener('input',event=>{
     if(['day','requiredBy'].includes(event.target.name))indentDate.setCustomValidity('');
