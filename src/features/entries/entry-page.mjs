@@ -65,7 +65,7 @@ function table(rows, sources = rows, transport = true, figures = false, listed =
   const sum = pick => rows.filter(r => !['Draft', 'Returned'].includes(r.status)).reduce((total, r) => total + (pick(r) ?? 0), 0);
   const totals = quantity || amount ? `<tfoot><tr><th scope="row" colspan="${(transport ? 3 : 2) + (sites ? 1 : 0)}">Total · ${rows.length} record${rows.length === 1 ? '' : 's'} <small>drafts and returned entries not added</small></th>${quantity ? `<td class="number">${figure(sum(quantityOf))}</td>` : ''}${amount ? `<td class="number">${figure(sum(amountOf))}</td>` : ''}<td colspan="${actions ? 3 : 2}"></td></tr></tfoot>` : '';
   return `<div class="scroll" role="region" aria-label="Entry records" tabindex="0"><table class="register-table"><thead><tr><th>Entry</th><th>Document</th>${sites?'<th>Site</th>':''}${transport?'<th>Truck / vehicle</th>':''}${quantity?'<th class="number">Quantity (L)</th>':''}${amount?'<th class="number">Amount (₹)</th>':''}<th>Business day</th><th>Status</th>${actions?'<th class="row-actions-head">Actions</th>':''}</tr></thead>${totals}<tbody>${listed.map(r=>
-    `<tr data-record="${esc(r.id)}" data-kind="${esc(r.type)}" data-number="${esc(formatIndentNumber(r.number||'Draft'))}"><td><a class="record-link" href="${recordPath(r)}"><span>${esc(byId[r.type].name)}</span></a></td>
+    `<tr data-record="${esc(r.id)}" data-kind="${esc(r.type)}" data-number="${esc(formatIndentNumber(r.number||'Draft'))}"><td><a class="record-link" href="${recordPath(r)}">${figures?`<span>Open</span><span class="sr-only"> ${esc(byId[r.type].name)} ${esc(formatIndentNumber(r.number||'Draft'))}</span>`:`<span>${esc(byId[r.type].name)}</span>`}</a></td>
     <td class="doc-number">${esc(formatIndentNumber(r.number||'Draft'))}${r.legacyNumbers?.length?`<small>Former: ${r.legacyNumbers.map(number=>esc(formatIndentNumber(number))).join(', ')}</small>`:''}</td>${sites?`<td>${esc(r.site)}</td>`:''}${transport?`<td>${traceLinks(trace(r)) || '—'}</td>`:''}${quantity?`<td class="number">${figure(quantityOf(r))}</td>`:''}${amount?`<td class="number">${figure(amountOf(r))}</td>`:''}<td><time datetime="${esc(r.day)}">${formatDay.format(new Date(r.day+'T00:00:00Z'))}</time></td><td>${statusCell(r)}</td>${actions?`<td class="row-actions">${scheduleButtons}</td>`:''}</tr>`).join('')}</tbody></table></div>`;
 }
 // Edit and Delete sit at the end of each Delivery Schedule row, and at the foot of a saved schedule.
@@ -124,6 +124,15 @@ export function roleHomePage(actor, rows, alerts, today = {}) {
     <div class="phone-tasks">${lead ? `<a class="lead" href="${lead[1]}">${esc(lead[0])}</a>` : ''}${rest.map(([label, href]) => `<a href="${href}">${esc(label)}</a>`).join('')}</div>`);
 }
 
+// An empty register says why it is empty and what to do next: clear the filters, or make the first entry.
+function emptyRegister(actor,meta,path,filtered) {
+  const name=meta?.name??'entry';
+  const [headline,next]=filtered
+    ? ['No entries match this view.','Nothing matches the search, status, location or dates chosen. Clear the filters to see every record.']
+    : ['No entries match this view.',meta?.maker?'No '+name+' has been saved yet. Press New entry to make the first one.':'No '+name+' has been made yet. It is made by Pulse when the step before it is done.'];
+  const actions=filtered?`<a class="secondary" href="${esc(path)}?clear=1" data-clear-filters>Clear filters</a>`:meta?.maker&&meta.id!=='E1'?newEntryLink(actor,meta):'';
+  return `<div class="empty empty-state"><p><strong>${esc(headline)}</strong><span>${esc(next)}</span></p>${actions?`<div class="empty-actions">${actions}</div>`:''}</div>`;
+}
 export function registerPage(actor,rows,type,query={},sources=rows) {
   rows=rows.filter(isRegisterRecord);
   const meta=byId[type], path=meta?'/entries/type/'+type:'/entries';
@@ -172,7 +181,7 @@ export function registerPage(actor,rows,type,query={},sources=rows) {
     <label>From <input name="from" type="date" value="${esc(from)}"></label><label>To <input name="to" type="date" value="${esc(to)}"></label>
     ${truck ? `<input type="hidden" name="truck" value="${esc(truck)}"><span>Truck · ${esc(truck)}</span>` : ''}
     ${vehicle ? `<input type="hidden" name="vehicle" value="${esc(vehicle)}"><span>Vehicle · ${esc(vehicle)}</span>` : ''}
-    ${type==='E1'?'<button>Filter</button>':''}${Object.values(filters).some(Boolean)?`<a href="${path}?clear=1" data-clear-filters>Clear filters</a>`:''}${wide?`<input type="hidden" name="sites" value="${esc(wide)}">`:''}${kind?`<input type="hidden" name="kind" value="${esc(kind)}">`:''}</form>${wide?`<p class="register-wide">Showing ${wide==='all'?'every site you can open':esc(wide)} · <a href="${esc(path+'?'+new URLSearchParams({sites:actor.site}))}">Show only ${esc(actor.site)}</a></p>`:''}${table(relevant,sources,(type??kind)!=='E1',Boolean(type??kind),relevant.slice(0,limit),Boolean(wide),type==='E4')}${more}</section>
+    ${type==='E1'?'<button>Filter</button>':''}${Object.values(filters).some(Boolean)?`<a href="${path}?clear=1" data-clear-filters>Clear filters</a>`:''}${wide?`<input type="hidden" name="sites" value="${esc(wide)}">`:''}${kind?`<input type="hidden" name="kind" value="${esc(kind)}">`:''}</form>${wide?`<p class="register-wide">Showing ${wide==='all'?'every site you can open':esc(wide)} · <a href="${esc(path+'?'+new URLSearchParams({sites:actor.site}))}">Show only ${esc(actor.site)}</a></p>`:''}${relevant.length?table(relevant,sources,(type??kind)!=='E1',Boolean(type??kind),relevant.slice(0,limit),Boolean(wide),type==='E4'):emptyRegister(actor,meta,path,Object.values(filters).some(Boolean))}${more}</section>
     ${type==='E4'?scheduleActions:''}
     ${!meta&&!actor.hosted&&!actor.siteEntryTypes?'<a class="legacy-link" href="/entries/indents">Open existing master-linked indent drafts <span aria-hidden="true">→</span></a>':''}`,heading);
 }

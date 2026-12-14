@@ -126,8 +126,8 @@ export function fuelIssuePage(actor, data) {
     <div class="fgrid">
      <div class="field"><label for="m_veh">Vehicle No.${req}</label><input id="m_veh" list="vehList" placeholder="Type or pick vehicle" autocomplete="off" maxlength="60"><span class="help" id="m_vehH">&nbsp;</span></div>
      <div class="field"><label for="m_drv">Driver Name${req}</label><input id="m_drv" list="drvList" placeholder="Fills from vehicle" autocomplete="off" maxlength="200"><span class="help"></span></div>
-     <div class="field"><label for="m_kmr">KMR (Closing)</label><input id="m_kmr" type="number" step="any" min="0"><span class="help" id="m_kmrH">&nbsp;</span></div>
-     <div class="field"><label for="m_hmr">HMR (Closing)</label><input id="m_hmr" type="number" step="any" min="0"><span class="help" id="m_hmrH">&nbsp;</span></div>
+     <div class="field"><label for="m_kmr">KMR (Closing)</label><input id="m_kmr" type="number" inputmode="decimal" step="any" min="0"><span class="help" id="m_kmrH">&nbsp;</span></div>
+     <div class="field"><label for="m_hmr">HMR (Closing)</label><input id="m_hmr" type="number" inputmode="decimal" step="any" min="0"><span class="help" id="m_hmrH">&nbsp;</span></div>
     </div>
     <datalist id="vehList"></datalist><datalist id="drvList"></datalist>
    </div>
@@ -135,7 +135,7 @@ export function fuelIssuePage(actor, data) {
     <div class="mh"><i>3</i>Storage &amp; Issue</div>
     <div class="fgrid">
       <div class="field cb"><label for="m_sto">Storage Location${req}</label><input id="m_sto" placeholder="Bowser door no. e.g. B12" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="m_stoL"><div class="cbl" id="m_stoL" hidden></div><span class="help" id="m_stoH">&nbsp;</span></div>
-      <div class="field"><label for="m_qty">Diesel Quantity (L)${req}</label><input id="m_qty" type="number" step="any" min="0"><span class="help" id="m_qtyH">&nbsp;</span></div>
+      <div class="field"><label for="m_qty">Diesel Quantity (L)${req}</label><input id="m_qty" type="number" inputmode="decimal" step="any" min="0"><span class="help" id="m_qtyH">&nbsp;</span></div>
       <div class="field"><label for="m_rate">Rate (₹/L)</label><input id="m_rate" readonly tabindex="-1" placeholder="From GRN · FIFO"><span class="help" id="m_rateH">&nbsp;</span></div>
       <div class="field"><label for="m_amt">Amount (₹)</label><input id="m_amt" readonly tabindex="-1" placeholder="Qty × rate"><span class="help"></span></div>
       <div class="field s2"><label for="m_rm">Remark</label><input id="m_rm" placeholder="Optional" maxlength="2000"><span class="help"></span></div>

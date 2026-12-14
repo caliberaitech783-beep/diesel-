@@ -96,6 +96,15 @@ test('dashboard figures come only from saved entries in the period, and closing 
     stock: ['Storage Capacity', 'Utilisation', 'Retail Pump'], issue: ['Avg per Entry'], accounts: ['Debit Notes', 'Contractor Recoveries', 'Receipt → Bill'] };
   for (const [tab, parts] of Object.entries(removed)) for (const part of parts) assert.ok(!page(tab).includes(part), tab + ' no longer shows ' + part);
   assert.match(page('overview'), /<div class="kpi-grid n6">/);
+  // Needs attention comes first on the Overview: shortage above 0.30% and the GRN not yet billed, each opening what is behind it.
+  const overview = page('overview');
+  assert.ok(overview.indexOf('<section class="attention"') < overview.indexOf('<div class="kpi-grid'), 'Needs attention sits above the cards');
+  assert.match(overview, /<h2>Needs attention <small>2<\/small><\/h2>/);
+  assert.match(overview, /<b>Shortage 150 L<\/b><small>0\.50% of invoice quantity, above 0\.30%<\/small>/);
+  assert.match(overview, /<b>1 GRN not billed<\/b><small>₹ 9\.15 lakh waiting for a purchase bill<\/small>/);
+  assert.match(overview, /href="\/entries\/dashboard\?tab=accounts&amp;/);
+  assert.ok(!page('buy').includes('class="attention'), 'only the Overview carries it');
+  assert.match(dashboardPage(actor, [], {}, { sites, site: 'all', today: '2026-11-27' }), /class="attention calm"[^]*Nothing needs attention for this period and site\./);
   assert.match(dashboardPage(actor, rows, { tab: 'vehicle' }, base), /aria-current="page"><svg[^]*?<span>Fuel Issued<\/span>/, 'an old Vehicle Fuel link opens Fuel Issued');
 });
 
@@ -142,6 +151,11 @@ test('a register of one entry type shows quantity and amount with a total', asyn
   assert.match(html, /<th class="number">Quantity \(L\)<\/th><th class="number">Amount \(₹\)<\/th>/);
   assert.match(html, /<tfoot><tr><th scope="row" colspan="3">Total · 3 records .*<td class="number">25,000<\/td><td class="number">22,50,000<\/td>/);
   assert.ok(!registerPage(actor, rows, null).includes('<tfoot>'), 'the mixed entry register keeps its columns');
+  assert.match(html, /<a class="record-link" href="\/entries\/record\/[^"]+"><span>Open<\/span><span class="sr-only"> Purchase order /, 'a one-type register opens each row with a short Open link');
+  // An empty register says why and what to do next.
+  const empty = registerPage(actor, [], 'E2'), filtered = registerPage(actor, rows, 'E2', { q: 'nothing like this' });
+  assert.match(empty, /<div class="empty empty-state"><p><strong>No entries match this view\.<\/strong><span>No Purchase order has been saved yet\. Press New entry to make the first one\.<\/span>/);
+  assert.match(filtered, /Nothing matches the search, status, location or dates chosen\. Clear the filters to see every record\.<\/span><\/p><div class="empty-actions"><a class="secondary" href="\/entries\/type\/E2\?clear=1" data-clear-filters>Clear filters<\/a>/);
 });
 
 test('a long register opens with 100 records, totals all of them, and every page carries help', async () => {

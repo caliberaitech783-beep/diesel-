@@ -35,6 +35,18 @@ const card = link => ({ label, icon: name, value, unit = '', note, warn, type, n
 };
 const moneyCard = (value, rest) => { const [shown, unit] = money(value); return { value: shown, unit, ...rest }; };
 
+// Needs attention: the exceptions of the period, ahead of the cards and charts on the Overview, each opening what is behind it.
+// Only what is actually wrong is listed; with nothing wrong the strip says so.
+function attention(f, register, tabLink) {
+  const o = f.overview, a = f.accounts, v = f.issue, items = [];
+  if (o.shortagePercent > 0.3) items.push(['alert', 'Shortage ' + whole(o.shortage) + ' L', two(o.shortagePercent) + '% of invoice quantity, above 0.30%', register('E7')]);
+  if (o.daysOfCover !== null && o.daysOfCover < 5) items.push(['gauge', 'Only ' + one(o.daysOfCover) + ' days of stock', 'Closing stock ÷ average daily issue; raise an indent', register('E1')]);
+  if (v.secondFills) items.push(['repeat', whole(v.secondFills) + ' second filling' + (v.secondFills === 1 ? '' : 's') + ' in a shift', 'Same vehicle filled again in one shift', tabLink('issue')]);
+  if (a.pending) items.push(['hourglass', whole(a.pending) + ' GRN' + (a.pending === 1 ? '' : 's') + ' not billed', '₹ ' + lakh(a.pendingValue) + ' waiting for a purchase bill', tabLink('accounts')]);
+  if (!items.length) return '<section class="attention calm" aria-label="Needs attention"><h2>Needs attention</h2><p>Nothing needs attention for this period and site.</p></section>';
+  return `<section class="attention" aria-label="Needs attention"><h2>Needs attention <small>${items.length}</small></h2><ul>${items.map(([name, title, note, href]) =>
+    `<li><a href="${esc(href)}">${icon(name, 18)}<span><b>${esc(title)}</b><small>${esc(note)}</small></span></a></li>`).join('')}</ul></section>`;
+}
 function cards(tab, f, p, link) {
   const o = f.overview, b = f.buy, r = f.receive, s = f.stock, v = f.issue, a = f.accounts;
   const cover = { label: 'Days of Cover', icon: 'gauge', value: o.daysOfCover === null ? null : one(o.daysOfCover), unit: 'days', note: 'Closing stock ÷ avg daily issue', warn: o.daysOfCover !== null && o.daysOfCover < 5 };
@@ -208,7 +220,7 @@ export function dashboardPage(actor, rows, query, { sites, site, today, movement
       <label class="dash-site">${icon('pin', 15)}<span>Site</span><select name="site">${option('', 'Select a site', !site)}${option('all', 'All sites', site === 'all')}${sites.map(([value, name]) => option(value, name, value === site)).join('')}</select></label>
       <button class="primary dash-show">Show</button></form>
     <nav class="dash-tabs" aria-label="Dashboard sections">${tabs.map(([id, label, icon]) => `<a href="${esc(link({ tab: id }))}"${id === tab ? ' aria-current="page"' : ''}>${icons[icon]}<span>${esc(label)}</span></a>`).join('')}</nav>
-    ${cards(tab, figures, before, register)}
+    ${tab === 'overview' ? attention(figures, register, id => link({ tab: id })) : ''}${cards(tab, figures, before, register)}
     <div class="dash-grid">${charts(tab, figures, range, siteNameOf)}</div>`;
   return page('Diesel Dashboard', actor, 'dashboard', '/entries/dashboard', body, heading);
 }
