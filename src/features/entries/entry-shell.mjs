@@ -1,5 +1,6 @@
 import { themeHead, themeToggle } from '../theme/theme-toggle.mjs';
 import { byId } from './catalog.mjs';
+import { entryRole } from './review-masters.mjs';
 import { indentSiteForm } from './indent-fields.mjs';
 import { categories, categoryOf, icons, menuEntries, workspaceFor } from './workspace-map.mjs';
 import { listedMasters as masters } from '../masters/catalog.mjs';
@@ -112,6 +113,22 @@ function helpDialog(active) {
     <button class="primary">Close</button></form></dialog>`;
 }
 
+// The person signed in, at the top right of every page: name, employee code, role and site, and Log out.
+export function profileMenu(actor) {
+  const person = actor.person ?? (actor.assignments ? { name: actor.requestedBy ?? actor.name ?? actor.id } : null);
+  if (!person?.name && !actor.assignments && !actor.hosted) return '';
+  // The Employee Master's name where Pulse gives it; otherwise the account's name.
+  const name = actor.employee?.name || person?.name || actor.requestedBy || 'Signed in';
+  const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map(word => word[0]).join('').toUpperCase() || '?';
+  const role = entryRole(actor) ?? '';
+  const code = actor.employee?.empId || person?.empId || '';
+  const line = (label, value) => value ? `<div><span>${esc(label)}</span><b>${esc(value)}</b></div>` : '';
+  return `<details class="profile-menu"><summary title="Your profile"><span class="profile-avatar" aria-hidden="true">${esc(initials)}</span><span class="profile-name">${esc(name)}</span></summary>
+    <div class="profile-pop" role="dialog" aria-label="Your profile"><div class="profile-head"><span class="profile-avatar big" aria-hidden="true">${esc(initials)}</span><div><b>${esc(name)}</b><small>${esc(person?.email || person?.login || '')}</small></div></div>
+      <div class="profile-lines">${line('Employee code', code)}${line('Role', role)}${line('Site', actor.site)}</div>
+      <form method="post" action="/api/sign-out"><button type="submit" class="profile-logout">Log out</button></form></div></details>`;
+}
+
 export function page(title, actor, active, back, body, heading, remoteApproval = false,indentSiteInForm=false) {
   // Print is offered on a saved record, the one page people print.
   const printable = String(back).startsWith('/entries/record/');
@@ -132,7 +149,7 @@ export function page(title, actor, active, back, body, heading, remoteApproval =
     </head><body${byId[active]?` data-dept="${esc(categoryOf(active)?.id??'')}"`:active==='stock-statement'?' data-dept="stock"':active==='ledger'?' data-dept="accounts"':''} class="${active==='E1'?'indent-workspace':['E2','E4','E7','E8','E9','E18','E19','E20','E21','E22'].includes(active)?'order-workspace':''}${active === 'E21' ? ' voucher-workspace' : ''}${active === 'E8' ? ' supplier-bill-workspace' : ''}${active === 'E9' ? ' supplier-bill-workspace freight-advice-workspace' : ''}${active === 'E2' ? ' purchase-order-workspace' : ''}${active === 'E3' ? ' payment-workspace' : ''}${active === 'E18' ? ' material-in-workspace' : ''}" data-actor="${esc(actor.actionContext ?? actor.id)}" data-hosted="${Boolean(actor.hosted)}" data-offline-scope="${esc(actor.offlineScope)}">
     <a href="#workspace" class="skip-link">Skip to workspace</a>
     <header class="masthead"><a class="brand" href="/"><img src="/masters/assets/pulse.png" alt="" width="34" height="34"><span>Caliber <b>Pulse</b></span><em>Diesel</em></a>
-    <div class="tools"><button type="button" class="top-search" data-open-search title="Search documents, vehicles, suppliers and pages (Ctrl + K)">${icons.search}<span>Search number, vehicle, supplier…</span><kbd>Ctrl K</kbd></button><a class="pending-bell" id="pending-bell" href="/entries/approvals" title="Waiting for you" hidden>${icons.bell}<b id="pending-count"></b><span class="sr-only">items waiting for you</span></a><span class="today-clock" id="today-clock" hidden>${icons.calendar}<time id="today-date"></time>${icons.clock}<time id="today-time"></time></span><span class="environment">${actor.siteEntryTypes ? (actor.hosted?'Site stock workspace':'Local site stock workspace') : actor.assignments ? 'Role-based pilot · sample data' : actor.trial ? 'Trial workspace · sample data · not live records' : actor.hosted?'Personal review · sample data':'Local review · sample data'}</span>${themeToggle}${actor.assignments ? '<form method="post" action="/api/sign-out"><button>Sign out</button></form>' : ''}</div></header>
+    <div class="tools"><button type="button" class="top-search" data-open-search title="Search documents, vehicles, suppliers and pages (Ctrl + K)">${icons.search}<span>Search number, vehicle, supplier…</span><kbd>Ctrl K</kbd></button><a class="pending-bell" id="pending-bell" href="/entries/approvals" title="Waiting for you" hidden>${icons.bell}<b id="pending-count"></b><span class="sr-only">items waiting for you</span></a><span class="today-clock" id="today-clock" hidden>${icons.calendar}<time id="today-date"></time>${icons.clock}<time id="today-time"></time></span><span class="environment">${actor.siteEntryTypes ? (actor.hosted?'Site stock workspace':'Local site stock workspace') : actor.assignments ? 'Role-based pilot · sample data' : actor.trial ? 'Trial workspace · sample data · not live records' : actor.hosted?'Personal review · sample data':'Local review · sample data'}</span>${themeToggle}${profileMenu(actor)}</div></header>
     <div class="shell">${navigation(active,actor)}<main id="workspace" tabindex="-1">
     <div class="context-bar"><div class="crumb"><button type="button" id="rail-show" title="Show the menu" hidden>☰ Show menu</button><button type="button" id="go-back" title="Back to the screen you came from" data-fallback="${esc(crumbs(active, back).filter(([, href]) => href).at(-1)?.[1] ?? '/entries/dashboard')}">← Back</button><nav class="crumb-path" aria-label="You are here">${crumbs(active, back).map(([name, href], index, all) => (index ? '<i aria-hidden="true">›</i>' : '') + (href && index < all.length - 1 ? `<a href="${esc(href)}">${esc(name)}</a>` : `<span aria-current="page">${esc(name)}</span>`)).join('')}</nav></div><div class="page-tools">${printable ? '<button type="button" id="print-page" class="page-tool" title="Print this record" hidden>Print</button>' : ''}<button type="button" id="help-open" class="page-tool" title="How to use this page" hidden>? Help</button></div></div>${active==='E1'&&indentSiteInForm?indentSiteForm(actor,true):''}
     ${heading ?? `<h1>${esc(title)}</h1>`}${body}<output id="sync-status" aria-live="polite"></output>

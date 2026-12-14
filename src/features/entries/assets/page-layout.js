@@ -124,3 +124,12 @@
   addEventListener('beforeprint', () => requestAnimationFrame(fit));
   addEventListener('afterprint', () => document.documentElement.style.removeProperty('--print-zoom'));
 }
+
+// The profile menu closes on a click outside it or on Esc.
+{
+  const menu = document.querySelector('.profile-menu');
+  if (menu) {
+    document.addEventListener('click', event => { if (menu.open && !menu.contains(event.target)) menu.open = false; });
+    document.addEventListener('keydown', event => { if (event.key === 'Escape' && menu.open) { menu.open = false; menu.querySelector('summary').focus(); } });
+  }
+}

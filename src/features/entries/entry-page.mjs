@@ -22,7 +22,7 @@ import { dispatchFields, dispatchHeading, dispatchView } from './dispatch-fields
 import { materialInFields, materialInHeading, materialInView } from './material-in-fields.mjs';
 import { grnFields, grnHeading } from './grn-fields.mjs';
 import { supplierBillFields, supplierBillHeading } from './supplier-bill-fields.mjs';
-import { freightAdviceFields, freightAdviceHeading } from './freight-advice-fields.mjs';
+import { debitNoteHeading, freightAdviceFields, freightAdviceHeading } from './freight-advice-fields.mjs';
 import { isFreightAdvice } from './freight-advice.mjs';
 import { voucherFields, voucherHeading } from './voucher-fields.mjs';
 import { withDocStrip } from './doc-strip.mjs';
@@ -231,6 +231,8 @@ function editableFields(meta, doc, rows, actor) {
   if (doc.type==='E7') return grnFields(actor,doc,meta,rows);
   if (doc.type==='E8') return supplierBillFields(actor,doc,meta,rows);
   if (doc.type==='E9'&&(!doc.rev||isFreightAdvice(doc))) return freightAdviceFields(actor,doc,meta,rows);
+  // An older one-GRN debit note shows only the boxes of its own form.
+  if (doc.type==='E9') meta={...meta,fields:meta.fields.filter(field=>['grn','bill','billDate'].includes(field.key))};
   if (doc.type==='E18') return materialInFields(actor,doc,meta,rows);
   if (doc.type==='E21') return voucherFields(actor,doc);
   const readingControl = actor.siteEntryTypes && ['E11','E15'].includes(doc.type)
@@ -357,5 +359,5 @@ export function detailPage(actor,d,rows,history,picture,meta=byId[d.type],remote
     ${reviewable&&!actor.assignments&&!actor.siteEntryTypes&&d.result.telegramAllowed!==false?`<details class="inbox"><summary>Test Telegram approval locally</summary><button type="button" id="request-otp">Request test SMS</button><output id="sms-code"></output><label>Six-digit code<input id="otp" inputmode="numeric" maxlength="6"></label><button type="button" id="confirm-otp">Confirm approval</button></details>`:''}
     ${!indent&&history.length?`<section class="record-history"><h2>History</h2><ol>${history.map(h=>`<li>${esc(h.action)} · ${esc(h.actor)} · <time>${esc(h.stamp)}</time>
       ${h.meta ? `<details><summary>Action details</summary><dl>${Object.entries(h.meta).map(([key,value])=>`<dt>${esc(key)}</dt><dd>${display(value)}</dd>`).join('')}</dl></details>` : ''}
-      </li>`).join('')}</ol></section>`:''}`, withDocStrip((payment?paymentHeading():d.type==='E19'?siteTransferHeading(d):d.type==='E20'?internalTransferHeading(d):d.type==='E22'?stockJournalHeading(d):freightAdvice?freightAdviceHeading(d):d.type==='E21'?voucherHeading(d):indent?indentHeading(d):['E2','E4','E7','E8','E18'].includes(d.type)?(d.type==='E4'?dispatchHeading(d):d.type==='E18'?materialInHeading(d):d.type==='E7'?grnHeading(d):d.type==='E8'?supplierBillHeading(d,actor):purchaseOrderHeading(d,actor)):undefined)??`<h1>${esc(meta.name)}</h1>`,d,stripOptions(d)), remoteApproval,indent&&editable);
+      </li>`).join('')}</ol></section>`:''}`, withDocStrip((payment?paymentHeading():d.type==='E19'?siteTransferHeading(d):d.type==='E20'?internalTransferHeading(d):d.type==='E22'?stockJournalHeading(d):freightAdvice?freightAdviceHeading(d):d.type==='E9'?debitNoteHeading(d,meta.name):d.type==='E21'?voucherHeading(d):indent?indentHeading(d):['E2','E4','E7','E8','E18'].includes(d.type)?(d.type==='E4'?dispatchHeading(d):d.type==='E18'?materialInHeading(d):d.type==='E7'?grnHeading(d):d.type==='E8'?supplierBillHeading(d,actor):purchaseOrderHeading(d,actor)):undefined)??`<h1>${esc(meta.name)}</h1>`,d,stripOptions(d)), remoteApproval,indent&&editable);
 }

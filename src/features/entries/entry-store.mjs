@@ -619,8 +619,9 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
   // Deleted from its page by the person who made it, or a Diesel administrator.
   function removeFreightAdvice(id,actor,{admin=false}={}) {
     const doc=get(id);
-    check(doc && doc.type==='E9' && isFreightAdvice(doc),'This Freight Advice is no longer there. It may already have been deleted. Refresh the list.');
-    const name=doc.number?'The Freight Advice '+formatIndentNumber(doc.number):'This draft Freight Advice';
+    check(doc && doc.type==='E9','This entry is no longer there. It may already have been deleted. Refresh the list.');
+    const kind=isFreightAdvice(doc)?'Freight Advice':'debit note';
+    const name=doc.number?'The '+kind+' '+formatIndentNumber(doc.number):'This draft '+kind;
     check(admin || doc.maker===actor.id,name+' was not deleted because only the person who made it, or a Diesel administrator, can delete it. Ask '+(doc.createdBy||'that person')+' or an administrator to delete it.');
     check(!closed(doc.site,doc.day),name+' was not deleted because the month of its date is closed. A closed month cannot be changed.');
     return {doc,vouchers:deleteFreightAdvice(doc)};
@@ -628,7 +629,8 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
   // Test Freight Advices the owner asked to delete, removed once at start with their vouchers.
   function retireFreightAdvices(numbers) {
     for (const number of numbers) {
-      const advice=all().find(row=>row.type==='E9'&&formatIndentNumber(row.number)===number&&isFreightAdvice(row));
+      // By number, whichever form it was made on: an older one-GRN debit note has no vouchers to remove.
+      const advice=all().find(row=>row.type==='E9'&&formatIndentNumber(row.number)===number);
       if (!advice) continue;
       try { deleteFreightAdvice(advice); console.log('Diesel deleted the Freight Advice '+number); }
       catch (error) { console.error('Diesel could not delete '+number+':',error?.message??error); }
