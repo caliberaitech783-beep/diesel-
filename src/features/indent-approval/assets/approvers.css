@@ -1,6 +1,6 @@
 .approvers { max-width: 980px; margin: 0 auto; padding: 20px; }
-.approvers h1 { margin: 6px 0 4px; font-size: 26px; }
-.approvers h2 { margin: 26px 0 10px; font-size: 17px; }
+.approvers h1 { margin: 6px 0 4px; font-size: 24px; }
+.approvers h2 { margin: 26px 0 10px; font-size: 16px; }
 .approvers p { color: var(--muted); line-height: 1.5; }
 .approvers .bot { margin: 14px 0; padding: 10px 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--ink); }
 .approvers .bot.off { border-color: #b7791f; }

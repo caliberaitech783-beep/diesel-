@@ -14,7 +14,7 @@ main a:not(.record-primary), .masthead a { color: var(--link); }
 .pager, .change-reason { margin-block: 15px; }
 .revisions li { margin-block: 7px; }
 .master-field input[type=checkbox] { width: auto; height: auto; }
-main h2 { font-size: 18px; }
+main h2 { font-size: 20px; }
 
 @media (min-width: 800px) {
   #record-form > .record-meta, #record-form > .change-reason { margin: 0; padding: 10px 12px; }

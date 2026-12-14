@@ -49,7 +49,7 @@
 }
 .theme-toggle:hover { border-color: #b9c8df; background: #eef3fa; }
 .theme-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.theme-toggle-label { font: 800 10px "DM Sans", system-ui, sans-serif; }
+.theme-toggle-label { font: 700 11px var(--font); }
 .theme-toggle-label span:last-child, [data-theme="dark"] .theme-toggle-label span:first-child { display: none; }
 [data-theme="dark"] .theme-toggle-label span:last-child { display: inline; }
 [data-theme="dark"] .theme-toggle { border-color: #3c4e68; background: #17243a; color: #cbd7e8; box-shadow: 0 4px 13px #0003; }

@@ -77,7 +77,7 @@
 .master-data-table td { white-space: pre-wrap; }
 .master-data-table :is(td, th):last-child { border-inline-end: 0; }
 .master-data-table thead { background: var(--folder-bg); color: var(--folder-ink); }
-.master-data-table thead th { position: sticky; top: 0; z-index: 2; background: var(--folder-bg); border-bottom: 1px solid var(--border); font-size: 12px; font-weight: 650; }
+.master-data-table thead th { position: sticky; top: 0; z-index: 2; background: var(--folder-bg); border-bottom: 1px solid var(--border); font-size: 12px; font-weight: 600; }
 .master-data-table thead th[data-record-key] { left: 0; z-index: 3; }
 .master-data-table tbody tr { background: var(--surface); }
 .master-data-table tbody tr:nth-child(even) { background: color-mix(in srgb, var(--surface) 65%, var(--page-bg)); }
