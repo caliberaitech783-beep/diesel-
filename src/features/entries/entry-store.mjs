@@ -588,8 +588,38 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     persist(doc,actor.id,'Payment details saved');
     return doc;
   }
+  // Test Freight Advices the owner asked to delete, with the vouchers Pulse made for them. Each is removed once, at
+  // start; its number is given again when it was the last one given out.
+  function retireFreightAdvices(numbers) {
+    for (const number of numbers) {
+      const advice=all().find(row=>row.type==='E9'&&formatIndentNumber(row.number)===number&&isFreightAdvice(row));
+      if (!advice) continue;
+      const made=[advice.result?.voucher?.id,advice.result?.debitNote?.id].map(id=>id&&get(id))
+        .filter(row=>row&&row.type==='E21'&&row.maker==='Pulse'&&row.data?.freightAdvice===advice.id);
+      const tail=row=>Number(String(row.number).match(/(\d+)$/)?.[1]);
+      const scopes=row=>{
+        const list=[];
+        if (row.type==='E21') list.push(indentSeries(row));
+        else {
+          try { if (siteFor) list.push(siteDocumentSeries(row,siteConfig(row.type,row.site,row.day))); } catch { /* no site series */ }
+          list.push({scope:documentLocationCode(row.site),year:indentSeries(row).year});
+        }
+        return list;
+      };
+      try {
+        db.exec('BEGIN IMMEDIATE');
+        for (const row of [...made.sort((a,b)=>tail(b)-tail(a)),advice]) {
+          for (const {scope,year} of scopes(row)) db.prepare('UPDATE entry_review_numbers SET n=n-1 WHERE site=? AND type=? AND year=? AND n=?').run(scope,row.type,year,tail(row));
+          for (const table of ['entry_review_history','entry_review_requests','entry_review_files','entry_review_moves']) db.prepare('DELETE FROM '+table+' WHERE doc=?').run(row.id);
+          db.prepare('DELETE FROM entry_review_docs WHERE id=?').run(row.id);
+        }
+        db.exec('COMMIT');
+      } catch { try { db.exec('ROLLBACK'); } catch { /* nothing open */ } }
+    }
+  }
   backfillGrnVouchers();
   backfillBillVouchers();
+  retireFreightAdvices(['CMLL/DNF/MOB/26-27/00001']);
   return {read,write,remove,fresh,openIndent,definition,stockPicture,storageBalances,dayFor,approveIndent,decideOrder,savePayment,previewPayment,
     paymentReferences:(actor,query)=>paymentReferences(paymentContext(actor,query),all()),
     transferStock:exclude=>transferStock(all(),{exclude}),

@@ -13,7 +13,7 @@ const order = { id: 'po1', type: 'E2', site: 'Jayant', status: 'Posted', day: '2
 const rows = [order, grn('g1', 'CMPL/PUR/26-27/018427'), grn('g2', 'CMPL/PUR/26-27/018432', { result: { received: 34932, accepted: 34932 } }),
   grn('g3', 'CMPL/PUR/26-27/018500', { data: { transporter: 'OTHER LOGISTICS' } })];
 const options = { gstMode: 'FCM18', tdsRate: '2', tdsOn: 'BILLED', passOn: 'LEAST', rateRule: 'BILL', transType: 'INTER', roundTds: 'Yes' };
-const advice = (trips, extra = {}) => ({ location: 'Jayant OC', party: 'ASHOK ROADWAYS', bill: 'AR/P/0442/26-27', billDate: '2026-11-30', fromDate: '2026-11-21', toDate: '2026-11-24', ...options, trips, ...extra });
+const advice = (trips, extra = {}) => ({ location: 'CMPL Madhya Pradesh', party: 'ASHOK ROADWAYS', bill: 'AR/P/0442/26-27', billDate: '2026-11-30', fromDate: '2026-11-21', toDate: '2026-11-24', ...options, trips, ...extra });
 const context = (all = rows) => ({ doc: { id: 'fa1', site: 'Jayant', day }, all });
 
 test('each trip is passed on the least of chalan and reached quantity, with GST, TDS and the shortage deduction', () => {
@@ -75,4 +75,14 @@ test('the form is the Freight Advice layout; older debit notes keep their own', 
   assert.match(freightAdviceHeading(doc), /Freight Advice/);
   assert.equal(isFreightAdvice({ data: { grn: 'g1', bill: 'F1' } }), false);
   assert.equal(isFreightAdvice({ data: { location: 'Jayant OC' } }), true);
+});
+
+test('the location is chosen on the form; trips of another location, or of two sites, are refused', async () => {
+  assert.throws(() => freightAdvicePass(advice([{ grn: 'g1', billRate: 4 }], { location: 'CMPL Nagpur' }), context()), /trips are of CMPL Madhya Pradesh, not CMPL Nagpur/);
+  const { freightAdviceWriter } = await import('./freight-advice.mjs');
+  const actor = { id: 'a', site: 'Jayant', profile: 'entry-accounts-executive' };
+  assert.throws(() => freightAdviceWriter(actor, { location: 'CMPL Madhya Pradesh', trips: [{ grn: 'x' }, { grn: 'y' }], siteOf: id => id === 'x' ? 'Jayant' : 'Dudhichua', sites: [] }), /One freight advice holds the trips of one site/);
+  const html = freightAdviceFields({ businessDay: day, freightTrips: [] }, { id: 'n2', type: 'E9', site: 'Jayant', day, rev: 0, status: 'Draft', data: {}, result: {} }, byId.E9, rows);
+  assert.match(html, /<select name="location"[^>]*>.*<option selected>CMPL Madhya Pradesh<\/option>/s);
+  assert.match(html, /<option>CMPL Nagpur<\/option>/);
 });

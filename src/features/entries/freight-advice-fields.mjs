@@ -1,7 +1,7 @@
 // The Freight Advice form (Debit note and freight bill): bill details, trip-wise freight from the transporter's GRNs,
 // and the footer with deductions and net payable. Laid out like the Purchase Bill & Pass form.
 import { entryDayMin } from './entry-rules.mjs';
-import { locationName } from './site-locations.mjs';
+import { locationName, locations } from './site-locations.mjs';
 import { accountVendors } from './account-vendors.mjs';
 import { freightTrips, grnTrip } from './freight-advice.mjs';
 import { gstModes, tdsRates, passOnChoices, rateRules, tdsBases, transTypes, freightTypes, supplyNatures, footerNatures } from './assets/freight-advice-figures.js';
@@ -25,12 +25,15 @@ export function freightAdviceHeading(doc) {
 export function freightAdviceFields(actor, doc, meta, rows) {
   const d = doc.data, r = doc.result ?? {}, posted = doc.status === 'Posted';
   const value = (key, fallback = '') => esc(d[key] ?? fallback);
-  const location = d.location ?? locationName(doc.site) ?? doc.site;
-  // Pending trips: the site's posted GRNs with a transporter and no freight advice. A saved advice shows its own trips.
-  const pending = freightTrips(rows, doc.site, doc.id);
+  // A new advice opens on the location of the person's site; a saved one shows its own.
+  const location = d.location ?? (locationName(doc.site) || '');
+  // Pending trips: the posted GRNs with a transporter and no freight advice, of every site this person passes
+  // freight bills for. A saved advice shows its own trips.
+  const pending = actor.freightTrips ?? freightTrips(rows, doc.site, doc.id).map(trip => ({ ...trip, site: doc.site, location: locationName(doc.site) || doc.site }));
+  const places = [...new Set([...locations.map(row => row.name), ...pending.map(trip => trip.location), location].filter(Boolean))];
   const savedTrips = posted && Array.isArray(r.trips) ? r.trips : rowsOf(d.trips).map(trip => {
     const grn = rows.find(row => row.id === trip.grn && row.type === 'E7');
-    return grn ? { ...grnTrip(grn, rows), ...trip } : trip;
+    return grn ? { ...grnTrip(grn, rows), site: grn.site, location: locationName(grn.site) || grn.site, ...trip } : trip;
   });
   const parties = [...new Set([...pending.map(trip => trip.transporter), ...accountVendors.map(row => row.name)])].filter(Boolean).sort((a, b) => a.localeCompare(b));
   const pans = Object.fromEntries(accountVendors.filter(row => row.pan).map(row => [row.name, row.pan]));
@@ -50,9 +53,9 @@ export function freightAdviceFields(actor, doc, meta, rows) {
     <script type="application/json" data-fa-pending>${json(pending)}</script>
     <script type="application/json" data-fa-saved>${json(savedTrips)}</script>
     <script type="application/json" data-fa-pans>${json(pans)}</script>
-    <input type="hidden" name="location" value="${esc(location)}"><input type="hidden" name="trips" value="${esc(JSON.stringify(rowsOf(d.trips)))}">
+    <input type="hidden" name="trips" value="${esc(JSON.stringify(rowsOf(d.trips)))}">
     ${panel(1, 'Freight Advice Details', '', `<div class="pb-body"><div class="pb-grid">
-      ${field('Location', `<div class="pb-ro">${esc(location)}</div>`)}
+      ${field('Location' + star, `<select name="location" data-required="true" data-fa-location><option value=""${location ? '' : ' selected'}>Select</option>${places.map(name => `<option${name === location ? ' selected' : ''}>${esc(name)}</option>`).join('')}</select>`, '<span data-fa-loc-note></span>')}
       ${field('Doc Type', '<div class="pb-ro">GRN</div>')}
       ${field('Frt Adv Posting Date' + star, `<input name="day" type="date" data-required="true" min="${esc(entryDayMin(actor.businessDay ?? doc.day, doc))}" max="${esc(actor.businessDay ?? doc.day)}" value="${esc(doc.day)}">`)}
       ${field('Transporter / Credit A/c' + star, `<input name="party" list="fa-parties" data-required="true" data-fa-party placeholder="Type or pick transporter" autocomplete="off" value="${value('party')}"><datalist id="fa-parties">${parties.map(name => `<option value="${esc(name)}">`).join('')}</datalist>`, '<span data-fa-pan></span>')}
