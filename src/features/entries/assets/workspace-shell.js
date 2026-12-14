@@ -91,22 +91,27 @@ if (document.querySelector('#global-search')) {
 }
 
 // ---- Bell: how much is waiting for this person.
-// A notification pop-up: when approvals waiting for this person, or entries returned to them, go up, a blinking card
-// says so on screen with Open and Dismiss, and the bell flashes. Checked on every page and again each minute.
+// A notification pop-up: when an approval waiting for this person, or an entry returned to them, is new, a blinking
+// card says so with Open and Dismiss, and the bell flashes. What was seen (opened, dismissed, the bell or My approvals
+// clicked) is remembered for this person and role, so only something new shows the card again.
 function notify(bell, waiting) {
-  const key = 'diesel-seen-waiting', give = (waiting.approvals ?? 0) + (waiting.transfers ?? 0), back = waiting.returned ?? 0;
-  let seen = { give: 0, back: 0 };
-  try { seen = JSON.parse(localStorage.getItem(key) ?? '') ?? seen; } catch { /* first visit */ }
-  const remember = () => { try { localStorage.setItem(key, JSON.stringify({ give, back })); } catch { /* storage unavailable */ } };
-  if (give <= (seen.give ?? 0) && back <= (seen.back ?? 0)) { if (give < seen.give || back < seen.back) remember(); return; }
+  const key = 'diesel-seen-notices:' + (document.body.dataset.actor || ''), give = waiting.keys?.give ?? [], back = waiting.keys?.back ?? [];
+  let seen = [];
+  try { seen = JSON.parse(localStorage.getItem(key) ?? '[]'); if (!Array.isArray(seen)) seen = []; } catch { seen = []; }
+  const remember = () => { try { localStorage.setItem(key, JSON.stringify([...new Set([...give, ...back])].slice(-500))); } catch { /* storage unavailable */ } };
+  // Opening My approvals or the returned entries counts as seeing them all.
+  if (location.pathname === '/entries/approvals' || new URLSearchParams(location.search).get('status') === 'Returned') { remember(); return; }
+  bell.addEventListener('click', remember, { once: true });
+  const known = new Set(seen), freshGive = give.filter(tag => !known.has(tag)).length, freshBack = back.filter(tag => !known.has(tag)).length;
+  if (!freshGive && !freshBack) { bell.classList.remove('ringing'); return; }
   bell.classList.add('ringing');
   let card = document.querySelector('#notice-pop');
   if (!card) {
     card = make('div', { id: 'notice-pop', className: 'notice-pop' }); card.setAttribute('role', 'alert');
     document.body.append(card);
   }
-  const parts = [give ? give + (give === 1 ? ' approval is' : ' approvals are') + ' waiting for you' : '', back ? back + (back === 1 ? ' entry was' : ' entries were') + ' returned to you' : ''].filter(Boolean);
-  const open = make('a', { className: 'primary', href: give ? '/entries/approvals' : '/entries?status=Returned', textContent: 'Open' });
+  const parts = [freshGive ? freshGive + ' new ' + (freshGive === 1 ? 'approval is' : 'approvals are') + ' waiting for you' : '', freshBack ? freshBack + (freshBack === 1 ? ' entry was' : ' entries were') + ' returned to you' : ''].filter(Boolean);
+  const open = make('a', { className: 'primary', href: freshGive ? '/entries/approvals' : '/entries?status=Returned', textContent: 'Open' });
   const dismiss = make('button', { type: 'button', className: 'secondary', textContent: 'Dismiss' });
   card.replaceChildren(make('strong', { textContent: 'New notification' }), make('p', { textContent: parts.join(' · ') + '.' }), make('div', { className: 'notice-pop-buttons' }, dismiss, open));
   card.hidden = false;

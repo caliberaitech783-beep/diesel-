@@ -140,7 +140,9 @@ test('the search box finds saved entries by number, supplier or vehicle', async 
   assert.deepEqual([searchRecords(rows, 'x'), searchRecords(rows, ''), searchRecords(rows, 'nothing here')], [[], [], []]);
   const mine = [{ ...row('E2', '2026-11-20', 'Returned'), maker: actor.id }, { ...row('E2', '2026-11-21', 'Draft'), maker: actor.id },
     { ...row('E1', '2026-11-21', 'Saved'), maker: 'someone', decide: { id: 1 } }, { ...row('E2', '2026-11-22', 'Returned'), maker: 'someone' }];
-  assert.deepEqual(pendingWork(mine, actor), { approvals: 1, returned: 1, drafts: 1, total: 2 });
+  const { keys, ...counts } = pendingWork(mine, actor);
+  assert.deepEqual(counts, { approvals: 1, returned: 1, drafts: 1, total: 2 });
+  assert.equal(keys.give.length + keys.back.length, 2, 'each waiting item has its own key, so a seen notification is not shown again');
 });
 
 test('a register of one entry type shows quantity and amount with a total', async () => {

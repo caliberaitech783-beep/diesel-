@@ -315,3 +315,8 @@ html[data-theme=dark] .profile-menu > summary, html[data-theme=dark] .profile-po
 html[data-theme=dark] .profile-logout { color: #ff9b9b !important; border-color: #8a3a3a !important; }
 @media (max-width: 720px) { .profile-name { display: none; } .profile-menu > summary { padding: 3px; } }
 @media print { .profile-menu { display: none !important; } }
+
+/* The workspace label is not shown; Print and Help sit at the top right of every page. */
+.tools .environment { display: none !important; }
+.context-bar { display: flex; justify-content: space-between; }
+.context-bar .page-tools { margin-left: auto !important; margin-right: 0 !important; justify-content: flex-end; }

@@ -213,8 +213,8 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
   // What is waiting for this person at their site: approvals to give, and their own returned or draft entries.
   const waitingFor = actor => {
     const rows=withApproval(store.list(actor.site),actor).filter(doc=>canRead(doc,actor));
-    const work=pendingWork(rows,actor), transfers=store.transferNotices(actor).length;
-    return {...work,transfers,total:work.total+transfers};
+    const work=pendingWork(rows,actor), notices=store.transferNotices(actor), transfers=notices.length;
+    return {...work,transfers,total:work.total+transfers,keys:{...work.keys,give:[...work.keys.give,...notices.map(notice=>notice.id+':'+notice.kind)]}};
   };
   router.get('/shell-parts.html',(req,res)=>res.set('Cache-Control','no-store').type('html').send(shellParts(req.dieselActor)));
   router.get('/pending.json',(req,res)=>res.set('Cache-Control','no-store').json(waitingFor(req.dieselActor)));
