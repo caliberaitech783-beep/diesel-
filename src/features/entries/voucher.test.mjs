@@ -73,7 +73,7 @@ test('the form offers the Account Master, banks used before and passed documents
   const journal = voucherFields({ ...actor, businessDay: day, voucherChoices: choices }, { id: 'j', day, rev: 1, status: 'Posted', data: { voucherType: 'Journal' } });
   assert.equal((journal.match(/class="vch-field vch-pay" hidden/g) ?? []).length, 4, 'a journal voucher has no Mode, Bank or instrument boxes');
   assert.doesNotMatch(html, /vch-pay" hidden/, 'a payment voucher keeps them');
-  assert.match(voucherHeading({ status: 'Posted', rev: 1 }), /Voucher <span class="vch-status saved">Saved/);
+  assert.match(voucherHeading({ status: 'Posted', rev: 1 }), /Voucher <span class="vch-status saved">Posted/);
   assert.match(voucherHeading({ status: 'Draft', rev: 0 }), /Draft/);
 });
 
@@ -184,11 +184,12 @@ test('Purchase Bills passed before automatic vouchers get them once, on their pa
     result: { pbAmount: 951000, roundOff: 0, challanQty: 10000, materialTotal: 900000, tds: 900 } });
   const store = createEntryStore(db);
   const every = store.everyEntry(), bill = every.find(row => row.id === 'b1'), vouchers = every.filter(row => row.type === 'E21');
-  assert.equal(vouchers.length, 2);
+  assert.equal(vouchers.length, 3, 'the earlier GRN gets its voucher too, then the bill its two');
+  assert.ok(every.find(row => row.id === 'g1').result.voucher.number, 'the GRN keeps its voucher number');
   assert.ok(bill.result.voucher.number && bill.result.tdsVoucher.number, 'the bill keeps both voucher numbers');
   const purchase = vouchers.find(row => row.id === bill.result.voucher.id), tds = vouchers.find(row => row.id === bill.result.tdsVoucher.id);
   assert.deepEqual([purchase.day, purchase.status, purchase.data.autoRef, tds.data.autoRef], ['2026-12-03', 'Posted', 'CMLL/SBM/JOC/26-27/00001', bill.result.voucher.number]);
   assert.match(purchase.number, /VCH/, 'the existing Voucher series');
   createEntryStore(db);
-  assert.equal(createEntryStore(db).everyEntry().filter(row => row.type === 'E21').length, 2, 'made once only');
+  assert.equal(createEntryStore(db).everyEntry().filter(row => row.type === 'E21').length, 3, 'made once only');
 });

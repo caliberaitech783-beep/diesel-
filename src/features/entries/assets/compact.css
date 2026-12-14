@@ -131,3 +131,8 @@ html[data-theme=dark] .attention.calm { background: color-mix(in srgb, #052e16 4
 .qv-error { color: var(--danger, #b91c1c); }
 @media (max-width: 700px) { .quick-view { top: auto; left: 8px; right: 8px; bottom: 8px; width: auto; max-height: 78vh; } }
 @media print { .quick-view { display: none !important; } }
+
+/* ---- One colour for the main action and the page banners: the navy and blue of the entry forms ---- */
+:root { --primary-bg: #1f5fe0; }
+.register-heading { background: linear-gradient(108deg, #132a47, #1b3a63 58%, #244b7d); }
+.register-heading .heading-meta { color: #d6e3f5; }

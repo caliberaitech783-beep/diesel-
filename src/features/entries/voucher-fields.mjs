@@ -10,7 +10,7 @@ const money = value => Number(value || 0).toLocaleString('en-IN', { minimumFract
 export function voucherHeading(doc) {
   const posted = doc.status === 'Posted';
   return `<div class="order-heading vch-heading"><span class="vch-mark" aria-hidden="true">VCH</span><div><p class="vch-eyebrow">Accounts · Diesel Department</p>
-    <h1>Voucher <span class="vch-status${posted ? ' saved' : ''}">${posted ? 'Saved' : doc.rev ? esc(doc.status) : 'Draft'}</span></h1></div></div>`;
+    <h1>Voucher <span class="vch-status${posted ? ' saved' : ''}">${posted ? 'Posted' : doc.rev ? esc(doc.status) : 'Draft'}</span></h1></div></div>`;
 }
 
 export function voucherFields(actor, doc) {

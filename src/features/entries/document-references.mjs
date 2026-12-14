@@ -53,7 +53,7 @@ export function documentReferences(doc, all) {
     <td>${dmy(item.day)}</td><td>${esc(item.status ?? '')}</td></tr>`;
   const list = [...related, doc].sort((a, b) => rank(a.type) - rank(b.type) || String(a.day).localeCompare(String(b.day)));
   return `<section class="doc-references" aria-label="Document reference"><h2>Document Reference</h2>
-    <p class="doc-ref-hint">Double-click a document number to open it.</p>
+    <p class="doc-ref-hint">Click a document number for a quick view; double-click to open it.</p>
     <div class="doc-ref-table"><table><thead><tr><th>Stage</th><th>Document No.</th><th>Date</th><th>Status</th></tr></thead>
     <tbody>${list.map(item => row(item, item.id === doc.id)).join('')}</tbody></table></div></section>`;
 }
