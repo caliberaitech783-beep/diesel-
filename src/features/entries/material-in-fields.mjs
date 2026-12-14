@@ -36,13 +36,13 @@ export function materialInFields(actor, doc, _meta, rows) {
       <p class="mi-scan-note" data-mi-start-note role="status"></p>
       <p class="ds-helper mi-reading">System PDFs are read by the built-in reader. Photo and scan reading by Gemini: <b>${reading ? 'on' : 'off'}</b></p></section>`;
   return `<div class="ds-shell order-dispatch mi-shell" data-mi-stage="${doc.rev ? 'form' : 'start'}" data-mi-order-rates="${esc(JSON.stringify(ds?.rates ?? null))}"><div class="ds-top"><strong>${doc.rev ? 'Material In/Gate Entry' : 'New Material In/Gate Entry'}</strong>
-      <div class="mi-meta"><p><span>Material In No.</span><strong>${esc(doc.number || 'Generated on save')}</strong></p><p><span>Material In Time</span><strong data-mi-time>${esc(clock(doc.rev ? doc.created : '') || 'System time')}</strong></p></div></div><div class="ds-body">${doc.rev ? '' : start}
+</div><div class="ds-body">${doc.rev ? '' : start}
     <p class="mi-scan-note mi-read-note" data-mi-read-note role="status"></p>
     <section class="ds-section">${head('01', 'Delivery reference')}<div class="order-grid mi-four">
       <div class="mi-location"><label for="mi-location"><span>Site${star}</span></label><div class="mi-location-row">
         <select id="mi-location" name="receivingSite" data-mi-location data-required="true"><option value="">Select site</option>${places.map(place => `<option value="${esc(place)}"${place === location ? ' selected' : ''}>${esc(place)}</option>`).join('')}</select>
-        <button type="button" class="mi-next" data-mi-open>Next →</button></div></div>
-      <label><span>Date${star}</span><input name="day" type="date" data-required="true" min="${esc(entryDayMin(actor.businessDay ?? doc.day, doc))}" max="${esc(actor.businessDay ?? doc.day)}" value="${esc(doc.day)}"${ds ? '' : ' disabled'}>
+        </div></div>
+      <label><span>Posting Date${star}</span><input name="day" type="date" data-required="true" min="${esc(entryDayMin(actor.businessDay ?? doc.day, doc))}" max="${esc(actor.businessDay ?? doc.day)}" value="${esc(doc.day)}"${ds ? '' : ' disabled'}>
         <small class="ds-helper" data-mi-date-hint data-mi-po-delivery="${esc(ds?.poDelivery ?? '')}">${ds ? 'Type the date as DD-MM-YYYY, or pick it.' : 'Select a Delivery Schedule to enable the date.'}</small></label>
       <label><span>Selected Delivery Schedule${star}</span><input type="text" readonly tabindex="-1" data-mi="number" data-required="true" placeholder="Selected DS No. will appear here" value="${esc(ds?.number ?? '')}">
         <small class="ds-helper" data-mi-summary>${ds ? 'DS Date: ' + esc(String(ds.day).split('-').reverse().join('-')) : 'No Delivery Schedule selected.'}</small></label>
@@ -56,7 +56,7 @@ export function materialInFields(actor, doc, _meta, rows) {
       <div class="order-grid mi-five">
         ${text('invoiceNo', 'Invoice No.', 'Enter or scan the invoice number', 'maxlength="60"')}${day('invoiceDate', 'Invoice Date')}
         <label><span>Invoice Amount (₹)</span><input name="invoiceAmount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" value="${esc(d.invoiceAmount ?? '')}"></label>
-        ${text('supplierName', 'Supplier on the invoice', 'As printed on the invoice', 'maxlength="160"')}${text('dcpiNo', 'DCPI No.', 'Enter DCPI number', 'maxlength="40"')}
+        ${text('supplierName', 'Supplier Name on the Invoice', 'As printed on the invoice', 'maxlength="160"')}${text('dcpiNo', 'DCPI No.', 'Enter DCPI number', 'maxlength="40"')}
         ${amount('invoiceKl', 'Invoice Quantity (KL)', '0.001', '<small class="ds-helper" data-mi-litres></small>')}${text('dispatchAt', 'Dispatch date and time', 'DD-MM-YYYY HH:MM', 'maxlength="40"')}
         ${text('deliveryNo', 'Delivery No.', 'Enter delivery number', 'maxlength="40"')}${text('shipmentNo', 'Shipment No.', 'Enter shipment number', 'maxlength="40"')}
       </div></section>
@@ -94,11 +94,11 @@ export function materialInView(doc, link) {
   const shown = value => value === undefined || value === null || value === '' ? '—' : esc(figure(value));
   const list = rows => `<dl class="order-view-list">${rows.map(([label, value]) => `<div><dt>${esc(label)}</dt><dd>${value}</dd></div>`).join('')}</dl>`;
   const files = (Array.isArray(d.invoiceFile) ? d.invoiceFile : []).map(file => `<a href="/entries/file/${esc(file.id)}">${esc(file.name)}</a>`).join(', ');
-  return `<div class="order-view"><div class="ds-shell order-dispatch order-view-record"><div class="ds-top"><strong>Material In/Gate Entry</strong><span class="ds-number-inline mi-created">${doc.createdBy ? 'Created by ' + esc(doc.createdBy) + ' · ' : ''}${esc(clock(doc.created))}</span></div><div class="ds-body">
-    <section class="ds-section"><h2 class="ds-head">Delivery reference</h2>${list([['Site', shown(d.receivingSite ?? r.site ?? d.location ?? doc.site)], ['Date', shown(date(doc.day))], ['Material In No.', shown(doc.number)],
-      ['Material In Time', shown(clock(doc.created))], ['Delivery Schedule No.', link(d.ds) || shown(r.schedule)], ['Dispatched Quantity (L)', shown(r.scheduled)], ['Party Name', shown(r.party)], ['Purchase Order No.', link(r.orderId) || shown(r.order)], ['Material Name', shown(r.material)]])}</section>
+  return `<div class="order-view"><div class="ds-shell order-dispatch order-view-record"><div class="ds-top"><strong>Material In/Gate Entry</strong></div><div class="ds-body">
+    <section class="ds-section"><h2 class="ds-head">Delivery reference</h2>${list([['Site', shown(d.receivingSite ?? r.site ?? d.location ?? doc.site)], ['Posting Date', shown(date(doc.day))],
+      ['Delivery Schedule No.', link(d.ds) || shown(r.schedule)], ['Dispatched Quantity (L)', shown(r.scheduled)], ['Party Name', shown(r.party)], ['Purchase Order No.', link(r.orderId) || shown(r.order)], ['Material Name', shown(r.material)]])}</section>
     <section class="ds-section"><h2 class="ds-head">Invoice details</h2>${list([['Invoice No.', shown(d.invoiceNo)], ['Invoice Date', shown(date(d.invoiceDate))], ['Invoice Amount (₹)', shown(d.invoiceAmount)],
-      ['Supplier on the invoice', shown(d.supplierName)], ['DCPI No.', shown(d.dcpiNo)], ['Invoice Quantity (KL)', shown(d.invoiceKl)], ['Dispatch date and time', shown(d.dispatchAt)], ['Delivery No.', shown(d.deliveryNo)], ['Shipment No.', shown(d.shipmentNo)]])}</section>
+      ['Supplier Name on the Invoice', shown(d.supplierName)], ['DCPI No.', shown(d.dcpiNo)], ['Invoice Quantity (KL)', shown(d.invoiceKl)], ['Dispatch date and time', shown(d.dispatchAt)], ['Delivery No.', shown(d.deliveryNo)], ['Shipment No.', shown(d.shipmentNo)]])}</section>
     <section class="ds-section"><h2 class="ds-head">Transport details</h2>${list([['Vehicle No.', shown(r.vehicle ?? d.vehicleNo)], ['Freight Type', shown(d.freightType)], ['Transporter', shown(d.transporter)], ['LR No.', shown(d.lrNo)], ['LR Date', shown(date(d.lrDate))],
       ['Seal numbers', shown(d.sealNos)], ['Driver name', shown(d.driverName)], ['Driver licence No.', shown(d.driverLicence)]])}</section>
     <section class="ds-section"><h2 class="ds-head">Quality and rates on the invoice</h2>${list([['Density at 15 °C', shown(d.loadingDensity)], ['Loading temperature (°C)', shown(d.loadingTemperature)], ['Basic rate (₹/L)', shown(d.rateBasic)], ['Excise duty (₹/L)', shown(d.rateExcise)],

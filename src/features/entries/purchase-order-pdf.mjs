@@ -39,7 +39,7 @@ export function purchaseOrderSheet(doc, sources = []) {
   return {
     number: formatIndentNumber(doc.number) || 'Draft', status: doc.status,
     sections: [
-      ['Purchase Order Details', [['Location', locationName(doc.site)], ['Site', doc.site], ['PO Date', date(doc.day)], ['PO No.', formatIndentNumber(doc.number) || 'Draft'], ['Delivery Date', date(d.deliveryDate)], ['Undersigned (Employee)', d.undersigned]]],
+      ['Purchase Order Details', [['Location', locationName(doc.site)], ['Site', doc.site], ['PO Posting Date', date(doc.day)], ['PO No.', formatIndentNumber(doc.number) || 'Draft'], ['Expected Delivery Date', date(d.deliveryDate)], ['Undersigned (Employee)', d.undersigned]]],
       ['Indent', [['Indent No.', formatIndentNumber(indent?.number ?? '')], ['Lifting Location', d.depot]]],
       ['Vendor Details', [['Party / Vendor Name', d.supplier], ['Address', vendor?.address], ['Contact', vendor?.contact]]],
       ['Tax & Supply', [['Transaction Type', d.transactionType], ['Supply Nature', d.supplyNature], ['PO Type', d.type]]],

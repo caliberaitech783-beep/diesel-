@@ -168,7 +168,8 @@ test('the new form uses the supplied section layout and escapes party and refere
   const w=setup(t),order=w.order(1000,'<script>party</script>');
   order.number='<img src=x onerror=alert(1)>';w.db.prepare('UPDATE entry_review_docs SET document=? WHERE id=?').run(JSON.stringify(order),order.id);
   const a=actor(),html=detailPage(a,w.store.fresh('E3',a),w.store.list('Jayant'),[],null,w.store.definition('E3','Jayant'));
-  for(const part of ['payment-advice.css','payment-advice.js','advice-sheet','data-payment-dialog','data-payment-open','Amount and TDS','Generated on submission'])assert.ok(html.includes(part),part);
+  for(const part of ['payment-advice.css','payment-advice.js','advice-sheet','data-payment-dialog','data-payment-open','Amount and TDS'])assert.ok(html.includes(part),part);
+  assert.ok(!html.includes('Generated on submission')&&!html.includes('<span>Prepared by</span>'),'the number and maker are in the top-right strip only');
   assert.ok(!html.includes('Supporting documents')&&!html.includes('name="remarks"'),'no Supporting documents or Remarks on the advice');
   // A new advice opens with no location chosen and no site shown, so no party or reference is offered yet.
   assert.match(html,/<select name="location" data-payment-location required><option value="">Select location<\/option><option value="CMPL Chandrapur">CMPL Chandrapur<\/option><option value="CMPL Madhya Pradesh">CMPL Madhya Pradesh<\/option><option value="CMPL Nagpur">CMPL Nagpur<\/option><\/select>/);

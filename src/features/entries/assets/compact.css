@@ -24,7 +24,7 @@ form#entry-form :is(fieldset, section)[class] { margin-bottom: 8px; }
 .grn-panel { margin-bottom: 8px; }
 :is(.grn-grid, .order-grid) { row-gap: 8px; }
 @media (min-width: 1100px) {
-  .indent-details-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .indent-details-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .indent-delivery-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
 
@@ -223,3 +223,72 @@ html[data-theme="dark"] :is(.kpi-value, .qv-facts dd, .attention b) { color: #f1
 #entry-form :is(input, select, textarea) { font-size: 14px; color: var(--ink, #0f172a); }
 #entry-form :is(label, .lbl) :is(b, strong) { color: inherit; }
 .order-card > legend > svg.sec-ic { display: inline-block !important; }
+
+/* ---- "Are you sure?" before a final save ---- */
+.save-confirm { width: min(400px, 92vw); padding: 20px 22px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface, #fff); color: var(--ink, #0f172a); box-shadow: 0 24px 60px #0b1f3a40; }
+.save-confirm::backdrop { background: #0b1f3a66; }
+.save-confirm h2 { margin: 0 0 6px; font-size: 20px; }
+.save-confirm p { margin: 0 0 16px; font-size: 14px; color: var(--muted, #475569); }
+.save-confirm-buttons { display: flex; justify-content: flex-end; gap: 8px; }
+.save-confirm-buttons button { min-width: 96px; height: 38px; border-radius: 8px; font-weight: 600; cursor: pointer; }
+.save-confirm-buttons .secondary { background: var(--surface, #fff); color: var(--ink, #0f172a); border: 1px solid var(--control-border, #cbd5e1); }
+.save-confirm-buttons .primary { background: var(--primary-bg, #1f5fe0); color: #fff; border: 1px solid transparent; }
+
+/* ---- A draft stands out: big, bold, red ---- */
+:is(.bar, .entry-record-heading, .pb-heading, .order-heading, .vch-heading, .grn-heading, .advice-hero, h1) :is(.status-pill.draft, .indent-state.draft, .vch-status:not(.saved), .pb-status.draft),
+.status-pill.draft.big-draft { padding: 4px 14px !important; border-radius: 8px !important; background: #fdecec !important; color: #b42323 !important; border: 1.5px solid #e35d5d !important;
+  font-size: 14px !important; font-weight: 700 !important; letter-spacing: .06em; text-transform: uppercase; }
+html[data-theme="dark"] :is(.bar, .entry-record-heading, .pb-heading, .order-heading, .vch-heading, .grn-heading, .advice-hero, h1) :is(.status-pill.draft, .indent-state.draft, .vch-status:not(.saved), .pb-status.draft) { background: #4a1515 !important; color: #ffb4b4 !important; border-color: #b42323 !important; }
+
+/* ---- No role name under a register's title: New entry sits alone on the right ---- */
+.register-bar { justify-content: flex-end; }
+
+/* ---- Forms pressed down further ---- */
+:is(.grn-panel, .order-card, .ds-section, .pb-panel, .vch-sec) { margin-bottom: 6px !important; }
+:is(.grn-panel-head, .pb-panel-head) { padding-block: 6px !important; }
+:is(.grn-grid, .order-grid, .mi-four, .ds-section .order-grid) { row-gap: 6px !important; column-gap: 12px !important; }
+#entry-form :is(input, select):not([type=checkbox]):not([type=radio]) { min-height: 34px; height: 34px; padding-block: 4px; }
+#entry-form textarea { min-height: 34px; }
+.ds-helper { margin-top: 2px; font-size: 11px; }
+
+/* ---- Export window: tick the columns, pick the file type ---- */
+.export-columns { width: min(560px, 94vw); max-height: 86vh; padding: 20px 22px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface, #fff); color: var(--ink, #0f172a); box-shadow: 0 24px 60px #0b1f3a40; }
+.export-columns::backdrop { background: #0b1f3a66; }
+.export-columns form { display: grid; gap: 10px; margin: 0; }
+.export-columns h2 { margin: 0; font-size: 20px; } .export-count { margin: 0; font-size: 13px; color: var(--muted, #64748b); }
+.export-tools { display: flex; gap: 8px; } .export-tools button { height: 30px; padding: 0 10px; border: 1px solid var(--control-border, #cbd5e1); border-radius: 7px; background: var(--surface, #fff); color: var(--ink, #0f172a); font-size: 12px; cursor: pointer; }
+.export-list { margin: 0; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; max-height: 46vh; overflow: auto; }
+.export-list legend { padding: 0 4px; font-size: 12px; font-weight: 600; color: var(--muted, #64748b); }
+.export-list [data-list] { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 4px 12px; }
+.export-list label { display: flex; gap: 8px; align-items: center; font-size: 13px; padding: 3px 0; cursor: pointer; }
+.export-list input, .export-formats input { width: 16px; height: 16px; min-height: 0; margin: 0; }
+.export-formats { display: flex; gap: 16px; } .export-formats label { display: flex; gap: 6px; align-items: center; font-size: 14px; font-weight: 600; cursor: pointer; }
+.export-error { margin: 0; color: var(--danger, #b91c1c); font-size: 13px; }
+
+/* ---- Register filters: one tidy bar — search, status, location, dates, then Filter and Clear ---- */
+.register-panel .filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 10px; margin: 0 16px 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--page-bg, #f6f8fb); }
+.register-panel .filters label { display: grid; gap: 3px; font-size: 11px; font-weight: 600; color: var(--muted, #64748b); text-transform: uppercase; letter-spacing: .04em; }
+.register-panel .filters .search-field { flex: 2 1 260px; }
+.register-panel .filters label:not(.search-field) { flex: 1 1 140px; }
+.register-panel .filters :is(input, select) { height: 34px; min-height: 34px; font-size: 13px; text-transform: none; letter-spacing: 0; }
+.register-panel .filters button { height: 34px; padding: 0 16px; border-radius: 8px; background: var(--primary-bg, #1f5fe0); color: #fff; border: 0; font-weight: 600; }
+.register-panel .filters [data-clear-filters] { align-self: center; font-size: 13px; color: var(--link); }
+.register-panel .panel-head .actions { gap: 6px; }
+.register-panel .panel-head .export { display: inline-flex; align-items: center; height: 30px; padding: 0 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface, #fff); font-size: 12px; font-weight: 600; text-decoration: none; }
+.register-panel .panel-head .export:hover { border-color: var(--link); }
+
+/* ---- Notification pop-up: blinks until it is opened or dismissed; the bell flashes with it ---- */
+.notice-pop { position: fixed; z-index: 80; right: 18px; bottom: 18px; width: min(360px, calc(100vw - 36px)); padding: 14px 16px; border-radius: 14px;
+  background: var(--surface, #fff); color: var(--ink, #0f172a); border: 2px solid #f59e0b; box-shadow: 0 18px 44px -12px rgb(15 23 42 / .45); animation: notice-blink 1.1s ease-in-out infinite; }
+.notice-pop[hidden] { display: none; }
+.notice-pop strong { display: block; font-size: 14px; color: #b45309; text-transform: uppercase; letter-spacing: .05em; }
+.notice-pop p { margin: 4px 0 10px; font-size: 14px; }
+.notice-pop-buttons { display: flex; justify-content: flex-end; gap: 8px; }
+.notice-pop-buttons :is(a, button) { display: inline-flex; align-items: center; height: 34px; padding: 0 14px; border-radius: 8px; font-size: 13px; font-weight: 600; text-decoration: none; cursor: pointer; }
+.notice-pop-buttons a.primary { background: var(--primary-bg, #1f5fe0); color: #fff; border: 0; }
+.notice-pop-buttons button.secondary { background: var(--surface, #fff); color: var(--ink, #0f172a); border: 1px solid var(--control-border, #cbd5e1); }
+@keyframes notice-blink { 0%, 100% { border-color: #f59e0b; box-shadow: 0 18px 44px -12px rgb(15 23 42 / .45); } 50% { border-color: #ef4444; box-shadow: 0 0 0 6px #fde68a99, 0 18px 44px -12px rgb(15 23 42 / .45); } }
+.pending-bell.ringing { animation: bell-ring 1s ease-in-out infinite; color: #dc2626; }
+@keyframes bell-ring { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-14deg); } 40% { transform: rotate(12deg); } 60% { transform: rotate(-8deg); } 80% { transform: rotate(5deg); } }
+@media (prefers-reduced-motion: reduce) { .notice-pop, .pending-bell.ringing { animation: none; } }
+@media print { .notice-pop, .save-confirm, .export-columns { display: none !important; } }

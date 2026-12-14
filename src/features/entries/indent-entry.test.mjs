@@ -58,13 +58,13 @@ test('opening or refreshing a new indent keeps location and number blank without
   for(const response of opens) assert.equal(response.status,200);
   const pages=await Promise.all(opens.map(response=>response.text()));
   for(const html of pages) {
-    assert.match(html,/Indent number<input type="text" readonly value="" placeholder="Generated after saving"/);
+    assert.doesNotMatch(html,/Indent number<input/,'the number shows only in the top-right strip');
     assert.match(html,/<option value="" selected>Select a location<\/option>/);
     assert.doesNotMatch(html,/<summary>Site stock<\/summary>|Select a location to see its stock/,'a new indent shows no site stock');
     assert.doesNotMatch(html,/value="Jayant" selected|HSN code|CMLL\/IND\/JOC/);
   }
   const html=pages[0];
-  const labels=['Indent number<input','Indent date<input','Site<select','Location<input','Item name<input','Quantity<input','Sanction quantity<input','Unit<input','Priority<select','Required by (days)<input'];
+  const labels=['Posting Date<input','Site<select','Location<input','Item name<input','Quantity<input','Sanction quantity<input','Unit<input','Priority<select','Required by (days)<input'];
   let prior=-1;
   for(const label of labels) { const at=html.indexOf(label);assert.ok(at>prior,label+' follows the preceding field');prior=at; }
   assert.doesNotMatch(html,/<option value="KL"|<select name="unit"/);

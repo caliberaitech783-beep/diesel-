@@ -66,7 +66,7 @@ test('hosted indents resolve the submitting employee from Pulse Master and retai
   const saved=await response.json();
   assert.equal(saved.url,'/entries/record/'+id);
   const html=await (await request(saved.url)).text();
-  assert.match(html,/value="CMLL\/IND\/JOC\/\d{2}-\d{2}\/00001"/);
+  assert.match(html,/CMLL\/IND\/JOC\/\d{2}-\d{2}\/00001/);
   assert.match(html,/<strong>Ravi Kumar · E001<\/strong>/);
   assert.doesNotMatch(html,/Forged|FORGED|HSN code/);
   masterName='Changed name';

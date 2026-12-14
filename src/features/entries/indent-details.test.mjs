@@ -60,7 +60,7 @@ test('indent details show all site names while retaining assignment restrictions
   assert.match(html,/Unit<input name="unit" type="text" readonly value="Litre"/);
   assert.match(html,/data-indent-date aria-label="Required date" min="2026-11-23"[^>]*value="2026-11-26"/);
   assert.match(html,/>26\/11\/2026<\/output>/);
-  assert.match(html,/Indent date<input name="day" type="date"/);
+  assert.match(html,/Posting Date<input name="day" type="date"/);
   assert.match(html,/Required by \(days\)<input name="requiredBy" type="number" data-required="true" step="1" min="0" max="3650" value="3"/);
   assert.match(html,/form="indent-site-switch"/);
   const assigned={...maker,assignments:[{site:'Jayant',profile:maker.profile}]};
@@ -70,7 +70,7 @@ test('indent details show all site names while retaining assignment restrictions
   assert.doesNotMatch(detailPage(maker,posted,[],[],null,byId.E1),/HSN code|00123456/);
   const legacy={...posted,number:'cmll/joc/26-27/001'};
   const legacyPage=detailPage(maker,legacy,[],[],null,meta);
-  assert.match(legacyPage,/value="CMLL\/JOC\/IND\/26-27\/001"/);
+  assert.match(legacyPage,/CMLL\/JOC\/IND\/26-27\/001/);
   assert.doesNotMatch(legacyPage,/cmll\/joc/);
   assert.equal(entryCsvRows([legacy])[1][0],'CMLL/JOC/IND/26-27/001');
   assert.equal(entryExportRows([legacy])[1][0],'CMLL/JOC/IND/26-27/001');

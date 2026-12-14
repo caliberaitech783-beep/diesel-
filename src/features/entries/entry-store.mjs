@@ -17,6 +17,7 @@ import { paymentReferences } from '../payment-advice/payment-references.mjs';
 import { transferVoucher } from './branch-vouchers.mjs';
 import { grnVoucher } from './grn-voucher.mjs';
 import { billVouchers } from './bill-vouchers.mjs';
+import { stockJournalVoucher } from './journal-voucher.mjs';
 import { siteTransferStep, transferSeenAt, transferOpenTo, transferNotices } from './site-transfer.mjs';
 import { transferStock } from './transfer-stock.mjs';
 import { fuelIssueDefinition, isFuelIssueData, isFuelIssue } from './fuel-issue-masters.mjs';
@@ -287,6 +288,16 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
       } catch { try { db.exec('ROLLBACK'); } catch { /* nothing open */ } }
     }
   }
+  // The accounting entry of a posted Stock Journal: a Journal voucher made by Pulse at the journal's site.
+  function journalVoucher(journal) {
+    const made=stockJournalVoucher(journal);
+    if (made.missing) return;
+    const now=new Date();
+    const doc={id:randomUUID(),type:'E21',site:made.site,maker:'Pulse',role:'System',createdBy:'Pulse',createdByRole:'Auto · Stock Journal',day:made.day,created:now.toISOString(),rev:0,status:'Posted',number:'',data:made.data,result:made.result,stage:0};
+    assignNumber(doc);
+    persist(doc,'Pulse','Voucher for the Stock Journal '+formatIndentNumber(journal.number));
+    journal.result.voucher={id:doc.id,number:formatIndentNumber(doc.number)};
+  }
   // The branch entry of an Inter Unit Transfer step, posted as a Voucher by Pulse at the site whose books it belongs to.
   function branchVoucher(source,step) {
     const made=transferVoucher(source,step);
@@ -322,6 +333,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     if (doc.type==='E19') { doc.status='Requested';return; }
     doc.status='Posted';
     if (doc.type==='E7') purchaseVoucher(doc);
+    if (doc.type==='E22') journalVoucher(doc);
     if (doc.type==='E8' && doc.data.location!==undefined) { const note=purchaseBillVouchers(doc); if (!doc.result.voucher) doc.result.voucherNote=note; }
     if (doc.result.generateGRN) autoGrn(doc);
     if (doc.type==='E16') correct(doc);

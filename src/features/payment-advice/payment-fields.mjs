@@ -46,8 +46,6 @@ export function paymentAdviceFields(actor,doc,meta,rows,{editable=false,treasury
   const r=['Draft','Returned'].includes(doc.status)?{}:doc.result;
   const supplier=r.supplier??selected[0]?.supplier??rows.find(row=>row.id===doc.data.po)?.data.supplier??doc.data.party;
   const party=accounts[supplier], amount=r.amount;
-  const prepared=doc.paymentPreparer?.name??doc.createdBy??actor.employee?.name??actor.requestedBy??actor.name??actor.login??actor.id;
-  const employeeId=doc.paymentPreparer?.empId??(!doc.rev?actor.employee?.empId:undefined);
   const initial=selected.map(row=>({reference:row.reference??row.id,kind:row.kind,amount:row.amount,number:row.number,module:row.module??(row.kind==='Bill'?'Supplier bill':'Purchase order'),day:row.day}));
   // Every party of the Account Master is offered, by name.
   const parties=Object.keys(accounts).sort((first,second)=>String(accounts[first].name??first).localeCompare(String(accounts[second].name??second)));
@@ -105,7 +103,7 @@ export function paymentAdviceFields(actor,doc,meta,rows,{editable=false,treasury
     <div class="advice-scroll"><table class="advice-reference-table"><thead><tr><th>Reference No.</th><th>Location</th><th>Site</th><th>Module / date</th><th class="number">Amount (₹)</th><th class="number">Paid / adjusted (₹)</th><th class="number">Pending advice (₹)</th><th class="number">Available balance (₹)</th><th>Select</th><th class="number">Selected amount (₹)</th></tr></thead><tbody data-payment-options></tbody></table></div>
     <p class="advice-helper" data-payment-empty role="status"></p><footer><span data-payment-dialog-total aria-live="polite"></span><div><button type="button" data-payment-close>Cancel</button><button type="button" class="primary" data-payment-apply>Add selected</button></div></footer></dialog>`:'';
   return `<div class="advice-sheet" data-payment-advice data-editable="${editable}"${editable?` data-payment-records="${esc(JSON.stringify(available))}" data-payment-accounts="${esc(JSON.stringify(accounts))}" data-payment-initial="${esc(JSON.stringify(initial))}"`:''}>
-    <header class="advice-hero"><div><p>Finance &amp; Accounts</p><h2>Payment advice</h2><span class="advice-status status-pill ${statusTone(doc.status)}">${esc(state)}</span>${doc.result?.onAccount?' <span class="advice-status advice-on-account">On account</span>':''}</div><div class="advice-meta">${read('Payment advice No.',formatIndentNumber(doc.number)||'Generated on submission')}${doc.rev?read('Prepared by',prepared+(employeeId?' · '+employeeId:'')):'<div class="advice-field"><span>Prepared by</span><strong></strong></div>'}</div></header>
+    <header class="advice-hero"><div><p>Finance &amp; Accounts</p><h2>Payment advice</h2><span class="advice-status status-pill ${statusTone(doc.status)}">${esc(state)}</span>${doc.result?.onAccount?' <span class="advice-status advice-on-account">On account</span>':''}</div></header>
     <div class="advice-content">${section('01','Payment information',info)}${section('02','Reference details',references)}${section('03','Amount and TDS',deduction)}${section('04','Payment, UTR and attachments',payDetails+utrForm)}</div>
     ${dialog}</div>`;
 }

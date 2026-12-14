@@ -93,7 +93,7 @@ test('New entry on Purchase order opens the one-page form', t => {
   const buyer={...actor('Procurement Executive'),businessDay:day,employee:{name:'Pratik Ashok Bisen',empId:'E100'}};
   const draft=store.fresh('E2',buyer);
   const html=detailPage(buyer,draft,[indent],[],null,store.definition('E2','Jayant'));
-  for (const text of ['Diesel Purchase Order','Purchase Order Details','Vendor Details','Tax &amp; Supply','Freight &amp; Logistics','Record Information',
+  for (const text of ['Diesel Purchase Order','Purchase Order Details','Vendor Details','Tax &amp; Supply','Freight &amp; Logistics','PO Posting Date','Expected Delivery Date',
     'Material Details','<th>Basic Rate','<th>Basic Amount','Landed Rate (₹/L)','P.O. Amount','Tolerance &amp; Shortage','>Payment</span>','Landing on Gross',
     'value="Save draft">Save as Draft<','value="Submit">Save PO<','purchase-order-form.js']) assert.ok(html.includes(text),text);
   // Save PO shows a preview first, and Preview opens it at any time.
@@ -124,8 +124,8 @@ test('New entry on Purchase order opens the one-page form', t => {
   assert.match(html,/<option value="Taxable Supplies">Taxable Supplies<\/option>/);
   assert.match(html,/<option value="Delivered">FOR<\/option><option value="Ex-depot">To Pay<\/option><option value="To Bill">To Bill<\/option>/);
   assert.match(html,/data-loading-gross checked><input type="hidden" name="loadingOnGross" value="Yes">Landing on Gross/);
-  assert.match(html,/<label><span>Delivery Date<\/span><input name="deliveryDate" type="date" readonly tabindex="-1"/);
-  assert.ok(html.indexOf('Record Information')>html.indexOf('>Payment</span>'),'record information comes last');
+  assert.match(html,/<label><span>Expected Delivery Date<\/span><input name="deliveryDate" type="date" readonly tabindex="-1"/);
+  assert.ok(!html.includes('Record Information'),'record information is in the top-right strip only');
   assert.match(html,/id="rail-toggle"/);
   assert.match(html,/name="undersigned" type="hidden"[^>]*value="Pratik Ashok Bisen · E100"/);
   assert.ok(html.indexOf('class="po-employee"') < html.indexOf('<form id="entry-form"'), 'employee is outside the form');
@@ -207,7 +207,7 @@ test('a purchase order download has a column for every field, its totals, and wh
   po=store.write(po.id,{...maker,requestedBy:'Someone Else'},{action:'Edit',rev:po.rev});
   po=store.write(po.id,{...maker,requestedBy:'Someone Else'},{type:'E2',action:'Save draft',rev:po.rev,day,data:{...po.data,footerRows:JSON.stringify(po.data.footerRows),deliveries:JSON.stringify(po.data.deliveries??[])}});
   assert.equal(po.createdBy,'SIDDHARTH HOONKA');
-  assert.match(detailPage({...maker,requestedBy:'Someone Else'},po,store.list('Jayant'),[]),/Created By <b>SIDDHARTH HOONKA<\/b>/);
+  assert.match(detailPage({...maker,requestedBy:'Someone Else'},po,store.list('Jayant'),[]),/<span>Created By<\/span><b>SIDDHARTH HOONKA<\/b>/);
 
   const sources=store.list('Jayant'), orders=sources.filter(row=>row.type==='E2'&&row.id===po.id);
   assert.equal(purchaseOrdersOnly(orders),true);
@@ -278,13 +278,11 @@ test('E4 Delivery Schedule dispatches an approved purchase order within its quan
   const form=detailPage(buyer,store.fresh('E4',buyer),store.list('Jayant'),[],null,store.definition('E4','Jayant'));
   // The only item to deliver is already in the Item Name box on a new schedule; nothing else is chosen in advance.
   assert.match(form,/<select name="item" data-required="true"><option value="">Select item<\/option><option value="[^"]+" selected>/);
-  for (const label of ['<h1>Delivery Schedule</h1>','Create a new Diesel Delivery Schedule','New Delivery Schedule','Schedule Information','Delivery Details','Location','Entry Date','Purchase Order No.','Delivery Schedule No.',
-    'Delivery Date','Delivery Location','☷&nbsp; List','Item Name','DSL Quantity (L)','Vehicle No.','Transporter','value="Submit">Save<','>Cancel</a>']) assert.ok(form.includes(label),label);
+  for (const label of ['<h1>Delivery Schedule</h1>','Create a new Diesel Delivery Schedule','New Delivery Schedule','Schedule Information','Delivery Details','Location','Posting Date','Purchase Order No.',
+    'Expected Delivery Date','Delivery Location','☷&nbsp; List','Item Name','DSL Quantity (L)','Vehicle No.','Transporter','value="Submit">Save<','>Cancel</a>']) assert.ok(form.includes(label),label);
   assert.doesNotMatch(form,/Delivery Address|name="deliveryAddress"/);
-  // A schedule is saved against a purchase order, never kept as a draft; its number shows as text beside the date.
-  assert.doesNotMatch(form,/Save as Draft|Dispatch Details|List of Purchase Orders/);
-  assert.match(form,/<p class="ds-number"><span>Delivery Schedule No\.<\/span><strong>Generated on save<\/strong><\/p>/);
-  assert.ok(form.indexOf('name="day"')<form.indexOf('ds-number')&&form.indexOf('ds-number')<form.indexOf('dispatch-po-search'),'the number sits beside the entry date');
+  // A schedule is saved against a purchase order, never kept as a draft; its number shows only in the top-right strip.
+  assert.doesNotMatch(form,/Save as Draft|Dispatch Details|List of Purchase Orders|class="ds-number"/);
   // With no location chosen the purchase order cannot be picked.
   assert.match(form,/data-dispatch-po-number[^>]*placeholder="Select a location first" value="" disabled>/);
   assert.match(form,/<input type="hidden" name="po" value="">/);
@@ -295,7 +293,7 @@ test('E4 Delivery Schedule dispatches an approved purchase order within its quan
   // A saved schedule reads like its form: the same two sections with the same fields.
   const saved=detailPage(buyer,first,store.list('Jayant'),[],null,store.definition('E4','Jayant'));
   assert.match(saved,/<div class="ds-shell order-dispatch order-view-record">.*<h2 class="ds-head">Schedule Information<\/h2><dl class="order-view-list">.*<h2 class="ds-head">Delivery Details<\/h2><dl class="order-view-list">/s);
-  for (const label of ['Location','Entry Date','Purchase Order No.','Delivery Schedule No.','Delivery Date','Delivery Location','Item Name','DSL Quantity (L)','Vehicle No.','Transporter','Supplier'])
+  for (const label of ['Location','Posting Date','Purchase Order No.','Expected Delivery Date','Delivery Location','Item Name','DSL Quantity (L)','Vehicle No.','Transporter','Supplier'])
     assert.ok(saved.includes('<dt>'+label+'</dt>'),label);
   assert.ok(!saved.includes('Calculated and carried forward')&&!saved.includes('<h2>Entry details</h2>'));
   assert.doesNotMatch(form,new RegExp('value="'+po.id+'"'),'a fully scheduled order is no longer offered');
@@ -422,7 +420,7 @@ test('E7 Goods receipt note is the merged gate entry and GRN form, and Gate entr
   const keeper={...actor('Site Store'),businessDay:day};
   const form=detailPage(keeper,store.fresh('E7',keeper),store.list('Jayant'),[],null,store.definition('E7','Jayant'));
   for (const part of ['Freight Rate (₹/L)</span><output data-grn-rate="freightRateShown">','Freight Cost (₹)</span><output data-grn="freightCost">','Landed Rate (₹/L)</span><output data-grn-rate="landedRate">','Landed Cost (₹)</span><output class="grn-landed-total" data-grn="landedCost">']) assert.ok(form.includes(part),part);
-  for (const label of ['<h1>GRN &amp; Department Inspection</h1>','Diesel Department · Goods Receipt','GRN &amp; Document Details','<span>Site <b','Select site','Jayant OC','Sasti OC','Document Type','GRN Date','<div class="doc-strip" aria-label="Document details"><div class="pend"><span>GRN No.</span><b>Auto-generated</b>','name="materialIn" data-grn-material-in','Purchase Order No.',
+  for (const label of ['<h1>GRN &amp; Department Inspection</h1>','Diesel Department · Goods Receipt','GRN &amp; Document Details','<span>Site <b','Select site','Jayant OC','Sasti OC','Document Type','Posting Date','<div class="doc-strip" aria-label="Document details"><div class="pend"><span>GRN No.</span><b>Auto-generated</b>','name="materialIn" data-grn-material-in','Purchase Order No.',
     'Supplier &amp; Vehicle Details','Party Name','Transporter Name','Vehicle No.','Driver Name','LR No.','LR Date','Freight Type','Freight Rate','Unloaded By',
     'Invoice &amp; Reference Details','Invoice / Reference Document No.','Invoice / Reference Date','Invoice / Reference Amount (₹)','Freight Voucher No.',
     'Inspection &amp; Measurement Details','At supplier depot','Unloading at site','Temperature (°C)',
@@ -516,7 +514,7 @@ test('with the gate entry merged, Inspection shows as E5 and the goods receipt n
   // The short menu lists no entries or codes: entries are opened from Diesel Workspace, where Inspection no longer appears.
   assert.ok(!page.includes('/entries/type/E6')&&!page.includes('<small>E6</small>'));
   assert.match(page,/<p class="heading-meta">Receive<\/p><h1>GRN &amp; Department Inspection<\/h1>/);
-  assert.match(page,/<a href="\/entries\/dashboard">Home<\/a><i aria-hidden="true">›<\/i><a href="\/entries\/workspace">Diesel Workspace<\/a><i aria-hidden="true">›<\/i><a href="\/entries\/workspace#cat-receive">RECEIVE<\/a><i aria-hidden="true">›<\/i>(<a href="\/entries\/type\/E7">|<span aria-current="page">)GRN &amp; Department Inspection/,'the page path names the entry instead of its code, as Home › Diesel Workspace › RECEIVE › the entry');
+  assert.match(page,/<a href="\/entries\/dashboard">Home<\/a><i aria-hidden="true">›<\/i><a href="\/entries\/workspace">Diesel Workspace<\/a><i aria-hidden="true">›<\/i>(<a href="\/entries\/type\/E7">|<span aria-current="page">)GRN &amp; Department Inspection/,'the page path names the entry instead of its code, as Home › Diesel Workspace › the entry');
   assert.deepEqual([byId.E2.code,byId.E6.code,byId.E7.code,byId.E8.code],['E2','E5','E6','E8']);
 });
 

@@ -167,7 +167,7 @@ export function internalTransferFields(actor, doc, meta, rows, { editable = fals
   return `<div class="tr-sheet" data-tr-internal data-crew="${esc(JSON.stringify(crew))}" data-stores="${esc(JSON.stringify(all))}">${panel('Transfer Details', `<div class="tr-split"><div>
       <div class="tr-grid g3">
         ${field('Location', `<select name="place" required data-tr-place${lock}>${choices(names, d.place, 'Select location')}</select>`, true)}
-        ${field('Transfer Date', `<input name="day" type="date" required min="${entryDayMin(today, doc)}" max="${today}" value="${esc(doc.day)}"${lock}>`, true)}
+        ${field('Transfer Posting Date', `<input name="day" type="date" required min="${entryDayMin(today, doc)}" max="${today}" value="${esc(doc.day)}"${lock}>`, true)}
         ${field('Item', `<select name="item" required${lock}>${choices([review.item], d.item ?? review.item)}</select>`, true)}
         ${field('From (Bowser / Tanker)', `<select name="fromStorage" required data-tr-from-store${lock}><option value="">Select bowser / tanker</option>${here.map(place => `<option value="${esc(place.code)}"${place.code === d.fromStorage ? ' selected' : ''}>${esc(place.name)}</option>`).join('')}${
           d.fromStorage && !here.some(place => place.code === d.fromStorage) ? `<option selected>${esc(d.fromStorage)}</option>` : ''}</select>`, true)}

@@ -104,9 +104,8 @@ export function purchaseOrderFields(actor, doc, meta, rows) {
   return `<div class="po-layout">
     ${card('details', 'Purchase Order Details', `<div class="order-grid po-detail-grid">
       ${placeFields}
-      <label><span>PO Date${star}</span><input name="day" type="date" data-required="true" min="${esc(entryDayMin(actor.businessDay ?? doc.day, doc))}" max="${esc(actor.businessDay ?? doc.day)}" value="${esc(doc.day)}"></label>
-      ${readOnly('PO No.', formatIndentNumber(doc.number) || '', 'placeholder="Auto-generated"')}
-      <label><span>Delivery Date</span><input name="deliveryDate" type="date" readonly tabindex="-1" class="from-master" title="PO Date plus 4 days for Chandrapur and Nagpur, 6 days for Madhya Pradesh" value="${esc(savedDays ? addDays(doc.day, savedDays) : d.deliveryDate ?? '')}" data-delivery-window="${esc(JSON.stringify(deliveryWindow))}" data-saved-location="${esc(doc.rev ? locationName(doc.site) : '')}"><small class="po-delivery-note" data-delivery-note>${savedDays ? 'PO Date + ' + savedDays + ' days' : 'Fills from the PO Date and location'}</small></label>
+      <label><span>PO Posting Date${star}</span><input name="day" type="date" data-required="true" min="${esc(entryDayMin(actor.businessDay ?? doc.day, doc))}" max="${esc(actor.businessDay ?? doc.day)}" value="${esc(doc.day)}"></label>
+      <label><span>Expected Delivery Date</span><input name="deliveryDate" type="date" readonly tabindex="-1" class="from-master" title="PO Date plus 4 days for Chandrapur and Nagpur, 6 days for Madhya Pradesh" value="${esc(savedDays ? addDays(doc.day, savedDays) : d.deliveryDate ?? '')}" data-delivery-window="${esc(JSON.stringify(deliveryWindow))}" data-saved-location="${esc(doc.rev ? locationName(doc.site) : '')}"><small class="po-delivery-note" data-delivery-note>${savedDays ? 'PO Date + ' + savedDays + ' days' : 'Fills from the PO Date and location'}</small></label>
       <input name="undersigned" type="hidden" value="${esc(employee)}">
     </div>`, 'order')}
     <div class="po-parties">
@@ -158,10 +157,6 @@ export function purchaseOrderFields(actor, doc, meta, rows) {
       ${paymentKeys.map(key => `<input type="hidden" name="${key}" value="${esc(d[key] ?? '')}">`).join('')}`, 'pay')}
     </div>
 <input type="hidden" name="deliveries" value="${esc(JSON.stringify(deliveries))}">
-    <div class="order-record">${icons.layers}<strong>Record Information</strong>
-      <span>Creation Date <b>${esc(stamp({ day: '2-digit', month: 'short', year: 'numeric' }).replace(/ /g, '-'))}</b></span>
-      <span>Creation Time <b>${esc(stamp({ hour: '2-digit', minute: '2-digit', hour12: true }).toUpperCase())}</b></span>
-      <span>Created By <b>${doc.rev ? esc(doc.createdBy ?? actor.employee?.name ?? actor.requestedBy ?? doc.role ?? '') : ''}</b></span></div>
     <dialog class="po-preview" data-po-preview-dialog aria-labelledby="po-preview-title">
       <div class="po-preview-head"><strong id="po-preview-title">Preview the purchase order</strong><span>Check every detail before saving. Nothing is saved until you press Save PO. Changing anything afterwards needs a new preview.</span></div>
       <div class="po-preview-body" data-po-preview-body></div>

@@ -71,9 +71,10 @@ test('the Material In form lists the site\'s schedules and saves under the sched
   const cookie=signIn.headers.get('set-cookie').split(';')[0];
   const get=path=>fetch(origin+path,{headers:{Cookie:cookie}});
   const form=await (await get('/entries/new/E18')).text();
-  for (const text of ['<h1>Material In/Gate Entry</h1>','Delivery reference','Invoice details','Transport details','Dispatched Quantity (L)','data-mi="material"','data-mi-open>Next →','Delivery Schedule Selection',
+  for (const text of ['<h1>Material In/Gate Entry</h1>','Delivery reference','Invoice details','Transport details','Dispatched Quantity (L)','data-mi="material"','Delivery Schedule Selection','Posting Date',
     'name="ds" value=""','name="invoiceFile"','Scan QR Code','material-in-form.js','material-in.css','value="Submit">Save<']) assert.ok(form.includes(text),text);
   assert.match(form,/<span>Site <b class="req"/);
+  assert.ok(!form.includes('data-mi-open')&&!form.includes('class="mi-meta"'),'no Next button and no second Material In No. and time');
   assert.match(form,/<select id="mi-location" name="receivingSite" data-mi-location data-required="true"><option value="">Select site<\/option>/);
   for (const name of ['Jayant OC','Sasti OC','Majri OC','Dhoptala OC (2nd)','Gauri Pauni OC (2nd)','Lalpeth OC','Dudhichua OC','Dudhichua East OC']) assert.ok(form.includes('<option value="'+name+'">'),name+' is offered');
   // The Site list offers sites only (Account Master names such as CMPL BRANCH OFFICE … belong to other lists).
@@ -110,11 +111,11 @@ test('the Material In form lists the site\'s schedules and saves under the sched
   // On screen the number shows once, in its own block; the top right carries who made the entry and when.
   // (The Linked documents strip and the Document Reference table list it again among its chain.)
   const screen=view.slice(view.indexOf('class="bar"')).split(/<nav class="doc-chain"|<section class="doc-references"/)[0];
-  assert.match(view,/<nav class="doc-chain" aria-label="Linked documents">[\s\S]*<li class="self"><small>Material In<\/small><b aria-current="page">/,'the record opens with its linked documents');
+  assert.doesNotMatch(view,/class="doc-chain"/,'no Linked documents strip: the Document Reference at the bottom shows the flow');
   assert.match(view,/<h2>Document Reference<\/h2>[\s\S]*Delivery Schedule[\s\S]*\(this document\)/,'the record ends with its chain');
-  assert.equal(screen.split(doc.number).length-1,1,'the number shows in one place');
+  assert.equal(screen.split(doc.number).length-1,0,'below the heading the number is not repeated: it is in the top-right strip');
   assert.match(view,/<div class="bar"><strong><span class="status-pill posted">Posted<\/span><\/strong>/);
-  assert.match(view,/<span class="ds-number-inline mi-created">(Created by [^<]+ · )?\d{2} \w{3} \d{4}, \d{2}:\d{2} [ap]m<\/span>/);
+  assert.doesNotMatch(view,/mi-created/,'who made it and when are in the top-right strip only');
   assert.doesNotMatch(view,/Material received|Difference from schedule|Diesel Qty/);
   // The GRN's Material In No. list: this site's Material In numbers that no GRN has received yet.
   const numbers=path=>fetch(origin+'/entries/material-in/numbers.json?'+new URLSearchParams(path),{headers:{Cookie:moved}}).then(response=>response.json());

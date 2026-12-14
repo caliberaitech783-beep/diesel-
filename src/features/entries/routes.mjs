@@ -1,5 +1,5 @@
 import { transferOpenTo } from './site-transfer.mjs';
-import { documentChain, documentReferences } from './document-references.mjs';
+import { documentReferences } from './document-references.mjs';
 import { quickView } from './quick-view.mjs';
 import { formatIndentNumber } from './indent-details.mjs';
 import { locationName } from './site-locations.mjs';
@@ -474,9 +474,8 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     catch { return recordNotice(res,404,'This record is filed under '+where.site+', which your login is not working in. Choose '+where.site+' in the site and role picker, then open it again.'); }
     // An Inter Unit Transfer opens for the people who approve or receive it, whatever role they are working in.
     // Every saved record ends with its Document Reference strip: the earlier and later documents of its chain.
-    // The same chain also opens the record as a Linked documents strip, which the page moves under the record's heading.
-    { const send=res.send.bind(res), every=store.everyEntry(), refs=documentReferences(doc,every), chain=documentChain(doc,every);
-      if (refs) res.send=body=>send(typeof body==='string'&&body.includes('<section id="offline-entries"')?body.replace('<section id="offline-entries"',chain+refs+'<section id="offline-entries"'):body); }
+    { const send=res.send.bind(res), refs=documentReferences(doc,store.everyEntry());
+      if (refs) res.send=body=>send(typeof body==='string'&&body.includes('<section id="offline-entries"')?body.replace('<section id="offline-entries"',refs+'<section id="offline-entries"'):body); }
     if (!canRead(doc,a) && !transferOpenTo(doc,a,approverLogins)) return recordNotice(res,404,doc.status==='Draft'
       ? 'This is a draft, and a draft opens only for the person who saved it.'
       : 'Your role ('+(a.role??a.profile??'')+') does not open this kind of entry. Switch to a role that works on it.');
@@ -524,22 +523,39 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
   });
   // Records ticked on the register: only those are exported.
   const picked = (rows,ids) => { const chosen=new Set(String(ids??'').split(',').filter(Boolean)); return chosen.size?rows.filter(doc=>chosen.has(doc.id)):rows; };
-  for (const [extension,mime,serialize] of [
-    ['csv','text/csv',(rows,sources)=>entryCsv(purchaseOrdersOnly(rows)?purchaseOrderExportRows(rows,sources):entryCsvRows(rows,sources))],
-    ['xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',(rows,sources)=>entryExcel(purchaseOrdersOnly(rows)?purchaseOrderExportRows(rows,sources):entryExportRows(rows,sources))],
-  ]) router.get('/export.'+extension,(req,res)=>{
+  // Columns chosen in the Export window (cols=name|name…): only those are written, in the register's own order.
+  const chosenColumns = (table,cols) => {
+    const wanted=new Set(String(cols??'').split('|').map(name=>name.trim()).filter(Boolean));
+    if (!wanted.size||!table.length) return table;
+    const keep=table[0].map((name,index)=>wanted.has(String(name))?index:-1).filter(index=>index>=0);
+    return keep.length?table.map(row=>keep.map(index=>row[index])):table;
+  };
+  const exportedRows = (req) => {
     const actor=req.dieselActor,sources=registerSources(actor,req.query);
-    const rows=picked(filterRegister(sources.filter(doc=>canRead(doc,{...actor,site:doc.site??actor.site})),req.query.type,registerFilters(req.query),sources),req.query.ids);
-    res.attachment((purchaseOrdersOnly(rows)?'diesel-purchase-orders.':'diesel-entries.')+extension).type(mime).send(serialize(rows,sources));
+    return [picked(filterRegister(sources.filter(doc=>canRead(doc,{...actor,site:doc.site??actor.site})),req.query.type,registerFilters(req.query),sources),req.query.ids),sources];
+  };
+  for (const [extension,mime,serialize] of [
+    ['csv','text/csv',(rows,sources,cols)=>entryCsv(chosenColumns(purchaseOrdersOnly(rows)?purchaseOrderExportRows(rows,sources):entryCsvRows(rows,sources),cols))],
+    ['xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',(rows,sources,cols)=>entryExcel(chosenColumns(purchaseOrdersOnly(rows)?purchaseOrderExportRows(rows,sources):entryExportRows(rows,sources),cols))],
+  ]) router.get('/export.'+extension,(req,res)=>{
+    const [rows,sources]=exportedRows(req);
+    res.attachment((purchaseOrdersOnly(rows)?'diesel-purchase-orders.':'diesel-entries.')+extension).type(mime).send(serialize(rows,sources,req.query.cols));
+  });
+  // The columns an export of this register would have, for the Export window's tick boxes.
+  router.get('/export-columns.json',(req,res)=>{
+    const [rows,sources]=exportedRows(req);
+    const table=rows.length?(purchaseOrdersOnly(rows)?purchaseOrderExportRows(rows,sources):entryExportRows(rows,sources)):[[]];
+    res.set('Cache-Control','no-store').json({columns:table[0].map(String),count:rows.length});
   });
   // The register as a PDF: purchase orders in full, one after another; any other register as a list.
   router.get('/export.pdf',async (req,res,next)=>{
-    const actor=req.dieselActor,sources=registerSources(actor,req.query);
-    const rows=picked(filterRegister(sources.filter(doc=>canRead(doc,{...actor,site:doc.site??actor.site})),req.query.type,registerFilters(req.query),sources),req.query.ids);
+    const [rows,sources]=exportedRows(req);
     try {
-      const orders=purchaseOrdersOnly(rows);
+      const orders=purchaseOrdersOnly(rows)&&!req.query.cols;
+      const list=chosenColumns(entryExportRows(rows,sources),req.query.cols);
       const bytes=orders ? await purchaseOrdersPdf(rows.slice(0,200),sources)
-        : await registerPdf('Diesel entries',['Document','Entry','Site','Date','Status','Created'],rows.map(row=>[formatIndentNumber(row.number),byId[row.type].name,row.site,row.day,row.status,createdCells(row).slice(0,2).join(' ')]));
+        : req.query.cols ? await registerPdf('Diesel entries',list[0].map(String),list.slice(1).map(row=>row.map(cell=>String(cell??''))))
+        : await registerPdf('Diesel entries',['Document','Entry','Site','Posting Date','Status','Created'],rows.map(row=>[formatIndentNumber(row.number),byId[row.type].name,row.site,row.day,row.status,createdCells(row).slice(0,2).join(' ')]));
       res.attachment(orders?'diesel-purchase-orders.pdf':'diesel-entries.pdf').type('application/pdf').send(Buffer.from(bytes));
     } catch(error) { next(error); }
   });
