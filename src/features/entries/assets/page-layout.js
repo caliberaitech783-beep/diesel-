@@ -103,3 +103,24 @@
     if (number) number.after(icon); else head.prepend(icon);
   }
 }
+
+// Printing: if a page fits on one A4 page at a readable size (down to 55%), it is printed on one page. When the browser
+// lays the page out for paper, its height is read and the print size set so it fits; afterwards it is put back.
+{
+  const paperHeight = (297 - 24) * 96 / 25.4;
+  const main = document.querySelector('main');
+  const paper = matchMedia('print');
+  const fit = () => {
+    if (!main) return;
+    const root = document.documentElement;
+    if (!paper.matches) { root.style.removeProperty('--print-zoom'); return; }
+    const start = main.querySelector('.print-head') ? 0.82 : 1, smallest = 0.55;
+    root.style.setProperty('--print-zoom', String(start));
+    const height = main.getBoundingClientRect().height / start, needed = paperHeight * 0.96 / height;
+    const chosen = needed >= start ? start : needed >= smallest ? Math.floor(needed * 100) / 100 : start;
+    root.style.setProperty('--print-zoom', String(chosen));
+  };
+  paper.addEventListener('change', fit);
+  addEventListener('beforeprint', () => requestAnimationFrame(fit));
+  addEventListener('afterprint', () => document.documentElement.style.removeProperty('--print-zoom'));
+}
