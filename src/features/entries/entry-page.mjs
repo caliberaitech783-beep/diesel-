@@ -213,6 +213,8 @@ function fieldControl(f,d,rows,actor) {
 }
 function display(value) {
   if (Array.isArray(value)) return value.map(display).join(', ');
+  // A document kept on another (a GRN's voucher) shows as its number.
+  if (value && typeof value==='object' && value.id && typeof value.number==='string') return esc(formatIndentNumber(value.number));
   if (value && typeof value==='object') return value.id&&value.name?`<a href="/entries/file/${esc(value.id)}">${esc(value.name)}</a>`:Object.entries(value).map(([k,v])=>esc(k)+' · '+display(v)).join(', ');
   return typeof value==='number'?esc(value.toLocaleString('en-IN',{maximumFractionDigits:4})):esc(formatIndentNumber(value??'—'));
 }
@@ -237,7 +239,7 @@ function editableFields(meta, doc, rows, actor) {
 export function detailPage(actor,d,rows,history,picture,meta=byId[d.type],remoteApproval=false) {
   // Vehicle fuel issue: a new entry opens the Diesel Issue Register form, and an entry made on it opens in that layout.
   if (d.type==='E11'&&actor.fuelIssue&&!d.rev) return page(meta.name,actor,'E11','/entries/new/E11',fuelIssuePage(actor,actor.fuelIssue),fuelIssueHeading(d));
-  if (d.rev>0&&isFuelIssue(d)) return page(meta.name,actor,'E11',recordPath(d),`<p class="record-back"><a href="/entries/type/E11">← ${esc(meta.code)} register</a></p>${fuelIssueView(d)}
+  if (d.rev>0&&isFuelIssue(d)) return page(meta.name,actor,'E11',recordPath(d),`<p class="record-back"><a href="/entries/type/E11">← ${esc(meta.name)} register</a></p>${fuelIssueView(d)}
     ${history.length?`<section class="record-history"><h2>History</h2><ol>${history.map(h=>`<li>${esc(h.action)} · ${esc(h.actor)} · <time>${esc(h.stamp)}</time></li>`).join('')}</ol></section>`:''}`,fuelIssueHeading(d));
   const indent=d.type==='E1', payment=d.type==='E3';
   if(indent) d={...d,data:indentFormData(d)};
@@ -295,7 +297,7 @@ export function detailPage(actor,d,rows,history,picture,meta=byId[d.type],remote
   if (!editable&&!payment&&!indent&&!transfer&&d.rev>0&&!['E2','E4','E18'].includes(d.type)) { try {
     // Dates on a saved record read as DD/MM/YY, whatever the browser's own date style.
     const boxes=editableFields(meta,d,rows,actor).replace(/<input\b[^>]*\btype="date"[^>]*>/g,tag=>tag.replace('type="date"','type="text"')
-      .replace(/\bvalue="(\d{2})(\d{2})-(\d{2})-(\d{2})"/,'value="$4/$3/$2"').replace(/\s(?:min|max)="[^"]*"/g,''));
+      .replace(/\bvalue="(\d{4})-(\d{2})-(\d{2})"/,'value="$3-$2-$1"').replace(/\s(?:min|max)="[^"]*"/g,''));
     const kept=meta.fields.filter(f=>d.data[f.key]!==undefined&&d.data[f.key]!=='');
     const pair=f=>`<dt>${esc(f.label)}</dt><dd>${displayValue(d.data[f.key])}</dd>`;
     const files=kept.filter(f=>Array.isArray(d.data[f.key])&&d.data[f.key].some(item=>item?.id&&item?.name)), other=kept.filter(f=>!files.includes(f)&&!boxes.includes('name="'+f.key+'"'));
@@ -310,9 +312,9 @@ export function detailPage(actor,d,rows,history,picture,meta=byId[d.type],remote
   const state=indentStatus(d);
   const stock=picture?`<dl>${Object.entries(picture).map(([name,value])=>`<dt>${esc(name)}</dt><dd>${display(value)}</dd>`).join('')}</dl>`:'';
   const recordDetails=indent?`<div class="indent-record-fields">${inputRows}</div>`:`<dl>${inputRows}</dl>`;
-  const recordHeading=indent?`<div class="entry-record-heading"><a href="/entries/type/E1">← All indents</a><span class="indent-state ${statusTone(d.status)}${state==='Saved'?' is-saved':''}">${esc(state)}</span>${d.approval?`<span class="indent-approval is-${d.approval.status}"><strong>${esc(d.approval.label)}</strong> ${esc(d.approval.detail)}</span>`:''}${indentEntryActions(actor,meta)}</div>`
-    : `<p class="record-back"><a href="/entries/type/${d.type}">← ${meta.code} register</a>${d.type==='E2'&&d.rev>0?` <a class="export pdf-button" href="${recordPath(d)}/purchase-order.pdf">⬇ Download PDF</a>`:''}</p>
-      <div class="bar${lockedForm?' record-bar':''}"><strong>${d.type==='E18'||lockedForm?'':esc(formatIndentNumber(d.number||'New draft'))+' · '}<span class="status-pill ${listed&&d.approval.status!=='pending'?approvalTones[d.approval.status]:statusTone(d.status)}">${esc(listed&&d.approval.status!=='pending'?d.approval.label:d.status)}</span></strong>${listed?`<span class="indent-approval is-${d.approval.status}"><strong>${esc(d.approval.label)}</strong> ${esc(d.approval.detail)}</span>`:''}<span>${lockedForm?`<strong class="record-number">${esc(formatIndentNumber(d.number||''))}</strong> · `:''}${esc(d.site)} · ${esc(lockedForm?String(d.day).replace(/^\d{2}(\d{2})-(\d{2})-(\d{2})$/,'$3/$2/$1'):d.day)}${d.shift ? ' · '+esc(d.shift.name) : ''}</span></div>`;
+  const recordHeading=indent?`<div class="entry-record-heading"><a href="/entries/type/E1">← All indents</a><span class="indent-state ${statusTone(d.status)}${state==='Saved'?' is-saved':''}">${esc(state)}</span>${d.approval?`<span class="indent-approval is-${d.approval.status}"><strong>${esc(d.approval.label)}</strong> ${esc(d.approval.detail)}</span>`:''}${d.rev>0?indentEntryActions(actor,meta):''}</div>`
+    : `<p class="record-back"><a href="/entries/type/${d.type}">← ${esc(meta.name)} register</a>${d.type==='E2'&&d.rev>0?` <a class="export pdf-button" href="${recordPath(d)}/purchase-order.pdf">⬇ Download PDF</a>`:''}</p>
+      <div class="bar${lockedForm?' record-bar':''}"><strong>${d.type==='E18'||lockedForm?'':esc(formatIndentNumber(d.number||'New draft'))+' · '}<span class="status-pill ${listed&&d.approval.status!=='pending'?approvalTones[d.approval.status]:statusTone(d.status)}">${esc(listed&&d.approval.status!=='pending'?d.approval.label:d.type==='E8'&&d.status==='Posted'?'Passed':d.status)}</span></strong>${listed?`<span class="indent-approval is-${d.approval.status}"><strong>${esc(d.approval.label)}</strong> ${esc(d.approval.detail)}</span>`:''}<span>${lockedForm?`<strong class="record-number">${esc(formatIndentNumber(d.number||''))}</strong> · `:''}${esc(d.site)} · ${esc(lockedForm?String(d.day).replace(/^(\d{4})-(\d{2})-(\d{2})$/,'$3-$2-$1'):d.day)}${d.shift ? ' · '+esc(d.shift.name) : ''}</span></div>`;
   // On paper a record is one page: its form's details, when it was made, and who approved it. The page's heading, status
   // badges, site stock, worked-out figures and history are for the screen only.
   const stamp=value=>value?new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:true}).format(new Date(value))+' IST':'';
@@ -330,7 +332,7 @@ export function detailPage(actor,d,rows,history,picture,meta=byId[d.type],remote
     ${d.type==='E12'&&!actor.siteEntryTypes?`<p>Receiving site · ${otherSite(d.site)}</p>`:''}
     ${['E5','E6','E10A','E10B','E10C','E11','E12','E14','E15'].includes(d.type)?'<div class="actions gps"><output id="gps-status" aria-live="polite">GPS is stamped automatically when location is allowed.</output><button type="button" id="record-position">Refresh GPS</button></div>':''}
     ${meta.fields.some(f=>['bowser','vehicle','tank'].includes(f.key))?'<details><summary>Scan storage or vehicle tag</summary><div class="camera-scan"><button type="button" id="scan-camera" hidden>Scan with camera</button><video id="scan-video" playsinline muted hidden></video></div><label>Take a QR photo or choose an image<input id="tag-photo" type="file" accept="image/*" capture="environment"></label><label>QR / barcode scanner input<input id="tag-input" autocomplete="off"></label><button type="button" id="use-tag">Use scanned tag</button></details>':''}</section>`:d.type==='E2'&&d.rev>0?purchaseOrderView(d,rows):d.type==='E4'&&d.rev>0?dispatchView(d,d.data.po?displayValue(d.data.po):''):d.type==='E18'&&d.rev>0?materialInView(d,id=>id&&rows.some(row=>row.id===id)?displayValue(id):''):lockedForm?lockedForm:inputRows?`<section><h2>Entry details</h2>${recordDetails}</section>`:''}
-    ${resultRows&&!indent&&!order&&!payment&&!transfer&&!['E2','E4','E8','E18','E21'].includes(d.type)?`<section class="worked-out"><h2>Calculated and carried forward</h2><dl>${resultRows}</dl></section>`:''}
+    ${resultRows&&!indent&&!order&&!payment&&!transfer&&!['E2','E4','E7','E8','E18','E21'].includes(d.type)?`<section class="worked-out"><h2>Calculated and carried forward</h2><dl>${resultRows}</dl></section>`:''}
     ${d.type==='E17'&&d.status==='Posted'&&['Head – Accounts','CFO'].includes(role)?`<p><a href="/entries/accounting/${d.id}.csv">Download month-end journal</a></p>`:''}
     ${next&&d.status==='Awaiting approval'&&!listed?`<p>Awaiting ${esc(next)} · step ${d.stage+1} of ${d.result.approvals.length}</p>`:''}
     ${reviewable?'<label>Reason for return<input name="reason"></label>':''}

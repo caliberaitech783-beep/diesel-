@@ -485,8 +485,8 @@ test('E7 Goods receipt note is the merged gate entry and GRN form, and Gate entr
   // receipt holds that the form has no box for is listed below, so nothing saved is hidden.
   const opened=detailPage(keeper,done,store.list('Jayant'),[],null,store.definition('E7','Jayant'));
   assert.match(opened,/Purchase Voucher No\.<\/span><b>CMLL\/VCH\/JOC\/26-27\/\d+<\/b><small>Journal · GR\/IR<\/small>/,'the GRN shows its purchase voucher, which opens on double-click');
-  // The document number sits at the top right with the site, and dates read as DD/MM/YY.
-  const short=day.replace(/^\d{2}(\d{2})-(\d{2})-(\d{2})$/,'$3/$2/$1');
+  // The document number sits at the top right with the site, and dates read as DD-MM-YYYY.
+  const short=day.replace(/^(\d{4})-(\d{2})-(\d{2})$/,'$3-$2-$1');
   assert.ok(opened.includes('<strong class="record-number">'+done.number.replaceAll('&','&amp;')+'</strong> · Jayant · '+short+'</span>'),'number, site and date at the right');
   assert.ok(opened.includes('<div class="bar record-bar"><strong><span class="status-pill posted">Posted</span></strong>'));
   assert.match(opened,new RegExp('<input name="day" type="text" data-required="true" value="'+short+'">'));

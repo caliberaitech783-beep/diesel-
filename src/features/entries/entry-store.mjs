@@ -260,6 +260,19 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     }
     return 'Purchase voucher '+bill.result.voucher.number+(bill.result.tdsVoucher?' and TDS voucher '+bill.result.tdsVoucher.number:'')+(made.tdsMissing?' · TDS voucher not made: '+made.tdsMissing:'');
   }
+  // GRNs posted before their vouchers were made automatically get them once, dated on the GRN's own date, so GR/IR
+  // holds every GRN's credit for its Purchase Bill to clear. Runs before the bills' vouchers, which read it.
+  function backfillGrnVouchers() {
+    const waiting=all().filter(row=>row.type==='E7'&&row.status==='Posted'&&!row.result?.voucher);
+    for (const grn of waiting) {
+      try {
+        db.exec('BEGIN IMMEDIATE');
+        purchaseVoucher(grn);
+        if (grn.result.voucher) persist(grn,'Pulse','Purchase voucher '+grn.result.voucher.number+' made for this earlier GRN');
+        db.exec('COMMIT');
+      } catch { try { db.exec('ROLLBACK'); } catch { /* nothing open */ } }
+    }
+  }
   // Purchase Bills passed before their vouchers were made automatically get them once, dated on their pass date.
   function backfillBillVouchers() {
     // A bill whose vouchers cannot be made yet is tried again at the next start, once what was missing is there.
@@ -549,6 +562,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     persist(doc,actor.id,'Payment details saved');
     return doc;
   }
+  backfillGrnVouchers();
   backfillBillVouchers();
   return {read,write,remove,fresh,openIndent,definition,stockPicture,storageBalances,dayFor,approveIndent,decideOrder,savePayment,previewPayment,
     paymentReferences:(actor,query)=>paymentReferences(paymentContext(actor,query),all()),

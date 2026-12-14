@@ -7,6 +7,13 @@
   const head = document.querySelector('main .doc-head') ?? document.querySelector('main h1');
   if (chain && head) head.after(chain);
 
+  // A saved record shows an empty box as "—", not the "Select…" or "e.g." hint of the form it was made in.
+  for (const box of document.querySelectorAll('[data-locked] select, .record-locked select')) {
+    const chosen = box.selectedOptions?.[0];
+    if (!box.value && chosen) chosen.textContent = '—';
+  }
+  for (const box of document.querySelectorAll('[data-locked] input[placeholder], [data-locked] textarea[placeholder]')) if (!box.value) box.placeholder = '—';
+
   const amount = text => {
     const value = Number.parseFloat(String(text).replace(/[^0-9.-]/g, ''));
     return Number.isFinite(value) ? value : 0;

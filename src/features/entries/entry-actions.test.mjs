@@ -17,7 +17,7 @@ test('New entry uses only verified maker grants without choosing a site by defau
   assert.equal(entryCreationContext(actor,byId.E2),null);
 });
 
-test('indent keeps only New entry in its heading on new forms and after successive saves',async t=>{
+test('a new indent form has no New entry button of its own; a saved indent offers New entry',async t=>{
   const db=openDieselDatabase(':memory:');
   const server=createLocalWorkspace(db).listen(0,'127.0.0.1');
   await once(server,'listening');
@@ -35,8 +35,7 @@ test('indent keeps only New entry in its heading on new forms and after successi
   const ids=[];
   for(let i=0;i<2;i++){
     const html=await (await get('/entries/new/E1?site=Jayant')).text();
-    options(html);
-    assert.match(html,/<div class="entry-record-heading">[\s\S]*?<div class="entry-actions"><a class="primary"[^>]*>New entry<\/a><\/div><\/div>/);
+    assert.doesNotMatch(html.match(/<div class="entry-record-heading">[\s\S]*?<\/div>/)[0],/New entry/,'the form being filled is already the new entry');
     const id=html.match(/id="entry-form"[^>]*data-id="([^"]+)"/)[1];
     ids.push(id);
     const actor=html.match(/<body[^>]*data-actor="([^"]+)"/)[1];
