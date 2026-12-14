@@ -57,3 +57,26 @@ export function documentReferences(doc, all) {
     <div class="doc-ref-table"><table><thead><tr><th>Stage</th><th>Document No.</th><th>Date</th><th>Status</th></tr></thead>
     <tbody>${list.map(item => row(item, item.id === doc.id)).join('')}</tbody></table></div></section>`;
 }
+
+// The linked documents strip at the top of a saved entry: the same chain as the Document Reference table, one step per
+// stage from the indent to the voucher, each number a link that opens it (with its own access checks). This document
+// is marked; a stage with two or more documents lists each.
+const short = { E1: 'Indent', E2: 'PO', E4: 'Schedule', E18: 'Material In', E7: 'GRN', E8: 'Bill', E9: 'Debit Note', E3: 'Payment',
+  E21: 'Voucher', E19: 'IUT Request', E20: 'Transfer', E22: 'Stock Journal', E11: 'Fuel Issue' };
+export function documentChain(doc, all) {
+  if (!doc?.id) return '';
+  const related = relatedDocuments(doc, all);
+  if (!related.length) return '';
+  const list = [...related, doc].sort((a, b) => rank(a.type) - rank(b.type) || String(a.day).localeCompare(String(b.day)));
+  const steps = [];
+  for (const item of list) {
+    const last = steps.at(-1);
+    if (last?.type === item.type) last.items.push(item); else steps.push({ type: item.type, items: [item] });
+  }
+  const link = item => {
+    const number = item.number ? formatIndentNumber(item.number) : 'Not numbered';
+    return item.id === doc.id ? `<b aria-current="page">${esc(number)}</b>` : `<a href="/entries/record/${esc(item.id)}">${esc(number)}</a>`;
+  };
+  return `<nav class="doc-chain" aria-label="Linked documents"><span class="doc-chain-title">Linked documents</span><ol>${steps.map(step =>
+    `<li${step.items.some(item => item.id === doc.id) ? ' class="self"' : ''}><small>${esc(short[step.type] ?? byId[step.type]?.name ?? step.type)}</small>${step.items.map(link).join('')}</li>`).join('')}</ol></nav>`;
+}

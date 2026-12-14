@@ -31,6 +31,8 @@ function setupSearch(dialog, opener) {
   };
   const open = () => { if (!dialog.open) { input.value = ''; show([]); dialog.showModal(); input.focus(); } };
   if (opener) { opener.hidden = false; opener.addEventListener('click', open); }
+  // The search button on the top bar opens the same box.
+  for (const button of document.querySelectorAll('[data-open-search]')) button.addEventListener('click', open);
   document.addEventListener('keydown', event => {
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); open(); }
   });

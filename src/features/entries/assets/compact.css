@@ -1,0 +1,104 @@
+/* Compact layout, loaded last on every Diesel page: forms aligned and tight enough to fit one screen, registers with a
+   frozen heading, column filters and short rows, the linked documents strip, meaningful empty states and a phone-friendly
+   Vehicle Fuel Issue. Colours come from the theme so the dark mode follows. */
+
+/* ---- Page heads: less height before the work starts ---- */
+.context-bar { min-height: 0; padding-block: 6px; }
+.doc-head { margin-bottom: 8px; align-items: center; }
+.doc-strip > div { padding-block: 4px; }
+.entry-record-heading { margin-bottom: 8px; min-height: 0; }
+.register-heading { min-height: 0; padding: 14px clamp(18px, 3vw, 32px); border-radius: 12px; }
+.register-heading h1 { font-size: clamp(22px, 2.3vw, 30px); line-height: 1.15; }
+.register-heading .heading-meta { margin-bottom: 2px; }
+.bar { margin-block: 8px; }
+.register-panel { margin-top: 8px; }
+.register-panel .panel-head { padding-block: 4px; }
+.register-panel .filters { padding-bottom: 10px; }
+
+/* ---- Forms: tighter cards and fields, more fields to a row on a wide screen ---- */
+form#entry-form :is(fieldset, section)[class] { margin-bottom: 8px; }
+.indent-card, .order-card { padding: 10px 14px 12px; }
+.indent-card legend, .order-card legend { margin-bottom: 2px; }
+:is(.indent-card, .order-card, .grn-panel) label { gap: 3px; }
+.indent-requester { margin-top: 6px; padding-top: 6px; }
+.grn-panel { margin-bottom: 8px; }
+:is(.grn-grid, .order-grid) { row-gap: 8px; }
+@media (min-width: 1100px) {
+  .indent-details-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .indent-delivery-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+
+/* ---- Save bar: always in reach at the foot of the screen ---- */
+.form-actions { box-shadow: 0 -6px 16px -12px rgb(15 23 42 / .35); }
+.fir .panel-foot { position: sticky; bottom: 0; z-index: 5; background: var(--surface, #fff); box-shadow: 0 -6px 16px -12px rgb(15 23 42 / .35); }
+
+/* ---- Linked documents: the chain from indent to voucher, under the record's heading ---- */
+.doc-chain { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 10px; padding: 6px 10px;
+  background: var(--surface, #fff); border: 1px solid var(--border, #e2e8f0); border-radius: 10px; font-size: 12.5px; }
+.doc-chain-title { color: var(--muted, #64748b); font-weight: 650; text-transform: uppercase; letter-spacing: .04em; font-size: 11px; }
+.doc-chain ol { display: flex; flex-wrap: wrap; align-items: stretch; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.doc-chain ol { flex: 1 1 0; min-width: 0; }
+.doc-chain li { display: flex; align-items: baseline; gap: 6px; padding: 3px 8px; border: 1px solid var(--border, #e2e8f0); border-radius: 7px; }
+.doc-chain li + li { position: relative; margin-left: 13px; }
+.doc-chain li + li::before { content: "→"; position: absolute; left: -15px; top: 50%; transform: translateY(-50%); color: var(--muted, #64748b); }
+.doc-chain small { color: var(--muted, #64748b); font-size: 10.5px; font-weight: 650; text-transform: uppercase; letter-spacing: .03em; }
+.doc-chain a { color: var(--link, #1d4ed8); font-weight: 600; text-decoration: none; white-space: nowrap; }
+.doc-chain a:hover { text-decoration: underline; }
+.doc-chain b { white-space: nowrap; }
+.doc-chain li.self { background: var(--blue-wash, #eef4ff); border-color: var(--blue, #2563eb); }
+
+/* ---- Registers: heading stays in view, short rows, a filter under each column ---- */
+.register-panel .scroll { max-height: calc(100vh - 150px); }
+.register-table th, .register-table td { padding-block: 7px; }
+.register-table tbody tr { contain-intrinsic-size: auto 38px; }
+.register-table thead tr.column-filters th { top: 34px; padding-block: 0 6px; }
+.register-table thead tr:first-child th { height: 34px; }
+.register-table .column-filters input { width: 100%; min-width: 56px; height: 28px; min-height: 0; box-shadow: none; padding: 2px 8px; font-size: 12.5px; font-weight: 400;
+  border: 1px solid var(--control-border, #cbd5e1); border-radius: 6px; background: var(--control-bg, #fff); color: var(--ink, #0f172a); }
+.register-table .column-filters .number input { text-align: right; }
+.register-table tfoot th, .register-table tfoot td { position: sticky; bottom: 0; }
+.filter-note { margin: 0; padding: 4px 16px; font-size: 12.5px; color: var(--muted, #64748b); }
+
+/* ---- Empty states that say what to do next ---- */
+.empty-state { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin: 0;
+  padding: 22px 20px; border-top: 1px solid var(--border, #e2e8f0); }
+.empty-state p { margin: 0; }
+.empty-state strong { display: block; margin-bottom: 2px; }
+.empty-state span { color: var(--muted, #64748b); font-size: 13.5px; }
+.empty-state .empty-actions { display: flex; gap: 8px; align-items: center; }
+.empty-state .empty-actions form { margin: 0; }
+
+/* ---- Search, always on the top bar ---- */
+.top-search { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px; border: 1px solid var(--border, #e2e8f0);
+  border-radius: 8px; background: var(--surface, #fff); color: var(--muted, #64748b); font: inherit; font-size: 13px; cursor: pointer; }
+.top-search svg { width: 16px; height: 16px; }
+.top-search kbd { padding: 1px 5px; border: 1px solid var(--border, #e2e8f0); border-radius: 4px; font-size: 11px; }
+@media (max-width: 700px) { .top-search span, .top-search kbd { display: none; } }
+@media (max-width: 520px) { .top-search { display: none; } }
+
+/* ---- Vehicle Fuel Issue on a phone: big targets, readable in sunlight, two meters to a row ---- */
+@media (max-width: 700px) {
+  .fir input:not([type=checkbox]):not([type=radio]), .fir select { min-height: 48px; font-size: 17px; }
+  .fir .btn, .fir button { min-height: 48px; font-size: 16px; }
+  .fir label, .fir .lbl { font-size: 14px; font-weight: 650; }
+  .fir .panel-foot { padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+  .fir .fgrid:has(#m_kmr) { display: grid; grid-template-columns: 1fr 1fr; column-gap: 10px; }
+  .fir .fgrid:has(#m_kmr) > .field:not(:has(#m_kmr, #m_hmr)) { grid-column: 1 / -1; }
+  .fir #m_qty { font-size: 22px; font-weight: 700; }
+}
+
+/* ---- Dashboard: Needs attention first ---- */
+.attention { margin: 0 0 12px; padding: 10px 14px; border: 1px solid #f3c27a; border-left: 4px solid var(--warn, #b45309); border-radius: 12px; background: color-mix(in srgb, #fff7ed 70%, var(--surface, #fff)); }
+.attention.calm { border-color: #9fd8b5; border-left-color: #15803d; background: color-mix(in srgb, #f0fdf4 70%, var(--surface, #fff)); }
+.attention h2 { margin: 0 0 6px; font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink, #0f172a); }
+.attention h2 small { margin-left: 4px; padding: 0 7px; border-radius: 99px; background: var(--warn, #b45309); color: #fff; font-size: 11px; }
+.attention.calm p { margin: 0; font-size: 13.5px; color: var(--ink, #0f172a); }
+.attention ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.attention a { display: flex; gap: 10px; align-items: flex-start; height: 100%; padding: 8px 10px; border-radius: 9px; background: var(--surface, #fff);
+  border: 1px solid var(--border, #e2e8f0); color: var(--ink, #0f172a); text-decoration: none; }
+.attention a:hover { border-color: var(--warn, #b45309); }
+.attention a svg { flex: none; margin-top: 2px; color: var(--warn, #b45309); }
+.attention b { display: block; font-size: 14px; }
+.attention a small { color: var(--muted, #64748b); font-size: 12px; }
+html[data-theme=dark] .attention { background: color-mix(in srgb, #451a03 35%, var(--surface, #111)); border-color: #92400e; }
+html[data-theme=dark] .attention.calm { background: color-mix(in srgb, #052e16 40%, var(--surface, #111)); border-color: #166534; }

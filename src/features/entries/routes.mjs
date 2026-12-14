@@ -1,5 +1,5 @@
 import { transferOpenTo } from './site-transfer.mjs';
-import { documentReferences } from './document-references.mjs';
+import { documentChain, documentReferences } from './document-references.mjs';
 import { formatIndentNumber } from './indent-details.mjs';
 import { locationName } from './site-locations.mjs';
 import { entrySiteDirectory } from './entry-sites.mjs';
@@ -454,8 +454,9 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     catch { return recordNotice(res,404,'This record is filed under '+where.site+', which your login is not working in. Choose '+where.site+' in the site and role picker, then open it again.'); }
     // An Inter Unit Transfer opens for the people who approve or receive it, whatever role they are working in.
     // Every saved record ends with its Document Reference strip: the earlier and later documents of its chain.
-    { const send=res.send.bind(res), refs=documentReferences(doc,store.everyEntry());
-      if (refs) res.send=body=>send(typeof body==='string'&&body.includes('<section id="offline-entries"')?body.replace('<section id="offline-entries"',refs+'<section id="offline-entries"'):body); }
+    // The same chain also opens the record as a Linked documents strip, which the page moves under the record's heading.
+    { const send=res.send.bind(res), every=store.everyEntry(), refs=documentReferences(doc,every), chain=documentChain(doc,every);
+      if (refs) res.send=body=>send(typeof body==='string'&&body.includes('<section id="offline-entries"')?body.replace('<section id="offline-entries"',chain+refs+'<section id="offline-entries"'):body); }
     if (!canRead(doc,a) && !transferOpenTo(doc,a,approverLogins)) return recordNotice(res,404,doc.status==='Draft'
       ? 'This is a draft, and a draft opens only for the person who saved it.'
       : 'Your role ('+(a.role??a.profile??'')+') does not open this kind of entry. Switch to a role that works on it.');

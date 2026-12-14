@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { relatedDocuments, documentReferences } from './document-references.mjs';
+import { relatedDocuments, documentReferences, documentChain } from './document-references.mjs';
 
 const doc = (id, type, number, day, data = {}, status = 'Posted') => ({ id, type, number, day, data, status });
 const indent = doc('i', 'E1', 'CMLL/IND/JOC/26-27/00001', '2026-12-01');
@@ -26,4 +26,14 @@ test('an indent shows the whole chain built on it, and unrelated or unnumbered d
   assert.ok(html.indexOf('CMLL/IND/JOC') < html.indexOf('CMLL/PO/JOC/26-27/00001') && html.indexOf('CMLL/PO/JOC/26-27/00001') < html.indexOf('CMLL/GRN'), 'earlier stages above, later below');
   assert.doesNotMatch(html, /00002/);
   assert.equal(documentReferences(other, all), '', 'nothing is shown when a document has no related documents');
+});
+
+test('a saved record opens with its linked documents strip: one step per stage, each a link, this document marked', () => {
+  const html = documentChain(grn, all);
+  assert.match(html, /^<nav class="doc-chain" aria-label="Linked documents">/);
+  assert.deepEqual([...html.matchAll(/<small>([^<]+)<\/small>/g)].map(match => match[1]), ['Indent', 'PO', 'Schedule', 'Material In', 'GRN', 'Bill', 'Payment']);
+  assert.match(html, /<li class="self"><small>GRN<\/small><b aria-current="page">CMLL\/GRN\/JOC\/26-27\/00001<\/b><\/li>/);
+  assert.match(html, /<a href="\/entries\/record\/p">CMLL\/PO\/JOC\/26-27\/00001<\/a>/);
+  assert.doesNotMatch(html, /00002/);
+  assert.equal(documentChain(other, all), '', 'no strip when nothing is linked');
 });
