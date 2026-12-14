@@ -1,0 +1,37 @@
+// Vehicles under breakdown in BDMS (Pulse), for the Vehicle Fuel Issue: no diesel is issued to a vehicle whose
+// breakdown is open (Open, In progress, Awaiting parts) until BDMS releases it. Diesel keeps a copy for one minute and
+// refreshes it in the background; if BDMS cannot be reached, fuel issue goes on as before rather than stopping the pump.
+const plate = value => String(value ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+
+let reader = null, copy = [], readAt = 0, pending = null;
+const ttl = 60_000;
+
+export function setBreakdownReader(read) { reader = read; copy = []; readAt = 0; }
+
+async function refresh() {
+  if (!reader) return copy;
+  pending ??= Promise.resolve().then(reader).then(rows => { if (Array.isArray(rows)) { copy = rows; readAt = Date.now(); } })
+    .catch(() => {}).finally(() => { pending = null; });
+  return pending;
+}
+
+// The list as it stands now, fetched first when it is more than a minute old (waiting at most 4 seconds).
+export async function currentBreakdowns() {
+  if (reader && Date.now() - readAt > ttl) await Promise.race([refresh(), new Promise(resolve => setTimeout(resolve, 4000).unref?.())]);
+  return copy;
+}
+
+const dmy = value => /^\d{4}-\d{2}-\d{2}/.test(value ?? '') ? String(value).slice(0, 10).split('-').reverse().join('-') : '';
+
+// The open breakdown of a vehicle, by its door or registration number however it is written.
+export function breakdownOf(vehicle, list = copy, registration = '') {
+  const keys = new Set([plate(vehicle), plate(registration)].filter(Boolean));
+  return list.find(row => keys.has(plate(row.door)) || keys.has(plate(row.reg)));
+}
+
+export const breakdownMessage = (vehicle, row) => 'Fuel not issued: ' + vehicle + ' is under breakdown in BDMS'
+  + (row.since ? ' since ' + dmy(row.since) : '') + (row.reference ? ' (request ' + row.reference + (row.status ? ', ' + row.status : '') + ')' : '')
+  + '. Fuel can be issued once BDMS releases the vehicle from breakdown.';
+
+// For tests.
+export const _setBreakdowns = rows => { copy = rows; readAt = Date.now(); };
