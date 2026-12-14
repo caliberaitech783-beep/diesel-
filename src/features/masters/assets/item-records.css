@@ -5,7 +5,7 @@
 .editor-breadcrumb a { text-decoration: none; }
 .editor-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
 .editor-eyebrow, .editor-description, .outline-heading, .outline-note { display: none; }
-.layout .editor-heading h1 { font-size: 22px; letter-spacing: -.4px; margin: 0; line-height: 1.25; }
+.layout .editor-heading h1 { font-size: 24px; letter-spacing: -.4px; margin: 0; line-height: 1.25; }
 .approval-badge { padding: 4px 9px; border: 1px solid var(--border); border-radius: 12px; font-size: 11px; font-weight: 600; white-space: nowrap; color: var(--link); background: var(--folder-bg); }
 .status-pending, .status-pending_deactivation { color: #915600; background: #fff3d9; border-color: #eddaa8; }
 .status-approved { color: #19654b; background: #e9f6ef; border-color: #b5dcc6; }
@@ -18,14 +18,14 @@
 .form-outline { position: static; min-width: 0; }
 .form-outline nav { display: flex; gap: 4px; overflow-x: auto; padding: 0 0 2px; scrollbar-width: thin; }
 .form-outline nav a { flex: none; gap: 6px; justify-content: flex-start; min-height: 28px; padding: 5px 9px; margin: 0; font-size: 11px; line-height: 1.25; border-radius: 4px; border: 1px solid var(--border); white-space: nowrap; background: var(--surface); }
-.form-outline nav a span { color: var(--muted); font-size: 10px; }
+.form-outline nav a span { color: var(--muted); font-size: 11px; }
 .form-outline nav a[aria-current="location"] { background: var(--folder-bg); border-color: var(--brand-accent); color: var(--folder-ink); font-weight: 600; }
-.section-number { color: var(--brand-accent); font-size: 10px; margin-right: 8px; }
-.section-completion { margin-left: auto; font-size: 10px; font-weight: 400; color: var(--muted); }
+.section-number { color: var(--brand-accent); font-size: 11px; margin-right: 8px; }
+.section-completion { margin-left: auto; font-size: 11px; font-weight: 400; color: var(--muted); }
 .master-editor .field-group-heading { display: flex; align-items: center; font-size: 13px; }
 .master-editor .field-group { box-shadow: none; }
 .editor-footer { position: sticky; bottom: 0; z-index: 3; padding: 8px 12px; margin-top: 8px; border: 1px solid var(--border); border-radius: 6px 6px 0 0; background: var(--surface); box-shadow: 0 -3px 10px #17263b08; }
-.editor-footer .save-state { display: flex; align-items: center; gap: 5px; margin-right: auto; font-size: 10px; color: var(--muted); }
+.editor-footer .save-state { display: flex; align-items: center; gap: 5px; margin-right: auto; font-size: 11px; color: var(--muted); }
 .save-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--brand-accent); }
 .editor-footer .secondary-button { background: var(--surface); color: var(--link); border: 1px solid var(--control-border); }
 .cancel-edit { font-size: 12px; padding: 5px; text-decoration: none; }
@@ -38,7 +38,7 @@
 .comparison-table table { width: 100%; border-collapse: collapse; font-size: 12px; table-layout: fixed; }
 .comparison-table th, .comparison-table td { width: 33.33%; text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; white-space: pre-wrap; }
 .comparison-table thead { background: var(--folder-bg); color: var(--folder-ink); }
-.comparison-table tbody th { font-weight: 550; }
+.comparison-table tbody th { font-weight: 500; }
 .comparison-table tbody td:last-child { background: var(--folder-bg); }
 .lifecycle-action { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 3px; font-size: 12px; color: var(--muted); }
 .lifecycle-action button { border: 0; background: transparent; color: var(--danger); padding: 6px; font: inherit; cursor: pointer; text-decoration: underline; }
@@ -58,7 +58,7 @@
 .preview-attachment { display: inline-block; margin: 6px 8px; padding: 5px 8px; border: 1px solid var(--control-border); border-radius: 4px; background: var(--surface); color: var(--link); cursor: pointer; }
 @media (max-width: 600px) {
   .editor-breadcrumb { flex-wrap: wrap; }
-  .layout .editor-heading h1 { font-size: 19px; }
+  .layout .editor-heading h1 { font-size: 20px; }
   .editor-heading { gap: 8px; }
   .editor-footer { gap: 6px; padding: 8px; }
   .editor-footer .save-state { flex-basis: 100%; }

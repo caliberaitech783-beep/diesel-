@@ -1,8 +1,8 @@
-:root { font-family: "DM Sans", system-ui, sans-serif; color: var(--ink); }
+:root { font-family: var(--font); color: var(--ink); }
 :root:not([data-theme="dark"]) { --page-bg: #f5f0f8; --ink: #25163c; --primary-bg: #612b8b; --danger: #9e1744; }
 body { margin: 0; min-height: 100dvh; display: grid; place-items: center; background: var(--page-bg); }
 main { width: min(28rem, calc(100% - 2rem)); border-radius: 1.25rem; overflow: hidden; background: var(--surface); box-shadow: 0 1.25rem 4rem #2d124320; }
-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 1.5rem clamp(1rem, 5vw, 2rem); color: white; background: linear-gradient(115deg, #54278b, #a12b7c); font-weight: 800; letter-spacing: .1em; }
+header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 1.5rem clamp(1rem, 5vw, 2rem); color: white; background: linear-gradient(115deg, #54278b, #a12b7c); font-weight: 700; letter-spacing: .1em; }
 header .theme-toggle:focus-visible { outline-color: white; }
 section { padding: 2rem; }
 h1 { margin: 0; font-size: 2.5rem; }

@@ -1,7 +1,7 @@
 /* Rate Master: the owner's Diesel Rate Master template, inside the Diesel page. */
 .rm { --rm-blue:#1d5fd1; --rm-line:var(--border); --rm-head:var(--page-bg); max-width:1900px; margin:0 auto; padding-bottom:12px; }
 .rm-top { display:flex; justify-content:space-between; align-items:flex-end; gap:16px; margin:8px 0 14px; flex-wrap:wrap; }
-.rm-top h1 { margin:0; font-size:22px; }
+.rm-top h1 { margin:0; font-size:24px; }
 .rm-sub { color:var(--muted); font-size:13px; margin-top:2px; }
 .rm-actions-top { display:flex; align-items:center; gap:12px; }
 .rm-idbox { background:var(--surface); border:1px solid var(--rm-line); border-radius:8px; padding:7px 14px; text-align:right; min-width:150px; }
@@ -9,7 +9,7 @@
 .rm-idbox b { color:var(--rm-blue); font-size:16px; }
 .rm .record-meta { margin:-6px 0 10px; }
 .rm-card { background:var(--surface); border:1px solid var(--rm-line); border-radius:8px; margin-bottom:16px; overflow:hidden; }
-.rm-sh { background:var(--rm-head); border-bottom:1px solid var(--rm-line); padding:12px 16px; font-weight:700; font-size:15px; display:flex; justify-content:space-between; align-items:center; gap:10px; }
+.rm-sh { background:var(--rm-head); border-bottom:1px solid var(--rm-line); padding:12px 16px; font-weight:700; font-size:16px; display:flex; justify-content:space-between; align-items:center; gap:10px; }
 .rm-sh-line { border-top:1px solid var(--rm-line); }
 .rm-r { font-weight:400; color:var(--muted); font-size:13px; }
 .rm-body { padding:14px 16px 16px; }
@@ -18,12 +18,12 @@
 .rm-g7 { grid-template-columns:repeat(7,minmax(0,1fr)); }
 .rm .master-field { display:flex; flex-direction:column; gap:6px; grid-row:auto; }
 .rm .master-field > label { margin:0; font-size:14px; font-weight:600; align-self:auto; }
-.rm .master-field :is(input, select) { height:auto; min-height:42px; padding:9px 12px; font-size:15px; }
+.rm .master-field :is(input, select) { height:auto; min-height:42px; padding:9px 12px; font-size:16px; }
 .rm .master-field input[type=number] { text-align:right; font-variant-numeric:tabular-nums; }
 .rm .master-field :is(input[readonly], input:disabled) { font-weight:700; }
 .rm .master-field input:not(:disabled)[readonly] { color:var(--ink); }
 .rm [data-field-key="cst"], .rm [data-field-key="worked-out-rate"], .rm [data-field-key="landed-cost"], .rm [data-field-key="net-landed-cost"] { color:var(--ink) !important; }
-.rm .field-hint { margin:0; font-size:12.5px; line-height:1.45; }
+.rm .field-hint { margin:0; font-size:13px; line-height:1.45; }
 .rm .field-hint.rm-bad { color:var(--danger); font-weight:600; }
 .rm-breakup { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; padding:10px 12px; background:var(--rm-head); border:1px dashed var(--control-border); border-radius:6px; font-size:13px; }
 .rm-breakup span { white-space:nowrap; }
@@ -64,16 +64,16 @@
 
 /* One page: the whole form and its button bar fit a laptop screen; the register follows below. */
 .rm-top { margin:0 0 8px; }
-.rm-top h1 { font-size:19px; }
+.rm-top h1 { font-size:20px; }
 .rm-sub { font-size:12px; }
 .rm-idbox { padding:4px 12px; }
 .rm-idbox b { font-size:14px; }
 .rm-card { margin-bottom:8px; }
-.rm-sh { padding:7px 14px; font-size:13.5px; }
+.rm-sh { padding:7px 14px; font-size:13px; }
 .rm-body { padding:8px 14px 10px; }
 .rm-grid { gap:6px 12px; }
 .rm .master-field { gap:3px; }
-.rm .master-field > label { font-size:12.5px; }
+.rm .master-field > label { font-size:13px; }
 .rm .master-field :is(input, select) { min-height:34px; padding:5px 10px; font-size:14px; }
 .rm .field-hint { font-size:11px; line-height:1.3; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .rm .field-hint:hover { white-space:normal; }

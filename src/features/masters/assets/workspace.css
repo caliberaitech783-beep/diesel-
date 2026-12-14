@@ -1,5 +1,5 @@
 :root {
-  font-family: "DM Sans", "Segoe UI", sans-serif;
+  font-family: var(--font);
   color: var(--ink);
   background: var(--page-bg);
   --masthead-height: 58px;
@@ -41,9 +41,9 @@ a:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px soli
 .brand, .account { display: flex; align-items: center; }
 .brand { gap: 10px; }
 .brand img { object-fit: contain; }
-.wordmark { font-weight: 700; font-size: 19px; letter-spacing: -.65px; white-space: nowrap; }
-.wordmark strong { color: var(--brand-accent); font-weight: 750; }
-.product { margin-left: 7px; border-left: 1px solid var(--border); padding-left: 18px; font-size: 17px; font-weight: 600; }
+.wordmark { font-weight: 700; font-size: 20px; letter-spacing: -.65px; white-space: nowrap; }
+.wordmark strong { color: var(--brand-accent); font-weight: 700; }
+.product { margin-left: 7px; border-left: 1px solid var(--border); padding-left: 18px; font-size: 16px; font-weight: 600; }
 .account { gap: 10px; color: var(--muted); font-size: 13px; }
 .account > span { min-width: 0; overflow-wrap: anywhere; }
 .account form { margin: 0; flex: none; }
@@ -73,8 +73,8 @@ nav { overflow-y: auto; scroll-padding-top: 52px; scrollbar-width: thin; scrollb
   border-radius: 7px;
   background: var(--folder-bg);
   color: var(--folder-ink);
-  font-size: 15px;
-  font-weight: 650;
+  font-size: 16px;
+  font-weight: 600;
   cursor: pointer;
   list-style: none;
 }
@@ -111,7 +111,7 @@ nav a:hover { background: var(--nav-hover); color: var(--folder-ink); }
 .master-group summary::after { margin-left: auto; margin-right: 2px; }
 .master-group[open] summary::after { transform: rotate(135deg); }
 main { padding: clamp(24px, 3.3vw, 52px); display: flex; flex-direction: column; outline: none; }
-h1 { margin: 0 0 24px; font-size: clamp(26px, 3vw, 40px); line-height: 1.2; letter-spacing: -.04em; font-weight: 650; }
+h1 { margin: 0 0 24px; font-size: clamp(26px, 3vw, 40px); line-height: 1.2; letter-spacing: -.04em; font-weight: 600; }
 .layout > main { min-width: 0; padding: 12px 16px 20px; }
 .layout h1 { margin-bottom: 10px; font-size: clamp(21px, 2vw, 28px); }
 .workspace-heading { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 8px; }
@@ -131,7 +131,7 @@ h1 { margin: 0 0 24px; font-size: clamp(26px, 3vw, 40px); line-height: 1.2; lett
   .brand { gap: 6px; }
   .brand img { width: 28px; height: 28px; }
   .wordmark { font-size: 16px; }
-  .product { font-size: 15px; margin-left: 4px; padding-left: 10px; }
+  .product { font-size: 16px; margin-left: 4px; padding-left: 10px; }
   .account { font-size: 12px; }
   .layout { display: flex; flex-direction: column; }
   .sidebar { position: static; height: auto; border-right: none; border-bottom: 1px solid var(--border); }
@@ -170,14 +170,14 @@ h1 { margin: 0 0 24px; font-size: clamp(26px, 3vw, 40px); line-height: 1.2; lett
 .sidebar #master-search::placeholder { color: #8fa3c4; }
 .sidebar .master-count { background: #24406c; color: #c9d7ee; }
 .main-links { display: grid; gap: 4px; margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid #24406c; }
-.sidebar .main-links a { justify-content: flex-start; gap: 12px; min-height: 42px; padding: 10px 14px; border-radius: 9px; color: #dce6f5; font-size: 15px; font-weight: 650; }
+.sidebar .main-links a { justify-content: flex-start; gap: 12px; min-height: 42px; padding: 10px 14px; border-radius: 9px; color: #dce6f5; font-size: 16px; font-weight: 600; }
 .main-links svg { flex: none; opacity: .9; }
 .sidebar .main-links a[aria-current] { background: #17376a; color: #fff; box-shadow: inset 3px 0 0 #5b8cff; }
 
 /* Master lists and forms take the card look of the Dashboard and Workspace. */
 .layout > main { background: var(--page-bg); }
 .layout > main table { border-collapse: separate; border-spacing: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 1px 2px #0b1f3a0d, 0 1px 3px #0b1f3a0a; overflow: hidden; }
-.layout > main thead th { background: var(--readonly-bg); font-weight: 650; }
+.layout > main thead th { background: var(--readonly-bg); font-weight: 600; }
 .layout > main tbody tr:hover > * { background: color-mix(in srgb, var(--accent) 5%, var(--surface)); }
 .layout > main form fieldset, .layout > main form > section { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 1px 2px #0b1f3a0d, 0 1px 3px #0b1f3a0a; }
 .layout > main :is(input, select, textarea):focus-visible { outline: 2px solid #2563eb; outline-offset: 1px; border-color: #2563eb; }

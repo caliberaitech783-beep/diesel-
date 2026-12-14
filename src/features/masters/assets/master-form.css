@@ -22,7 +22,7 @@
 .required-mark { color: var(--danger); }
 
 .field-group { border: 1px solid var(--border); border-radius: 8px; background: var(--surface); margin: 0 0 8px; overflow: clip; }
-.field-group-heading { margin: 0; padding: 7px 12px; background: var(--page-bg); font-size: 13px; font-weight: 650; line-height: 1.35; }
+.field-group-heading { margin: 0; padding: 7px 12px; background: var(--page-bg); font-size: 13px; font-weight: 600; line-height: 1.35; }
 .field-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 12.5rem), 1fr));
@@ -39,7 +39,7 @@
   row-gap: 0;
   min-width: 0;
 }
-.master-field > label { align-self: end; margin: 0 0 4px; font-size: 12px; font-weight: 550; line-height: 1.35; }
+.master-field > label { align-self: end; margin: 0 0 4px; font-size: 12px; font-weight: 500; line-height: 1.35; }
 .master-field > :is(input, select, textarea) { align-self: start; }
 .field-hint { display: block; margin-top: 3px; color: var(--muted); font-size: 11px; line-height: 1.35; }
 .master-field > .field-hint, .master-field > a, .master-field > label:has(> [data-remove-for]) { grid-row: 3; }
@@ -90,14 +90,14 @@
 [data-attribute-list] { display: grid; gap: 10px; }
 [data-attribute-list]:empty { display: none; }
 [data-attribute-row] { margin: 0; border: 1px solid var(--border); border-radius: 8px; padding: 0; min-width: 0; }
-[data-attribute-row] > legend { margin-left: 10px; padding: 0 6px; font-size: 13px; font-weight: 650; }
+[data-attribute-row] > legend { margin-left: 10px; padding: 0 6px; font-size: 13px; font-weight: 600; }
 [data-attribute-row] > .field-grid { border-top: 0; padding: 4px 12px 10px; }
-[data-attribute-row] > .field-grid > :is(label, div) { display: grid; align-content: end; gap: 4px; min-width: 0; font-size: 13.5px; font-weight: 550; }
+[data-attribute-row] > .field-grid > :is(label, div) { display: grid; align-content: end; gap: 4px; min-width: 0; font-size: 13px; font-weight: 500; }
 [data-attribute-row] > .field-grid > div > label { display: grid; gap: 4px; }
 [data-attribute-row] :is(input:not([type="checkbox"]), select) {
   width: 100%; min-width: 0; height: var(--control-height); box-sizing: border-box;
   border: 1px solid var(--control-border); border-radius: 6px; padding: 5px 10px;
-  background: var(--control-bg); color: inherit; font: inherit; font-size: 14.5px; font-weight: 400;
+  background: var(--control-bg); color: inherit; font: inherit; font-size: 14px; font-weight: 400;
 }
 [data-attribute-row] input[type="file"] { padding: 3px 4px; font-size: 13px; }
 [data-attribute-row] > :is(p, button) { margin: 0 12px 10px; }
