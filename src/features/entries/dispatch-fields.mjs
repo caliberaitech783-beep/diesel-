@@ -35,8 +35,7 @@ export function dispatchFields(actor, doc, meta, rows) {
   return `<div class="ds-shell order-dispatch"><div class="ds-top"><strong>${doc.rev ? 'Delivery Schedule' : 'New Delivery Schedule'}</strong></div><div class="ds-body">
     <section class="ds-section"><h2 class="ds-head">Schedule Information</h2><div class="order-grid three">
       <label><span>Location${star}</span><select name="location" data-dispatch-location data-required="true"><option value="">Select location</option>${places.map(place=>`<option value="${esc(place)}"${place===selectedLocation?' selected':''}>${esc(place)}</option>`).join('')}</select></label>
-      <label><span>Entry Date${star}</span><input name="day" type="date" data-required="true" min="${esc(entryDayMin(actor.businessDay ?? doc.day, doc))}" max="${esc(actor.businessDay ?? doc.day)}" value="${esc(doc.day)}"><small class="ds-helper">Type the date as DD-MM-YYYY, or pick it.</small></label>
-      <p class="ds-number"><span>Delivery Schedule No.</span><strong>${esc(numbered || 'Generated on save')}</strong></p>
+      <label><span>Posting Date${star}</span><input name="day" type="date" data-required="true" min="${esc(entryDayMin(actor.businessDay ?? doc.day, doc))}" max="${esc(actor.businessDay ?? doc.day)}" value="${esc(doc.day)}"><small class="ds-helper">Type the date as DD-MM-YYYY, or pick it.</small></label>
       <div class="dispatch-po-field ds-po"><label for="dispatch-po-search"><span>Purchase Order No.${star}</span></label>
         <div class="ds-po-picker"><div class="ds-po-control"><input id="dispatch-po-search" data-dispatch-po-number type="text" role="combobox" autocomplete="off" data-required="true" aria-autocomplete="list" aria-expanded="false" aria-controls="dispatch-po-list"
             placeholder="${selectedLocation ? 'Type or pick a PO' : 'Select a location first'}" value="${esc(order?.number??'')}"${selectedLocation ? '' : ' disabled'}>
@@ -45,7 +44,7 @@ export function dispatchFields(actor, doc, meta, rows) {
           <ul id="dispatch-po-list" class="ds-po-menu" role="listbox" aria-label="Purchase orders" data-dispatch-po-rows hidden></ul></div>
         <input type="hidden" name="po" value="${esc(d.po??'')}">
         <small class="ds-helper" data-dispatch-po-message role="status">${selectedLocation ? 'Search by PO number or vendor, or select from the list.' : 'Choose a location to see its purchase orders.'}</small></div>
-      <label><span>Delivery Date${star}</span><input name="deliveryDate" type="date" data-required="true" min="${esc(doc.day)}" value="${esc(d.deliveryDate ?? '')}"><small class="ds-helper">Type the date as DD-MM-YYYY, or pick it.</small></label>
+      <label><span>Expected Delivery Date${star}</span><input name="deliveryDate" type="date" data-required="true" min="${esc(doc.day)}" value="${esc(d.deliveryDate ?? '')}"><small class="ds-helper">Type the date as DD-MM-YYYY, or pick it.</small></label>
     </div></section>
     <section class="ds-section"><h2 class="ds-head">Delivery Details</h2><div class="order-grid three">
       ${select('deliveryLocation', 'Delivery Location', plain('deliveryLocation'), 'Select delivery location')}
@@ -64,9 +63,9 @@ export function dispatchView(doc, orderLink) {
   const litres = value => typeof value === 'number' ? value.toLocaleString('en-IN') : value;
   const shown = value => value === undefined || value === null || value === '' ? '—' : esc(value);
   const list = rows => `<dl class="order-view-list">${rows.map(([label, value]) => `<div><dt>${esc(label)}</dt><dd>${value}</dd></div>`).join('')}</dl>`;
-  return `<div class="order-view"><div class="ds-shell order-dispatch order-view-record"><div class="ds-top"><strong>Delivery Schedule</strong><span class="ds-number-inline">${shown(formatIndentNumber(doc.number ?? ''))}</span></div><div class="ds-body">
-    <section class="ds-section"><h2 class="ds-head">Schedule Information</h2>${list([['Location', shown(d.location??scheduleLocation(doc.site))], ['Entry Date', shown(date(doc.day))],
-      ['Delivery Schedule No.', shown(formatIndentNumber(doc.number ?? ''))], ['Purchase Order No.', orderLink || shown(r.order)], ['Supplier', shown(r.supplier)], ['Delivery Date', shown(date(d.deliveryDate))]])}</section>
+  return `<div class="order-view"><div class="ds-shell order-dispatch order-view-record"><div class="ds-top"><strong>Delivery Schedule</strong></div><div class="ds-body">
+    <section class="ds-section"><h2 class="ds-head">Schedule Information</h2>${list([['Location', shown(d.location??scheduleLocation(doc.site))], ['Posting Date', shown(date(doc.day))],
+      ['Purchase Order No.', orderLink || shown(r.order)], ['Supplier', shown(r.supplier)], ['Expected Delivery Date', shown(date(d.deliveryDate))]])}</section>
     <section class="ds-section"><h2 class="ds-head">Delivery Details</h2>${list([['Delivery Location', shown(d.deliveryLocation)], ['Item Name', shown(d.item)], ['DSL Quantity (L)', shown(litres(d.litres))],
       ['Vehicle No.', shown(r.vehicle ?? d.vehicleNo)], ['Transporter', shown(d.transporter)],
       ...(r.balance === undefined ? [] : [['PO Balance after this schedule (L)', shown(litres(r.balance))]])])}</section></div></div></div>`;

@@ -34,8 +34,7 @@ export function indentFields(actor,doc,meta,render) {
   const requester=doc.requester??(doc.maker===actor.id?actor.employee:undefined);
   const requestedBy=requester?`${requester.name} · ${requester.empId}`:doc.requestedBy??(doc.maker===actor.id?actor.requestedBy:undefined)??'Employee details unavailable';
   return `<fieldset class="indent-card"><legend>Request details</legend><div class="indent-details-grid">
-    <label>Indent number<input type="text" readonly value="${esc(formatIndentNumber(doc.number)||'')}" placeholder="Generated after saving"></label>
-    <label>Indent date<input name="day" type="date" data-required="true" min="${esc(entryDayMin(actor.businessDay??doc.day,doc))}" max="${esc(actor.businessDay??doc.day)}" value="${esc(doc.day)}"></label>
+    <label>Posting Date<input name="day" type="date" data-required="true" min="${esc(entryDayMin(actor.businessDay??doc.day,doc))}" max="${esc(actor.businessDay??doc.day)}" value="${esc(doc.day)}"></label>
     ${indentLocationControl(actor,selectedSite)}</div><div class="indent-requester"><span>Requested by</span><strong>${doc.rev?esc(requestedBy):''}</strong></div></fieldset>
     <fieldset class="indent-card"><legend>Fuel item</legend><div class="indent-item-grid">
       ${readOnly('Item name',selectedSite?(item?.name??review.item):'Select a location first')}
@@ -51,7 +50,7 @@ export function indentFields(actor,doc,meta,render) {
 
 export function indentReadDetails(doc,meta,actor) {
   const item=doc.indentItem??meta.indentItem;
-  return [['Location',doc.site],['Indent number',formatIndentNumber(doc.number)],['Date',doc.day],
+  return [['Location',doc.site],['Indent number',formatIndentNumber(doc.number)],['Posting Date',doc.day],
     ['Requested by',doc.requester?`${doc.requester.name} · ${doc.requester.empId}`:doc.requestedBy??'Employee details unavailable'],
     ['Item name',item?.name??doc.result.item??review.item],['Sanction quantity',doc.approval?.sanctioned!=null?doc.approval.sanctioned+' litres':'— (filled by the approver)'],
     ['Required date',formatIndentDate(indentDueDate(doc))]]

@@ -31,7 +31,7 @@ export function stockJournalFields(actor, doc, meta, rows, { editable = false } 
     <section class="msec"><div class="mh"><i>1</i>Journal Details</div>
       <div class="fgrid">
         <div class="field"><label>Location${star}</label><select name="location" required data-sj-loc${lock}><option value="">Select</option>${names.concat(d.location && !names.includes(d.location) ? [d.location] : []).map(name => `<option${name === d.location ? ' selected' : ''}>${esc(name)}</option>`).join('')}</select><span class="help"></span></div>
-        <div class="field"><label>Journal Date${star}</label><input name="day" type="date" required min="${entryDayMin(today, doc)}" max="${today}" value="${esc(doc.day)}"${lock}><span class="help"></span></div>
+        <div class="field"><label>Journal Posting Date${star}</label><input name="day" type="date" required min="${entryDayMin(today, doc)}" max="${today}" value="${esc(doc.day)}"${lock}><span class="help"></span></div>
         <div class="field s2"><label>Remark</label><input name="remarks" maxlength="2000" placeholder="Reason for the excess or shortage" value="${esc(d.remarks ?? '')}"${lock}><span class="help"></span></div>
       </div></section>
     <section class="msec"><div class="mh"><i>2</i>Stock Adjustment</div>

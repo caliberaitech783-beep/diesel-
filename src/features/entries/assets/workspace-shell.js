@@ -91,15 +91,39 @@ if (document.querySelector('#global-search')) {
 }
 
 // ---- Bell: how much is waiting for this person.
+// A notification pop-up: when approvals waiting for this person, or entries returned to them, go up, a blinking card
+// says so on screen with Open and Dismiss, and the bell flashes. Checked on every page and again each minute.
+function notify(bell, waiting) {
+  const key = 'diesel-seen-waiting', give = (waiting.approvals ?? 0) + (waiting.transfers ?? 0), back = waiting.returned ?? 0;
+  let seen = { give: 0, back: 0 };
+  try { seen = JSON.parse(localStorage.getItem(key) ?? '') ?? seen; } catch { /* first visit */ }
+  const remember = () => { try { localStorage.setItem(key, JSON.stringify({ give, back })); } catch { /* storage unavailable */ } };
+  if (give <= (seen.give ?? 0) && back <= (seen.back ?? 0)) { if (give < seen.give || back < seen.back) remember(); return; }
+  bell.classList.add('ringing');
+  let card = document.querySelector('#notice-pop');
+  if (!card) {
+    card = make('div', { id: 'notice-pop', className: 'notice-pop' }); card.setAttribute('role', 'alert');
+    document.body.append(card);
+  }
+  const parts = [give ? give + (give === 1 ? ' approval is' : ' approvals are') + ' waiting for you' : '', back ? back + (back === 1 ? ' entry was' : ' entries were') + ' returned to you' : ''].filter(Boolean);
+  const open = make('a', { className: 'primary', href: give ? '/entries/approvals' : '/entries?status=Returned', textContent: 'Open' });
+  const dismiss = make('button', { type: 'button', className: 'secondary', textContent: 'Dismiss' });
+  card.replaceChildren(make('strong', { textContent: 'New notification' }), make('p', { textContent: parts.join(' · ') + '.' }), make('div', { className: 'notice-pop-buttons' }, dismiss, open));
+  card.hidden = false;
+  const done = () => { card.hidden = true; bell.classList.remove('ringing'); remember(); };
+  dismiss.addEventListener('click', done); open.addEventListener('click', remember);
+}
 function setupBell(bell) {
   if (!bell) return;
-  fetch('/entries/pending.json', { headers: { Accept: 'application/json' } }).then(response => response.ok ? response.json() : null).then(waiting => {
+  const check = () => fetch('/entries/pending.json', { headers: { Accept: 'application/json' } }).then(response => response.ok ? response.json() : null).then(waiting => {
     if (!waiting) return;
+    notify(bell, waiting);
     bell.hidden = false;
     bell.querySelector('#pending-count').textContent = waiting.total ? String(waiting.total) : '';
     bell.title = waiting.total ? waiting.approvals + ' approvals to give · ' + waiting.returned + ' returned to you' + (waiting.transfers ? ' · ' + waiting.transfers + ' Inter Unit Transfer' + (waiting.transfers === 1 ? '' : 's') + ' waiting for you' : '') : 'Nothing is waiting for you';
     if (!waiting.approvals && !waiting.transfers && waiting.returned) bell.href = '/entries?status=Returned';
   }).catch(() => {});
+  check(); setInterval(() => { if (!document.hidden) check(); }, 60000);
 }
 // ---- Help: how to use this page.
 function setupHelp(help, opener) {
@@ -428,5 +452,90 @@ if (entryForm) {
     day.dispatchEvent(new Event('input', { bubbles: true }));
     const note = day.parentElement.querySelector('.field-error') ?? day.parentElement.appendChild(make('small', { className: 'field-error' }));
     note.textContent = 'The date must be between ' + day.min.split('-').reverse().join('-') + ' and ' + day.max.split('-').reverse().join('-') + '.';
+  });
+}
+
+// ---- Saving asks first: "Are you sure?" with Yes and No, on every final save (Save, Submit, Pass, Post) in every
+// module. Saving a draft does not ask. No, Esc or clicking outside leaves the entry as it is.
+{
+  let box;
+  const ask = text => new Promise(answer => {
+    if (!box) {
+      box = make('dialog', { id: 'save-confirm', className: 'save-confirm' });
+      box.setAttribute('aria-labelledby', 'save-confirm-title');
+      const title = make('h2', { id: 'save-confirm-title', textContent: 'Are you sure?' }), line = make('p', { className: 'save-confirm-text' });
+      const no = make('button', { type: 'button', className: 'secondary', textContent: 'No' }), yes = make('button', { type: 'button', className: 'primary', textContent: 'Yes, save' });
+      box.append(title, line, make('div', { className: 'save-confirm-buttons' }, no, yes));
+      document.body.append(box);
+      no.addEventListener('click', () => box.close('no')); yes.addEventListener('click', () => box.close('yes'));
+      box.addEventListener('click', event => { if (event.target === box) box.close('no'); });
+    }
+    box.querySelector('.save-confirm-text').textContent = text;
+    box.returnValue = '';
+    box.addEventListener('close', () => answer(box.returnValue === 'yes'), { once: true });
+    box.showModal(); box.querySelector('.primary').focus();
+  });
+  globalThis.confirmSave = ask;
+  const finalSave = label => /save|submit|pass|post/i.test(label) && !/draft/i.test(label);
+  document.addEventListener('submit', event => {
+    const form = event.target, button = event.submitter;
+    if (form.id !== 'entry-form') return;
+    const label = (button?.textContent || button?.value || '').trim();
+    if (form.dataset.saveConfirmed === '1') { delete form.dataset.saveConfirmed; return; }
+    if (!finalSave(label)) return;
+    event.preventDefault(); event.stopImmediatePropagation();
+    const what = document.querySelector('main h1')?.textContent.trim() || 'this entry';
+    ask(label.replace(/^[✓✔]\s*/, '') + ' — ' + what + '?').then(yes => {
+      if (!yes) return;
+      form.dataset.saveConfirmed = '1';
+      if (button) form.requestSubmit(button); else form.requestSubmit();
+    });
+  }, true);
+}
+
+// ---- Export: choosing Export Excel, CSV or PDF on a register first opens a window listing the columns, all ticked.
+// Untick what is not wanted and press Download; the file holds only the ticked columns, in the register's order.
+{
+  let box;
+  const open = async link => {
+    const url = new URL(link.href, location.href), format = url.pathname.split('.').pop();
+    if (!box) {
+      box = make('dialog', { id: 'export-columns', className: 'export-columns' });
+      box.innerHTML = '<form method="dialog"><h2>Export</h2><p class="export-count"></p><div class="export-tools"><button type="button" data-all>Tick all</button><button type="button" data-none>Untick all</button></div>'
+        + '<fieldset class="export-list"><legend>Columns</legend><div data-list></div></fieldset><div class="export-formats" role="radiogroup" aria-label="File type">'
+        + ['xlsx|Excel', 'csv|CSV', 'pdf|PDF'].map(pair => { const [value, label] = pair.split('|'); return `<label><input type="radio" name="export-format" value="${value}">${label}</label>`; }).join('')
+        + '</div><p class="export-error" role="alert" hidden></p><div class="save-confirm-buttons"><button type="button" class="secondary" data-cancel>Cancel</button><button type="button" class="primary" data-go>Download</button></div></form>';
+      document.body.append(box);
+      box.querySelector('[data-cancel]').addEventListener('click', () => box.close());
+      box.querySelector('[data-all]').addEventListener('click', () => box.querySelectorAll('[data-list] input').forEach(input => { input.checked = true; }));
+      box.querySelector('[data-none]').addEventListener('click', () => box.querySelectorAll('[data-list] input').forEach(input => { input.checked = false; }));
+      box.addEventListener('click', event => { if (event.target === box) box.close(); });
+    }
+    const list = box.querySelector('[data-list]'), error = box.querySelector('.export-error');
+    error.hidden = true; list.replaceChildren(make('p', { textContent: 'Loading the columns…' }));
+    box.querySelector(`input[value="${format}"]`).checked = true;
+    box.showModal();
+    const columnsUrl = new URL(url); columnsUrl.pathname = '/entries/export-columns.json';
+    try {
+      const response = await fetch(columnsUrl, { headers: { Accept: 'application/json' } });
+      if (!response.ok) throw Error('The columns could not be loaded. Close this window and press Export again.');
+      const { columns, count } = await response.json();
+      box.querySelector('.export-count').textContent = count + ' record' + (count === 1 ? '' : 's') + ' · tick the columns to include.';
+      list.replaceChildren(...columns.map(name => make('label', {}, make('input', { type: 'checkbox', value: name, checked: true }), name)));
+    } catch (problem) { list.replaceChildren(); error.textContent = problem.message; error.hidden = false; }
+    box.querySelector('[data-go]').onclick = () => {
+      const ticked = [...list.querySelectorAll('input:checked')].map(input => input.value);
+      if (!ticked.length) { error.textContent = 'Tick at least one column to export.'; error.hidden = false; return; }
+      const chosen = box.querySelector('input[name="export-format"]:checked')?.value ?? format;
+      const target = new URL(url); target.pathname = target.pathname.replace(/\.(xlsx|csv|pdf)$/, '.' + chosen);
+      const all = list.querySelectorAll('input').length;
+      if (ticked.length < all) target.searchParams.set('cols', ticked.join('|')); else target.searchParams.delete('cols');
+      box.close(); location.assign(target);
+    };
+  };
+  document.addEventListener('click', event => {
+    const link = event.target.closest?.('a.export[href*="/entries/export."]');
+    if (!link || event.ctrlKey || event.metaKey) return;
+    event.preventDefault(); open(link);
   });
 }

@@ -17,16 +17,17 @@ const sections = { workspace: 'Workspace', dashboard: 'Dashboard', 'stock-statem
 // Each step but the last links to its page; Back falls back to the step before this page when there is no earlier page.
 export function crumbs(active, back) {
   const path = String(back ?? ''), steps = [['Home', '/entries/dashboard']];
-  const workspace = ['Diesel Workspace', '/entries/workspace'], category = id => { const found = categories.find(row => row.id === id); return [found.name, '/entries/workspace#cat-' + found.id]; };
+  const workspace = ['Diesel Workspace', '/entries/workspace'];
   if (active === 'dashboard') steps.push(['Dashboard']);
   else if (active === 'workspace') steps.push(['Diesel Workspace']);
   else if (byId[active]) {
-    const group = categoryOf(active), register = '/entries/type/' + active;
-    steps.push(workspace, ...(group ? [category(group.id)] : []));
+    const register = '/entries/type/' + active;
+    // Home › Diesel Workspace › module: the Workspace group (BUY, RECEIVE …) is not a step of its own.
+    steps.push(workspace);
     if (path.startsWith('/entries/record/') || path.startsWith('/entries/new/')) steps.push([byId[active].name, register], [path.startsWith('/entries/new/') ? 'New entry' : 'Saved record']);
     else steps.push([byId[active].name]);
-  } else if (active === 'stock-statement') steps.push(workspace, category('stock'), ['Stock Statement']);
-  else if (active === 'ledger') steps.push(workspace, category('accounts'), ['Ledger']);
+  } else if (active === 'stock-statement') steps.push(workspace, ['Stock Statement']);
+  else if (active === 'ledger') steps.push(workspace, ['Ledger']);
   else if (active) steps.push([sections[active] ?? active]);
   return steps;
 }

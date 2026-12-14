@@ -236,6 +236,7 @@ $('bPost').onclick = async () => {
     openingHsd: n($('h_op').value), receivedHsd: n($('h_rc').value), issuedHsd: n($('h_is').value), balanceHsd: n($('h_bal').value), accepted: { ...ACC } };
   const rows = R.map(r => Object.fromEntries(Object.entries({ location: $('h_loc').value, shift: $('h_shift').value, vehicle: r.eq, driver: r.op || undefined, kmr: n(r.kmr), hmr: n(r.hmr),
     storage: $('h_bowser').value, litres: n(r.qty), time: r.time || undefined, group: r.g, override: r.override || undefined, reviewedBy: by }).filter(([, v]) => v !== undefined)));
+  if (globalThis.confirmSave && !(await globalThis.confirmSave(`Post ${rows.length} entries from this card?`))) return;
   $('bPost').disabled = true; toast('Posting ' + rows.length + ' entries…');
   try {
     const done = await send('/entries/fuel-issue/register', { actor, day: $('h_date').value, sheet, rows });
@@ -403,6 +404,7 @@ async function mSave(andNew) {
   const data = { source: 'Manual Entry', location: $('m_loc').value, shift: mShift, vehicle: v.no, driver: $('m_drv').value.trim(), storage: sto.code, litres: q, time: clock() };
   if (!isNaN(r.kmr)) data.kmr = r.kmr; if (!isNaN(r.hmr)) data.hmr = r.hmr; if ($('m_rm').value.trim()) data.remarks = $('m_rm').value.trim();
   if (!$('m_twiceF').hidden && $('m_twice').value) data.secondFillReason = $('m_twice').value;
+  if (globalThis.confirmSave && !(await globalThis.confirmSave(`Save ${fmt(q, 0)} L to ${v.no}?`))) return;
   saving = true; ['mSave', 'mSaveNew'].forEach(id => $(id).disabled = true);
   try {
     const done = await send('/entries/record/' + uuid(), { actor, type: 'E11', action: 'Submit', rev: 0, day: $('m_date').value, data });

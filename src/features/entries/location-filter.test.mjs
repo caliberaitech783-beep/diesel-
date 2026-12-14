@@ -34,7 +34,7 @@ test('a list is searched by number, party, vehicle or the number of a linked ent
   const order = { ...row('p1', 'Jayant', 'E2', { indent: 'i1', supplier: 'Reliance Industries Ltd (BG)' }), number: 'CMLL/POD/JOC/26-27/00003' };
   const gate = { ...row('m1', 'Jayant', 'E18', { vehicleNo: 'GJ39TA0550', transporter: 'Sandeep Gasolenes' }), number: 'CMLL/MI/JOC/26-27/00001' };
   const all = [indent, order, gate];
-  const find = q => filterRegister(all, null, registerFilters({ q }), all).map(found => found.id);
+  const find = q => filterRegister(all, null, registerFilters({ q }), all).map(found => found.id).toSorted();
   assert.deepEqual(find('00003'), ['p1'], 'by number');
   assert.deepEqual(find('reliance bg'), ['p1'], 'by party, words in any order and without punctuation');
   assert.deepEqual(find('gj39 ta 0550'), ['m1'], 'by vehicle, however it is spaced');

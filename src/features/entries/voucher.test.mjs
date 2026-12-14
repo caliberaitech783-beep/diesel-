@@ -193,3 +193,16 @@ test('Purchase Bills passed before automatic vouchers get them once, on their pa
   createEntryStore(db);
   assert.equal(createEntryStore(db).everyEntry().filter(row => row.type === 'E21').length, 3, 'made once only');
 });
+
+test('a posted Stock Journal makes its Journal voucher: excess Inventory Dr / Consumption Cr, shortage the other way', async () => {
+  const { stockJournalVoucher } = await import('./journal-voucher.mjs');
+  const journal = { id: 'sj1', type: 'E22', site: 'Jayant', day: '2026-12-10', number: 'CMLL/SJ/JOC/26-27/00004', data: { location: 'Jayant OC', remarks: 'Dip check' },
+    result: { adjustment: 'Increase', litres: 6, rate: 90.42, amount: 542.52 } };
+  const excess = stockJournalVoucher(journal);
+  assert.deepEqual(excess.data.lines.map(line => [line.side, line.account, line.amount]), [['Dr', 'INVENTORY DIESEL', 542.52], ['Cr', 'CONSUMPTION DIESEL', 542.52]]);
+  assert.deepEqual([excess.day, excess.data.voucherType, excess.data.autoRef, excess.data.journal], ['2026-12-10', 'Journal', 'CMLL/SJ/JOC/26-27/00004', 'sj1']);
+  assert.match(excess.data.narration, /^Being debited towards StockJournal No CMLL\/SJ\/JOC\/26-27\/00004 · excess of 6 L · Dip check$/);
+  const short = stockJournalVoucher({ ...journal, result: { ...journal.result, adjustment: 'Decrease' } });
+  assert.deepEqual(short.data.lines.map(line => [line.side, line.account]), [['Dr', 'CONSUMPTION DIESEL'], ['Cr', 'INVENTORY DIESEL']]);
+  assert.equal(stockJournalVoucher({ ...journal, result: { ...journal.result, amount: 0 } }).missing, 'the Stock Journal has no amount');
+});

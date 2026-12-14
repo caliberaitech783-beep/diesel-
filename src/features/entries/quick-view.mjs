@@ -24,8 +24,8 @@ function facts(doc, all) {
   switch (doc.type) {
     case 'E1': return [['Quantity', litres(r.litres ?? d.litres ?? d.quantity)], ['Sanctioned', litres(r.sanctioned ?? d.sanction)], ['Priority', text(d.priority)], ['Required by', dmy(d.requiredDate ?? r.requiredDate)]];
     case 'E2': return [['Supplier', supplier], ['Indent', numberOf(find(d.indent)?.number)], ['Quantity', litres(r.litres)], ['Basic rate', rate(r.basicRate ?? per(r.basic, r.litres))],
-      ['Landed rate', rate(r.landedRate)], ['PO value', rupees(r.value ?? r.amount)], ['Delivery date', dmy(d.deliveryDate)]];
-    case 'E4': return [['Purchase order', numberOf(find(d.po)?.number)], ['Quantity', litres(d.litres)], ['Vehicle', vehicle], ['Delivery date', dmy(d.deliveryDate)]];
+      ['Landed rate', rate(r.landedRate)], ['PO value', rupees(r.value ?? r.amount)], ['Expected delivery', dmy(d.deliveryDate)]];
+    case 'E4': return [['Purchase order', numberOf(find(d.po)?.number)], ['Quantity', litres(d.litres)], ['Vehicle', vehicle], ['Expected delivery', dmy(d.deliveryDate)]];
     case 'E18': return [['Supplier', supplier], ['Vehicle', vehicle], ['Invoice No.', text(d.invoiceNo) || text(d.refDocNo)], ['Invoice qty', litres(d.invoiceQty ?? r.invoiceQty)]];
     case 'E7': return [['Supplier', supplier], ['Purchase order', numberOf(find(d.po)?.number)], ['Material In', text(d.materialIn)], ['Vehicle', vehicle],
       ['Invoice No.', text(d.refDocNo)], ['Invoice qty', litres(r.invoiced ?? r.invoiceLitres)], ['Received', litres(r.received)], ['Accepted', litres(r.accepted)],
@@ -33,7 +33,7 @@ function facts(doc, all) {
       ['GRN voucher', text(r.voucher?.number)]];
     case 'E8': return [['Party', supplier], ['Bill No.', text(d.bill)], ['Bill date', dmy(d.billDate)], ['GRN', text(r.grnNumber) || numberOf(find(d.grn)?.number)],
       ['Quantity', litres(r.challanQty ?? r.passLitres)], ['P.B. amount', rupees(r.pbAmount ?? r.amount)], ['TDS', rupees(r.tds)], ['Net balance', rupees(r.netBalance)],
-      ['Pass date', dmy(d.passDate)], ['Purchase voucher', text(r.voucher?.number)], ['TDS voucher', text(r.tdsVoucher?.number)]];
+      ['Posting date', dmy(d.passDate)], ['Purchase voucher', text(r.voucher?.number)], ['TDS voucher', text(r.tdsVoucher?.number)]];
     case 'E9': return [['GRN', numberOf(find(d.grn)?.number)], ['Bill No.', text(d.bill)], ['Amount', rupees(r.amount)]];
     case 'E3': return [['Party', supplier], ['Amount', rupees(r.amount)], ['Mode', text(d.mode)], ['Bank', text(d.bank)]];
     case 'E21': {

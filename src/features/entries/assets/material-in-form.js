@@ -80,7 +80,7 @@
         schedules=(await response.json()).filter(row=>row.selectable); draw(); search.focus();
       } catch(error) { empty.hidden=false; empty.textContent=error.message; }
     }
-    form.querySelector('[data-mi-open]').addEventListener('click',open);
+    form.querySelector('[data-mi-open]')?.addEventListener('click',open);
     location.addEventListener('change',()=>{ clear(); if(location.value) open(); });
     search.addEventListener('input',draw);
     search.addEventListener('keydown',event=>{ if(event.key==='Enter') { event.preventDefault(); event.stopPropagation(); } });

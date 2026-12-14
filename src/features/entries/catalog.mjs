@@ -36,7 +36,7 @@ export const entries = [
     {...number('requiredBy','Required by (days)'),step:1,min:0,max:3650},reason,remarks]],
   ['E2','Purchase order','Buy','Procurement Executive',[link('indent','Approved indent','E1'),{...pick('type','PO type',['Bulk','Retail']),default:'Bulk'},party('supplier','Supplier',[review.supplier,review.pump]),text('depot','Lifting location'),pick('basis','Delivery basis',['Delivered','Ex-depot','To Bill']),number('kl','Quantity (KL)',true),pick('transporter','Transporter',[review.transporter],true),number('tolerance','Lower transit tolerance (%)',true),pick('terms','Payment terms',['Advance','Credit'],true),
     // Single-page purchase order. Optional here so earlier KL orders stay valid; purchase-order.mjs requires them on new orders.
-    {...date('deliveryDate','Delivery date'),optional:true},text('undersigned','Undersigned (employee)',true),
+    {...date('deliveryDate','Expected Delivery Date'),optional:true},text('undersigned','Undersigned (employee)',true),
     pick('transactionType','Transaction type',['Inter State','Intra State'],true),pick('supplyNature','Supply nature',['Non-GST Supplies','Taxable Supplies','GST Supplies'],true),
     text('freightContract','Freight contract No.',true),number('freightRate','Freight rate (₹/L)',true),pick('loadingOnGross','Landing on gross',['Yes','No'],true),
     number('litres','Diesel Qty (L)',true),number('rateBefore','Rate before discount (₹/L)',true),number('rateAfter','Landed rate (₹/L)',true),number('landedRate','Landed rate saved (₹/L)',true),
@@ -56,7 +56,7 @@ export const entries = [
     pick('mode','Mode',['RTGS','NEFT','IMPS','Cheque','Cash'],true),text('bank','Cash / Bank',true),text('printName','Print name',true),text('utrNo','UTR number',true),text('party','Party name',true),text('tdsNature','TDS nature',true),text('narration','Narration',true),
     {...photo('evidence','Supporting documents'),optional:true},remarks]],
   // One dispatch against an approved purchase order: where, when, how much, on which vehicle and by which transporter.
-  ['E4','Delivery Schedule','Buy','Procurement Executive',[po,text('location','Location',true),date('deliveryDate','Delivery date'),
+  ['E4','Delivery Schedule','Buy','Procurement Executive',[po,text('location','Location',true),date('deliveryDate','Expected Delivery Date'),
     pick('deliveryLocation','Delivery location',[...entrySites.map(site=>site.name),'CMPL Madhya Pradesh','CMPL Nagpur','CMPL Chandrapur']),
     {...pick('item','Item name',[review.item]),default:review.item},number('litres','DSL Qty (L)'),
     text('vehicleNo','Vehicle No.'),party('transporter','Transporter')]],
@@ -69,7 +69,7 @@ export const entries = [
     text('vehicleNo','Vehicle No.',true),pick('freightType','Freight type',['To Pay','Paid','To Be Billed','Included in Invoice'],true),
     text('transporter','Transporter',true),text('lrNo','LR No.',true),{...date('lrDate','LR date'),optional:true},
     // What the supplier's invoice states beyond its number, date and amount; rates are per litre.
-    text('supplierName','Supplier on the invoice',true),text('dcpiNo','DCPI No.',true),number('invoiceKl','Invoice quantity (KL)',true),text('dispatchAt','Dispatch date and time',true),
+    text('supplierName','Supplier Name on the Invoice',true),text('dcpiNo','DCPI No.',true),number('invoiceKl','Invoice quantity (KL)',true),text('dispatchAt','Dispatch date and time',true),
     text('deliveryNo','Delivery No.',true),text('shipmentNo','Shipment No.',true),text('sealNos','Seal numbers',true),text('driverName','Driver name',true),text('driverLicence','Driver licence No.',true),
     number('loadingDensity','Density at 15 °C',true),number('loadingTemperature','Loading temperature (°C)',true),
     number('rateBasic','Basic rate (₹/L)',true),number('rateExcise','Excise duty (₹/L)',true),number('rateAddlExcise','Additional excise duty (₹/L)',true),
@@ -99,7 +99,7 @@ export const entries = [
   ['E8','Purchase bill','Money','Accounts Executive',[grn,text('location','Location',true),text('party','Party name',true),text('bill','Bill No.'),date('billDate','Bill date'),
     pick('supplyNature','Nature of supply',natureOfSupply,true),text('companyGstin','Company GSTIN',true),text('remark','Remark',true),
     number('bedRate','Basic excise duty (₹/L)',true),number('vat','VAT (%)',true),text('roundOff','Round off (₹)',true),
-    {...date('passDate','Pass date'),optional:true},text('tdsNature','TDS nature',true),number('tdsPercent','TDS (%)',true),
+    {...date('passDate','Purchase Bill Posting Date'),optional:true},text('tdsNature','TDS nature',true),number('tdsPercent','TDS (%)',true),
     {...photo('invoiceFile','Invoice attachment'),optional:true},
     number('litres','Bill quantity (L)',true),number('rate','Bill rate (₹/KL)',true),number('discount','Invoice discount (₹/KL)',true)]],
   ['E9','Debit note and freight bill','Money','Accounts Executive',[grn,text('bill','Freight bill number',true),{...date('billDate','Freight bill date'),optional:true}]],

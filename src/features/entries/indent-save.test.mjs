@@ -70,7 +70,7 @@ test('the indent screen switches site at the top and saves without showing appro
   assert.doesNotMatch(html,/Use site|value="Submit"|Review role|My approvals/);
   assert.doesNotMatch(html,/<summary>Site stock<\/summary>/,'a new indent shows no site stock');
   const id=html.match(/id="entry-form" data-id="([a-f0-9-]+)"/)[1];
-  assert.match(html,/Indent number<input type="text" readonly value=""/);
+  assert.doesNotMatch(html,/Indent number<input/);
   assert.equal(createEntryStore(db).list(site).length,0);
   const missing=await fetch(origin+'/entries/record/'+id,{method:'POST',headers,
     body:JSON.stringify({...input,actor:site+'-'+role})});
@@ -84,7 +84,7 @@ test('the indent screen switches site at the top and saves without showing appro
   assert.equal(response.status,200);
   assert.equal((await response.json()).status,'Saved');
   const saved=await (await fetch(origin+'/entries/record/'+id,{headers})).text();
-  assert.match(saved,/value="CMLL\/IND\/DEO\/\d{2}-\d{2}\/00001"/);
+  assert.match(saved,/CMLL\/IND\/DEO\/\d{2}-\d{2}\/00001/);
   assert.match(saved,/>Saved<\/span>/);
   assert.match(saved,/value="Dudhichua East OC" selected/);
   assert.doesNotMatch(saved,/HSN code/);

@@ -190,7 +190,7 @@ export function fuelIssueView(doc) {
   const lots = r.lots ?? [];
   return `<div class="fir fir-view">
   <div class="panel mform"><div class="panel-head"><h2>Diesel Issue Entry</h2><span class="sub">${esc(d.source ?? '')}${d.reviewedBy ? ' · Reviewed by ' + esc(d.reviewedBy) : ''}</span></div><div class="panel-body">
-   <div class="msec"><div class="mh"><i>1</i>Entry Details</div><div class="fgrid">${box('Location', d.location)}${box('Date', dmy(doc.day))}${box('Shift', d.shift)}${box('Time', d.time)}</div></div>
+   <div class="msec"><div class="mh"><i>1</i>Entry Details</div><div class="fgrid">${box('Location', d.location)}${box('Posting Date', dmy(doc.day))}${box('Shift', d.shift)}${box('Time', d.time)}</div></div>
    <div class="msec"><div class="mh"><i>2</i>Vehicle Details</div><div class="fgrid">${box('Vehicle No.', d.vehicle)}${box('Driver Name', d.driver)}${box('KMR (Closing)', figure(d.kmr))}${box('HMR (Closing)', figure(d.hmr))}
      <div class="snum istrip"><div><span>Last Closing</span><b>${esc(last)}</b></div><div><span>Running</span><b>${esc(run)}</b></div><div><span>Average</span><b>${esc(avg)}</b></div></div></div></div>
    <div class="msec"><div class="mh"><i>3</i>Storage &amp; Issue</div><div class="fgrid">${box('Storage Location', d.storage)}${box('Diesel Quantity (L)', fmt(d.litres))}${box('Rate (₹/L)', r.rate === undefined ? '' : fmt(r.rate))}${box('Amount (₹)', r.value === undefined ? '' : fmt(r.value))}${box('Remark', d.remarks)}${d.override ? box('Accepted with reason', d.override) : ''}

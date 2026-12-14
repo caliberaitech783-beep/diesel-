@@ -15,7 +15,7 @@ test('indent registers include saved and earlier submitted indents while excludi
     id:String(index),type:'E1',number:'IND-'+index,status,day:'2026-11-23',data:{},result:{},
   }));
   const purchaseDraft={...rows[0],id:'purchase',type:'E2'};
-  assert.deepEqual(filterRegister([...rows,purchaseDraft],undefined,registerFilters({})),[...rows.slice(1,4),purchaseDraft]);
+  assert.deepEqual(filterRegister([...rows,purchaseDraft],undefined,registerFilters({})).map(row=>row.id).toSorted(),[...rows.slice(1,4),purchaseDraft].map(row=>row.id).toSorted());
   assert.deepEqual(filterRegister(rows,'E1',registerFilters({status:'Draft'})),[]);
   assert.deepEqual(filterRegister(rows,'E1',registerFilters({q:'IND-0'})),[]);
 });

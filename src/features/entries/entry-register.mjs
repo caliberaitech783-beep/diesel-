@@ -42,6 +42,9 @@ export function filterRegister(rows, type, filters, sources=rows) {
   // numbers of the entries it is made from. Every word typed must be found; spaces and punctuation do not matter.
   const trace = traceEntries(sources), terms = searchWords(filters.q).split(' ').filter(Boolean);
   const numbers = new Map(sources.map(row => [row.id, row.number ? formatIndentNumber(row.number) : '']));
+  // Newest first: the latest posting date at the top, then the one made last that day.
+  const newest = (a, b) => String(b.day ?? '').localeCompare(String(a.day ?? '')) || String(b.created ?? '').localeCompare(String(a.created ?? ''))
+    || String(b.number ?? '').localeCompare(String(a.number ?? ''));
   return rows.filter(row => {
     if (!isRegisterRecord(row)) return false;
     if ((type && row.type !== type) || (filters.status && (filters.status===waiting ? !waitingStates.includes(row.status) : (filters.status==='Saved'?indentStatus(row):row.status) !== filters.status))
@@ -56,7 +59,7 @@ export function filterRegister(rows, type, filters, sources=rows) {
       ...typed, ...typed.map(value => numbers.get(value) ?? ''), ...Object.values(row.result ?? {}).filter(value => typeof value === 'string' && value.length < 200)].join(' ');
     const text = ' ' + searchWords(found) + ' ', joined = text.replaceAll(' ', '');
     return terms.every(term => text.includes(term) || joined.includes(term));
-  });
+  }).toSorted(newest);
 }
 
 export function entryCsv(rows) {
@@ -102,11 +105,11 @@ export function entryExportRows(rows, sources = rows) {
       ['Party',row=>row.result?.supplier],['Gross payment (₹)',row=>row.result?.amount],['TDS retained (₹)',row=>row.result?.tds],['Net bank payment (₹)',row=>row.result?.net],
       ['UTR / bank reference',row=>row.result?.utr],['Payment date',row=>row.result?.paymentDate],['Payment mode',row=>row.result?.paymentMode],
       ['Paying bank',row=>row.result?.paymentBank],['Confirmed by',row=>row.result?.confirmedBy],['Payment evidence',row=>(row.data?.utrEvidence??[]).map(file=>file.name).join(', ')]] : [];
-    return [['Document', ...(hasLegacy?['Previous document number']:[]), 'Date', 'Status', 'Site', ...fields.map(field => field.label), ...extra.map(([label]) => label), 'Creation Date', 'Creation Time', 'Created By'],
+    return [['Document', ...(hasLegacy?['Previous document number']:[]), 'Posting Date', 'Status', 'Site', ...fields.map(field => field.label), ...extra.map(([label]) => label), 'Creation Date', 'Creation Time', 'Created By'],
       ...rows.map(row => [formatIndentNumber(row.number), ...priorNumbers(row), row.day, row.status, row.site, ...fields.map(field => fieldCell(field, row.data?.[field.key], numberOf, referenceNumber)),
         ...extra.map(([, value]) => value(row)), ...createdCells(row)])];
   }
-  return [['Document', ...(hasLegacy?['Previous document number']:[]), 'Entry', 'Site', 'Date', 'Status', 'Details', 'Creation Date', 'Creation Time', 'Created By'],
+  return [['Document', ...(hasLegacy?['Previous document number']:[]), 'Entry', 'Site', 'Posting Date', 'Status', 'Details', 'Creation Date', 'Creation Time', 'Created By'],
     ...rows.map(row => [formatIndentNumber(row.number), ...priorNumbers(row), byId[row.type].name, row.site, row.day, row.status,
       byId[row.type].fields.map(field => [field.label, fieldCell(field, row.data?.[field.key], numberOf, referenceNumber)]).filter(([, cell]) => cell !== '').map(([label, cell]) => label + ': ' + cell).join('; '),
       ...createdCells(row)])];
@@ -122,7 +125,7 @@ export function purchaseOrderExportRows(rows, sources = rows) {
   // an order saved with footer heads (excise, VAT, round off) shows them there too.
   const figures = rows.map(row => purchaseOrderFigures(row));
   const components = [...new Set(figures.flatMap(figure => figure.breakup.slice(0, -1).map(part => part.label)))];
-  const head = ['PO No.', ...(hasLegacy?['Previous PO No.']:[]), 'PO Date', 'Status', 'Location', 'Site', 'Delivery Date', 'Undersigned (Employee)', 'Indent No.', 'Lifting Location', 'Party / Vendor Name',
+  const head = ['PO No.', ...(hasLegacy?['Previous PO No.']:[]), 'PO Posting Date', 'Status', 'Location', 'Site', 'Expected Delivery Date', 'Undersigned (Employee)', 'Indent No.', 'Lifting Location', 'Party / Vendor Name',
     'Transaction Type', 'Supply Nature', 'PO Type', 'Material', 'Diesel Qty (L)', 'Landed Rate', 'P.O. Amount', 'PO Amount in Words',
     ...components.map(label => label + ' (₹/L)'), 'Freight Type', 'Freight Rate (₹/L)', 'Landing on Gross', 'Tolerance (%)', 'Shortage Deduction From', 'Shortage Deduction Method',
     'Freight Deduction Rate', 'Creation Date', 'Creation Time', 'Created By'];
