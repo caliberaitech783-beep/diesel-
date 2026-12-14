@@ -284,9 +284,50 @@ function mDocs() {
    + `<div class="${mLastNo ? '' : 'pend'}"><span>Created By</span><b>${mLastNo ? esc(ME.name) : '—'}</b><small>${mLastNo ? esc([ME.code, D.role].filter(Boolean).join(' · ')) : '&nbsp;'}</small></div>`;
 }
 $('m_loc').innerHTML = '<option value="">Select</option>' + LOCS.map(l => `<option>${esc(l)}</option>`).join('');
-// A vehicle under breakdown in BDMS is not offered, and typing it says why.
-$('vehList').innerHTML = VEH.filter(v => !v.down).map(v => `<option value="${esc(v.no)}">${esc([v.type, v.reg].filter(Boolean).join(' · '))}</option>`).join('');
-$('drvList').innerHTML = D.drivers.map(n => `<option value="${esc(n)}">`).join('');
+/* Type-ahead lists: as letters or numbers are typed, the list under the box shows only the matching entries.
+   Every typed word must appear in the door no., registration, type or name, ignoring spaces and dashes; entries
+   that start with the typed text come first. Arrow keys move, Enter or a click picks, Esc closes. */
+function typeahead(input, items, id) {
+  const list = document.createElement('div'); list.className = 'ta-list'; list.id = id; list.setAttribute('role', 'listbox'); list.hidden = true;
+  input.after(list); input.parentElement.classList.add('ta');
+  let shown = [], at = -1;
+  const key = text => String(text ?? '').toLowerCase().replace(/[\s\-./]+/g, '');
+  const close = () => { list.hidden = true; at = -1; input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant'); };
+  const mark = () => [...list.children].forEach((node, i) => { node.classList.toggle('on', i === at); if (i === at) { node.scrollIntoView({ block: 'nearest' }); input.setAttribute('aria-activedescendant', node.id); } });
+  function open() {
+    const words = input.value.trim().toLowerCase().split(/\s+/).filter(Boolean).map(key), typed = key(input.value);
+    const found = items().filter(item => words.every(word => item.find.includes(word)));
+    found.sort((a, b) => Number(!(typed && key(b.value).startsWith(typed))) - Number(!(typed && key(a.value).startsWith(typed))) || Number(Boolean(a.off)) - Number(Boolean(b.off)));
+    shown = found.slice(0, 60);
+    list.innerHTML = shown.length ? shown.map((item, i) => `<div class="ta-item${item.off ? ' off' : ''}" id="${id}-${i}" role="option"${item.off ? ' aria-disabled="true"' : ''}><b>${esc(item.value)}</b>${item.note ? `<small>${esc(item.note)}</small>` : ''}${item.off ? `<em>${esc(item.off)}</em>` : ''}</div>`).join('')
+      + (found.length > shown.length ? `<div class="ta-more">${found.length - shown.length} more · keep typing to narrow</div>` : '')
+      : `<div class="ta-more">No match for “${esc(input.value.trim())}”</div>`;
+    at = shown.findIndex(item => !item.off && input.value.trim()); list.hidden = false; input.setAttribute('aria-expanded', 'true'); mark();
+  }
+  function pick(i) {
+    const item = shown[i]; if (!item || item.off) return false;
+    input.value = item.value; close(); input.dispatchEvent(new Event('input', { bubbles: true })); return true;
+  }
+  input.addEventListener('focus', open); input.addEventListener('click', () => { if (list.hidden) open(); });
+  input.addEventListener('input', event => { if (event.isTrusted) open(); });
+  input.addEventListener('blur', () => setTimeout(close, 120));
+  list.addEventListener('mousedown', event => { event.preventDefault(); const node = event.target.closest('.ta-item'); if (node) pick([...list.children].indexOf(node)); });
+  // Runs before Enter moves to the next box, so Enter first fills the highlighted entry and then moves on.
+  input.addEventListener('keydown', event => {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault(); if (list.hidden) { open(); return; }
+      const step = event.key === 'ArrowDown' ? 1 : -1; let next = at;
+      for (let n = 0; n < shown.length; n++) { next = (next + step + shown.length) % shown.length; if (!shown[next].off) break; }
+      at = next; mark();
+    } else if (event.key === 'Escape') { if (!list.hidden) { event.preventDefault(); close(); } }
+    else if (event.key === 'Enter') { if (!list.hidden && at >= 0) pick(at); else close(); }
+    else if (event.key === 'Tab') { if (!list.hidden && at >= 0 && input.value.trim()) pick(at); close(); }
+  }, true);
+}
+// A vehicle under breakdown in BDMS shows greyed with the reason and cannot be picked.
+typeahead($('m_veh'), () => VEH.map(v => ({ value: v.no, note: [v.type, v.reg].filter(Boolean).join(' · '), off: v.down ? 'Under breakdown' : '',
+  find: [v.no, v.reg, v.type].join(' ').toLowerCase().replace(/[\s\-./]+/g, '') })), 'm_vehTa');
+typeahead($('m_drv'), () => D.drivers.map(name => ({ value: name, find: String(name).toLowerCase().replace(/[\s\-./]+/g, '') })), 'm_drvTa');
 function setShift(s) { mShift = s; document.querySelectorAll('#m_shift button').forEach(b => { b.classList.toggle('on', b.dataset.s === s); b.setAttribute('aria-checked', b.dataset.s === s); }); clr($('m_shift')); renderList(); stockInfo(); }
 setShift(new Date().getHours() < 14 ? 'Morning' : 'Evening');
 $('m_shift').onclick = e => { const b = e.target.closest('button'); if (b) setShift(b.dataset.s); $('m_shift').focus(); };
