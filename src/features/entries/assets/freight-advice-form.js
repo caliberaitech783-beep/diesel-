@@ -1,6 +1,6 @@
 // Live behaviour for the Freight Advice form (Debit note and freight bill): Get Record loads the transporter's
 // pending GRNs, the trip grid and its totals, the footer and the narration. The trips are sent as one hidden box.
-import { freightFigures, toleranceModes } from './freight-advice-figures.js';
+import { freightFigures } from './freight-advice-figures.js';
 
 {
   const form = document.querySelector('#entry-form'), sheet = form?.querySelector('[data-fa-sheet]');
@@ -8,7 +8,7 @@ import { freightFigures, toleranceModes } from './freight-advice-figures.js';
     const locked = Boolean(sheet.closest('[data-locked]'));
     const read = selector => { try { return JSON.parse(sheet.querySelector(selector)?.textContent || 'null'); } catch { return null; } };
     const pending = read('[data-fa-pending]') ?? [], pans = read('[data-fa-pans]') ?? {};
-    let trips = (read('[data-fa-saved]') ?? []).map(trip => ({ toleranceMode: 'NONE', tolerance: 0, unit: 'LITRE', ...trip }));
+    let trips = (read('[data-fa-saved]') ?? []).map(trip => locked ? { unit: 'LITRE', ...trip } : { unit: 'LITRE', ...trip, toleranceMode: 'NONE', tolerance: 0 });
     const box = name => form.elements.namedItem(name);
     const body = sheet.querySelector('[data-fa-rows]'), total = sheet.querySelector('[data-fa-total]'), add = sheet.querySelector('[data-fa-add]');
     const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
@@ -32,17 +32,16 @@ import { freightFigures, toleranceModes } from './freight-advice-figures.js';
     }
     function draw() {
       if (!trips.length) {
-        body.innerHTML = `<tr><td colspan="26" class="pb-empty">${party.value.trim() ? 'No trips yet. Press Get Record or pick one under + Add Trip.' : 'Pick the transporter and press Get Record to load its pending GRNs'}</td></tr>`;
+        body.innerHTML = `<tr><td colspan="25" class="pb-empty">${party.value.trim() ? 'No trips yet. Press Get Record or pick one under + Add Trip.' : 'Pick the transporter and press Get Record to load its pending GRNs'}</td></tr>`;
       } else {
         const off = locked ? ' disabled' : '';
         body.innerHTML = trips.map((trip, index) => `<tr data-i="${index}">
           <td class="n" data-c="sn">${index + 1}</td><td><a href="/entries/record/${esc(trip.grn)}" data-doc-link>${esc(trip.grnNo)}</a></td><td>${esc(trip.lrNo || '—')}</td><td>${esc(dmy(trip.lrDate))}</td><td>${esc(trip.vehicle || '—')}</td>
           <td class="n">${three(trip.chalan)}</td><td class="n">${three(trip.reached)}</td><td class="n b" data-c="pass"></td><td>${esc(dmy(trip.reachedDate))}</td>
           <td class="n" data-c="shortage"></td>
-          <td class="fa-tol"><select data-k="toleranceMode" aria-label="Tolerance"${off}>${toleranceModes.map(mode => `<option${mode === trip.toleranceMode ? ' selected' : ''}>${mode}</option>`).join('')}</select><input data-k="tolerance" type="number" min="0" step="any" inputmode="decimal" aria-label="Tolerance value" value="${esc(trip.tolerance ?? 0)}"${off}></td>
           <td class="n" data-c="dedQty"></td>
           <td><input data-k="dedRate" type="number" min="0" step="any" inputmode="decimal" aria-label="Deduction rate" value="${esc(trip.dedRate ?? 0)}"${off}></td>
-          <td><input data-k="billRate" type="number" min="0" step="any" inputmode="decimal" aria-label="Rate" title="PO freight rate ${esc(trip.contractRate)}" value="${esc(trip.billRate ?? 0)}"${off}></td>
+          <td><input data-k="billRate" type="number" min="0" step="any" inputmode="decimal" aria-label="Rate" title="${trip.contractRate ? 'PO freight rate ' + esc(trip.contractRate) : 'No freight rate on the purchase order'}" placeholder="0.00" value="${esc(trip.billRate || trip.contractRate || '')}"${off}></td>
           <td>${esc(trip.unit || 'LITRE')}</td>
           ${['billed', 'passAmt', 'freightDed', 'gst', 'gross', 'tdsOn', 'tds', 'shortageDed', 'net'].map(key => `<td class="n${key === 'passAmt' || key === 'net' ? ' b' : ''}${key === 'shortageDed' ? ' neg' : ''}" data-c="${key}"></td>`).join('')}
           <td class="fa-x">${locked ? '' : '<button type="button" class="fa-del" data-del aria-label="Remove trip">×</button>'}</td></tr>`).join('');
@@ -62,7 +61,7 @@ import { freightFigures, toleranceModes } from './freight-advice-figures.js';
       });
       const t = f.total;
       total.innerHTML = trips.length ? `<td colspan="5">TOTAL</td><td class="n">${three(t.chalan)}</td><td class="n">${three(t.reached)}</td><td class="n">${three(t.pass)}</td><td></td>
-        <td class="n">${three(t.shortage)}</td><td></td><td class="n">${three(t.dedQty)}</td><td></td><td></td><td></td>
+        <td class="n">${three(t.shortage)}</td><td class="n">${three(t.dedQty)}</td><td></td><td></td><td></td>
         ${['billed', 'passAmt', 'freightDed', 'gst', 'gross', 'tdsOn', 'tds'].map(key => `<td class="n">${two(t[key])}</td>`).join('')}<td class="n neg">${two(t.shortageDed)}</td><td class="n">${two(t.net)}</td><td></td>` : '';
       sheet.querySelector('[data-fa-count]').textContent = trips.length + (trips.length === 1 ? ' trip' : ' trips');
       // Footer: GST on the billed and pass freight, as IGST across states and CGST + SGST within the state.

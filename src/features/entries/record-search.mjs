@@ -23,7 +23,9 @@ export function searchRecords(rows, query) {
 // rows: the person's site entries, already marked with any approval they may give (doc.decide).
 export function pendingWork(rows, actor) {
   const mine = rows.filter(row => row.maker === actor.id);
-  const approvals = rows.filter(row => row.decide || (row.type !== 'E1' && !row.approval && mayApproveEntry(row, actor))).length;
-  const returned = mine.filter(row => row.status === 'Returned').length, drafts = mine.filter(row => row.status === 'Draft' && row.rev > 0).length;
-  return { approvals, returned, drafts, total: approvals + returned };
+  const giving = rows.filter(row => row.decide || (row.type !== 'E1' && !row.approval && mayApproveEntry(row, actor)));
+  const back = mine.filter(row => row.status === 'Returned'), drafts = mine.filter(row => row.status === 'Draft' && row.rev > 0).length;
+  // Each waiting item by entry and version, so a notification already seen is not shown again; a later step is new.
+  const tag = row => row.id + ':' + row.rev + ':' + row.status + ':' + (row.stage ?? 0);
+  return { approvals: giving.length, returned: back.length, drafts, total: giving.length + back.length, keys: { give: giving.map(tag), back: back.map(tag) } };
 }

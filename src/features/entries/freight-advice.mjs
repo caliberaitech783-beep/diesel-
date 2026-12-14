@@ -38,7 +38,7 @@ export function grnTrip(grn, rows) {
   const chalan = Number(g.invoiceLitres ?? materials.reduce((sum, row) => sum + (Number(row.invoiceQty) || 0), 0)) || 0;
   const reached = Number(g.received ?? materials.reduce((sum, row) => sum + (Number(row.receivedQty) || 0), 0)) || 0;
   // Contract rate (₹/L): the freight rate on the purchase order, else the one on the GRN.
-  const contractRate = Number(order?.data?.freightRate ?? d.freightRate ?? (g.freight ? g.freight / 1000 : 0)) || 0;
+  const contractRate = [order?.data?.freightRate, d.freightRate, g.freight ? g.freight / 1000 : 0].map(Number).find(rate => rate > 0) || 0;
   // A shortage is deducted at the order's shortage rate, else at the diesel rate of the GRN (both kept per KL).
   const perKl = Number(order?.result?.shortageRate ?? g.shortageRate ?? g.rate ?? 0);
   return { grn: grn.id, grnNo: formatIndentNumber(grn.number || ''), lrNo: String(d.lrNo ?? ''), lrDate: d.lrDate ?? '', vehicle: String(g.vehicle ?? d.vehicleNo ?? ''),
