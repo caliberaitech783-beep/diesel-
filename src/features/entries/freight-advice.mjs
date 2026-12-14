@@ -9,6 +9,7 @@ import { grirFreightAccount } from './grn-voucher.mjs';
 import { tdsAccount } from './bill-vouchers.mjs';
 import { storeSite } from './branch-vouchers.mjs';
 import { voucherAccounts } from './voucher.mjs';
+import { paymentActor, paymentSites } from '../payment-advice/payment-sites.mjs';
 import { freightFigures, gstModes, tdsRates, passOnChoices, rateRules, tdsBases, transTypes, toleranceModes } from './assets/freight-advice-figures.js';
 
 const open = row => !['Draft', 'Returned', 'Superseded'].includes(row.status);
@@ -53,11 +54,32 @@ export function freightTrips(rows, site, recordId) {
     .sort((a, b) => String(a.reachedDate).localeCompare(String(b.reachedDate)) || a.grnNo.localeCompare(b.grnNo));
 }
 
+// The pending trips of every site this person may pass freight bills for, each with its site and location.
+export function freightAdviceChoices(actor, recordsOf, { recordId } = {}) {
+  return paymentSites(actor).flatMap(place => freightTrips(recordsOf(place.site), place.site, recordId)
+    .map(trip => ({ ...trip, site: place.site, siteName: place.name, location: locationName(place.site) || place.name })));
+}
+
+// The site an advice is filed under: the site of its trips' GRNs, worked as Accounts there. Without trips yet, the
+// first site of the chosen location. A saved advice keeps its site.
+export function freightAdviceWriter(actor, { location, trips, siteOf, savedSite, sites }) {
+  const grnSites = [...new Set(rowsOf(trips).map(trip => siteOf(trip.grn)).filter(Boolean))];
+  if (grnSites.length > 1) throw Error('The trips are of ' + grnSites.join(' and ') + '. One freight advice holds the trips of one site. Make one advice for each site.');
+  const site = grnSites[0] ?? savedSite ?? sites.find(row => locationName(row.site) === location)?.site;
+  if (!site) throw Error('You may not pass freight bills at ' + (location || 'that location') + '. Choose another location, or ask for the Accounts Executive role there.');
+  if (savedSite && savedSite !== site) throw Error('A saved freight advice keeps the site it was saved under (' + savedSite + '). Start a new advice for trips of ' + site + '.');
+  const writer = paymentActor(actor, site);
+  if (!writer) throw Error('You may not pass freight bills at ' + site + '. Ask for the Accounts Executive role there.');
+  return writer;
+}
+
 const codes = list => list.map(item => Array.isArray(item) ? item[0] : item.code);
 
 export function freightAdvicePass(d, c) {
   const site = c.doc.site, location = locationName(site) || site;
   const trips = rowsOf(d.trips);
+  check(d.location, 'Choose the location of the freight bill.');
+  check(!trips.length || d.location === location, 'The trips are of ' + location + ', not ' + d.location + '. Choose ' + location + ' as the location, or Get Record again.');
   check(d.party, 'Choose the transporter the freight bill is from.');
   check(d.bill, 'Enter the party bill number of the freight bill.');
   check(d.billDate, 'Choose the bill date of the freight bill.');

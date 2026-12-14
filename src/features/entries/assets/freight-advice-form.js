@@ -20,7 +20,10 @@ import { freightFigures, toleranceModes } from './freight-advice-figures.js';
     const options = () => Object.fromEntries(['gstMode', 'tdsRate', 'tdsOn', 'passOn', 'rateRule', 'transType', 'roundTds'].map(key => [key, box(key)?.value]));
     const party = box('party');
 
-    const ofParty = () => pending.filter(trip => same(trip.transporter, party.value) && !trips.some(row => row.grn === trip.grn));
+    const place = box('location');
+    // Trips of the chosen location; once a trip is on the advice, only trips of that same site (one advice, one site).
+    const ofParty = () => pending.filter(trip => same(trip.transporter, party.value) && !trips.some(row => row.grn === trip.grn)
+      && (!place.value || trip.location === place.value) && (!trips.length || !trips[0].site || trip.site === trips[0].site));
     function fillAdd() {
       if (!add) return;
       const list = ofParty();
@@ -91,13 +94,19 @@ import { freightFigures, toleranceModes } from './freight-advice-figures.js';
       // A different transporter starts the grid afresh: its trips belong to another bill.
       party.addEventListener('change', () => { trips = trips.filter(trip => same(trip.transporter, party.value)); panNote(); draw(); });
       party.addEventListener('input', () => { panNote(); fillAdd(); });
+      // Another location starts the grid afresh: the trips of one location are not billed under another.
+      place.addEventListener('change', () => { trips = trips.filter(trip => !trip.location || trip.location === place.value); panNote(); draw(); });
       sheet.querySelector('[data-fa-get]').addEventListener('click', () => {
+        if (!place.value) { place.focus(); place.setCustomValidity('Choose the location first, then press Get Record.'); place.reportValidity(); place.setCustomValidity(''); return; }
         if (!party.value.trim()) { party.focus(); party.setCustomValidity('Pick the transporter first, then press Get Record.'); party.reportValidity(); party.setCustomValidity(''); return; }
         const from = box('fromDate').value, to = box('toDate').value;
-        const found = ofParty().filter(trip => (!from || trip.reachedDate >= from) && (!to || trip.reachedDate <= to));
+        let found = ofParty().filter(trip => (!from || trip.reachedDate >= from) && (!to || trip.reachedDate <= to));
+        // A transporter's trips at two sites of the location become two advices: this one takes the first site's.
+        const site = trips[0]?.site ?? found[0]?.site, other = found.filter(trip => trip.site !== site);
+        found = found.filter(trip => trip.site === site);
         trips.push(...found.map(trip => ({ ...trip, toleranceMode: 'NONE', tolerance: 0 })));
         const status = document.querySelector('#entry-message');
-        if (status) status.textContent = found.length ? found.length + ' trip(s) of ' + party.value.trim() + ' loaded.' : 'No pending GRNs of ' + party.value.trim() + (from || to ? ' reached between ' + dmy(from) + ' and ' + dmy(to) : '') + '. Change the dates or check the transporter on the GRNs.';
+        if (status) status.textContent = found.length ? found.length + ' trip(s) of ' + party.value.trim() + ' loaded' + (other.length ? '. ' + other.length + ' more are at ' + [...new Set(other.map(trip => trip.siteName || trip.site))].join(', ') + ': make a separate advice for them.' : '.') : 'No pending GRNs of ' + party.value.trim() + (from || to ? ' reached between ' + dmy(from) + ' and ' + dmy(to) : '') + '. Change the dates or check the transporter on the GRNs.';
         draw();
       });
       add?.addEventListener('change', () => {

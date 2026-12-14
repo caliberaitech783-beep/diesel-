@@ -14,6 +14,7 @@ import { dashboardPage } from './dashboard-page.mjs';
 import { lowStorage } from './storage-levels.mjs';
 import express from 'express';
 import { supplierBillChoices, supplierBillWriter } from './supplier-bills.mjs';
+import { freightAdviceChoices, freightAdviceWriter } from './freight-advice.mjs';
 import { voucherChoices, voucherWriter } from './voucher-choices.mjs';
 import { stockStatementPage } from './stock-statement-page.mjs';
 import { fileURLToPath } from 'node:url';
@@ -49,7 +50,7 @@ import { masterRows } from './live-masters.mjs';
 import { createRemoteApproval } from './remote-approval.mjs';
 import { registerRemoteApproval } from './remote-approval-routes.mjs';
 import { registerPaymentAdvice } from '../payment-advice/payment-routes.mjs';
-import { paymentWriter } from '../payment-advice/payment-sites.mjs';
+import { paymentSites, paymentWriter } from '../payment-advice/payment-sites.mjs';
 import { paymentAdviceCsvRows } from '../payment-advice/payment-export.mjs';
 
 let readingInvoice = false;
@@ -403,6 +404,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     if (t.id==='E2') blank.selectedSite=req.query.site===a.site?a.site:'';
     // A supplier bill offers the pending GRN bills of every site this person passes bills for.
     if (t.id==='E8') a.supplierBills=supplierBillChoices(a,site=>store.list(site));
+    if (t.id==='E9') a.freightTrips=freightAdviceChoices(a,site=>store.list(site));
     if (t.id==='E21') a.voucherChoices=voucherChoices(a,site=>store.list(site));
     res.send(detailPage(a,blank,store.list(a.site),[],null,store.definition(t.id,a.site)));
   });
@@ -488,6 +490,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
       withApproval([doc],a);
       if (['E19','E20','E22'].includes(doc.type)) a.transferStock=store.transferStock(doc.id);
       if (doc.type==='E8') a.supplierBills=supplierBillChoices(a,site=>store.list(site),{recordId:doc.id,savedGrn:doc.data.grn});
+      if (doc.type==='E9'&&doc.data.location!==undefined) a.freightTrips=freightAdviceChoices(a,site=>store.list(site),{recordId:doc.id});
       if (doc.type==='E21') a.voucherChoices=voucherChoices(a,site=>store.list(site));
       let picture=null;
       if(doc.type==='E1') {
@@ -653,6 +656,13 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
         writer=supplierBillWriter(actor,{grn:req.body.data.grn,siteOf:id=>id&&places.get(id),savedSite:places.get(req.params.id)});
         if((writer.site!==actor.site||writer.profile!==actor.profile)&&!req.activateEntryContext) throw Error('Open the supplier bill from the site of its GRN.');
       }
+      // A freight advice is filed under the site of its trips' GRNs, worked as Accounts there.
+      if(req.body.type==='E9' && ['Submit','Save draft'].includes(req.body.action) && req.body.data?.location!==undefined) {
+        const places=new Map();
+        for(const [site] of openSites(actor)) for(const row of store.list(site)) places.set(row.id,row.site);
+        writer=freightAdviceWriter(actor,{location:req.body.data.location,trips:req.body.data.trips,siteOf:id=>id&&places.get(id),savedSite:places.get(req.params.id),sites:paymentSites(actor)});
+        if((writer.site!==actor.site||writer.profile!==actor.profile)&&!req.activateEntryContext) throw Error('Open the freight advice from the site of its trips.');
+      }
       // A voucher is filed under the site chosen as its Location, worked as Accounts there.
       if(req.body.type==='E21' && ['Submit','Save draft'].includes(req.body.action)) {
         const places=new Map();
@@ -661,7 +671,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
         if((writer.site!==actor.site||writer.profile!==actor.profile)&&!req.activateEntryContext) throw Error('Open the voucher from the site of its Location.');
       }
       const doc=store.write(req.params.id,writer,req.body);
-      if(['E3','E4','E8','E18','E21'].includes(doc.type)&&(writer.site!==actor.site||writer.profile!==actor.profile)) req.activateEntryContext({site:writer.site,role:writer.profile});
+      if(['E3','E4','E8','E9','E18','E21'].includes(doc.type)&&(writer.site!==actor.site||writer.profile!==actor.profile)) req.activateEntryContext({site:writer.site,role:writer.profile});
       // A saved indent goes to its approvers on Telegram. Delivery never holds up or fails the save.
       if (req.body.action==='Save indent' && doc.type==='E1') indentApproval?.requested(doc);
       // A saved purchase order goes to its own approvers with its PDF. Taking it back to edit withdraws the request.
