@@ -85,7 +85,7 @@ export function createIndentApproval({ store, telegram, now = () => new Date().t
     const fileName = number.replace(/[^\w-]+/g, '-') + '.pdf', maker = doc.createdBy || 'the person who saved it';
     await Promise.all(reachable.map(person => quietly(telegram.sendDocument({ chatId: person.chat, bytes, fileName, keyboard: buttons(kind, doc.id),
       caption: (caption + '\n\n🔑 Your OTP: ' + person.code + '\nValid till ' + clock.format(new Date(person.expires)) + '. Give it to ' + maker
-        + ' only if you approve this ' + kind.noun + '. To refuse, tap Reject and send the reason.').slice(0, 1000) })
+        + ' only if you approve this ' + kind.noun + '. One approver\'s OTP approves it. To refuse, tap Reject and send the reason.').slice(0, 1000) })
       .then(message => store.sent(doc.id, person.chat, message.message_id)))));
     return store.request(doc.id).sent;
   }
@@ -97,11 +97,11 @@ export function createIndentApproval({ store, telegram, now = () => new Date().t
     return { status: request.status, rev: request.rev, number: request.number, expires: people[0]?.expires_at ?? null,
       approvers: people.map(person => ({ key: person.approver, name: person.name, done: Boolean(person.done_at), how: person.done_how ?? '', locked: person.tries >= 3 })) };
   }
-  // When every approver asked has given their OTP or approved in Diesel, the request is approved.
+  // As soon as any one approver asked has given their OTP or approved in Diesel, the request is approved.
   function completeIfDone(doc) {
-    const people = store.otps(doc);
-    if (!people.length || people.some(person => !person.done_at)) return null;
-    const names = people.map(person => person.name + (person.done_how === 'OTP' ? ' (OTP)' : ' (in Diesel)')).join(', ');
+    const done = store.otps(doc).filter(person => person.done_at);
+    if (!done.length) return null;
+    const names = done.map(person => person.name + (person.done_how === 'OTP' ? ' (OTP)' : ' (in Diesel)')).join(', ');
     const result = store.decide(doc, 'approved', { name: names, pulse_login: '', chat_id: null }, now());
     return result?.decided ? result.request : null;
   }
@@ -113,7 +113,7 @@ export function createIndentApproval({ store, telegram, now = () => new Date().t
     const people = store.otps(doc), problems = [];
     for (const person of people) {
       const code = String(codes[person.approver] ?? '').trim();
-      if (person.done_at || !code) continue;
+      if (person.done_at || !code || store.otps(doc).some(row => row.done_at)) continue;
       if (!/^\d{6}$/.test(code)) { problems.push('The OTP from ' + person.name + ' must be 6 digits.'); continue; }
       const outcome = store.checkOtp(doc, person.approver, code, now());
       if (outcome === 'wrong') problems.push('The OTP from ' + person.name + ' is wrong. Check it with them' + (person.tries >= 2 ? '. That was the last try: press Resend OTP for a new one.' : ' and type it again.'));
@@ -228,7 +228,7 @@ export function createIndentApproval({ store, telegram, now = () => new Date().t
     let extra = { reason: String(reason ?? '').trim().slice(0, 500) || null };
     // A request sent before OTPs (no OTP rows) is still decided by the first approver, as before.
     if (kind.otp && decision === 'approve' && store.otps(doc).length) {
-      // In Diesel, an approver's approval counts as their OTP. The request is approved once every approver asked has approved.
+      // In Diesel, an approver's approval counts as their OTP, and one approval is enough.
       const mine = store.otps(doc).find(person => person.login && person.login === String(approver.pulse_login ?? '').toLowerCase());
       if (!mine) throw Error('This ' + kind.noun + ' was sent to other approvers. It waits for them.');
       store.markOtpDone(doc, mine.approver, 'Approved in Diesel', now());

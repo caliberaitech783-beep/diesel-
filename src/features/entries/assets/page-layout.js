@@ -158,7 +158,7 @@
     };
     panel.querySelector('[data-otp-confirm]').addEventListener('click', () => {
       const codes = Object.fromEntries([...panel.querySelectorAll('[data-otp-key]')].filter(box => box.value.trim()).map(box => [box.dataset.otpKey, box.value.trim()]));
-      if (!Object.keys(codes).length) return say('Type at least one OTP, then press Confirm OTP.', true);
+      if (!Object.keys(codes).length) return say('Type the OTP one approver gave you, then press Confirm OTP.', true);
       run('confirm', { codes });
     });
     panel.querySelector('[data-otp-resend]').addEventListener('click', () => run('resend', {}));
