@@ -1,3 +1,4 @@
+import { setBreakdownReader } from '../entries/vehicle-breakdowns.mjs';
 import { fileURLToPath } from 'node:url';
 import { taxMasterRecords } from '../entries/diesel-rates.mjs';
 import { companyRecords } from '../company-records/company-records.mjs';
@@ -93,6 +94,8 @@ export function registerSignIn(app, { env, fetcher, itemSubmissions, entryReview
     secret: env.DIESEL_SSO_CLIENT_SECRET,
     fetcher,
   });
+  // Vehicles under breakdown in BDMS, read with the shared secret for the Vehicle Fuel Issue.
+  setBreakdownReader(async () => (await pulse.request('breakdowns', {}, 8000))?.breakdowns ?? null);
   const sessions = createSessionValidation({ validate: grant => pulse.request('validate', { grant }) });
   const page = (response, status, data = {}) => response.status(status).type('html').send(signInPage(data));
   const route = handler => async (request, response) => {

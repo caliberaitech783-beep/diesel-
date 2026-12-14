@@ -1,3 +1,4 @@
+import { breakdownMessage, breakdownOf } from './vehicle-breakdowns.mjs';
 // Vehicle fuel issue (E11) on the Diesel Issue Register form: the shape of an entry made on that form, and the masters
 // the form works with — the Pulse Equipment and Driver Masters, the Storage Location Master and the stock in each storage.
 import { byId } from './catalog.mjs';
@@ -116,7 +117,7 @@ export function shiftRow(doc) {
 }
 
 // What is checked against the masters before an entry is saved, and the vehicle number as the Equipment Master writes it.
-export function checkFuelIssue(actor, data, vehicles) {
+export function checkFuelIssue(actor, data, vehicles, breakdowns = []) {
   const fail = message => { throw Error(message); };
   const location = clean(data.location);
   if (!location) fail('Select the location.');
@@ -127,6 +128,9 @@ export function checkFuelIssue(actor, data, vehicles) {
   const vehicle = clean(data.vehicle);
   if (!vehicle) fail('Enter the vehicle number.');
   const found = findVehicle(vehicles, vehicle);
+  // A vehicle under breakdown in BDMS gets no diesel until BDMS releases it.
+  const down = breakdownOf(vehicle, breakdowns, found?.reg ?? found?.no ?? '');
+  if (down) fail(breakdownMessage(vehicle, down));
   if (!found && !clean(data.override)) {
     if (!vehicles.length) fail('Diesel has no copy of the Equipment Master from Pulse yet, so ' + vehicle + ' cannot be checked. Open Master Data, then Equipment Master, once, and save again.');
     fail(vehicle + ' is not in the Equipment Master from Pulse. Check the vehicle number, or ask for it to be added in Pulse.');

@@ -284,7 +284,8 @@ function mDocs() {
    + `<div class="${mLastNo ? '' : 'pend'}"><span>Created By</span><b>${mLastNo ? esc(ME.name) : '—'}</b><small>${mLastNo ? esc([ME.code, D.role].filter(Boolean).join(' · ')) : '&nbsp;'}</small></div>`;
 }
 $('m_loc').innerHTML = '<option value="">Select</option>' + LOCS.map(l => `<option>${esc(l)}</option>`).join('');
-$('vehList').innerHTML = VEH.map(v => `<option value="${esc(v.no)}">${esc([v.type, v.reg].filter(Boolean).join(' · '))}</option>`).join('');
+// A vehicle under breakdown in BDMS is not offered, and typing it says why.
+$('vehList').innerHTML = VEH.filter(v => !v.down).map(v => `<option value="${esc(v.no)}">${esc([v.type, v.reg].filter(Boolean).join(' · '))}</option>`).join('');
 $('drvList').innerHTML = D.drivers.map(n => `<option value="${esc(n)}">`).join('');
 function setShift(s) { mShift = s; document.querySelectorAll('#m_shift button').forEach(b => { b.classList.toggle('on', b.dataset.s === s); b.setAttribute('aria-checked', b.dataset.s === s); }); clr($('m_shift')); renderList(); stockInfo(); }
 setShift(new Date().getHours() < 14 ? 'Morning' : 'Evening');
@@ -298,6 +299,7 @@ $('m_shift').addEventListener('keydown', e => { const k = e.key.toLowerCase();
 /* ----- vehicle & reading ----- */
 function onVehicle() {
   const v = V(), L = v ? lastOf(v.no) : {}; clr($('m_veh')); twice();
+  if (v?.down) { bad($('m_veh'), v.down); toast(v.down, true); }
   if (v && v.drv && (!$('m_drv').value || $('m_drv').dataset.auto)) { $('m_drv').value = v.drv; $('m_drv').dataset.auto = '1'; }
   $('m_vehH').innerHTML = v ? `<b>${esc(v.type || v.name || 'Equipment Master')}</b>${v.loc ? ' · ' + esc(v.loc) : ''}` : '&nbsp;';
   $('m_kmrH').innerHTML = L.kmr != null ? `Last <b>${fmt(L.kmr, 1)}</b> · ${esc(dmy(L.kmrAt))}` : '&nbsp;';
@@ -384,7 +386,7 @@ function validate() { const er = [], v = V(), q = num($('m_qty').value);
   if (!$('m_date').value) er.push([$('m_date'), 'Select date']);
   else if ($('m_date').value > D.today || $('m_date').value < D.earliest) er.push([$('m_date'), 'Date from ' + dmy(D.earliest) + ' to ' + dmy(D.today)]);
   if (!mShift) er.push([$('m_shift'), 'Select shift']);
-  if (!$('m_veh').value.trim()) er.push([$('m_veh'), 'Enter vehicle']); else if (!v) er.push([$('m_veh'), 'Not in Equipment Master']);
+  if (!$('m_veh').value.trim()) er.push([$('m_veh'), 'Enter vehicle']); else if (!v) er.push([$('m_veh'), 'Not in Equipment Master']); else if (v.down) er.push([$('m_veh'), v.down]);
   if (!$('m_drv').value.trim()) er.push([$('m_drv'), 'Enter driver name']);
   { const r = RD(), L = v ? lastOf(v.no) : {};
     if (isNaN(r.kmr) && isNaN(r.hmr)) er.push([$('m_kmr'), 'Enter KMR or HMR']);

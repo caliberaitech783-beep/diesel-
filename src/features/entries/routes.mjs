@@ -1,6 +1,7 @@
 import { transferOpenTo } from './site-transfer.mjs';
 import { documentReferences } from './document-references.mjs';
 import { quickView } from './quick-view.mjs';
+import { breakdownMessage, breakdownOf, currentBreakdowns } from './vehicle-breakdowns.mjs';
 import { formatIndentNumber } from './indent-details.mjs';
 import { locationName } from './site-locations.mjs';
 import { entrySiteDirectory } from './entry-sites.mjs';
@@ -318,7 +319,11 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     if (!fuelForm(a)) return next();
     const fleet=await fleetOf(req,true), stock=store.transferStock(), issues=store.fuelIssues(), today=a.businessDay??store.dayFor(a.site);
     const locations=fuelLocations(a);
-    a.fuelIssue={ vehicles:fleetVehicles(fleet.equipment,fleet.drivers,tankCapacities(masterRows('cost-centre-vehicle-master'))), drivers:driverNames(fleet.drivers), locations,
+    // A vehicle under breakdown in BDMS carries the reason, so the form refuses it before saving.
+    const down=await currentBreakdowns();
+    const vehicles=fleetVehicles(fleet.equipment,fleet.drivers,tankCapacities(masterRows('cost-centre-vehicle-master'))).map(vehicle=>{
+      const row=breakdownOf(vehicle.no,down,vehicle.reg); return row?{...vehicle,down:breakdownMessage(vehicle.no,row)}:vehicle; });
+    a.fuelIssue={ vehicles, drivers:driverNames(fleet.drivers), locations,
       storages:Object.fromEntries(locations.map(location=>[location,fuelStorages(location,stock)])), last:lastReadings(issues),
       entries:issues.filter(doc=>doc.day>=dayBefore(today,7)).map(shiftRow), reading:stockCardAi.enabled, today };
     res.set('Content-Security-Policy',fuelPolicy).send(detailPage(a,store.fresh('E11',a),store.list(a.site),[],null,fuelIssueDefinition()));
@@ -610,7 +615,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
       if(req.body.type==='E11' && isFuelIssueData('E11',req.body.data) && ['Submit','Save draft'].includes(req.body.action)) {
         if(!fuelForm(actor)) throw Error('Vehicle fuel issue is entered in the Bowser operator role. Open it from Workspace, New entry.');
         const fleet=await fleetOf(req,false);
-        req.body.data=checkFuelIssue(actor,req.body.data,fleetVehicles(fleet.equipment,fleet.drivers));
+        req.body.data=checkFuelIssue(actor,req.body.data,fleetVehicles(fleet.equipment,fleet.drivers),await currentBreakdowns());
       }
       // A Delivery Schedule is never made without a purchase order, not even as a draft.
       if(req.body.type==='E4' && ['Submit','Save draft'].includes(req.body.action) && !req.body.data?.po) throw Error('Choose a purchase order. A Delivery Schedule cannot be saved without one.');
