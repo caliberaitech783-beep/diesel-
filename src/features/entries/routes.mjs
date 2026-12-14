@@ -50,7 +50,7 @@ import { masterRows } from './live-masters.mjs';
 import { createRemoteApproval } from './remote-approval.mjs';
 import { registerRemoteApproval } from './remote-approval-routes.mjs';
 import { registerPaymentAdvice } from '../payment-advice/payment-routes.mjs';
-import { paymentSites, paymentWriter } from '../payment-advice/payment-sites.mjs';
+import { paymentActor, paymentSites, paymentWriter } from '../payment-advice/payment-sites.mjs';
 import { paymentAdviceCsvRows } from '../payment-advice/payment-export.mjs';
 
 let readingInvoice = false;
@@ -574,6 +574,18 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     try { close=store.read(req.params.id,actor.site); } catch { return res.sendStatus(404); }
     if (close.type !== 'E17' || close.status !== 'Posted') return res.sendStatus(404);
     res.attachment(close.number+'-review-journal.csv').type('text/csv').send(closeJournalCsv(close));
+  });
+  // Delete, offered on a saved Freight Advice to the person who made it and to a Diesel administrator.
+  router.post('/freight-advice/:id/delete',express.json({limit:'2kb'}),(req,res)=>{
+    const actor=req.dieselActor;
+    if (req.body?.actor!==(actor.actionContext ?? actor.id)) return res.status(403).json({error:'This page was opened under another site or role. Refresh the page and try again.'});
+    const doc=openSites(actor).flatMap(([site])=>store.list(site)).find(row=>row.id===req.params.id&&row.type==='E9');
+    if (!doc) return res.status(404).json({error:'This Freight Advice is no longer there. It may already have been deleted. Refresh the list.'});
+    try {
+      const writer=paymentActor(actor,doc.site)??actor;
+      store.removeFreightAdvice(doc.id,writer,{admin:actor.admin===true});
+      res.json({url:'/entries/type/E9'});
+    } catch (e) { res.status(422).json({error:e.message}); }
   });
   // Edit and Delete, offered when a Delivery Schedule is clicked in its records list.
   const scheduleFor=(actor,id)=>{

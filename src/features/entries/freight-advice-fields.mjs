@@ -19,7 +19,8 @@ const stateOf = doc => doc.status === 'Posted' ? ['Passed', 'passed'] : doc.rev 
 export function freightAdviceHeading(doc) {
   const [label, tone] = stateOf(doc);
   return `<div class="order-heading pb-heading fa-heading"><span class="pb-mark" aria-hidden="true">FA</span>
-    <div><p class="pb-eyebrow">Accounts · Freight Bill &amp; Debit Note</p><h1>Freight Advice <span class="pb-status${tone ? ' ' + tone : ''}">${esc(label)}</span></h1></div></div>`;
+    <div><p class="pb-eyebrow">Accounts · Freight Bill &amp; Debit Note</p><h1>Freight Advice <span class="pb-status${tone ? ' ' + tone : ''}">${esc(label)}</span></h1></div>
+    ${doc.rev > 0 ? `<button type="button" class="fa-delete" data-fa-delete="${esc(doc.id)}" title="Delete this Freight Advice and the vouchers made for it">Delete</button>` : ''}</div>`;
 }
 
 export function freightAdviceFields(actor, doc, meta, rows) {

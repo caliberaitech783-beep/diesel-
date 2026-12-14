@@ -272,7 +272,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
         purchaseVoucher(grn);
         if (grn.result.voucher) persist(grn,'Pulse','Purchase voucher '+grn.result.voucher.number+' made for this earlier GRN');
         db.exec('COMMIT');
-      } catch { try { db.exec('ROLLBACK'); } catch { /* nothing open */ } }
+      } catch (error) { try { db.exec('ROLLBACK'); } catch { /* nothing open */ } console.error('Diesel could not delete '+number+':',error?.message??error); }
     }
   }
   // Purchase Bills passed before their vouchers were made automatically get them once, dated on their pass date.
@@ -588,39 +588,56 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     persist(doc,actor.id,'Payment details saved');
     return doc;
   }
-  // Test Freight Advices the owner asked to delete, with the vouchers Pulse made for them. Each is removed once, at
-  // start; its number is given again when it was the last one given out.
+  // A Freight Advice is deleted with the freight voucher and debit note Pulse made for it. Its numbers are given again
+  // when they were the last ones given out.
+  function deleteFreightAdvice(advice) {
+    const made=[advice.result?.voucher?.id,advice.result?.debitNote?.id].map(id=>id&&get(id))
+      .filter(row=>row&&row.type==='E21'&&row.maker==='Pulse'&&row.data?.freightAdvice===advice.id);
+    const tail=row=>Number(String(row.number).match(/(\d+)$/)?.[1]);
+    // Where a number was counted. Working it out may fail for a site with no series; the entry is deleted anyway.
+    const scopes=row=>{
+      const list=[], attempt=work=>{ try { const found=work(); if (found?.scope&&found?.year) list.push(found); } catch { /* no such series */ } };
+      if (row.type==='E21') attempt(()=>indentSeries(row));
+      else {
+        if (siteFor) attempt(()=>siteDocumentSeries(row,siteConfig(row.type,row.site,row.day)));
+        attempt(()=>({scope:documentLocationCode(row.site),year:indentSeries(row).year}));
+      }
+      return list;
+    };
+    const nested=db.isTransaction;
+    db.exec(nested?'SAVEPOINT remove_advice':'BEGIN IMMEDIATE');
+    try {
+      for (const row of [...made.sort((x,y)=>tail(y)-tail(x)),advice]) {
+        if (row.number) for (const {scope,year} of scopes(row)) db.prepare('UPDATE entry_review_numbers SET n=n-1 WHERE site=? AND type=? AND year=? AND n=?').run(scope,row.type,year,tail(row));
+        for (const table of ['entry_review_history','entry_review_requests','entry_review_files','entry_review_moves']) db.prepare('DELETE FROM '+table+' WHERE doc=?').run(row.id);
+        db.prepare('DELETE FROM entry_review_docs WHERE id=?').run(row.id);
+      }
+      db.exec(nested?'RELEASE remove_advice':'COMMIT');
+    } catch(error) { db.exec(nested?'ROLLBACK TO remove_advice':'ROLLBACK'); throw error; }
+    return made.map(row=>formatIndentNumber(row.number));
+  }
+  // Deleted from its page by the person who made it, or a Diesel administrator.
+  function removeFreightAdvice(id,actor,{admin=false}={}) {
+    const doc=get(id);
+    check(doc && doc.type==='E9' && isFreightAdvice(doc),'This Freight Advice is no longer there. It may already have been deleted. Refresh the list.');
+    const name=doc.number?'The Freight Advice '+formatIndentNumber(doc.number):'This draft Freight Advice';
+    check(admin || doc.maker===actor.id,name+' was not deleted because only the person who made it, or a Diesel administrator, can delete it. Ask '+(doc.createdBy||'that person')+' or an administrator to delete it.');
+    check(!closed(doc.site,doc.day),name+' was not deleted because the month of its date is closed. A closed month cannot be changed.');
+    return {doc,vouchers:deleteFreightAdvice(doc)};
+  }
+  // Test Freight Advices the owner asked to delete, removed once at start with their vouchers.
   function retireFreightAdvices(numbers) {
     for (const number of numbers) {
       const advice=all().find(row=>row.type==='E9'&&formatIndentNumber(row.number)===number&&isFreightAdvice(row));
       if (!advice) continue;
-      const made=[advice.result?.voucher?.id,advice.result?.debitNote?.id].map(id=>id&&get(id))
-        .filter(row=>row&&row.type==='E21'&&row.maker==='Pulse'&&row.data?.freightAdvice===advice.id);
-      const tail=row=>Number(String(row.number).match(/(\d+)$/)?.[1]);
-      const scopes=row=>{
-        const list=[];
-        if (row.type==='E21') list.push(indentSeries(row));
-        else {
-          try { if (siteFor) list.push(siteDocumentSeries(row,siteConfig(row.type,row.site,row.day))); } catch { /* no site series */ }
-          list.push({scope:documentLocationCode(row.site),year:indentSeries(row).year});
-        }
-        return list;
-      };
-      try {
-        db.exec('BEGIN IMMEDIATE');
-        for (const row of [...made.sort((a,b)=>tail(b)-tail(a)),advice]) {
-          for (const {scope,year} of scopes(row)) db.prepare('UPDATE entry_review_numbers SET n=n-1 WHERE site=? AND type=? AND year=? AND n=?').run(scope,row.type,year,tail(row));
-          for (const table of ['entry_review_history','entry_review_requests','entry_review_files','entry_review_moves']) db.prepare('DELETE FROM '+table+' WHERE doc=?').run(row.id);
-          db.prepare('DELETE FROM entry_review_docs WHERE id=?').run(row.id);
-        }
-        db.exec('COMMIT');
-      } catch { try { db.exec('ROLLBACK'); } catch { /* nothing open */ } }
+      try { deleteFreightAdvice(advice); console.log('Diesel deleted the Freight Advice '+number); }
+      catch (error) { console.error('Diesel could not delete '+number+':',error?.message??error); }
     }
   }
   backfillGrnVouchers();
   backfillBillVouchers();
   retireFreightAdvices(['CMLL/DNF/MOB/26-27/00001']);
-  return {read,write,remove,fresh,openIndent,definition,stockPicture,storageBalances,dayFor,approveIndent,decideOrder,savePayment,previewPayment,
+  return {read,write,remove,removeFreightAdvice,fresh,openIndent,definition,stockPicture,storageBalances,dayFor,approveIndent,decideOrder,savePayment,previewPayment,
     paymentReferences:(actor,query)=>paymentReferences(paymentContext(actor,query),all()),
     transferStock:exclude=>transferStock(all(),{exclude}),
     // Every movement in or out of a storage, in date order, for the Stock Statement.

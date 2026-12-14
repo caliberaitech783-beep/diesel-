@@ -140,3 +140,26 @@ import { freightFigures, toleranceModes } from './freight-advice-figures.js';
     panNote(); draw();
   }
 }
+
+// Delete on a saved Freight Advice: asks first, then removes it with its freight voucher and debit note.
+{
+  const button = document.querySelector('[data-fa-delete]');
+  button?.addEventListener('click', async () => {
+    const number = document.querySelector('.record-number')?.textContent.trim() || 'this Freight Advice';
+    const sure = globalThis.confirmSave ? await globalThis.confirmSave('Delete ' + number + ' and the freight voucher and debit note made for it? This cannot be undone')
+      : confirm('Delete ' + number + '? This cannot be undone.');
+    if (!sure) return;
+    button.disabled = true;
+    try {
+      const response = await fetch('/entries/freight-advice/' + encodeURIComponent(button.dataset.faDelete) + '/delete', { method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ actor: document.body.dataset.actor }) });
+      const answer = await response.json().catch(() => ({}));
+      if (!response.ok) throw Error(answer.error || 'The Freight Advice was not deleted. Refresh the page and try again.');
+      location.href = answer.url;
+    } catch (error) {
+      button.disabled = false;
+      const status = document.querySelector('#entry-message');
+      if (status) { status.dataset.error = 'true'; status.textContent = error.message; } else alert(error.message);
+    }
+  });
+}
