@@ -11,7 +11,7 @@ import { mayDispatchTransfer } from '../entries/site-transfer.mjs';
 
 const token = '9000000002:' + 'B'.repeat(35);
 
-test('Payment Advice and Inter Unit Transfer requests go out on the PO bot, each approver with their own OTP and a Reject button', async t => {
+test('Payment Advice and Inter Unit Transfer requests go out on the PO bot, each approver with their own OTP and a Reject button; one OTP approves', async t => {
   const shared = new DatabaseSync(':memory:'), app = express(), sent = [];
   const fetcher = async (url, options) => {
     const method = String(url).split('/').pop(), body = options.body instanceof FormData ? Object.fromEntries([...options.body].filter(([, value]) => typeof value === 'string')) : JSON.parse(options.body);
@@ -51,13 +51,10 @@ test('Payment Advice and Inter Unit Transfer requests go out on the PO bot, each
   assert.match(letters[0].caption, /^Payment advice CMLL\/PAY\/JOC\/26-27\/00007\nParty: SANDEEP GASOLENES\nAmount: Rs\. 2,50,000\.00 · TDS Rs\. 250\.00/);
   assert.match(letters[0].reply_markup, /pay:decline:pa-1/);
 
-  // Both OTPs are needed. One in: still waiting for the other.
-  let outcome = await payments.confirm('pa-1', 2, { p9000000011: codes.p9000000011 });
-  assert.deepEqual([outcome.approved, outcome.waiting], [false, ['Finance Director']]);
-  assert.equal(payments.decision('pa-1').detail, 'Waiting for OTP from Finance Director');
-  outcome = await payments.confirm('pa-1', 2, { p9000000012: codes.p9000000012 });
+  // Any one approver's OTP approves it.
+  const outcome = await payments.confirm('pa-1', 2, { p9000000012: codes.p9000000012 });
   assert.equal(outcome.approved, true);
-  assert.equal(payments.decision('pa-1').by, 'Finance Director (OTP), Head Accounts (OTP)');
+  assert.equal(payments.decision('pa-1').by, 'Finance Director (OTP)');
   // An OTP works once.
   await assert.rejects(payments.confirm('pa-1', 2, { p9000000011: codes.p9000000011 }), /already approved/);
 
@@ -82,7 +79,7 @@ test('Payment Advice and Inter Unit Transfer requests go out on the PO bot, each
   assert.equal(await transfers.requested(request, []), 1, 'only the linked approver gets it on Telegram');
   assert.match(sent.find(call => call.method === 'sendDocument').caption, /^Inter Unit Transfer request CMLL\/IUT\/MOB\/26-27\/00002\nMajri OC asks Sasti OC for 10,000 litres/);
   const iutCode = /Your OTP: (\d{6})/.exec(sent.find(call => call.method === 'sendDocument').caption)[1];
-  assert.equal((await transfers.confirm('iut-1', 1, { 'lstore.head': iutCode })).approved, false);
+  assert.equal((await transfers.confirm('iut-1', 1, { 'lstore.head': iutCode })).approved, true, 'one of the two site approvers is enough');
 });
 
 test('a Payment Advice waits for approval before Treasury, and an Inter Unit Transfer approved with OTPs can be dispatched by the giving site', () => {

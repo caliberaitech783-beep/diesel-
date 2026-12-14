@@ -252,8 +252,8 @@ function otpPanel(d) {
   const rows=o.approvers.map(person=>`<div class="otp-row${person.done?' done':''}"><span>${esc(person.name)}</span>${person.done
     ?`<b class="otp-done">✓ ${esc(person.how==='OTP'?'OTP given':'Approved in Diesel')}</b>`
     :`<input form="otp-form" data-otp-key="${esc(person.key)}" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="\\d{6}" placeholder="6-digit OTP" aria-label="OTP from ${esc(person.name)}"${person.locked?' disabled title="Typed wrong 3 times: press Resend OTP"':''}>`}</div>`).join('');
-  return `<section class="otp-panel" id="otp-approval" data-otp-record="${esc(d.id)}"><h2>Enter the OTPs to approve</h2>
-    <p>Each approver got this ${esc(byId[d.type]?.name??'entry')} and their own OTP on Telegram${until?`, valid till ${esc(until)}`:''}. Ask them for it and type it below. It is approved when every OTP is in, or the approver approves in Diesel.</p>
+  return `<section class="otp-panel" id="otp-approval" data-otp-record="${esc(d.id)}"><h2>Enter an OTP to approve</h2>
+    <p>Each approver got this ${esc(byId[d.type]?.name??'entry')} and their own OTP on Telegram${until?`, valid till ${esc(until)}`:''}. Ask any one of them for it and type it below: one approver's OTP approves it, as does one approver approving in Diesel.</p>
     <div class="otp-rows">${rows}</div><div class="otp-actions"><button type="button" class="primary" data-otp-confirm>Confirm OTP</button><button type="button" class="secondary" data-otp-resend>Resend OTP</button></div>
     <output class="otp-message" aria-live="polite"></output></section>`;
 }
@@ -374,7 +374,7 @@ export function detailPage(actor,d,rows,history,picture,meta=byId[d.type],remote
     ${payment&&d.status==='Awaiting Treasury'&&role==='Treasury'?'<div class="actions"><button type="submit" value="Return to Accounts" formnovalidate>Return to Accounts</button></div>':''}
     <output id="entry-message" role="status"></output></form>${d.type==='E4'&&d.rev>0&&!editable?`<div class="actions ds-record-actions" data-record="${esc(d.id)}" data-number="${esc(formatIndentNumber(d.number||'Draft'))}">${scheduleButtons}</div>${scheduleActions}`:''}${switchForm}
     ${d.otp?otpPanel(d):''}
-    ${d.type==='E2'&&d.decide?`<section class="indent-decision-panel" id="indent-decision"><h2>Approve this purchase order</h2><p>Approve here counts as your OTP: the order is approved once every approver it was sent to has given their OTP or approved here. Decline, with a reason, returns it to the person who saved it.</p>${decisionForm(d.decide,recordPath(d),orderKind)}</section>`:''}
+    ${d.type==='E2'&&d.decide?`<section class="indent-decision-panel" id="indent-decision"><h2>Approve this purchase order</h2><p>Approve here counts as your OTP and approves the order at once. Decline, with a reason, returns it to the person who saved it.</p>${decisionForm(d.decide,recordPath(d),orderKind)}</section>`:''}
     ${indent&&d.decide?`<section class="indent-decision-panel" id="indent-decision"><h2>Approve this indent</h2><p>Requested ${esc(d.data.litres??'')} litres. Enter the sanction quantity and select Approve, or select Decline.</p>${decisionForm(d.decide,recordPath(d))}</section>`:''}
     ${remoteApproval?'<div class="actions"><button type="button" id="send-telegram-approval">Review via Telegram</button><output id="telegram-approval-status" role="status"></output></div>':''}
     ${reviewable&&!actor.assignments&&!actor.siteEntryTypes&&d.result.telegramAllowed!==false?`<details class="inbox"><summary>Test Telegram approval locally</summary><button type="button" id="request-otp">Request test SMS</button><output id="sms-code"></output><label>Six-digit code<input id="otp" inputmode="numeric" maxlength="6"></label><button type="button" id="confirm-otp">Confirm approval</button></details>`:''}

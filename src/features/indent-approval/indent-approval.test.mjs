@@ -433,7 +433,7 @@ test('Save PO asks the listed approvers, and their decision posts or returns the
   assert.equal(orders.decision(id).label, 'Waiting for OTP');
   // The person who saved it sees one OTP box per approver, and a wrong OTP is refused with the reason.
   const makerPage = await (await fetch(origin + '/entries/record/' + id)).text();
-  assert.match(makerPage, /Enter the OTPs to approve[^]*Asha Rao[^]*data-otp-key="p9123456780"[^]*Confirm OTP[^]*Resend OTP/);
+  assert.match(makerPage, /Enter an OTP to approve[^]*Asha Rao[^]*data-otp-key="p9123456780"[^]*Confirm OTP[^]*Resend OTP/);
   const otpPost = (step, body) => fetch(origin + '/entries/record/' + id + '/otp/' + step, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ actor: actor(role).id, ...body }) });
   const refused = await otpPost('confirm', { codes: { p9123456780: '12345' } });
   assert.deepEqual([refused.status, (await refused.json()).error], [422, 'The OTP from Asha Rao must be 6 digits. Still waiting for: Asha Rao.']);
