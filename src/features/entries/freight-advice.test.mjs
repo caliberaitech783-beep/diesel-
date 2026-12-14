@@ -1,0 +1,78 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { freightFigures, tripRate } from './assets/freight-advice-figures.js';
+import { freightAdvicePass, freightAdviceVouchers, freightTrips, isFreightAdvice } from './freight-advice.mjs';
+import { freightAdviceFields, freightAdviceHeading } from './freight-advice-fields.mjs';
+import { byId } from './catalog.mjs';
+
+const day = '2026-12-02';
+const grn = (id, number, extra = {}) => ({ id, type: 'E7', site: 'Jayant', status: 'Posted', day: '2026-11-24', number,
+  data: { po: 'po1', transporter: 'ASHOK ROADWAYS', lrNo: 'LR-' + id, lrDate: '2026-11-21', vehicleNo: 'GJ37V9911', receiveDate: '2026-11-24', freightType: 'To Pay', ...extra.data },
+  result: { invoiceLitres: 35000, received: 35000, accepted: 35000, rate: 90000, vehicle: 'GJ37V9911', ...extra.result } });
+const order = { id: 'po1', type: 'E2', site: 'Jayant', status: 'Posted', day: '2026-11-01', number: 'PO1', data: { freightRate: 4.25 }, result: { shortageRate: 138900 } };
+const rows = [order, grn('g1', 'CMPL/PUR/26-27/018427'), grn('g2', 'CMPL/PUR/26-27/018432', { result: { received: 34932, accepted: 34932 } }),
+  grn('g3', 'CMPL/PUR/26-27/018500', { data: { transporter: 'OTHER LOGISTICS' } })];
+const options = { gstMode: 'FCM18', tdsRate: '2', tdsOn: 'BILLED', passOn: 'LEAST', rateRule: 'BILL', transType: 'INTER', roundTds: 'Yes' };
+const advice = (trips, extra = {}) => ({ location: 'Jayant OC', party: 'ASHOK ROADWAYS', bill: 'AR/P/0442/26-27', billDate: '2026-11-30', fromDate: '2026-11-21', toDate: '2026-11-24', ...options, trips, ...extra });
+const context = (all = rows) => ({ doc: { id: 'fa1', site: 'Jayant', day }, all });
+
+test('each trip is passed on the least of chalan and reached quantity, with GST, TDS and the shortage deduction', () => {
+  const f = freightFigures([{ chalan: 35000, reached: 34932, billRate: 4.25, toleranceMode: 'NONE', dedRate: 138.9 }], options);
+  const [row] = f.rows;
+  assert.deepEqual([row.pass, row.shortage, row.dedQty], [34932, 68, 68]);
+  assert.deepEqual([row.billed, row.passAmt, row.freightDed], [148750, 148461, 289]);
+  assert.equal(row.gst, 26722.98, 'FCM 18% on the pass freight');
+  assert.equal(row.tds, 2975, '2% on the billed freight, rounded to ₹ 1');
+  assert.equal(row.shortageDed, 9445, '68 L at ₹ 138.90');
+  assert.equal(row.net, 148461 + 26722.98 - 2975 - 9445);
+  const tolerated = freightFigures([{ chalan: 35000, reached: 34932, billRate: 4.25, toleranceMode: 'Qty', tolerance: 50, dedRate: 138.9 }], options);
+  assert.equal(tolerated.rows[0].dedQty, 18, '50 L of the 68 L shortage are allowed');
+  const intra = freightFigures([{ chalan: 1000, reached: 1000, billRate: 4 }], { ...options, transType: 'INTRA', gstMode: 'FCM5' });
+  assert.deepEqual(intra.gstSplit, [100, 100], 'CGST + SGST within the state');
+  const rcm = freightFigures([{ chalan: 1000, reached: 1000, billRate: 4 }], { ...options, gstMode: 'RCM5' });
+  assert.deepEqual([rcm.total.gst, rcm.rcm], [0, 200], 'under RCM the company pays the GST, shown as a memo');
+  assert.equal(tripRate({ billRate: 4.5, contractRate: 4.25 }, 'LOWER'), 4.25, 'Lower Rate passes at the PO rate');
+  assert.equal(tripRate({ billRate: 4.5, contractRate: 4.25 }, 'BILL'), 4.5);
+});
+
+test('Get Record offers the site’s posted GRNs of the transporter that no other advice holds', () => {
+  const trips = freightTrips(rows, 'Jayant');
+  assert.deepEqual(trips.map(trip => trip.grn), ['g1', 'g2', 'g3']);
+  assert.equal(trips[0].contractRate, 4.25, 'the rate comes from the purchase order');
+  assert.equal(trips[0].dedRate, 138.9, 'the shortage rate of the order, per litre');
+  const held = { id: 'old', type: 'E9', site: 'Jayant', status: 'Posted', data: { trips: [{ grn: 'g1' }] }, result: {} };
+  assert.deepEqual(freightTrips([...rows, held], 'Jayant').map(trip => trip.grn), ['g2', 'g3']);
+});
+
+test('passing checks every trip against its GRN and works the advice out from the GRN quantities', () => {
+  const result = freightAdvicePass(advice([{ grn: 'g1', billRate: 4.25 }, { grn: 'g2', billRate: 4.25, chalan: 1, reached: 1 }]), context());
+  assert.deepEqual([result.chalanQty, result.reachedQty, result.passQty], [70000, 69932, 69932], 'quantities from the GRNs, not the form');
+  assert.equal(result.debit, 9445);
+  assert.deepEqual(result.approvals, []);
+  assert.throws(() => freightAdvicePass(advice([{ grn: 'g3', billRate: 4 }]), context()), /carried by OTHER LOGISTICS, not ASHOK ROADWAYS/);
+  assert.throws(() => freightAdvicePass(advice([{ grn: 'g1', billRate: 4 }, { grn: 'g1', billRate: 4 }]), context()), /twice/);
+  assert.throws(() => freightAdvicePass(advice([]), context()), /Press Get Record/);
+  const passed = { id: 'p1', type: 'E9', site: 'Jayant', status: 'Posted', number: 'FA1', data: { party: 'ASHOK ROADWAYS', bill: 'AR/P/0442/26-27', billDate: '2026-11-30', trips: [{ grn: 'g2' }] }, result: {} };
+  assert.throws(() => freightAdvicePass(advice([{ grn: 'g1', billRate: 4 }]), context([...rows, passed])), /already passed in this financial year/);
+  assert.throws(() => freightAdvicePass(advice([{ grn: 'g2', billRate: 4 }], { bill: 'NEW' }), context([...rows, passed])), /already on another freight advice/);
+});
+
+test('a passed advice makes the freight voucher and a debit note for the shortage', () => {
+  const result = freightAdvicePass(advice([{ grn: 'g1', billRate: 4.25 }, { grn: 'g2', billRate: 4.25 }]), context());
+  const made = freightAdviceVouchers({ id: 'fa1', site: 'Jayant', day, number: 'FA1', data: advice([]), result }, []);
+  const lines = made.freight.data.lines, side = s => lines.filter(row => row.side === s).reduce((sum, row) => sum + row.amount, 0);
+  assert.equal(Math.round(side('Dr') * 100), Math.round(side('Cr') * 100), 'the voucher balances');
+  assert.deepEqual(lines.map(row => row.account), ['GR/IR ACCOUNT FREIGHT', 'INPUT IGST', 'ASHOK ROADWAYS', 'TDS 194C PAYABLE']);
+  assert.deepEqual(made.debitNote.data.lines.map(row => [row.side, row.account, row.amount]), [['Dr', 'ASHOK ROADWAYS', 9445], ['Cr', 'DIESEL SHORTAGE RECOVERY', 9445]]);
+  assert.match(made.freight.data.narration, /Party bill no\. AR\/P\/0442\/26-27 party bill date 30-11-2026/);
+});
+
+test('the form is the Freight Advice layout; older debit notes keep their own', () => {
+  const doc = { id: 'n1', type: 'E9', site: 'Jayant', day, rev: 0, status: 'Draft', data: {}, result: {} };
+  const html = freightAdviceFields({ businessDay: day }, doc, byId.E9, rows);
+  for (const text of ['Freight Advice Details', 'Trip-wise Freight (LR / GRN)', 'Footer, Deductions &amp; Net Payable', 'Get Record', 'TRANSPORTATION (194C)', 'name="trips"', 'Net Payable Amount'])
+    assert.ok(html.includes(text), text);
+  assert.match(freightAdviceHeading(doc), /Freight Advice/);
+  assert.equal(isFreightAdvice({ data: { grn: 'g1', bill: 'F1' } }), false);
+  assert.equal(isFreightAdvice({ data: { location: 'Jayant OC' } }), true);
+});

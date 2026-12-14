@@ -5,6 +5,7 @@ import { effectiveRecord } from './site-commercial.mjs';
 import { byId, correctableFields, correctionTypes, moneyField } from './catalog.mjs';
 import { supplierBillPass } from './supplier-bill.mjs';
 import { voucherRule } from './voucher.mjs';
+import { freightAdvicePass, isFreightAdvice } from './freight-advice.mjs';
 
 const financialYear = day => Number(day.slice(0,4))-Number(day.slice(5,7)<'04');
 
@@ -48,6 +49,8 @@ export const accountsAndClose = {
       ...(siteBill ? {supplier:g.supplier,dispatchRate:expected.rate,rateRef:expected.id,rateRevision:expected.revision} : {}) };
   },
   E9(d,c) {
+    // The Freight Advice form: one transporter bill for many trips. Older debit notes have one GRN.
+    if (isFreightAdvice({data:d})) return freightAdvicePass(d,c);
     const grn=c.linked('grn','E7'),g=grn.result,ex=g.basis==='Ex-depot';
     check(ex||g.shortage>0,'Delivered GRNs need a shortage to raise a debit note.');
     check(!ex || (d.bill && d.billDate && d.billDate<=c.doc.day),'Enter the freight bill and a valid date.');

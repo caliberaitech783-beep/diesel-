@@ -1,0 +1,137 @@
+// Freight Advice (the Debit note and freight bill entry): one transporter bill for many trips, each trip a posted GRN
+// carried by that transporter. The trips come from the GRNs and their purchase orders; the figures are worked out by
+// freight-advice-figures.js. Passing posts the advice, a freight Journal voucher and, for a shortage, a debit note.
+import { requireValue as check, businessDay } from './entry-rules.mjs';
+import { formatIndentNumber } from './indent-details.mjs';
+import { locationName } from './site-locations.mjs';
+import { accountVendor } from './account-vendors.mjs';
+import { grirFreightAccount } from './grn-voucher.mjs';
+import { tdsAccount } from './bill-vouchers.mjs';
+import { storeSite } from './branch-vouchers.mjs';
+import { voucherAccounts } from './voucher.mjs';
+import { freightFigures, gstModes, tdsRates, passOnChoices, rateRules, tdsBases, transTypes, toleranceModes } from './assets/freight-advice-figures.js';
+
+const open = row => !['Draft', 'Returned', 'Superseded'].includes(row.status);
+const same = (a, b) => String(a ?? '').trim().toLowerCase() === String(b ?? '').trim().toLowerCase();
+const shown = day => String(day ?? '').replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$3-$2-$1');
+const money = value => Math.round((Number(value) + Number.EPSILON) * 100) / 100;
+const financialYear = day => Number(String(day).slice(0, 4)) - Number(String(day).slice(5, 7) < '04');
+const rowsOf = value => {
+  if (Array.isArray(value)) return value;
+  if (typeof value === 'string' && value.trim()) { try { const rows = JSON.parse(value); return Array.isArray(rows) ? rows : []; } catch { return []; } }
+  return [];
+};
+
+// A Freight Advice is one made on the Freight Advice form (it has a location and trips); older debit notes have one GRN.
+export const isFreightAdvice = doc => doc?.data?.location !== undefined || doc?.data?.trips !== undefined;
+
+// The GRNs a freight advice holds, other than the one being worked on.
+const billedGrns = (rows, recordId) => new Set(rows.filter(row => row.type === 'E9' && row.id !== recordId && open(row))
+  .flatMap(row => [row.data?.grn, ...rowsOf(row.data?.trips).map(trip => trip.grn)]).filter(Boolean));
+
+// What a trip takes from its GRN and the GRN's purchase order.
+export function grnTrip(grn, rows) {
+  const d = grn.data ?? {}, g = grn.result ?? {};
+  const order = rows.find(row => row.id === d.po && row.type === 'E2');
+  const materials = rowsOf(d.materials);
+  const chalan = Number(g.invoiceLitres ?? materials.reduce((sum, row) => sum + (Number(row.invoiceQty) || 0), 0)) || 0;
+  const reached = Number(g.received ?? materials.reduce((sum, row) => sum + (Number(row.receivedQty) || 0), 0)) || 0;
+  // Contract rate (₹/L): the freight rate on the purchase order, else the one on the GRN.
+  const contractRate = Number(order?.data?.freightRate ?? d.freightRate ?? (g.freight ? g.freight / 1000 : 0)) || 0;
+  // A shortage is deducted at the order's shortage rate, else at the diesel rate of the GRN (both kept per KL).
+  const perKl = Number(order?.result?.shortageRate ?? g.shortageRate ?? g.rate ?? 0);
+  return { grn: grn.id, grnNo: formatIndentNumber(grn.number || ''), lrNo: String(d.lrNo ?? ''), lrDate: d.lrDate ?? '', vehicle: String(g.vehicle ?? d.vehicleNo ?? ''),
+    chalan, reached, reachedDate: d.receiveDate ?? grn.day, day: grn.day, transporter: String(d.transporter ?? ''),
+    freightType: String(d.freightType ?? ''), contractRate, billRate: contractRate, dedRate: Math.round(perKl / 1000 * 1e4) / 1e4 || 0, unit: 'LITRE' };
+}
+
+// The posted GRNs of the site with a transporter, freight to pay or a shortage, and no freight advice yet.
+export function freightTrips(rows, site, recordId) {
+  const billed = billedGrns(rows, recordId);
+  return rows.filter(row => row.type === 'E7' && row.site === site && row.status === 'Posted' && !billed.has(row.id) && row.data?.transporter)
+    .map(row => grnTrip(row, rows)).filter(trip => trip.contractRate > 0 || trip.chalan > trip.reached)
+    .sort((a, b) => String(a.reachedDate).localeCompare(String(b.reachedDate)) || a.grnNo.localeCompare(b.grnNo));
+}
+
+const codes = list => list.map(item => Array.isArray(item) ? item[0] : item.code);
+
+export function freightAdvicePass(d, c) {
+  const site = c.doc.site, location = locationName(site) || site;
+  const trips = rowsOf(d.trips);
+  check(d.party, 'Choose the transporter the freight bill is from.');
+  check(d.bill, 'Enter the party bill number of the freight bill.');
+  check(d.billDate, 'Choose the bill date of the freight bill.');
+  check(d.billDate <= c.doc.day, 'The bill is dated ' + shown(d.billDate) + ', after the posting date ' + shown(c.doc.day) + '. Choose a posting date on or after the bill date.');
+  check(!d.fromDate || !d.toDate || d.fromDate <= d.toDate, 'The From Date ' + shown(d.fromDate) + ' is after the To Date ' + shown(d.toDate) + '. Choose a From Date on or before the To Date.');
+  check(c.doc.day <= businessDay(), 'The posting date ' + shown(c.doc.day) + ' is in the future. Choose today or an earlier date.');
+  for (const [key, list, label] of [['gstMode', gstModes, 'GST on Freight'], ['tdsRate', tdsRates, 'TDS Rate'], ['passOn', passOnChoices, 'Pass On Qty'], ['rateRule', rateRules, 'Rate Rule'], ['tdsOn', tdsBases, 'TDS Calculated On'], ['transType', transTypes, 'Trans. Type']])
+    check(codes(list).includes(String(d[key])), 'Choose a listed ' + label + '.');
+  check(trips.length, 'Add at least one trip. Press Get Record to load the pending GRNs of ' + d.party + '.');
+  // Every trip is a posted GRN of this site carried by this transporter, once on this advice and on no other.
+  const billed = billedGrns(c.all, c.doc.id), seen = new Set();
+  const checked = trips.map((trip, index) => {
+    const n = 'Trip ' + (index + 1), grn = c.all.find(row => row.id === trip.grn && row.type === 'E7');
+    check(grn, n + ': the GRN was not found. Remove the trip and press Get Record again.');
+    const which = 'the GRN ' + formatIndentNumber(grn.number || '');
+    check(grn.site === site && grn.status === 'Posted', n + ': ' + which + ' is not a posted GRN of ' + location + '. Remove the trip.');
+    check(grn.day <= c.doc.day, n + ': ' + which + ' is dated ' + shown(grn.day) + ', after the posting date. Choose a later posting date.');
+    check(same(grn.data?.transporter, d.party), n + ': ' + which + ' was carried by ' + (grn.data?.transporter || 'no transporter') + ', not ' + d.party + '. Remove the trip.');
+    check(!seen.has(grn.id), n + ': ' + which + ' is on this advice twice. Remove one of them.'); seen.add(grn.id);
+    check(!billed.has(grn.id), n + ': ' + which + ' is already on another freight advice. Remove the trip.');
+    check(toleranceModes.includes(trip.toleranceMode ?? 'NONE'), n + ': choose a listed tolerance.');
+    for (const key of ['billRate', 'tolerance', 'dedRate']) check(Number.isFinite(Number(trip[key] ?? 0)) && Number(trip[key] ?? 0) >= 0, n + ': the ' + ({ billRate: 'rate', tolerance: 'tolerance', dedRate: 'deduction rate' })[key] + ' cannot be negative.');
+    // Quantities, contract rate and dates come from the GRN itself, whatever the form sent.
+    const from = grnTrip(grn, c.all);
+    return { ...from, billRate: Number(trip.billRate) || 0, toleranceMode: trip.toleranceMode || 'NONE', tolerance: Number(trip.tolerance) || 0,
+      dedRate: Number(trip.dedRate ?? from.dedRate) || 0, unit: trip.unit || 'LITRE' };
+  });
+  // A transporter's bill number is passed once in a financial year.
+  const sameBill = c.all.find(row => row.type === 'E9' && row.id !== c.doc.id && open(row) && same(row.data?.party ?? row.result?.party, d.party)
+    && same(row.data?.bill, d.bill) && row.data?.billDate && financialYear(row.data.billDate) === financialYear(d.billDate));
+  check(!sameBill, 'Bill ' + d.bill + ' of ' + d.party + ' is already passed in this financial year as ' + formatIndentNumber(sameBill?.number || '') + '.');
+  const f = freightFigures(checked, d);
+  check(f.total.net >= 0, 'The TDS and shortage deduction (₹ ' + money(f.total.tds + f.total.shortageDed) + ') are more than the gross freight (₹ ' + f.total.gross + '). Check the rates and tolerances.');
+  const vendor = accountVendor(d.party);
+  return { party: d.party, pan: vendor?.pan ?? '', location, trips: checked.map((trip, index) => ({ ...trip, ...f.rows[index] })),
+    chalanQty: f.total.chalan, reachedQty: f.total.reached, passQty: f.total.pass, shortageQty: f.total.dedQty,
+    billed: f.total.billed, freight: f.total.passAmt, freightDed: f.total.freightDed, gst: f.total.gst, gstMode: f.mode.code, reverseCharge: Boolean(f.mode.reverse),
+    gross: f.total.gross, tdsOn: f.total.tdsOn, tds: f.total.tds, tdsPercent: f.tdsPercent, debit: f.total.shortageDed, rcm: f.rcm,
+    net: f.total.net, amount: f.total.net, approvals: [] };
+}
+
+// An Account Master account whose name matches, or the name the ERP uses for it.
+const accountLike = (pattern, fallback, accounts) => accounts.find(row => pattern.test(row.name))?.name ?? fallback;
+
+// The vouchers of a passed Freight Advice, posted by Pulse on its posting date at its site:
+//  1. Freight voucher (Journal):  GR/IR ACCOUNT FREIGHT Dr pass freight · input GST Dr (FCM only)
+//                                 Transporter Cr gross − TDS · TDS 194C payable Cr TDS
+//  2. Debit note (Journal), when a shortage is deducted:  Transporter Dr · shortage recovery Cr.
+export function freightAdviceVouchers(advice, accounts = voucherAccounts()) {
+  const d = advice.data ?? {}, r = advice.result ?? {}, party = d.party ?? r.party;
+  if (!party) return { missing: 'the advice has no transporter' };
+  const site = storeSite(advice.site), location = r.location ?? advice.site, day = advice.day, number = formatIndentNumber(advice.number || '');
+  const made = (data, lines) => {
+    const total = money(lines.filter(row => row.side === 'Dr').reduce((sum, row) => sum + row.amount, 0));
+    return { site, day, data: { location, voucherType: 'Journal', ...data, lines, freightAdvice: advice.id }, result: { voucherType: 'Journal', location, lines, total, freightAdvice: advice.id, approvals: [] } };
+  };
+  const out = {};
+  const freight = money(r.freight), gst = money(r.gst ?? 0), tds = money(r.tds ?? 0);
+  if (freight > 0) {
+    const intra = d.transType === 'INTRA', half = money(gst / 2);
+    const gstLines = !(gst > 0) ? [] : intra
+      ? [{ side: 'Dr', account: accountLike(/INPUT.*CGST|CGST.*INPUT/i, 'INPUT CGST', accounts), amount: half }, { side: 'Dr', account: accountLike(/INPUT.*SGST|SGST.*INPUT/i, 'INPUT SGST', accounts), amount: money(gst - half) }]
+      : [{ side: 'Dr', account: accountLike(/INPUT.*IGST|IGST.*INPUT/i, 'INPUT IGST', accounts), amount: gst }];
+    const lines = [{ side: 'Dr', account: grirFreightAccount, amount: freight }, ...gstLines, { side: 'Cr', account: party, amount: money(freight + gst - tds) },
+      ...(tds > 0 ? [{ side: 'Cr', account: tdsAccount('194C', accounts), amount: tds }] : [])];
+    const narration = 'Being amount credited towards Freight. Party bill no. ' + d.bill + ' party bill date ' + shown(d.billDate) + ' total quantity '
+      + Number(r.passQty ?? 0).toLocaleString('en-IN') + (d.fromDate && d.toDate ? ' from ' + shown(d.fromDate) + ' to ' + shown(d.toDate) : '') + ' · Freight Advice ' + number;
+    out.freight = made({ autoRef: number, narration }, lines);
+  }
+  const debit = money(r.debit ?? 0);
+  if (debit > 0) {
+    const lines = [{ side: 'Dr', account: party, amount: debit }, { side: 'Cr', account: accountLike(/SHORTAGE/i, 'DIESEL SHORTAGE RECOVERY', accounts), amount: debit }];
+    out.debitNote = made({ autoRef: number, narration: 'Being amount debited towards shortage of ' + Number(r.shortageQty ?? 0).toLocaleString('en-IN') + ' L in transit · Party bill no. ' + d.bill + ' · Freight Advice ' + number, debitNote: true }, lines);
+  }
+  if (!out.freight && !out.debitNote) return { missing: 'the advice has no freight and no shortage deduction' };
+  return out;
+}
