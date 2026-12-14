@@ -360,14 +360,27 @@ test('purchase orders have their own approver list, bot and pages, and are appro
   sent.length = 0;
   assert.equal(await orders.requested(po, [po]), 1);
   const document = sent.find(call => call.method === 'sendDocument');
-  assert.match(document.caption, /^Purchase order CMLL\/CMP\/PO\/26-27\/001\nLocation: CMPL Madhya Pradesh · Site: Jayant\nVendor: SANDEEP GASOLENES\nQuantity: 500 litres\nP\.O\. Amount: Rs\. 46,250\.00\nCreated by: Buyer$/);
-  assert.match(document.reply_markup, /po:approve:po-1.*po:decline:po-1/);
-  assert.equal(orders.decision('po-1').label, 'Awaiting approval');
+  assert.match(document.caption, /^Purchase order CMLL\/CMP\/PO\/26-27\/001\nLocation: CMPL Madhya Pradesh · Site: Jayant\nVendor: SANDEEP GASOLENES\nQuantity: 500 litres\nP\.O\. Amount: Rs\. 46,250\.00\nCreated by: Buyer\n\n🔑 Your OTP: \d{6}\nValid till .+ Give it to Buyer only if you approve this purchase order/);
+  assert.match(document.reply_markup, /po:decline:po-1/);
+  assert.doesNotMatch(document.reply_markup, /po:approve/, 'no Approve button: approving is giving the OTP');
+  assert.deepEqual([orders.decision('po-1').label, orders.decision('po-1').detail], ['Waiting for OTP', 'Waiting for OTP from Asha Rao']);
+  const code = /Your OTP: (\d{6})/.exec(document.caption)[1], wrong = code === '000000' ? '111111' : '000000';
 
-  // Approve on Telegram decides at once: there is no quantity to give.
-  await webhook({ callback_query: { id: 'q1', data: 'po:approve:po-1', message: { message_id: 5, chat: { id: 77 } } } });
-  assert.deepEqual([orders.decision('po-1').status, orders.decision('po-1').by, orders.decision('po-1').sanctioned], ['approved', 'Asha Rao', undefined]);
-  assert.ok(sent.some(call => call.method === 'editMessageCaption' && /✅ Approved by Asha Rao/.test(call.caption)));
+  // The person who saved it types the OTP the approver gave them. A wrong one is refused; the right one approves.
+  assert.match((await orders.confirm('po-1', 1, { p9123456780: wrong })).problems.join(' '), /OTP from Asha Rao is wrong/);
+  await assert.rejects(orders.confirm('po-1', 2, { p9123456780: code }), /changed after the OTPs were sent/);
+  assert.equal((await orders.confirm('po-1', 1, { p9123456780: code })).approved, true);
+  assert.deepEqual([orders.decision('po-1').status, orders.decision('po-1').by], ['approved', 'Asha Rao (OTP)']);
+  assert.ok(sent.some(call => call.method === 'editMessageCaption' && /✅ Approved by Asha Rao \(OTP\)/.test(call.caption) && !/Your OTP/.test(call.caption)), 'the OTP leaves the message');
+
+  // Reject on Telegram asks for the reason first, and the reason returns the order.
+  const rejected = { ...po, id: 'po-r', number: 'CMLL/CMP/PO/26-27/009' };
+  await orders.requested(rejected, [rejected]);
+  await webhook({ callback_query: { id: 'q2', data: 'po:decline:po-r', message: { message_id: 6, chat: { id: 77 } } } });
+  assert.equal(orders.decision('po-r').status, 'pending', 'nothing is decided until the reason comes');
+  const ask = sent.findLast(call => call.method === 'sendMessage' && /Send the reason/.test(call.text));
+  await webhook({ message: { message_id: 90, chat: { id: 77, type: 'private' }, from: { id: 77 }, text: 'Rate too high', reply_to_message: { message_id: sent.indexOf(ask) + 1 } } });
+  assert.deepEqual([orders.decision('po-r').status, orders.waiting('po-r').reason, orders.decision('po-r').label], ['declined', 'Rate too high', 'Declined']);
 
   // In Diesel: the list opens only for a listed approver, and a decline needs no quantity either.
   const second = { ...po, id: 'po-2', number: 'CMLL/CMP/PO/26-27/002' };
@@ -417,7 +430,13 @@ test('Save PO asks the listed approvers, and their decision posts or returns the
   const saved = await write(id, { type: 'E2', action: 'Submit', rev: 0, day, data });
   assert.equal(saved.status, 200, await saved.clone().text());
   await new Promise(resolve => setImmediate(resolve));
-  assert.equal(orders.decision(id).label, 'Awaiting approval');
+  assert.equal(orders.decision(id).label, 'Waiting for OTP');
+  // The person who saved it sees one OTP box per approver, and a wrong OTP is refused with the reason.
+  const makerPage = await (await fetch(origin + '/entries/record/' + id)).text();
+  assert.match(makerPage, /Enter the OTPs to approve[^]*Asha Rao[^]*data-otp-key="p9123456780"[^]*Confirm OTP[^]*Resend OTP/);
+  const otpPost = (step, body) => fetch(origin + '/entries/record/' + id + '/otp/' + step, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ actor: actor(role).id, ...body }) });
+  const refused = await otpPost('confirm', { codes: { p9123456780: '12345' } });
+  assert.deepEqual([refused.status, (await refused.json()).error], [422, 'The OTP from Asha Rao must be 6 digits. Still waiting for: Asha Rao.']);
   // The review roles can no longer approve it; only the list can.
   role = 'Head – Procurement';
   const byRole = await write(id, { action: 'Approve', rev: store.read(id, 'Jayant').rev });

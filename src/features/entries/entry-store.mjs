@@ -27,7 +27,7 @@ const unpack = row => row && JSON.parse(row.document);
 const finalStates = ['Posted','Superseded'];
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 const visible = (doc,site) => doc.site===site || (doc.type==='E12' && doc.result.destination===site && !['Draft','Returned'].includes(doc.status)) || transferSeenAt(doc,site);
-export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undefined, undefined, day), siteFor, calendarFor, approverLogins } = {}) {
+export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undefined, undefined, day), siteFor, calendarFor, approverLogins, holdPayment = () => false } = {}) {
   db.exec(`CREATE TABLE IF NOT EXISTS entry_review_docs(id TEXT PRIMARY KEY,document TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS entry_review_requests(token TEXT PRIMARY KEY,doc TEXT,actor TEXT);
     CREATE TABLE IF NOT EXISTS entry_review_history(seq INTEGER PRIMARY KEY,doc TEXT,actor TEXT,action TEXT,stamp TEXT,snapshot TEXT);
@@ -339,6 +339,8 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     persist(replacement,doc.maker,'Corrected version'); doc.result.replacement=replacement.id;
   }
   function finish(doc) {
+    // With people on the Payment approver list, an advice waits for their OTPs before it reaches Treasury.
+    if (doc.type==='E3' && !doc.result.paymentApprovedBy && holdPayment(doc)) { doc.status='Awaiting approval'; return; }
     if (doc.type==='E3') { doc.status='Awaiting Treasury';doc.result.bankFileAt=new Date().toISOString(); return; }
     book(doc,doc.result.moves);
     if (doc.type==='E12') { doc.status='In transit';return; }
@@ -574,6 +576,26 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     else return false;
     return true;
   }
+  // A Payment Advice decided by its approvers (OTPs or in Diesel): approval sends it to Treasury; a rejection returns it.
+  function decidePayment(id,{status,by,reason}) {
+    const doc=get(id);
+    if (!doc || doc.type!=='E3' || doc.status!=='Awaiting approval') return false;
+    const name=by||'Approver';
+    if (status==='approved') { doc.result={...doc.result,paymentApprovedBy:name}; finish(doc); persist(doc,name,'Approved'); }
+    else if (status==='declined') { doc.status='Returned'; doc.result={...doc.result,declinedBy:name}; persist(doc,name,'Rejected'+(reason?' · '+reason:'')); }
+    else return false;
+    return true;
+  }
+  // An Inter Unit Transfer request approved with its approvers' OTPs may be dispatched by the giving site; rejected, it closes.
+  function decideTransfer(id,{status,by,reason}) {
+    const doc=get(id);
+    if (!doc || doc.type!=='E19' || doc.status!=='Requested') return false;
+    const name=by||'Approver', at=new Date().toISOString();
+    if (status==='approved') { if (doc.result.otpApproval) return false; doc.result={...doc.result,otpApproval:{by:name,at}}; persist(doc,name,'Approved with OTP · ready to dispatch'); }
+    else if (status==='declined') { doc.result={...doc.result,dispatch:{decision:'reject',reason:reason||'Rejected on Telegram',by:name,at}}; doc.status='Rejected'; persist(doc,name,'Request rejected'+(reason?' · '+reason:'')); }
+    else return false;
+    return true;
+  }
   // The payment section of a saved purchase order, kept apart from the order: it may be filled before or after approval
   // and never changes the order's status, quantity or amount.
   function savePayment(id,actor,body) {
@@ -639,7 +661,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
   backfillGrnVouchers();
   backfillBillVouchers();
   retireFreightAdvices(['CMLL/DNF/MOB/26-27/00001']);
-  return {read,write,remove,removeFreightAdvice,fresh,openIndent,definition,stockPicture,storageBalances,dayFor,approveIndent,decideOrder,savePayment,previewPayment,
+  return {read,write,remove,removeFreightAdvice,fresh,openIndent,definition,stockPicture,storageBalances,dayFor,approveIndent,decideOrder,decidePayment,decideTransfer,savePayment,previewPayment,
     paymentReferences:(actor,query)=>paymentReferences(paymentContext(actor,query),all()),
     transferStock:exclude=>transferStock(all(),{exclude}),
     // Every movement in or out of a storage, in date order, for the Stock Statement.

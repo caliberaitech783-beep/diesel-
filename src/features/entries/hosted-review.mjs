@@ -84,7 +84,7 @@ function gatherPrivateTrials(db, directory) {
   }
 }
 
-export function registerHostedReview(app, { directory, publicOrigin, getProfile, startSignIn, assigned = false, siteMasterDb, approvalOptions, readEmployees, readDieselRates, readSupplierDepots, readTaxRules, readSavedMaster, readAccounts, readFleet, indentApproval, orderApproval, transferApprovers, isAdmin }) {
+export function registerHostedReview(app, { directory, publicOrigin, getProfile, startSignIn, assigned = false, siteMasterDb, approvalOptions, readEmployees, readDieselRates, readSupplierDepots, readTaxRules, readSavedMaster, readAccounts, readFleet, indentApproval, orderApproval, otpApprovals, transferApprovers, isAdmin }) {
   const routers = new Map();
   const secure = new URL(publicOrigin).protocol === 'https:';
   const siteStock = Boolean(siteMasterDb);
@@ -227,22 +227,27 @@ export function registerHostedReview(app, { directory, publicOrigin, getProfile,
     const target=typeof returnTo==='string' && /^\/entries(?:\/[a-zA-Z0-9-]+)*$/.test(returnTo) ? returnTo:'/entries';
     res.redirect(303,target+((target==='/entries/new/E1'&&req.body.indentSite==='1')||(target==='/entries/new/E2'&&req.body.orderSite==='1')?'?site='+encodeURIComponent(site):''));
   });
+  // One router, with its own entry store, for each workspace database, opened the first time it is needed.
+  function routerFor(owner, trial, server) {
+    let router = routers.get(owner);
+    if (router) return router;
+    mkdirSync(directory,{recursive:true,mode:0o700});
+    const db = new DatabaseSync(join(directory,owner+'.sqlite'));
+    try {
+      db.exec('PRAGMA busy_timeout=5000');
+      if (!assigned || trial) seedWalkthrough(db);
+      if (trial) gatherPrivateTrials(db,directory);
+      const stock = siteStock && !trial ? siteEntryWorkspace(db,siteMasterDb) : {};
+      router = createEntriesRouter(db,trial ? {hosted:true,indentApproval,orderApproval,transferApprovers,otpApprovals} : {hosted:true,assigned,...stock,approvalOptions,indentApproval,orderApproval,transferApprovers,otpApprovals});
+      routers.set(owner,router);
+      server?.once('close',()=>{routers.delete(owner);db.close();});
+    } catch (error) { db.close();throw error; }
+    return router;
+  }
   app.use('/entries',gate,(req,res,next)=>{
-    let router = routers.get(req.reviewOwner);
-    if (!router) {
-      mkdirSync(directory,{recursive:true,mode:0o700});
-      const db = new DatabaseSync(join(directory,req.reviewOwner+'.sqlite'));
-      try {
-        db.exec('PRAGMA busy_timeout=5000');
-        const trial = Boolean(req.dieselActor.trial);
-        if (!assigned || trial) seedWalkthrough(db);
-        if (trial) gatherPrivateTrials(db,directory);
-        const stock = siteStock && !trial ? siteEntryWorkspace(db,siteMasterDb) : {};
-        router = createEntriesRouter(db,trial ? {hosted:true,indentApproval,orderApproval,transferApprovers} : {hosted:true,assigned,...stock,approvalOptions,indentApproval,orderApproval,transferApprovers});
-        routers.set(req.reviewOwner,router);
-        req.socket.server.once('close',()=>{routers.delete(req.reviewOwner);db.close();});
-      } catch (error) { db.close();throw error; }
-    }
+    const router = routerFor(req.reviewOwner, Boolean(req.dieselActor.trial), req.socket.server);
     router(req,res,next);
   });
+  // The live records (the site stock workspace, or the assigned pilot), for the Telegram summaries. None in a personal review.
+  return { liveStore: () => { const owner = siteStock ? 'site-stock' : assigned ? 'assigned-pilot' : null; return owner ? routerFor(owner, false).store : null; } };
 }

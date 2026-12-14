@@ -60,10 +60,12 @@ export function registerEntries(app,masterDb,siteDb) {
   app.use('/entries',createEntriesRouter(siteDb??masterDb,options));
 }
 
-export function createEntriesRouter(db, { hosted = false, assigned = false, policyFor = () => entryPolicy(),siteFor,opening,mastersFor,calendarFor,approvalOptions,indentApproval,orderApproval,transferApprovers,invoiceAi = createInvoiceAi(),stockCardAi = createStockCardAi(),readFleet } = {}) {
+export function createEntriesRouter(db, { hosted = false, assigned = false, policyFor = () => entryPolicy(),siteFor,opening,mastersFor,calendarFor,approvalOptions,indentApproval,orderApproval,transferApprovers,otpApprovals = {},invoiceAi = createInvoiceAi(),stockCardAi = createStockCardAi(),readFleet } = {}) {
   // The Pulse usernames that approve an Inter Unit Transfer for a site; none when no list is kept.
   const approverLogins=site=>transferApprovers?.logins(site)??[];
-  const store=createEntryStore(db,{policyFor,siteFor,calendarFor,approverLogins});
+  const paymentApproval=otpApprovals.payment, transferOtp=otpApprovals.transfer;
+  // A Payment Advice waits for its approvers' OTPs when anyone is on the Payment approver list.
+  const store=createEntryStore(db,{policyFor,siteFor,calendarFor,approverLogins,holdPayment:()=>Boolean(paymentApproval?.active())});
   // Telegram notices were withdrawn. Remove the chat IDs they stored.
   db.exec('DROP TABLE IF EXISTS entry_notice_contacts');
   const inbox=assigned||opening ? null : createLocalApproval(db,store);
@@ -83,6 +85,18 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
         if (mayDecide && doc.approval?.status==='pending' && doc.status==='Awaiting approval') doc.decide=orderApproval.waiting(doc.id);
       }
     }
+    // A Payment Advice or an Inter Unit Transfer request sent for OTP approval shows whom it waits for.
+    for (const doc of docs) {
+      const engine=doc.type==='E3'?paymentApproval:doc.type==='E19'?transferOtp:null;
+      const waiting=engine&&((doc.type==='E3'&&doc.status==='Awaiting approval')||(doc.type==='E19'&&doc.status==='Requested'&&!doc.result?.otpApproval))?engine.decision(doc.id):null;
+      if (waiting) doc.approval=waiting;
+    }
+    // The person who saved an entry waiting for OTPs types them on its page.
+    for (const doc of docs) {
+      const engine=doc.type==='E2'?orderApproval:doc.type==='E3'?paymentApproval:doc.type==='E19'?transferOtp:null;
+      const waiting=(doc.type==='E2'||doc.type==='E3')?doc.status==='Awaiting approval':doc.type==='E19'&&doc.status==='Requested'&&!doc.result?.otpApproval;
+      if (engine?.otpView && waiting && doc.maker===actor.id) { const view=engine.otpView(doc.id); if (view?.status==='pending'&&view.approvers.length) doc.otp=view; }
+    }
     if (!indentApproval) return docs;
     // Only a person on the approver list sees the sanction quantity and the Approve and Decline controls.
     const approver = Boolean(indentApproval.mayDecide?.(actor.login));
@@ -100,6 +114,13 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     if (orderApproval) for (const doc of store.list(site)) if (doc.type==='E2' && doc.status==='Awaiting approval') {
       const decision=orderApproval.waiting(doc.id);
       if (decision && decision.status!=='pending') store.decideOrder(doc.id,{status:decision.status,by:decision.decided_by,reason:decision.reason});
+    }
+    for (const doc of store.list(site)) {
+      const engine=doc.type==='E3'&&doc.status==='Awaiting approval'?paymentApproval:doc.type==='E19'&&doc.status==='Requested'?transferOtp:null;
+      const decision=engine?.waiting(doc.id);
+      if (!decision || decision.status==='pending') continue;
+      if (doc.type==='E3') store.decidePayment(doc.id,{status:decision.status,by:decision.decided_by,reason:decision.reason});
+      else store.decideTransfer(doc.id,{status:decision.status,by:decision.decided_by,reason:decision.reason});
     }
     if (!indentApproval) return;
     for (const doc of store.list(site)) if (doc.type==='E1' && doc.status==='Saved') {
@@ -575,6 +596,34 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     if (close.type !== 'E17' || close.status !== 'Posted') return res.sendStatus(404);
     res.attachment(close.number+'-review-journal.csv').type('text/csv').send(closeJournalCsv(close));
   });
+  // OTP approval: the person who saved a Purchase Order, Payment Advice or Inter Unit Transfer request types the OTPs the
+  // approvers gave them. Resend OTP sends new ones, and the earlier ones stop working.
+  const otpEngine=type=>type==='E2'?orderApproval:type==='E3'?paymentApproval:type==='E19'?transferOtp:null;
+  for (const step of ['confirm','resend']) router.post('/record/:id/otp/'+step,express.json({limit:'4kb'}),async (req,res)=>{
+    const actor=req.dieselActor;
+    if (req.body?.actor!==(actor.actionContext ?? actor.id)) return res.status(403).json({error:'This page was opened under another site or role. Refresh the page and try again.'});
+    const doc=openSites(actor).flatMap(([site])=>store.list(site)).find(row=>row.id===req.params.id);
+    const engine=doc&&otpEngine(doc.type);
+    if (!doc || !engine?.confirm) return res.status(404).json({error:'This entry is not waiting for OTP approval. Refresh the page.'});
+    if (doc.maker!==actor.id) return res.status(403).json({error:'Only the person who saved '+formatIndentNumber(doc.number)+' types its OTPs. Approvers approve it from My approvals.'});
+    try {
+      if (step==='resend') {
+        const sent=await engine.resend(doc,store.list(doc.site));
+        return res.json({message:'New OTPs sent'+(sent?' to '+sent+' approver'+(sent===1?'':'s')+' on Telegram':'')+'. The earlier OTPs no longer work.'});
+      }
+      const codes=req.body?.codes&&typeof req.body.codes==='object'?req.body.codes:{};
+      const outcome=await engine.confirm(doc.id,doc.rev,codes);
+      if (outcome.approved) {
+        const decision=engine.waiting(doc.id);
+        if (doc.type==='E2') store.decideOrder(doc.id,{status:'approved',by:decision?.decided_by});
+        else if (doc.type==='E3') store.decidePayment(doc.id,{status:'approved',by:decision?.decided_by});
+        else store.decideTransfer(doc.id,{status:'approved',by:decision?.decided_by});
+        return res.json({approved:true,url:'/entries/record/'+doc.id,message:'Approved.'});
+      }
+      if (outcome.problems.length) return res.status(422).json({error:outcome.problems.join(' ')+(outcome.waiting.length?' Still waiting for: '+outcome.waiting.join(', ')+'.':'')});
+      res.json({approved:false,message:'OTP accepted. Still waiting for: '+outcome.waiting.join(', ')+'.'});
+    } catch (e) { res.status(422).json({error:e.message}); }
+  });
   // Delete, offered on a saved Freight Advice to the person who made it and to a Diesel administrator.
   router.post('/freight-advice/:id/delete',express.json({limit:'2kb'}),(req,res)=>{
     const actor=req.dieselActor;
@@ -689,10 +738,15 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
       // A saved purchase order goes to its own approvers with its PDF. Taking it back to edit withdraws the request.
       if (doc.type==='E2' && req.body.action==='Submit' && doc.status==='Awaiting approval') orderApproval?.requested(doc,store.list(doc.site));
       if (doc.type==='E2' && req.body.action==='Edit') orderApproval?.withdraw(doc.id);
+      // A saved Payment Advice, or an Inter Unit Transfer request, goes to its approvers on Telegram with their OTPs.
+      if (doc.type==='E3' && req.body.action==='Submit' && doc.status==='Awaiting approval') paymentApproval?.requested(doc,store.list(doc.site));
+      if (doc.type==='E19' && req.body.action==='Submit' && doc.status==='Requested' && (transferApprovers?.people?.(doc.data?.toSite)?.length)) transferOtp?.requested(doc,store.list(doc.site));
       res.json({url:'/entries/record/'+doc.id,status:doc.status,number:formatIndentNumber(doc.number),
         ...(doc.type==='E11'&&isFuelIssueData('E11',doc.data)?{entry:shiftRow(doc)}:{})});
     }
     catch (e) { res.status(422).json({error:e.message}); }
   });
+  // The entry store, for features outside the router that read the records (the Telegram summaries).
+  router.store=store;
   return router;
 }
