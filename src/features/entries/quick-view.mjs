@@ -34,7 +34,8 @@ function facts(doc, all) {
     case 'E8': return [['Party', supplier], ['Bill No.', text(d.bill)], ['Bill date', dmy(d.billDate)], ['GRN', text(r.grnNumber) || numberOf(find(d.grn)?.number)],
       ['Quantity', litres(r.challanQty ?? r.passLitres)], ['P.B. amount', rupees(r.pbAmount ?? r.amount)], ['TDS', rupees(r.tds)], ['Net balance', rupees(r.netBalance)],
       ['Posting date', dmy(d.passDate)], ['Purchase voucher', text(r.voucher?.number)], ['TDS voucher', text(r.tdsVoucher?.number)]];
-    case 'E9': return [['GRN', numberOf(find(d.grn)?.number)], ['Bill No.', text(d.bill)], ['Amount', rupees(r.amount)]];
+    case 'E9': return d.grn ? [['GRN', numberOf(find(d.grn)?.number)], ['Bill No.', text(d.bill)], ['Amount', rupees(r.amount)]]
+      : [['Transporter', text(d.party)], ['Bill No.', text(d.bill)], ['Trips', text(Array.isArray(d.trips) ? d.trips.length : '')], ['Net Payable', rupees(r.net ?? r.amount)]];
     case 'E3': return [['Party', supplier], ['Amount', rupees(r.amount)], ['Mode', text(d.mode)], ['Bank', text(d.bank)]];
     case 'E21': {
       const lines = voucherLines(d.lines);

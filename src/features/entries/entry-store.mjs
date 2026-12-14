@@ -1,3 +1,4 @@
+import { freightAdviceVouchers, isFreightAdvice } from './freight-advice.mjs';
 import { randomUUID } from 'node:crypto';
 import { paymentData } from './purchase-order-payment.mjs';
 import { byId } from './catalog.mjs';
@@ -298,6 +299,18 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     persist(doc,'Pulse','Voucher for the Stock Journal '+formatIndentNumber(journal.number));
     journal.result.voucher={id:doc.id,number:formatIndentNumber(doc.number)};
   }
+  // The vouchers of a passed Freight Advice: the freight Journal voucher and, for a shortage, the debit note. Posted by
+  // Pulse on the advice's posting date at its site; their numbers are kept on the advice.
+  function freightVouchers(advice) {
+    const made=freightAdviceVouchers(advice), number=formatIndentNumber(advice.number);
+    if (made.missing) { advice.result.voucherNote='Freight voucher not made: '+made.missing+'.'; return; }
+    const post=(part,role,text)=>{
+      const doc={id:randomUUID(),type:'E21',site:part.site,maker:'Pulse',role:'System',createdBy:'Pulse',createdByRole:role,day:part.day,created:new Date().toISOString(),rev:0,status:'Posted',number:'',data:part.data,result:part.result,stage:0};
+      assignNumber(doc); persist(doc,'Pulse',text); return {id:doc.id,number:formatIndentNumber(doc.number)};
+    };
+    if (made.freight) advice.result.voucher=post(made.freight,'Auto · Freight Advice','Freight voucher for the Freight Advice '+number);
+    if (made.debitNote) advice.result.debitNote=post(made.debitNote,'Auto · Freight Advice','Debit note for the shortage on the Freight Advice '+number);
+  }
   // The branch entry of an Inter Unit Transfer step, posted as a Voucher by Pulse at the site whose books it belongs to.
   function branchVoucher(source,step) {
     const made=transferVoucher(source,step);
@@ -334,6 +347,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     doc.status='Posted';
     if (doc.type==='E7') purchaseVoucher(doc);
     if (doc.type==='E22') journalVoucher(doc);
+    if (doc.type==='E9' && isFreightAdvice(doc)) freightVouchers(doc);
     if (doc.type==='E8' && doc.data.location!==undefined) { const note=purchaseBillVouchers(doc); if (!doc.result.voucher) doc.result.voucherNote=note; }
     if (doc.result.generateGRN) autoGrn(doc);
     if (doc.type==='E16') correct(doc);

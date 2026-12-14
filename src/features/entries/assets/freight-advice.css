@@ -1,0 +1,49 @@
+/* Freight Advice (Debit note and freight bill): the Purchase Bill sheet with a wide trip grid and the footer box. */
+.fa-sheet .pb-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.fa-sheet .fa-wide { grid-column: span 4; }
+.fa-dates > div { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.fa-sheet .fa-check > label { display: flex !important; align-items: center; justify-content: flex-start; gap: 8px; margin-top: 24px; font-size: 13px; }
+.fa-sheet .fa-check input[type=checkbox] { width: 16px !important; height: 16px !important; min-height: 0 !important; margin: 0; padding: 0; flex: none; accent-color: var(--primary-bg, #1f5fe0); }
+.fa-side { display: flex; white-space: nowrap; align-items: center; gap: 8px; margin-left: auto; font-size: 12px; color: var(--muted, #5f6b7a); }
+.fa-side select { min-width: 150px; max-width: 280px; height: 30px; padding: 2px 8px; border: 1px solid var(--line, #d5dbe2); border-radius: 6px; background: var(--paper, #fff); color: inherit; font: inherit; }
+.fa-side [hidden] { display: none !important; }
+.fa-get { white-space: nowrap; background: var(--primary-bg, #1f5fe0) !important; color: #fff !important; border-color: transparent !important; }
+.fa-table { overflow-x: auto; }
+.fa-table table { min-width: 2050px; }
+.fa-table th { white-space: nowrap; text-align: center; }
+.fa-table td { white-space: nowrap; }
+.fa-table td.b { font-weight: 600; }
+.fa-table .neg, .fa-ft .neg { color: #c62828; }
+.fa-table tbody tr.fa-short > td { background: #fffbe6; }
+html[data-theme=dark] .fa-table tbody tr.fa-short > td { background: #3a3415; }
+.fa-table td input, .fa-table td select { height: 28px; padding: 2px 6px; font-size: 12px; }
+.fa-table td input[data-k=billRate], .fa-table td input[data-k=dedRate] { width: 96px; text-align: right; }
+.fa-table .fa-tol { display: flex; gap: 4px; }
+.fa-table .fa-tol select { width: 84px; min-width: 84px; }
+.fa-table .fa-tol input { width: 64px !important; min-width: 64px; flex: none; text-align: right; }
+.fa-table input.fa-capped { border-color: #a15c00 !important; background: #fff4e0 !important; }
+.fa-table tfoot td { font-weight: 700; background: var(--soft, #f7f9fb); white-space: nowrap; }
+.fa-del { border: 0; background: none; color: #c62828; font-size: 16px; cursor: pointer; padding: 0 4px; }
+.fa-hint { margin: 6px 0 0; font-size: 12px; color: var(--muted, #5f6b7a); }
+.fa-foot { display: grid; grid-template-columns: minmax(0, 1fr) 470px; gap: 16px; align-items: start; }
+.fa-foot-left { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; }
+.fa-foot-left .fa-wide { grid-column: span 2; }
+.fa-foot textarea { width: 100%; min-height: 64px; resize: vertical; padding: 8px 10px; border: 1px solid var(--line, #d5dbe2); border-radius: 6px; background: var(--soft, #eef1f5); color: inherit; font: inherit; }
+.fa-ft td { padding: 7px 10px; }
+.fa-ft tr.tot td { font-weight: 700; background: var(--soft, #f7f9fb); }
+.fa-ft tr.net td { font-weight: 700; background: #1b2f4b; color: #fff; font-size: 14px; }
+.fa-ft tr.memo td { color: #a15c00; font-style: italic; }
+.fa-tag { display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 10px; background: #fde8e8; color: #c62828; margin-left: 6px; }
+html[data-theme=dark] :is(.fa-table tfoot td, .fa-ft tr.tot td) { background: #1c2636; color: inherit; }
+html[data-theme=dark] .fa-foot textarea { background: #1c2636; border-color: #34405a; }
+html[data-theme=dark] .fa-table tbody tr.fa-short > td { background: #33301a; }
+html[data-theme=dark] .fa-table input.fa-capped { background: #3a2a10 !important; }
+@media (max-width: 1200px) {
+  .fa-sheet .pb-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fa-sheet .fa-wide { grid-column: span 2; }
+  .fa-foot { grid-template-columns: 1fr; }
+}
+@media print {
+  .fa-side, .fa-x, .fa-hint { display: none !important; }
+  .fa-table table { min-width: 0; font-size: 9px; }
+}
