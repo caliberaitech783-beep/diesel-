@@ -245,6 +245,17 @@ function editableFields(meta, doc, rows, actor) {
     <div class="fields">${index===0 ? dateControl : ''}${render(fields)}</div></fieldset>`).join('')
     + '<div class="actions" id="phone-step-navigation" hidden><button type="button" data-step-back>Back</button><span aria-live="polite" data-step-count></span><button type="button" data-step-next>Next</button></div>';
 }
+// OTP approval: the person who saved the entry types the OTP each approver gave them, one box per approver.
+function otpPanel(d) {
+  const o=d.otp, until=o.expires?new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit',hour12:true}).format(new Date(o.expires)):'';
+  const rows=o.approvers.map(person=>`<div class="otp-row${person.done?' done':''}"><span>${esc(person.name)}</span>${person.done
+    ?`<b class="otp-done">✓ ${esc(person.how==='OTP'?'OTP given':'Approved in Diesel')}</b>`
+    :`<input form="otp-form" data-otp-key="${esc(person.key)}" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="\\d{6}" placeholder="6-digit OTP" aria-label="OTP from ${esc(person.name)}"${person.locked?' disabled title="Typed wrong 3 times: press Resend OTP"':''}>`}</div>`).join('');
+  return `<section class="otp-panel" id="otp-approval" data-otp-record="${esc(d.id)}"><h2>Enter the OTPs to approve</h2>
+    <p>Each approver got this ${esc(byId[d.type]?.name??'entry')} and their own OTP on Telegram${until?`, valid till ${esc(until)}`:''}. Ask them for it and type it below. It is approved when every OTP is in, or the approver approves in Diesel.</p>
+    <div class="otp-rows">${rows}</div><div class="otp-actions"><button type="button" class="primary" data-otp-confirm>Confirm OTP</button><button type="button" class="secondary" data-otp-resend>Resend OTP</button></div>
+    <output class="otp-message" aria-live="polite"></output></section>`;
+}
 export function detailPage(actor,d,rows,history,picture,meta=byId[d.type],remoteApproval=false) {
   // Vehicle fuel issue: a new entry opens the Diesel Issue Register form, and an entry made on it opens in that layout.
   if (d.type==='E11'&&actor.fuelIssue&&!d.rev) return page(meta.name,actor,'E11','/entries/new/E11',fuelIssuePage(actor,actor.fuelIssue),fuelIssueHeading(d));
@@ -353,7 +364,8 @@ export function detailPage(actor,d,rows,history,picture,meta=byId[d.type],remote
     <div class="actions form-actions${order||transfer?' order-actions':''}">${order||transfer&&transferButtons(actor,d,editable)?`<a class="order-cancel" href="/entries/type/${d.type}">${transfer?'Cancel':['E4','E18'].includes(d.type)?'Cancel':'✕ Cancel'}</a>`:''}${transfer?transferButtons(actor,d,editable):editable?(['Draft','Returned'].includes(d.status)&&!['E4','E18'].includes(d.type)?submitButton('Save draft'):'')+(d.type==='E2'?'<button class="secondary" type="button" data-po-preview>Preview</button>':'')+submitButton(indent?'Save indent':'Submit'):''}${mayReopen?submitButton('Edit'):''}${reviewable?submitButton('Approve')+submitButton('Return'):''}${d.status==='Awaiting Treasury'&&role==='Treasury'?submitButton('Confirm UTR'):''}${creditOpen?submitButton('Record credit note'):''}${receipt&&d.status==='In transit'&&role==='Site Store'?submitButton('Confirm receipt'):''}${receipt&&d.status==='Receipt review'&&role==='Project Manager'?submitButton('Approve transfer variance'):''}</div>
     ${payment&&d.status==='Awaiting Treasury'&&role==='Treasury'?'<div class="actions"><button type="submit" value="Return to Accounts" formnovalidate>Return to Accounts</button></div>':''}
     <output id="entry-message" role="status"></output></form>${d.type==='E4'&&d.rev>0&&!editable?`<div class="actions ds-record-actions" data-record="${esc(d.id)}" data-number="${esc(formatIndentNumber(d.number||'Draft'))}">${scheduleButtons}</div>${scheduleActions}`:''}${switchForm}
-    ${d.type==='E2'&&d.decide?`<section class="indent-decision-panel" id="indent-decision"><h2>Approve this purchase order</h2><p>Select Approve, or select Decline with an optional reason. The first decision stands.</p>${decisionForm(d.decide,recordPath(d),orderKind)}</section>`:''}
+    ${d.otp?otpPanel(d):''}
+    ${d.type==='E2'&&d.decide?`<section class="indent-decision-panel" id="indent-decision"><h2>Approve this purchase order</h2><p>Approve here counts as your OTP: the order is approved once every approver it was sent to has given their OTP or approved here. Decline, with a reason, returns it to the person who saved it.</p>${decisionForm(d.decide,recordPath(d),orderKind)}</section>`:''}
     ${indent&&d.decide?`<section class="indent-decision-panel" id="indent-decision"><h2>Approve this indent</h2><p>Requested ${esc(d.data.litres??'')} litres. Enter the sanction quantity and select Approve, or select Decline.</p>${decisionForm(d.decide,recordPath(d))}</section>`:''}
     ${remoteApproval?'<div class="actions"><button type="button" id="send-telegram-approval">Review via Telegram</button><output id="telegram-approval-status" role="status"></output></div>':''}
     ${reviewable&&!actor.assignments&&!actor.siteEntryTypes&&d.result.telegramAllowed!==false?`<details class="inbox"><summary>Test Telegram approval locally</summary><button type="button" id="request-otp">Request test SMS</button><output id="sms-code"></output><label>Six-digit code<input id="otp" inputmode="numeric" maxlength="6"></label><button type="button" id="confirm-otp">Confirm approval</button></details>`:''}

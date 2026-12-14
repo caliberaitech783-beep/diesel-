@@ -49,13 +49,14 @@ export function approversPage({ name, approvers, bot, error, kind = indentKind }
   const approversPath = kind.approversPath, approvalsPath = kind.approvalsPath;
   // Connected means Telegram knows where to deliver button presses. The bot's name is a courtesy and may arrive later.
   const connected = bot.webhook === true || (bot.username && bot.webhook === undefined);
-  const botLine = connected ? `<p class="bot">Telegram bot connected${bot.username ? `: <strong>@${escape(bot.username)}</strong>` : ''}</p>`
+  const botLine = kind.shared ? `<p class="bot">Sent on the <strong>PO approval bot</strong>. A person links once by pressing Start in that bot and sharing their mobile number.</p>`
+    : connected ? `<p class="bot">Telegram bot connected${bot.username ? `: <strong>@${escape(bot.username)}</strong>` : ''}</p>`
     : `<p class="bot off">${escape(botProblem(bot, kind))}</p>`;
   const rows = approvers.map(person => `<tr><td>${escape(person.name)}</td><td>${escape(person.phone)}</td><td>${escape(person.pulse_login)}</td>
-    <td>${person.chat_id ? `<span class="linked">Linked</span> · ${escape(istDay.format(new Date(person.linked_at)))}` : '<span class="waiting">Waiting for Start in the bot</span>'}</td>
+    <td>${person.chat_id ? `<span class="linked">Linked</span>${person.linked_at ? ' · ' + escape(istDay.format(new Date(person.linked_at))) : ''}` : '<span class="waiting">Waiting for Start in the bot</span>'}</td>
     <td><form method="post" action="${approversPath}/remove"><input type="hidden" name="id" value="${person.id}"><button aria-label="Remove ${escape(person.name)}">Remove</button></form></td></tr>`).join('');
   return shell(name, `<h1>${kind.title} approvers</h1>
-    <p>When someone selects <strong>${kind.saveAction}</strong>, each linked person below gets the ${kind.noun} as a PDF on Telegram with Approve and Decline buttons.${kind.quantity ? ' To approve they give the sanction quantity.' : ''} On a computer they can decide in Diesel instead, on the ${kind.noun} itself or under <a href="${approvalsPath}">${kind.title}s for my approval</a>. The first decision stands and the others see who decided.</p>
+    <p>When someone selects <strong>${kind.saveAction}</strong>, each linked person below gets the ${kind.noun} as a PDF on Telegram${kind.otp ? ` with their own OTP, valid for 1 hour, and a Reject button. To approve, they give their OTP to the person who saved it, who types it in Diesel; every person listed must give theirs. Reject asks for a reason, which goes back to the person who saved it.` : ' with Approve and Decline buttons.'}${kind.quantity ? ' To approve they give the sanction quantity.' : ''} On a computer they can decide in Diesel instead, on the ${kind.noun} itself or under <a href="${approvalsPath}">${kind.title}s for my approval</a>. The first decision stands and the others see who decided.</p>
     ${botLine}
     <h2>Add a person</h2>
     ${error ? `<p role="alert">${escape(error)}</p>` : ''}

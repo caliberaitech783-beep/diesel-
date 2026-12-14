@@ -30,6 +30,8 @@ export const transferParty = (actor, site) => siteKey(actor.site) === canonicalS
 // is approved by the people who work there, so a request is never stuck for want of a list.
 export function mayDispatchTransfer(actor, doc, approverLogins = actor.approverLogins) {
   const listed = approverLogins?.(givingSite(doc)) ?? [];
+  // A request its approvers approved with their OTPs is dispatched by whoever works at the giving site.
+  if (doc.result?.otpApproval && transferParty(actor, givingSite(doc))) return true;
   return listed.length ? Boolean(actor.login) && listed.includes(String(actor.login).trim().toLowerCase()) : transferParty(actor, givingSite(doc));
 }
 // The receipt belongs to the person who raised the request and the others who work at that site.

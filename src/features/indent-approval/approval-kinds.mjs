@@ -1,6 +1,12 @@
 // What is approved through the approver lists: diesel indents and purchase orders. Each kind has its own
 // approvers, Telegram bot, pages and wording; the way a request is sent, decided and closed is shared.
 import { purchaseOrderPdf, purchaseOrderSheet } from '../entries/purchase-order-pdf.mjs';
+import { formatIndentNumber } from '../entries/indent-details.mjs';
+
+const rupees = value => Number.isFinite(Number(value)) ? 'Rs. ' + Number(value).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '';
+const dmy = day => String(day ?? '').replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$3-$2-$1');
+const litres = value => Number.isFinite(Number(value)) ? Number(value).toLocaleString('en-IN') + ' litres' : '';
+const caption = lines => lines.filter(Boolean).join('\n').slice(0, 700);
 
 export const indentKind = {
   key: 'indent', tables: 'indent', callback: 'indent', quantity: true,
@@ -12,6 +18,8 @@ export const orderKind = {
   key: 'order', tables: 'po', callback: 'po', quantity: false,
   noun: 'purchase order', title: 'Purchase order', plural: 'purchase orders', label: 'Purchase order', saveAction: 'Save PO', register: ['/entries/type/E2', 'Purchase orders'],
   tokenName: 'DIESEL_PO_BOT_TOKEN', webhookPath: '/telegram/po-approval', approversPath: '/po-approvers', approvalsPath: '/po-approvals',
+  // Approved with OTPs: each approver gets the PO and their own OTP; the person who saved it types them in Diesel.
+  otp: true,
   // The caption under the PDF and on the approval page: enough to decide without opening the file.
   summary(doc, sources) {
     const sheet = purchaseOrderSheet(doc, sources), cell = Object.fromEntries(sheet.sections.flatMap(([, rows]) => rows));
@@ -22,4 +30,35 @@ export const orderKind = {
     return { number: sheet.number, caption, litres: Number.isFinite(litres) && litres > 0 ? litres : null };
   },
   pdf: (doc, sources) => purchaseOrderPdf(doc, sources),
+};
+
+// Payment Advice: approved with OTPs from the people on its own list, sent on the PO bot. Approval sends it to Treasury.
+export const paymentKind = {
+  key: 'payment', tables: 'pay', callback: 'pay', quantity: false, otp: true, shared: true,
+  noun: 'payment advice', title: 'Payment advice', plural: 'payment advices', label: 'Payment advice', saveAction: 'Save', register: ['/entries/type/E3', 'Payment advices'],
+  tokenName: 'DIESEL_PO_BOT_TOKEN', webhookPath: null, approversPath: '/payment-approvers', approvalsPath: '/payment-approvals',
+  summary(doc) {
+    const d = doc.data ?? {}, r = doc.result ?? {}, number = formatIndentNumber(doc.number || '');
+    const party = r.supplier ?? d.party ?? '', references = Array.isArray(d.references) ? d.references.length : 0;
+    const rows = [['Payment advice', number], ['Date', dmy(doc.day)], ['Location', d.location ?? doc.site], ['Party', party],
+      ['References', references ? references + ' bill(s) / order(s)' : 'On account'], ['Amount', rupees(r.amount ?? d.amount)], ['TDS', rupees(r.tds ?? 0)],
+      ['Net payable', rupees(r.net ?? r.amount)], ['Payment mode', d.mode ?? d.paymentMode ?? ''], ['Saved by', doc.createdBy ?? '']];
+    return { number, rows, litres: null, caption: caption(['Payment advice ' + number, 'Party: ' + party, 'Amount: ' + rupees(r.amount ?? d.amount)
+      + (r.tds ? ' · TDS ' + rupees(r.tds) : ''), 'Net payable: ' + rupees(r.net ?? r.amount), 'Location: ' + (d.location ?? doc.site), doc.createdBy && 'Saved by: ' + doc.createdBy]) };
+  },
+};
+
+// Inter Unit Transfer request: approved with OTPs from the giving site's Inter Unit Transfer approvers, on the PO bot.
+// Approval lets the giving site dispatch; dispatch details are still entered in Diesel.
+export const transferKind = {
+  key: 'transfer', tables: 'iutotp', callback: 'iut', quantity: false, otp: true, shared: true, pages: false,
+  noun: 'Inter Unit Transfer request', title: 'Inter Unit Transfer', plural: 'Inter Unit Transfer requests', label: 'Inter Unit Transfer', saveAction: 'Submit',
+  register: ['/entries/type/E19', 'Inter Unit Transfers'], tokenName: 'DIESEL_PO_BOT_TOKEN', webhookPath: null, approversPath: '/iut-approvers', approvalsPath: '/iut-approvals',
+  summary(doc) {
+    const d = doc.data ?? {}, number = formatIndentNumber(doc.number || '');
+    const rows = [['Inter Unit Transfer', number], ['Date', dmy(doc.day)], ['Requested by site', d.fromSite ?? ''], ['Diesel from site', d.toSite ?? ''],
+      ['Quantity', litres(d.litres)], ['Required by', dmy(d.requiredDate ?? d.requiredBy ?? '')], ['Purpose', d.purpose ?? d.remarks ?? ''], ['Requested by', d.requestedBy ?? doc.createdBy ?? '']];
+    return { number, rows, litres: Number(d.litres) || null, caption: caption(['Inter Unit Transfer request ' + number, (d.fromSite ?? '') + ' asks ' + (d.toSite ?? '') + ' for ' + litres(d.litres),
+      (d.requestedBy ?? doc.createdBy) && 'Requested by: ' + (d.requestedBy ?? doc.createdBy)]) };
+  },
 };

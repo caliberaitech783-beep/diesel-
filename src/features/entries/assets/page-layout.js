@@ -133,3 +133,35 @@
     document.addEventListener('keydown', event => { if (event.key === 'Escape' && menu.open) { menu.open = false; menu.querySelector('summary').focus(); } });
   }
 }
+
+// OTP approval: Confirm sends the OTPs typed for each approver; Resend OTP sends new ones.
+{
+  const panel = document.querySelector('[data-otp-record]');
+  if (panel) {
+    const say = (text, bad) => { const out = panel.querySelector('.otp-message'); out.textContent = text; out.classList.toggle('bad', Boolean(bad)); };
+    const post = async (step, body) => {
+      const response = await fetch('/entries/record/' + encodeURIComponent(panel.dataset.otpRecord) + '/otp/' + step, { method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ actor: document.body.dataset.actor, ...body }) });
+      const answer = await response.json().catch(() => ({}));
+      if (!response.ok) throw Error(answer.error || 'That did not work. Refresh the page and try again.');
+      return answer;
+    };
+    const buttons = [...panel.querySelectorAll('button')];
+    const run = async (step, body) => {
+      buttons.forEach(button => { button.disabled = true; });
+      try {
+        const answer = await post(step, body);
+        say(answer.message || 'Done.');
+        if (answer.approved || step === 'resend') setTimeout(() => location.reload(), 900);
+      } catch (error) { say(error.message, true); }
+      finally { buttons.forEach(button => { button.disabled = false; }); }
+    };
+    panel.querySelector('[data-otp-confirm]').addEventListener('click', () => {
+      const codes = Object.fromEntries([...panel.querySelectorAll('[data-otp-key]')].filter(box => box.value.trim()).map(box => [box.dataset.otpKey, box.value.trim()]));
+      if (!Object.keys(codes).length) return say('Type at least one OTP, then press Confirm OTP.', true);
+      run('confirm', { codes });
+    });
+    panel.querySelector('[data-otp-resend]').addEventListener('click', () => run('resend', {}));
+    panel.addEventListener('keydown', event => { if (event.key === 'Enter' && event.target.matches('[data-otp-key]')) { event.preventDefault(); panel.querySelector('[data-otp-confirm]').click(); } });
+  }
+}

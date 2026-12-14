@@ -1,7 +1,7 @@
 import express from 'express';
 import { timingSafeEqual } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { createIndentApprovalStore } from './approval-store.mjs';
+import { createIndentApprovalStore, phoneKey } from './approval-store.mjs';
 import { approvalsDenied, approvalsPage, approversDenied, approversPage } from './approver-page.mjs';
 import { indentKind } from './approval-kinds.mjs';
 import { createIndentApproval, decisionView } from './indent-approval.mjs';
@@ -13,9 +13,9 @@ export const indentWebhookPath = '/telegram/indent-approval';
 // getProfile(request) → the signed-in Pulse profile or null; isAdmin(profile) → may change the approver list.
 // Returns what Entry needs: requested(doc) after Save indent, and decision(docId) for its screens.
 // `kind` says what is being approved: indents by default, or purchase orders with their own approvers, bot and pages.
-export function registerIndentApproval(app, { db, env, fetcher, publicOrigin, getProfile, isAdmin, startSignIn, now = () => new Date().toISOString() }, kind = indentKind) {
+export function registerIndentApproval(app, { db, env, fetcher, publicOrigin, getProfile, isAdmin, startSignIn, now = () => new Date().toISOString(), alsoOnBot = () => [] }, kind = indentKind) {
   const { approversPath, approvalsPath } = kind, webhookPath = kind.webhookPath;
-  const store = createIndentApprovalStore(db, kind.tables);
+  const store = createIndentApprovalStore(db, kind.tables, { bot: kind.tokenName });
   const token = env[kind.tokenName]?.trim();
   const telegram = validBotToken(token) ? createTelegram(token, fetcher) : null;
   const bot = { configured: Boolean(token), username: '', webhook: undefined, calls: 0, since: now() };
@@ -58,18 +58,24 @@ export function registerIndentApproval(app, { db, env, fetcher, publicOrigin, ge
   // What is wrong with the saved value, without showing it: only its length and whether it has the two parts of a token.
   if (token && !telegram) Object.assign(bot, { problem: 'format', length: token.length, quoted: /^["'].*["']$/.test(token), parts: token.split(':').length });
 
-  if (telegram) {
+  // A list that shares another list's bot (Payment Advice and Inter Unit Transfer use the PO bot) only sends with it:
+  // that list's webhook passes it the button presses and replies that are its own.
+  if (telegram && !kind.shared) {
     connect();
     app.post(webhookPath, express.json({ limit: '256kb' }), async (request, response) => {
       const given = Buffer.from(String(request.get('x-telegram-bot-api-secret-token') ?? '')), expected = Buffer.from(telegram.webhookSecret);
       if (given.length !== expected.length || !timingSafeEqual(given, expected)) return response.sendStatus(403);
       // Always acknowledged, so one bad update is not redelivered for hours.
-      try { await approval.update(request.body); } catch (error) { report(error); }
+      try {
+        let handled = false;
+        for (const other of alsoOnBot()) if (!handled) handled = await other.update(request.body);
+        if (!handled) await approval.update(request.body);
+      } catch (error) { report(error); }
       response.sendStatus(200);
     });
   }
 
-  app.use(approversPath + '/assets', express.static(assets, { index: false }));
+  if (kind.pages !== false) app.use(approversPath + '/assets', express.static(assets, { index: false }));
   const admin = handler => async (request, response, next) => {
     try {
       const profile = await getProfile(request);
@@ -84,19 +90,19 @@ export function registerIndentApproval(app, { db, env, fetcher, publicOrigin, ge
   const show = (response, person, error) => response.status(error ? 422 : 200).type('html')
     .send(approversPage({ name: person.name, approvers: store.approvers(), bot, error, kind }));
   const form = express.urlencoded({ extended: false, limit: '2kb' });
-  app.get(approversPath, admin(async (_request, response, person) => {
+  if (kind.pages !== false) app.get(approversPath, admin(async (_request, response, person) => {
     // The page shows the current state at once; a retry already waiting is left to its own time.
     if (telegram && !bot.username && !retry) await connect();
     show(response, person);
   }));
-  app.post(approversPath, form, admin((request, response, person) => {
+  if (kind.pages !== false) app.post(approversPath, form, admin((request, response, person) => {
     const { name, phone, pulseLogin } = request.body ?? {};
     try {
       store.addApprover({ name: String(name ?? '').trim(), phone: String(phone ?? ''), pulseLogin: String(pulseLogin ?? '').trim() }, person.login, now());
     } catch (error) { return show(response, person, error.message); }
     response.redirect(303, approversPath);
   }));
-  app.post(approversPath + '/remove', form, admin((request, response) => {
+  if (kind.pages !== false) app.post(approversPath + '/remove', form, admin((request, response) => {
     const id = Number(request.body?.id);
     if (Number.isSafeInteger(id)) store.removeApprover(id);
     response.redirect(303, approversPath);
@@ -116,8 +122,8 @@ export function registerIndentApproval(app, { db, env, fetcher, publicOrigin, ge
   };
   const list = (response, person, error) => response.status(error ? 422 : 200).type('html')
     .send(approvalsPage({ name: person.name, pending: store.pending(), recent: store.recent(), error, kind }));
-  app.get(approvalsPath, approver((_request, response, person) => list(response, person)));
-  app.post(approvalsPath + '/decide', form, approver(async (request, response, person) => {
+  if (kind.pages !== false) app.get(approvalsPath, approver((_request, response, person) => list(response, person)));
+  if (kind.pages !== false) app.post(approvalsPath + '/decide', form, approver(async (request, response, person) => {
     const { doc, decision, sanctioned, reason, back } = request.body ?? {};
     try { await approval.decide(String(doc ?? ''), { decision, sanctioned, reason }, person); }
     catch (error) { return list(response, person, error.message); }
@@ -130,12 +136,28 @@ export function registerIndentApproval(app, { db, env, fetcher, publicOrigin, ge
     waiting: doc => store.request(doc),
     // Sends the saved indent for approval. Resolves to how many people received it; never rejects into the save.
     // With no bot and nobody on the list there is no one to ask, so the indent simply stays Saved.
-    requested: (doc, sources) => telegram || store.approvers().length ? approval.requested(doc, sources).catch(error => { report(error); return 0; }) : Promise.resolve(null),
+    requested: (doc, sources) => telegram || store.approvers().length || kind.approversFor ? approval.requested(doc, sources).catch(error => { report(error); return 0; }) : Promise.resolve(null),
     // Whether anyone can be asked at all. With no bot and no approvers, nothing is sent for approval.
-    active: () => Boolean(telegram || store.approvers().length),
+    active: () => kind.otp && kind.shared ? store.approvers().length > 0 : Boolean(telegram || store.approvers().length),
     withdraw: doc => approval.withdraw(doc).catch(report),
     kind,
-    decision: doc => decisionView(store.request(doc)),
+    // An OTP request says whom it still waits for.
+    decision: doc => {
+      const request = store.request(doc);
+      if (request && kind.otp) {
+        request.otp_kind = true;
+        const waiting = store.otps(doc).filter(person => !person.done_at).map(person => person.name);
+        if (request.status === 'pending') request.otp = waiting.length ? 'Waiting for OTP from ' + waiting.join(', ') : 'Sent for approval';
+      }
+      return decisionView(request);
+    },
+    update: update => approval.update(update),
+    contactChat: phone => store.contactChat(phone),
+    listed: phone => store.approvers().some(row => row.phone === phoneKey(phone)),
+    // OTP approval: the maker types the OTPs; Resend sends new ones; the view lists who has approved.
+    confirm: (doc, rev, codes) => approval.confirm(doc, rev, codes),
+    resend: (doc, sources) => approval.resend(doc, sources),
+    otpView: doc => approval.otpView(doc),
     status: () => ({ bot: { ...bot }, failures: [...failures] }),
   };
 }
