@@ -44,7 +44,7 @@ export const categories = [
     reports: [{ id: 'stock-statement', name: 'Stock Statement', href: '/entries/stock-statement', about: 'Opening, stock in, stock out and closing of a storage location' }] },
   { id: 'vehicle-fuel', name: 'VEHICLE FUEL ENTRY', icon: 'fuel', about: 'Diesel issued to vehicles and equipment', types: ['E11'] },
   { id: 'accounts', name: 'ACCOUNTS & BILLING', icon: 'accounts', about: 'Supplier bills, debit notes, recoveries and vouchers', types: ['E8', 'E9', 'E13', 'E21'],
-    reports: [{ id: 'ledger', name: 'Ledger', href: '/entries/ledger', about: 'Opening, every voucher line with its running balance, and closing of an account' }] },
+    reports: [{ id: 'ledger', name: 'Ledger', href: '/entries/ledger', needs: 'E21', about: 'Opening, every voucher line with its running balance, and closing of an account' }] },
   { id: 'control', name: 'CONTROL', icon: 'control', about: 'Daily count, corrections and month-end close', types: ['E15', 'E16', 'E17'] },
 ];
 export const categoryOf = type => categories.find(category => category.types.includes(type));
@@ -67,6 +67,7 @@ export function workspaceFor(actor) {
   return categories.map(category => ({ ...category,
     modules: category.types.filter(type => allowed.has(type)).map(type => ({ ...byId[type], about: purposes[type] ?? '', href: '/entries/type/' + type }))
       // Reports open a page of their own and make no entry; they show where the category has an entry this person may open.
-      .concat(category.types.some(type => allowed.has(type)) ? (category.reports ?? []).map(report => ({ ...report, report: true })) : []) }))
+      // A report that reads one entry (the Ledger reads vouchers) shows only to those who may open that entry.
+      .concat(category.types.some(type => allowed.has(type)) ? (category.reports ?? []).filter(report => !report.needs || allowed.has(report.needs)).map(report => ({ ...report, report: true })) : []) }))
     .filter(category => category.modules.length);
 }
