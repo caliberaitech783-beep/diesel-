@@ -145,3 +145,50 @@ test('the Ledger opens for whoever sees the Voucher register, and its card shows
   assert.ok(cards('entry-5').includes('Ledger'), 'Accounts Executive sees the Ledger');
   assert.ok(!cards('entry-9').includes('Ledger'), 'Site Store does not');
 });
+
+test('a passed Purchase Bill makes the ERP purchase voucher and the TDS voucher made from it', async () => {
+  const { billVouchers, tdsAccount } = await import('./bill-vouchers.mjs');
+  // The ERP's bill: 35,000 L @ ₹96.64; GRN put ₹41,90,400.70 in GR/IR; bill ₹41,99,999 after a round off; TDS 194Q ₹3,382.
+  const grn = { id: 'g9', type: 'E7', site: 'Dhoptala', number: 'CMLL/GRN/DOT/26-27/00011', status: 'Posted', data: { materials: [{ material: '19726 · Diesel (HSD BS VI)' }] },
+    result: { received: 35000, accepted: 35000, value: 4190400.7 } };
+  const bill = { id: 'b9', type: 'E8', site: 'Dhoptala', number: 'CMLL/SBM/DOT/26-27/00004', status: 'Posted', day: '2026-12-08',
+    data: { location: 'Dhoptala OC (2nd)', party: 'RELIANCE INDUSTRIES LTD(BG)', bill: '2410016406', billDate: '2026-12-05', passDate: '2026-12-09', grn: 'g9', tdsNature: 'TDS ON PURCHASE · 194Q' },
+    result: { pbAmount: 4199999, roundOff: -1.4, challanQty: 35000, materialTotal: 3382400, tds: 3382 } };
+  const made = billVouchers(bill, grn, []);
+  assert.deepEqual(made.purchase.data.lines.map(line => [line.side, line.account, line.amount]), [['Cr', 'RELIANCE INDUSTRIES LTD(BG)', 4199999],
+    ['Dr', 'GR/IR ACCOUNT COST', 4190400.7], ['Dr', 'PRICE DIFFERENCE A/C', 9599.7], ['Cr', 'ROUND OFF ACCOUNT', 1.4]]);
+  const side = (lines, which) => lines.filter(line => line.side === which).reduce((sum, line) => sum + line.amount, 0);
+  assert.equal(Math.round(side(made.purchase.data.lines, 'Dr') * 100), Math.round(side(made.purchase.data.lines, 'Cr') * 100), 'the purchase voucher balances');
+  assert.deepEqual([made.purchase.day, made.purchase.data.voucherType, made.purchase.data.autoRef, made.purchase.data.bill], ['2026-12-09', 'Journal', 'CMLL/SBM/DOT/26-27/00004', 'b9']);
+  assert.equal(made.purchase.data.narration, 'Being the Amt credited towards purchase of DIESEL (HSD BS VI) for Qty 35000.000 @ 96.64 per LITER as per Bill No. 2410016406 Dt 05-12-2026 · Purchase Bill CMLL/SBM/DOT/26-27/00004 · GRN CMLL/GRN/DOT/26-27/00011');
+  assert.deepEqual(made.tds.data.lines.map(line => [line.side, line.account, line.amount]), [['Dr', 'RELIANCE INDUSTRIES LTD(BG)', 3382], ['Cr', 'TDS 194Q PURCHASE OF GOODS PAYABLE', 3382]]);
+  assert.equal(made.tds.data.narration, 'Being amount debited towards TDS on Bill No 2410016406');
+  // A bill below the GRN value credits the price difference; no TDS, no TDS voucher; the GRN's own posted voucher sets GR/IR.
+  const lower = billVouchers({ ...bill, result: { ...bill.result, pbAmount: 4180000, roundOff: 0, tds: 0 } }, grn,
+    [{ type: 'E21', status: 'Posted', data: { grn: 'g9', lines: [{ side: 'Cr', account: 'GR/IR ACCOUNT COST', amount: 4190000 }] } }]);
+  assert.deepEqual(lower.purchase.data.lines.map(line => [line.side, line.account, line.amount]), [['Cr', 'RELIANCE INDUSTRIES LTD(BG)', 4180000], ['Dr', 'GR/IR ACCOUNT COST', 4190000], ['Cr', 'PRICE DIFFERENCE A/C', 10000]]);
+  assert.equal(lower.tds, undefined);
+  assert.equal(tdsAccount('NO TDS'), undefined);
+  assert.equal(tdsAccount('TDS ON CONTRACT · 194C', [{ name: 'TDS 194C CONTRACTOR PAYABLE' }]), 'TDS 194C CONTRACTOR PAYABLE');
+});
+
+test('Purchase Bills passed before automatic vouchers get them once, on their pass date, with the numbers kept on the bill', async () => {
+  const { openDieselDatabase } = await import('../../data/database.mjs');
+  const { createEntryStore } = await import('./entry-store.mjs');
+  const db = openDieselDatabase(':memory:');
+  createEntryStore(db);
+  const put = doc => db.prepare('INSERT INTO entry_review_docs(id,document) VALUES(?,?)').run(doc.id, JSON.stringify(doc));
+  put({ id: 'g1', type: 'E7', site: 'Jayant', status: 'Posted', rev: 2, day: '2026-12-01', number: 'CMLL/GRN/JOC/26-27/00002', data: {}, result: { received: 10000, accepted: 10000, value: 950000 } });
+  put({ id: 'b1', type: 'E8', site: 'Jayant', status: 'Posted', rev: 2, day: '2026-12-02', number: 'CMLL/SBM/JOC/26-27/00001',
+    data: { location: 'Jayant OC', party: 'SANA PETROLEUM', bill: '7788', billDate: '2026-12-01', passDate: '2026-12-03', grn: 'g1', tdsNature: 'TDS ON PURCHASE · 194Q' },
+    result: { pbAmount: 951000, roundOff: 0, challanQty: 10000, materialTotal: 900000, tds: 900 } });
+  const store = createEntryStore(db);
+  const every = store.everyEntry(), bill = every.find(row => row.id === 'b1'), vouchers = every.filter(row => row.type === 'E21');
+  assert.equal(vouchers.length, 2);
+  assert.ok(bill.result.voucher.number && bill.result.tdsVoucher.number, 'the bill keeps both voucher numbers');
+  const purchase = vouchers.find(row => row.id === bill.result.voucher.id), tds = vouchers.find(row => row.id === bill.result.tdsVoucher.id);
+  assert.deepEqual([purchase.day, purchase.status, purchase.data.autoRef, tds.data.autoRef], ['2026-12-03', 'Posted', 'CMLL/SBM/JOC/26-27/00001', bill.result.voucher.number]);
+  assert.match(purchase.number, /VCH/, 'the existing Voucher series');
+  createEntryStore(db);
+  assert.equal(createEntryStore(db).everyEntry().filter(row => row.type === 'E21').length, 2, 'made once only');
+});

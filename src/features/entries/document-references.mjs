@@ -67,7 +67,7 @@ export function documentChain(doc, all) {
   if (!doc?.id) return '';
   const related = relatedDocuments(doc, all);
   if (!related.length) return '';
-  const list = [...related, doc].sort((a, b) => rank(a.type) - rank(b.type) || String(a.day).localeCompare(String(b.day)));
+  const list = [...related, doc].sort((a, b) => rank(a.type) - rank(b.type) || String(a.day).localeCompare(String(b.day)) || String(a.number ?? '').localeCompare(String(b.number ?? '')));
   const steps = [];
   for (const item of list) {
     const last = steps.at(-1);

@@ -16,6 +16,7 @@ import { entryReasons, reasonError } from './entry-reasons.mjs';
 import { paymentReferences } from '../payment-advice/payment-references.mjs';
 import { transferVoucher } from './branch-vouchers.mjs';
 import { grnVoucher } from './grn-voucher.mjs';
+import { billVouchers } from './bill-vouchers.mjs';
 import { siteTransferStep, transferSeenAt, transferOpenTo, transferNotices } from './site-transfer.mjs';
 import { transferStock } from './transfer-stock.mjs';
 import { fuelIssueDefinition, isFuelIssueData, isFuelIssue } from './fuel-issue-masters.mjs';
@@ -240,6 +241,39 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     persist(doc,'Pulse','Purchase voucher for the GRN '+formatIndentNumber(grn.number));
     grn.result.voucher={id:doc.id,number:formatIndentNumber(doc.number)};
   }
+  // The vouchers of a passed Purchase Bill: the purchase voucher, and the TDS voucher made from it. Posted by Pulse on the
+  // bill's pass date at the bill's site; their numbers are kept on the bill. Returns a note for the bill's history.
+  function purchaseBillVouchers(bill) {
+    if (bill.result.voucher) return '';
+    const grn=get(bill.data.grn), made=billVouchers(bill,grn,all().filter(row=>row.type==='E21'));
+    if (made.missing) return 'Purchase voucher not made: '+made.missing+'. Pass it as a Voucher by hand.';
+    const post=(part,role,text)=>{
+      const now=new Date();
+      const doc={id:randomUUID(),type:'E21',site:part.site,maker:'Pulse',role:'System',createdBy:'Pulse',createdByRole:role,day:part.day,created:now.toISOString(),rev:0,status:'Posted',number:'',data:part.data,result:part.result,stage:0};
+      assignNumber(doc); persist(doc,'Pulse',text); return {id:doc.id,number:formatIndentNumber(doc.number)};
+    };
+    const billNo=formatIndentNumber(bill.number);
+    bill.result.voucher=post(made.purchase,'Auto · Purchase Bill','Purchase voucher for the Purchase Bill '+billNo);
+    if (made.tds) {
+      made.tds.data.autoRef=bill.result.voucher.number;
+      bill.result.tdsVoucher=post(made.tds,'Auto · Purchase voucher','TDS voucher for the Purchase Bill '+billNo+', made from '+bill.result.voucher.number);
+    }
+    return 'Purchase voucher '+bill.result.voucher.number+(bill.result.tdsVoucher?' and TDS voucher '+bill.result.tdsVoucher.number:'')+(made.tdsMissing?' · TDS voucher not made: '+made.tdsMissing:'');
+  }
+  // Purchase Bills passed before their vouchers were made automatically get them once, dated on their pass date.
+  function backfillBillVouchers() {
+    // A bill whose vouchers cannot be made yet is tried again at the next start, once what was missing is there.
+    const waiting=all().filter(row=>row.type==='E8'&&row.status==='Posted'&&row.data?.location!==undefined&&!row.result?.voucher);
+    for (const bill of waiting) {
+      try {
+        db.exec('BEGIN IMMEDIATE');
+        const note=purchaseBillVouchers(bill);
+        if (bill.result.voucher) { delete bill.result.voucherNote; persist(bill,'Pulse',note); }
+        else if (bill.result.voucherNote!==note) { bill.result.voucherNote=note; persist(bill,'Pulse',note); }
+        db.exec('COMMIT');
+      } catch { try { db.exec('ROLLBACK'); } catch { /* nothing open */ } }
+    }
+  }
   // The branch entry of an Inter Unit Transfer step, posted as a Voucher by Pulse at the site whose books it belongs to.
   function branchVoucher(source,step) {
     const made=transferVoucher(source,step);
@@ -275,6 +309,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     if (doc.type==='E19') { doc.status='Requested';return; }
     doc.status='Posted';
     if (doc.type==='E7') purchaseVoucher(doc);
+    if (doc.type==='E8' && doc.data.location!==undefined) { const note=purchaseBillVouchers(doc); if (!doc.result.voucher) doc.result.voucherNote=note; }
     if (doc.result.generateGRN) autoGrn(doc);
     if (doc.type==='E16') correct(doc);
   }
@@ -514,6 +549,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     persist(doc,actor.id,'Payment details saved');
     return doc;
   }
+  backfillBillVouchers();
   return {read,write,remove,fresh,openIndent,definition,stockPicture,storageBalances,dayFor,approveIndent,decideOrder,savePayment,previewPayment,
     paymentReferences:(actor,query)=>paymentReferences(paymentContext(actor,query),all()),
     transferStock:exclude=>transferStock(all(),{exclude}),
