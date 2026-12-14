@@ -15,6 +15,18 @@ const stamp = (at = new Date()) => { const d = new Date(at); return d.toLocaleDa
 const clock = () => new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false });
 const uuid = () => crypto.randomUUID ? crypto.randomUUID() : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16));
 const actor = root.dataset.actor;
+// After a fuel issue is saved, a large green card says so at a glance: litres, vehicle and entry number.
+function savedCard(no, vehicle, litres, shift) {
+  let card = document.querySelector('#fi-saved');
+  if (!card) { card = document.createElement('div'); card.id = 'fi-saved'; card.setAttribute('role', 'status'); document.body.append(card); }
+  card.replaceChildren();
+  const big = document.createElement('b'); big.textContent = 'Saved · ' + fmt(litres, 0) + ' L';
+  const line = document.createElement('span'); line.textContent = [vehicle, shift && shift + ' shift'].filter(Boolean).join(' · ');
+  const small = document.createElement('small'); small.textContent = no;
+  card.append(big, line, small); card.hidden = false; card.classList.remove('show'); void card.offsetWidth; card.classList.add('show');
+  clearTimeout(card._t); card._t = setTimeout(() => { card.hidden = true; }, 3500);
+  card.onclick = () => { card.hidden = true; };
+}
 function toast(m, long) { const t = $('toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(t._t); t._t = setTimeout(() => t.style.display = 'none', long ? 9000 : 4200); }
 async function send(url, body) {
   const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body) });
@@ -399,6 +411,7 @@ async function mSave(andNew) {
     const L = (LAST[plate(v.no)] ??= {}); if (data.kmr != null) { L.kmr = data.kmr; L.kmrAt = $('m_date').value; } if (data.hmr != null) { L.hmr = data.hmr; L.hmrAt = $('m_date').value; }
     ENTRIES.unshift(e); mLastNo = { no: e.no, at: stamp(e.at) }; renderList(e.no); mDocs();
     toast(`${e.no} saved · ${v.no} · ${fmt(q, 0)} L from ${sLabel(sto)}`);
+    savedCard(e.no, v.no, q, data.shift ?? '');
     if (andNew) { mClear(true); mLastNo = null; mDocs(); $('m_veh').focus(); } else showSto();
   } catch (error) {
     // Filled earlier this shift from another device: show the reason box with the server's message.

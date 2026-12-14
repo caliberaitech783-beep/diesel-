@@ -7,6 +7,8 @@ import { financialYear } from './dashboard-figures.mjs';
 
 const shown = value => Math.abs(value).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const side = value => value ? shown(value) + (value > 0 ? ' Dr' : ' Cr') : '0.00';
+// A credit balance is shown in red, so an account in credit stands out.
+const balance = value => `<span${value < 0 ? ' class="is-cr"' : ''}>${esc(side(value))}</span>`;
 const dayText = day => String(day ?? '').slice(0, 10).split('-').reverse().join('-');
 const isDay = value => /^\d{4}-\d{2}-\d{2}$/.test(value ?? '');
 
@@ -33,10 +35,10 @@ export function ledgerPage(actor, vouchers, query, { sites, today }) {
     .map(([label, value, note]) => `<div class="kpi"><span class="kpi-top"><span class="kpi-label">${esc(label)}</span></span><strong class="kpi-value">₹ ${esc(value)}</strong><span class="kpi-note">${esc(note)}</span></div>`).join('');
   const table = `<section class="dash-card span-3"><header><h2>Account entries</h2><p class="dash-note">Posted vouchers in date order · the balance after each line</p></header>
     <div class="scroll"><table class="dash-table ledger-table"><thead><tr><th>Date</th><th>Voucher No.</th><th>Type</th><th>Location</th><th>Auto Ref</th><th>Narration</th><th class="number">Debit (₹)</th><th class="number">Credit (₹)</th><th class="number">Balance (₹)</th></tr></thead>
-    <tbody><tr class="ledger-edge"><td>${esc(dayText(from))}</td><td colspan="5">Opening balance</td><td></td><td></td><td class="number">${esc(side(book.opening))}</td></tr>
+    <tbody><tr class="ledger-edge"><td>${esc(dayText(from))}</td><td colspan="5">Opening balance</td><td></td><td></td><td class="number">${balance(book.opening)}</td></tr>
     ${book.rows.map(row => `<tr><td>${esc(dayText(row.day))}</td><td><a class="record-link" href="/entries/record/${esc(row.id)}">${esc(row.number)}</a></td><td>${esc(row.type ?? '')}</td><td>${esc(row.location ?? '')}</td>
-      <td>${esc(row.autoRef)}</td><td class="ledger-narration" title="${esc(row.narration)}">${esc(row.narration)}</td><td class="number">${row.dr ? esc(shown(row.dr)) : ''}</td><td class="number">${row.cr ? esc(shown(row.cr)) : ''}</td><td class="number">${esc(side(row.balance))}</td></tr>`).join('')
+      <td>${esc(row.autoRef)}</td><td class="ledger-narration" title="${esc(row.narration)}">${esc(row.narration)}</td><td class="number">${row.dr ? esc(shown(row.dr)) : ''}</td><td class="number">${row.cr ? esc(shown(row.cr)) : ''}</td><td class="number">${balance(row.balance)}</td></tr>`).join('')
       || '<tr><td colspan="9" class="chart-empty">No vouchers on this account in this period</td></tr>'}
-    <tr class="ledger-edge"><td>${esc(dayText(to))}</td><td colspan="5">Closing balance</td><td class="number">${esc(shown(book.debit))}</td><td class="number">${esc(shown(book.credit))}</td><td class="number">${esc(side(book.closing))}</td></tr></tbody></table></div></section>`;
+    <tr class="ledger-edge"><td>${esc(dayText(to))}</td><td colspan="5">Closing balance</td><td class="number">${esc(shown(book.debit))}</td><td class="number">${esc(shown(book.credit))}</td><td class="number">${balance(book.closing)}</td></tr></tbody></table></div></section>`;
   return page('Ledger', actor, 'ledger', '/entries/ledger', `${filter}<div class="kpi-grid n4">${tiles}</div><div class="dash-grid">${table}</div>`, heading);
 }
