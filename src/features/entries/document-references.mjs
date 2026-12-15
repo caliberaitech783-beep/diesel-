@@ -11,6 +11,7 @@ const stages = ['E1', 'E2', 'E4', 'E18', 'E7', 'E8', 'E9', 'E3', 'E21', 'E19', '
 const rank = type => { const at = stages.indexOf(type); return at < 0 ? stages.length : at; };
 
 // Every text a document's boxes hold, including the boxes of its rows.
+export function referenceTexts(value, found = new Set(), depth = 0) { return texts(value, found, depth); }
 function texts(value, found = new Set(), depth = 0) {
   if (depth > 4 || value === null || value === undefined) return found;
   if (typeof value === 'string') {

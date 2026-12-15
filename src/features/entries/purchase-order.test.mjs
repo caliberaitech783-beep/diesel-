@@ -155,7 +155,8 @@ test('the maker reopens a purchase order awaiting approval, edits it and sends i
     assert.deepEqual([po.status,po.stage,po.number,Number(po.data.tolerance)],['Awaiting approval',0,number,1]);
   }
   const posted=submit('E1',{litres:100,requiredBy:0,reason:review.reasons[0]});
-  assert.throws(()=>store.write(posted.id,actor('Site In-charge'),{action:'Edit',rev:posted.rev}),/Only a purchase order awaiting approval/);
+  // Any other saved entry can be reopened by the person who made it while nothing has been made from it.
+  assert.throws(()=>store.write(posted.id,{...actor('Site In-charge'),id:'someone-else'},{action:'Edit',rev:posted.rev}),/only the person who made it, or a Diesel administrator/);
 
   // After approval the order is final: no Edit button and no way to reopen it.
   po=approve(po.status==='Draft'?store.write(po.id,maker,{type:'E2',action:'Submit',rev:po.rev,day,data:order}):po);

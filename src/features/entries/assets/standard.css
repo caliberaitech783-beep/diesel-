@@ -104,3 +104,16 @@ body.order-workspace .order-card legend { margin-bottom:8px; }
 body.order-workspace .order-grid { gap:8px 12px; }
 body.order-workspace [class*="panel-body"] { padding-top:10px; padding-bottom:10px; }
 body.order-workspace [class*="panel-head"] { padding-top:8px; padding-bottom:8px; }
+
+/* The Edit / Delete window of a saved record. */
+.record-actions{width:min(420px,calc(100vw - 24px));padding:0;border:0;border-radius:12px;box-shadow:0 18px 50px rgba(13,29,47,.28)}
+.record-actions::backdrop{background:rgba(13,29,47,.55)}
+.record-actions .ds-actions-head{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line,#e2e8f0)}
+.record-actions .ds-actions-head button{border:0;background:none;font-size:20px;cursor:pointer}
+.record-actions .ds-actions-number{margin:10px 16px 4px;font-weight:600}
+.record-actions .record-actions-hint,.record-actions .record-actions-why,.record-actions .ds-actions-confirm p{margin:4px 16px 10px;font-size:13px}
+.record-actions .record-actions-why{color:#9a3412;background:#fff7ed;border:1px solid #fed7aa;border-radius:8px;padding:8px 10px}
+.record-actions .ds-actions-buttons{display:flex;justify-content:flex-end;gap:8px;padding:0 16px 14px}
+.record-actions button.danger{background:#b91c1c;color:#fff;border-color:#b91c1c}
+.record-actions button:disabled{opacity:.45;cursor:not-allowed}
+.record-actions output{display:block;margin:0 16px 12px;font-size:13px;color:#b91c1c}
