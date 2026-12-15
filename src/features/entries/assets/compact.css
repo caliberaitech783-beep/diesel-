@@ -272,7 +272,13 @@ html[data-theme="dark"] :is(.bar, .entry-record-heading, .pb-heading, .order-hea
 .register-panel .filters label:not(.search-field) { flex: 1 1 140px; }
 .register-panel .filters :is(input, select) { height: 34px; min-height: 34px; font-size: 13px; text-transform: none; letter-spacing: 0; }
 /* The Filter button only: the small calendar button inside a date box (.dmy-pick) and the location picker keep their own look. */
-.register-panel .filters > button, .register-panel .filters button.ticks-button { height: 34px; padding: 0 16px; border-radius: 8px; background: var(--primary-bg, #1f5fe0); color: #fff; border: 0; font-weight: 600; }
+.register-panel .filters > button { flex: 0 0 auto; width: auto; min-width: 104px; height: 34px; min-height: 34px; padding: 0 18px; border-radius: 8px; background: var(--primary-bg, #1f5fe0); color: #fff; border: 0; font-weight: 600; font-size: 13px; }
+.register-panel .filters > button:hover { filter: brightness(1.06); }
+/* The location picker reads like the other boxes: white, bordered, a small chevron, names in normal case. */
+.register-panel .filters .ticks { min-width: 0; }
+.register-panel .filters button.ticks-button { height: 34px; min-height: 34px; padding: 0 28px 0 10px; font-size: 13px; font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--ink); background-color: var(--surface, #fff); border: 1px solid var(--control-border, var(--border)); border-radius: 7px; }
+.register-panel .filters button.ticks-button:focus-visible { outline: 2px solid var(--primary-bg, #1f5fe0); outline-offset: 1px; }
+.register-panel .filters [data-clear-filters] { margin-left: 2px; }
 .register-panel .filters .dmy-box > .dmy-text { padding-right: 30px; }
 .register-panel .filters [data-clear-filters] { align-self: center; font-size: 13px; color: var(--link); }
 .register-panel .panel-head .actions { gap: 6px; }
@@ -337,3 +343,7 @@ html[data-theme=dark] .profile-logout { color: #ff9b9b !important; border-color:
 html[data-theme=dark] .otp-panel { background: #18243a; border-color: #33507e; }
 html[data-theme=dark] .otp-row input { background: #101826; border-color: #34405a; color: inherit; }
 @media print { .otp-panel { display: none !important; } }
+.register-panel .filters button.ticks-button { text-align: left; justify-content: flex-start; }
+/* The search glass sits in the box, under its label. */
+.register-panel .filters .search-field::before { top: auto; bottom: 12px; }
+.register-panel .filters .search-field::after { top: auto; bottom: 9px; }

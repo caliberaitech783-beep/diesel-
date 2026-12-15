@@ -59,10 +59,12 @@
 .indent-record-fields>div { display:grid; align-content:start; gap:4px; padding:4px 0 8px; border-bottom:1px solid var(--border); min-width:0; }
 .indent-record-fields span { color:var(--muted); font-size:12px; }
 .indent-record-fields strong { font-size:14px; font-weight:500; overflow-wrap:anywhere; }
-.indent-workspace .filters { display:grid; grid-template-columns:minmax(180px,1.5fr) minmax(100px,.65fr) repeat(2,minmax(135px,1fr)) auto; align-items:end; gap:12px; }
-.indent-workspace .filters label { min-width:0; font-size:12px; }
-.indent-workspace .filters :is(input,select,button:not(.dmy-pick)) { width:100%; min-height:40px; }
-.indent-workspace .filters>a { grid-column:1/-1; justify-self:start; font-size:12px; }
+/* Indent register filters: search, status, location, from, to and the Filter button on one row; Clear filters under it. */
+.indent-workspace .filters { display:grid; grid-template-columns:minmax(180px,1.6fr) minmax(110px,.7fr) minmax(160px,1fr) repeat(2,minmax(130px,.9fr)) auto; align-items:end; gap:10px; }
+.indent-workspace .filters label { min-width:0; }
+.indent-workspace .filters :is(input,select) { width:100%; }
+.indent-workspace .filters>button { width:auto; justify-self:end; }
+.indent-workspace .filters>a { grid-column:1/-1; justify-self:start; font-size:12px; margin-top:-2px; }
 .indent-workspace .search-field::before { top:auto; bottom:14px; }
 .indent-workspace .search-field::after { top:auto; bottom:11px; }
 @media(max-width:1000px) {
@@ -71,6 +73,7 @@
   .indent-delivery-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
   .indent-workspace .filters { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .indent-workspace .filters .search-field { grid-column:1/-1; }
+  .indent-workspace .filters>button { grid-column:1/-1; width:100%; justify-self:stretch; }
 }
 @media(max-width:700px) {
   .indent-workspace main { padding-inline:14px; }
