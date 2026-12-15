@@ -212,3 +212,12 @@ test('a posted Stock Journal makes its Journal voucher: excess Inventory Dr / Co
   assert.deepEqual(short.data.lines.map(line => [line.side, line.account]), [['Dr', 'CONSUMPTION DIESEL'], ['Cr', 'INVENTORY DIESEL']]);
   assert.equal(stockJournalVoucher({ ...journal, result: { ...journal.result, amount: 0 } }).missing, 'the Stock Journal has no amount');
 });
+
+test('every voucher\'s account entries show a Location column between Dr / Cr and Account Head', () => {
+  const lines = [{ side: 'Dr', account: 'INVENTORY DIESEL', amount: 100 }, { side: 'Cr', account: 'GR/IR CLEARING', amount: 100 }];
+  const html = voucherFields({ site: 'Jayant OC', businessDay: '2026-12-15', voucherChoices: { sites: ['Jayant OC'], accounts: [], banks: [], refs: [] } }, { id: 'v', day: '2026-12-15', rev: 1, status: 'Posted', data: { location: 'Jayant OC', voucherType: 'Journal', lines } });
+  assert.match(html, /<th>Dr \/ Cr<\/th><th>Location<\/th><th>Account Head<\/th>/);
+  assert.equal(html.match(/<td class="loc" data-vch-loc>Jayant OC<\/td><td>(INVENTORY DIESEL|GR\/IR CLEARING)<\/td>/g).length, 2);
+  assert.doesNotMatch(html, /<th>Account<\/th>/);
+  assert.match(html, /<tfoot><tr><td colspan="5">Total/);
+});
