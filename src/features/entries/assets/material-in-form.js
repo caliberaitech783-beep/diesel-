@@ -35,7 +35,7 @@
       for(const box of form.querySelectorAll('[data-from-order]')) { box.value=''; delete box.dataset.fromOrder; }
       orderRates=null; compareRates();
       fill(ds,''); for(const name of ['number','litres','party','order','material']) shown(name).value='';
-      summary.textContent='No Delivery Schedule selected.'; day.disabled=true; for(const box of form.querySelectorAll('[name=gateTime],[name=gateAmPm]')) box.disabled=true;
+      summary.textContent='No Delivery Schedule selected.'; day.disabled=true;
       dateHint.textContent='Select a Delivery Schedule to enable the date.';
     }
     function apply(schedule) {
@@ -48,7 +48,7 @@
       summary.textContent='DS Date: '+indian(schedule.day)+(schedule.deliveryLocation?' · '+schedule.deliveryLocation:'');
       // Transport details are suggested from the schedule and its purchase order; each can be changed.
       for(const [name,value] of [['vehicleNo',schedule.vehicle],['transporter',schedule.transporter],['freightType',schedule.freightType]]) if(value) fill(named(name),value);
-      day.disabled=false; for(const box of form.querySelectorAll('[name=gateTime],[name=gateAmPm]')) box.disabled=false; poDelivery=schedule.poDelivery??''; arrival();
+      day.disabled=false; poDelivery=schedule.poDelivery??''; arrival();
       shown('number').dispatchEvent(new Event('change',{bubbles:true}));
       dialog.close(); day.focus();
     }
@@ -208,14 +208,3 @@
   }
 }
 
-// Material In Time: digits typed as 945 or 0945 read 09:45 (9:45 is padded to 09:45 on leaving the box).
-{
-  const time=document.querySelector('#entry-form [data-mi-time]');
-  time?.addEventListener('input',()=>{
-    time.value=time.value.replace(/[^\d:]/g,'');
-    if (time.value.includes(':')) return;
-    const digits=time.value.slice(0,4), hour=digits[0]>'1'?1:2;
-    if (digits.length>hour) time.value=digits.slice(0,hour)+':'+digits.slice(hour);
-  });
-  time?.addEventListener('blur',()=>{ if (/^\d:\d\d$/.test(time.value)) time.value='0'+time.value; });
-}
