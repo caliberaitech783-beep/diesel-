@@ -4,7 +4,7 @@
 //       GR/IR ACCOUNT COST       Dr  what the GRN's voucher credited to GR/IR, so the GRN's GR/IR clears
 //       PRICE DIFFERENCE A/C     Dr/Cr  the bill before round off less that GR/IR amount (Dr when the bill is higher)
 //       ROUND OFF ACCOUNT        Dr/Cr  the bill's round off (Dr when rounded up)
-//  2. TDS voucher (Journal), made from the purchase voucher when TDS is deducted:
+//     and, when TDS is deducted, on the same voucher:
 //       Supplier Dr, the TDS payable account Cr, the TDS amount.
 // The supplier's ledger then holds the net payable of the bill. Freight is not part of the supplier's bill: GR/IR ACCOUNT
 // FREIGHT is cleared by the transporter's freight bill.
@@ -35,7 +35,7 @@ export function grirAmount(grn, vouchers = []) {
   return line ? money(line.amount) : undefined;
 }
 
-// bill: a passed Purchase Bill (Purchase Bill & Pass form). Returns { purchase, tds } — each { site, day, data, result } —
+// bill: a passed Purchase Bill (Purchase Bill & Pass form). Returns { purchase } — one voucher { site, day, data, result } —
 // or { missing } saying why no voucher can be made.
 export function billVouchers(bill, grn, vouchers = []) {
   const d = bill.data ?? {}, r = bill.result ?? {};
@@ -55,11 +55,13 @@ export function billVouchers(bill, grn, vouchers = []) {
   const narration = 'Being the Amt credited towards purchase of ' + item + (litres ? ' for Qty ' + qty3(litres) + ' @ ' + rate2(rate) + ' per LITER' : '')
     + ' as per Bill No. ' + d.bill + ' Dt ' + dmy(d.billDate) + ' · Purchase Bill ' + formatIndentNumber(bill.number || '') + ' · GRN ' + formatIndentNumber(grn.number || '');
   const made = (data, total) => ({ site, day, data: { location, voucherType: 'Journal', ...data }, result: { voucherType: 'Journal', location, lines: data.lines, total, bill: bill.id, approvals: [] } });
-  const purchase = made({ autoRef: formatIndentNumber(bill.number || ''), narration, lines, bill: bill.id }, money(lines.filter(row => row.side === 'Dr').reduce((sum, row) => sum + row.amount, 0)));
+  const total = rows => money(rows.filter(row => row.side === 'Dr').reduce((sum, row) => sum + row.amount, 0));
+  const one = (rows, note = '') => made({ autoRef: formatIndentNumber(bill.number || ''), narration: narration + note, lines: rows, bill: bill.id }, total(rows));
+  // TDS goes on the same voucher, after the purchase lines: Supplier Dr, the TDS payable account Cr, the TDS amount.
   const deducted = money(r.tds ?? 0);
-  if (!(deducted > 0)) return { purchase };
+  if (!(deducted > 0)) return { purchase: one(lines) };
   const account = tdsAccount(d.tdsNature);
-  if (!account) return { purchase, tdsMissing: 'the TDS nature ' + d.tdsNature + ' names no TDS section' };
-  const tdsLines = [{ side: 'Dr', account: supplier, amount: deducted }, { side: 'Cr', account, amount: deducted }];
-  return { purchase, tds: made({ autoRef: '', narration: 'Being amount debited towards TDS on Bill No ' + d.bill + (d.billDate ? ' Dt ' + dmy(d.billDate) : ''), lines: tdsLines, bill: bill.id, tdsOf: true }, deducted) };
+  if (!account) return { purchase: one(lines), tdsMissing: 'the TDS nature ' + d.tdsNature + ' names no TDS section' };
+  const withTds = [...lines, { side: 'Dr', account: supplier, amount: deducted }, { side: 'Cr', account, amount: deducted }];
+  return { purchase: one(withTds, ' · Being amount debited towards TDS ₹ ' + rate2(deducted) + ' on Bill No ' + d.bill) };
 }

@@ -260,7 +260,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
       made.tds.data.autoRef=bill.result.voucher.number;
       bill.result.tdsVoucher=post(made.tds,'Auto · Purchase voucher','TDS voucher for the Purchase Bill '+billNo+', made from '+bill.result.voucher.number);
     }
-    return 'Purchase voucher '+bill.result.voucher.number+(bill.result.tdsVoucher?' and TDS voucher '+bill.result.tdsVoucher.number:'')+(made.tdsMissing?' · TDS voucher not made: '+made.tdsMissing:'');
+    return 'Purchase voucher '+bill.result.voucher.number+(bill.result.tdsVoucher?' and TDS voucher '+bill.result.tdsVoucher.number:'')+(made.tdsMissing?' · TDS not on the voucher: '+made.tdsMissing:'');
   }
   // GRNs posted before their vouchers were made automatically get them once, dated on the GRN's own date, so GR/IR
   // holds every GRN's credit for its Purchase Bill to clear. Runs before the bills' vouchers, which read it.
