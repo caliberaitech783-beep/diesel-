@@ -58,7 +58,7 @@
       message.setAttribute('aria-hidden', 'true');
       message.textContent = field.validationMessage || 'Complete this field before moving to the next field.';
       problem = { field, message, invalid: field.getAttribute('aria-invalid'), described: field.getAttribute('aria-describedby') };
-      (field.closest('.po-search-control') ?? field).after(message);
+      (field.closest('.po-search-control, .mi-time-row') ?? field).after(message);
       field.setAttribute('aria-invalid', 'true');
       field.setAttribute('aria-describedby', [problem.described, message.id].filter(Boolean).join(' '));
       field.focus({ preventScroll: false });

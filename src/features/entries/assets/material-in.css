@@ -141,6 +141,7 @@ html[data-theme=dark] .mi-choice{background:#182433;border-color:#34465a}html[da
 
 .mi-shell .ds-helper.mi-late { color: #9a5b0b; font-weight: 700; }
 
-.mi-time-row { display:flex; gap:8px; min-width:0; }
-.mi-time-row input { flex:1; min-width:0; }
-.mi-time-row select { flex:0 0 auto; width:auto; min-width:92px; }
+/* Gate Entry Time: the typed time takes the room, AM / PM a narrow drop-down beside it. */
+.mi-time-row { display:grid !important; grid-template-columns:minmax(0,1fr) 96px; gap:8px; width:100%; min-width:0; }
+.mi-time-row > input, .mi-time-row > select { width:100% !important; min-width:0 !important; max-width:none !important; box-sizing:border-box; }
+.mi-time + .field-error, .mi-time .field-error { display:block; font-size:12px; }
