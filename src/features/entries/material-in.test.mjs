@@ -48,8 +48,11 @@ test('Material In takes party, material, quantity and order from its Delivery Sc
   assert.throws(()=>write({ds:jay.schedule.id,vehicleNo:'TRUCK'}),/vehicle number/);
   assert.throws(()=>write({ds:jay.schedule.id,invoiceDate:'2099-01-01'}),/invoice date cannot be after/);
   assert.throws(()=>write({ds:dudh.schedule.id}),/The Delivery Schedule .* belongs to another site \(Dudhichua OC\)/,'a schedule of another site is not received here');
-  const saved=write({ds:jay.schedule.id,receivingSite:site,invoiceNo:'INV-1',invoiceDate:day,invoiceAmount:51000,freightType:'To Pay',transporter:'SANDEEP GASOLENES',lrNo:'LR-9',lrDate:day});
+  assert.throws(()=>write({ds:jay.schedule.id,gateTime:'13:30',gateAmPm:'PM'}),/Gate Entry Time as hh:mm/,'the time is typed on a 12-hour clock');
+  assert.throws(()=>write({ds:jay.schedule.id,gateTime:'09:45'}),/Choose AM or PM/);
+  const saved=write({ds:jay.schedule.id,receivingSite:site,gateTime:'09:45',gateAmPm:'AM',invoiceNo:'INV-1',invoiceDate:day,invoiceAmount:51000,freightType:'To Pay',transporter:'SANDEEP GASOLENES',lrNo:'LR-9',lrDate:day});
   assert.equal(saved.status,'Posted');
+  assert.deepEqual([saved.data.gateTime,saved.data.gateAmPm],['09:45','AM']);
   assert.match(saved.number,/^CMLL\/MTI\/JOC\/\d{2}-\d{2}\/00001$/);
   assert.deepEqual(saved.result,{litres:500,site,schedule:jay.schedule.number,scheduled:500,order:jay.order.number,orderId:jay.order.id,
     party:review.supplier,material:review.item,vehicle:'MH34BZ4428',
