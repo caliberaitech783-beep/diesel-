@@ -40,7 +40,7 @@ if(form) {
   }
   function draw() {
     const text=po.value?'':number.value.trim().toLowerCase();
-    const shown=orders.filter(order=>!text||(order.number+' '+order.vendor).toLowerCase().includes(text));
+    const shown=globalThis.dieselSmart?globalThis.dieselSmart.rank(orders,order=>order.number+' '+order.vendor,text):orders.filter(order=>!text||(order.number+' '+order.vendor).toLowerCase().includes(text));
     menu.replaceChildren(...shown.map(order=>{
       const item=document.createElement('li'), pick=document.createElement('button'), title=document.createElement('strong'), detail=document.createElement('span');
       item.setAttribute('role','presentation'); pick.type='button'; pick.setAttribute('role','option');

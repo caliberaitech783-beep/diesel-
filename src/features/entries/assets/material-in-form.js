@@ -54,7 +54,8 @@
     }
     function draw() {
       const text=search.value.trim().toLowerCase();
-      const list=schedules.filter(row=>!text||[row.number,row.party,row.vehicle,row.order].join(' ').toLowerCase().includes(text));
+      const line=row=>[row.number,row.party,row.vehicle,row.order].join(' ');
+      const list=globalThis.dieselSmart?globalThis.dieselSmart.rank(schedules,line,text):schedules.filter(row=>!text||line(row).toLowerCase().includes(text));
       rows.replaceChildren(...list.map(row=>{
         const line=document.createElement('tr'), radio=Object.assign(document.createElement('input'),{type:'radio',name:'mi-pick',value:row.id,checked:row.id===picked});
         radio.setAttribute('aria-label','Select '+row.number);

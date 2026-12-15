@@ -110,7 +110,7 @@ if(sheet?.dataset.editable==='true'&&form) {
     const body=sheet.querySelector('[data-payment-options]');body.replaceChildren();
     const query=search.value.trim().toLowerCase();
     const visible=records.filter(row=>row.kind===kind&&row.supplier===party.value&&(row.balance>0||pending.has(row.id))
-      &&(!query||[row.number,row.module].join(' ').toLowerCase().includes(query)));
+      &&(!query||(globalThis.dieselSmart?globalThis.dieselSmart.match([row.number,row.module].join(' '),query):[row.number,row.module].join(' ').toLowerCase().includes(query))));
     for(const source of visible) {
       const row=document.createElement('tr');cell(row,source.number);cell(row,source.location??'');cell(row,source.siteName??source.site??'');cell(row,source.module+' · '+day(source.day));
       for(const key of ['total','paid','reserved','balance'])cell(row,money(source[key]),'number');

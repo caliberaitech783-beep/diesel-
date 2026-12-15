@@ -22,7 +22,7 @@ test('a register can be narrowed to one location, on the page and in its downloa
 
   const actor = { site: 'Jayant', profile: 'site-in-charge', id: 'Jayant-site-in-charge', name: 'Site In-charge' };
   const page = registerPage(actor, rows, 'E1', { location: 'CMPL Nagpur' });
-  assert.match(page, /<select name="location" aria-label="Location"><option value="">All locations<\/option><optgroup label="CMPL Chandrapur"><option value="CMPL Chandrapur">All of CMPL Chandrapur<\/option><\/optgroup><optgroup label="CMPL Madhya Pradesh">.*<optgroup label="CMPL Nagpur"><option value="CMPL Nagpur" selected>All of CMPL Nagpur<\/option>/);
+  assert.match(page, /<select name="location" aria-label="Location" multiple data-ticks="All locations"><optgroup label="CMPL Chandrapur"><option value="CMPL Chandrapur">All of CMPL Chandrapur<\/option><\/optgroup><optgroup label="CMPL Madhya Pradesh">.*<optgroup label="CMPL Nagpur"><option value="CMPL Nagpur" selected>All of CMPL Nagpur<\/option>/);
   // Each site under a location is in the same list, and narrows the register to that site.
   assert.match(page, /<option value="Jayant OC">Jayant OC<\/option>/);
   assert.deepEqual(under('Majri OC'), ['majri']);
@@ -31,7 +31,13 @@ test('a register can be narrowed to one location, on the page and in its downloa
   assert.match(page, /<h2>Records <small>2<\/small><\/h2>/);
   assert.match(page, /export\.xlsx\?[^"]*location=CMPL\+Nagpur/, 'the downloads carry the location');
   assert.match(page, /Clear filters/);
-  assert.match(registerPage(actor, rows, null, {}), /<option value="" selected>All locations<\/option>/);
+  assert.match(registerPage(actor, rows, null, {}), /<select name="location" aria-label="Location" multiple data-ticks="All locations">/);
+  assert.doesNotMatch(registerPage(actor, rows, null, {}), /<optgroup[^>]*>[^]*? selected>/, 'nothing ticked: all locations');
+  // Several locations or sites ticked at once.
+  assert.deepEqual(filterRegister(rows, null, registerFilters({ location: ['Majri OC', 'Jayant OC'] })).map(found => found.id).sort(), ['ds', 'jay', 'majri']);
+  assert.deepEqual(filterRegister(rows, null, registerFilters({ location: 'CMPL Nagpur,Jayant OC' })).map(found => found.id).sort(), ['ds', 'jay', 'majri', 'sasti']);
+  const both = registerPage(actor, rows, 'E1', { location: ['Majri OC', 'Sasti OC'] });
+  assert.match(both, /<option value="Majri OC" selected>/); assert.match(both, /<option value="Sasti OC" selected>/);
 });
 
 test('a list is searched by number, party, vehicle or the number of a linked entry, in any word order', () => {

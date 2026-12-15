@@ -65,7 +65,7 @@
       const wanted = boxes.map(box => [Number(box.dataset.column), box.value.trim().toLowerCase()]).filter(([, value]) => value);
       let shown = 0;
       for (const row of rows) {
-        const keep = wanted.every(([column, value]) => (row.cells[column]?.textContent ?? '').toLowerCase().includes(value));
+        const keep = wanted.every(([column, value]) => globalThis.dieselSmart ? globalThis.dieselSmart.match(row.cells[column]?.textContent ?? '', value) : (row.cells[column]?.textContent ?? '').toLowerCase().includes(value));
         row.hidden = !keep;
         if (keep) shown += 1;
       }

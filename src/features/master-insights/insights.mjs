@@ -1,4 +1,5 @@
 import { canonicalSite } from '../pulse-masters/site-names.mjs';
+import '../theme/assets/smart-search.js';
 
 // Read-only views over the masters: what each record still lacks, what each site has, and what does not agree.
 const text = value => String(value ?? '').trim();
@@ -18,10 +19,7 @@ export function missingFields(definition, values = {}) {
 export function filterAndSort(rows, columns, read, { search = '', by = '', sort = '', descending = false } = {}) {
   const words = lower(search).split(/\s+/).filter(Boolean);
   const keys = columns.includes(by) ? [by] : columns;
-  let found = words.length ? rows.filter(row => {
-    const line = keys.map(key => lower(read(row, key))).join(' ');
-    return words.every(word => line.includes(word));
-  }) : rows;
+  let found = words.length ? rows.filter(row => globalThis.dieselSmart.match(keys.map(key => read(row, key)).join(' '), search)) : rows;
   if (columns.includes(sort)) {
     const order = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
     found = [...found].sort((first, second) => {
