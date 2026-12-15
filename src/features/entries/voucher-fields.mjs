@@ -2,6 +2,7 @@
 import { esc } from './entry-shell.mjs';
 import { entryDayMin } from './entry-rules.mjs';
 import { voucherTypes, voucherModes, voucherLines, voucherTotals } from './voucher.mjs';
+import { withQuantities } from './grn-voucher.mjs';
 
 const star = '<span class="req" aria-hidden="true">*</span>';
 const json = value => JSON.stringify(value).replace(/</g, '\\u003c');
@@ -13,8 +14,10 @@ export function voucherHeading(doc) {
     <h1>Voucher <span class="vch-status${posted ? ' saved' : ''}">${posted ? 'Posted' : doc.rev ? esc(doc.status) : 'Draft'}</span></h1></div></div>`;
 }
 
-export function voucherFields(actor, doc) {
-  const d = doc.data, choices = actor.voucherChoices ?? { sites: [], accounts: [], banks: [], refs: [] };
+export function voucherFields(actor, doc, rows = []) {
+  // A GRN's voucher saved before the quantities were added still shows them at the end of its narration.
+  const grn = doc.data?.grn ? rows.find(row => row.id === doc.data.grn && row.type === 'E7') : null;
+  const d = grn ? { ...doc.data, narration: withQuantities(doc.data.narration, grn) } : doc.data, choices = actor.voucherChoices ?? { sites: [], accounts: [], banks: [], refs: [] };
   const lines = voucherLines(d.lines);
   const value = key => esc(d[key] ?? '');
   const sites = [...choices.sites]; if (d.location && !sites.includes(d.location)) sites.push(d.location);
