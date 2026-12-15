@@ -12,15 +12,15 @@ const row = (type, day, status, result = {}, data = {}) => ({ id: type + day + s
 
 test('the workspace groups every menu entry under the department headings and keeps gate entry off it', () => {
   const list = workspaceFor(actor);
-  assert.deepEqual(list.map(category => category.name), ['BUY', 'RECEIVE', 'STOCK STORAGE MANAGEMENT', 'VEHICLE FUEL ENTRY', 'ACCOUNTS & BILLING', 'CONTROL']);
+  assert.deepEqual(list.map(category => category.name), ['BUY', 'RECEIVE', 'STOCK STORAGE MANAGEMENT', 'VEHICLE FUEL ENTRY', 'ACCOUNTS & BILLING']);
   assert.deepEqual(list[0].modules.map(module => module.id), ['E1', 'E2', 'E3', 'E4']);
   assert.deepEqual(list[1].modules.map(module => module.id), ['E18', 'E7']);
   const placed = list.flatMap(category => category.modules.filter(module => !module.report).map(module => module.id));
   assert.equal(new Set(placed).size, placed.length);
   assert.deepEqual(list[2].modules.map(module => module.id), ['E19', 'E20', 'E22', 'stock-statement'], 'Stock Storage Management offers the two transfers, the Stock Journal and the Stock Statement');
   assert.equal(list[2].modules[3].href, '/entries/stock-statement');
-  assert.ok(!placed.includes('E5') && !placed.includes('E6') && placed.length === 17, 'the gate entry, the separate inspection and the five older stock entries have no card');
-  for (const older of ['E12', 'E10A', 'E10B', 'E10C', 'E14']) assert.ok(!placed.includes(older), older + ' has no card');
+  assert.ok(!placed.includes('E5') && !placed.includes('E6') && placed.length === 13, 'the gate entry, the separate inspection, the five older stock entries, Contractor recovery and the Control entries have no card');
+  for (const older of ['E12', 'E10A', 'E10B', 'E10C', 'E14', 'E13', 'E15', 'E16', 'E17']) assert.ok(!placed.includes(older), older + ' has no card');
   // The workspace keeps names and actions without small explanatory lines.
   const buyer = { ...actor, profile: roleKey('Procurement Executive') };
   const html = workspacePage(buyer, [row('E2', '2026-11-27', 'Posted'), { ...row('E2', '2026-11-26', 'Awaiting approval'), id: 'w' }, { ...row('E2', '2026-11-25', 'Returned'), id: 'r' }, { ...row('E2', '2026-11-24', 'Draft'), id: 'd', rev: 0 }]);
@@ -33,7 +33,7 @@ test('the workspace groups every menu entry under the department headings and ke
   assert.doesNotMatch(html,/entry-action-menu/,'Workspace has no Options button');
   assert.doesNotMatch(html,/ws-module-menu|<summary[^>]*>Options|>Approval<\/a>/,'modules only offer New entry without a dropdown');
   assert.equal((html.match(/class="ws-new"/g)??[]).length, placed.length, 'every workspace module has New entry');
-  assert.ok(html.includes('id="workspace-filter"') && html.indexOf('>BUY<') < html.indexOf('>RECEIVE<') && html.indexOf('>RECEIVE<') < html.indexOf('>CONTROL<'), 'categories stay in work order');
+  assert.ok(html.includes('id="workspace-filter"') && html.indexOf('>BUY<') < html.indexOf('>RECEIVE<') && html.indexOf('>RECEIVE<') < html.indexOf('>ACCOUNTS &amp; BILLING<') && !html.includes('>CONTROL<'), 'categories stay in work order');
   // The menu and the search box reach the new pages from any entry page.
   for (const part of ['href="/entries/dashboard"', 'href="/entries/workspace" aria-current="page"', 'href="/master-data"', 'id="global-search"', 'All entries'])
     assert.ok(html.includes(part), part);

@@ -43,15 +43,16 @@ export const categories = [
   { id: 'stock', name: 'STOCK STORAGE MANAGEMENT', icon: 'stock', about: 'Movement of diesel between sites and storages', types: ['E19', 'E20', 'E22'],
     reports: [{ id: 'stock-statement', name: 'Stock Statement', href: '/entries/stock-statement', about: 'Opening, stock in, stock out and closing of a storage location' }] },
   { id: 'vehicle-fuel', name: 'VEHICLE FUEL ENTRY', icon: 'fuel', about: 'Diesel issued to vehicles and equipment', types: ['E11'] },
-  { id: 'accounts', name: 'ACCOUNTS & BILLING', icon: 'accounts', about: 'Supplier bills, debit notes, recoveries and vouchers', types: ['E8', 'E9', 'E13', 'E21'],
+  { id: 'accounts', name: 'ACCOUNTS & BILLING', icon: 'accounts', about: 'Supplier bills, debit notes and freight, and vouchers', types: ['E8', 'E9', 'E21'],
     reports: [{ id: 'ledger', name: 'Ledger', href: '/entries/ledger', needs: 'E21', about: 'Opening, every voucher line with its running balance, and closing of an account' }] },
-  { id: 'control', name: 'CONTROL', icon: 'control', about: 'Daily count, corrections and month-end close', types: ['E15', 'E16', 'E17'] },
 ];
 export const categoryOf = type => categories.find(category => category.types.includes(type));
 
 // The gate entry is now part of the goods receipt note, and the separate inspection cannot be made without a gate entry,
 // so neither has its own place in the menu. The goods receipt note carries the inspection details.
-const offMenu = new Set(['E5', 'E6']);
+// Contractor recovery and the Control entries (daily count, correction request, month-end close) are taken off the
+// Workspace and the menu; their saved records stay in the lists.
+const offMenu = new Set(['E5', 'E6', 'E13', 'E15', 'E16', 'E17']);
 
 // The entries this person's menu offers, in catalog order. `active` keeps the entry being viewed in the list.
 export function menuEntries(actor, active) {
