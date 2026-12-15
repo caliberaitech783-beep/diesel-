@@ -84,8 +84,8 @@ export function siteTransferFields(actor, doc, meta, rows, { editable = false } 
 
   const request = panel('Transfer Request', `<div class="tr-grid">
       ${field('Request Date', `<input name="day" type="date" required min="${entryDayMin(today, doc)}" max="${today}" value="${esc(doc.day)}"${lock}>`, true)}
-      ${field('From Site', `<select name="fromSite" required data-tr-from${lock}>${siteChoices(names, d.fromSite, 'Select site')}</select>`, true)}
-      ${field('To Site', `<select name="toSite" required data-tr-to${lock}>${siteChoices(names, d.toSite, 'Select site')}</select>`, true)}
+      ${field('Requested Site', `<select name="fromSite" required data-tr-from${lock}>${siteChoices(names, d.fromSite, 'Select site')}</select>`, true)}
+      ${field('Receiving Site', `<select name="toSite" required data-tr-to${lock}>${siteChoices(names, d.toSite, 'Select site')}</select>`, true)}
       ${field('Item', `<select name="item" required${lock}>${choices([review.item], d.item ?? review.item)}</select>`, true)}
       ${field('Qty Requested (L)', `<input name="litres" type="number" required min="1" step="1" placeholder="0" value="${esc(d.litres ?? '')}"${lock}>`, true)}
       ${field('Requested By', person('requestedBy', d.requestedBy, crew, 'required data-tr-crew="from"' + lock), true)}

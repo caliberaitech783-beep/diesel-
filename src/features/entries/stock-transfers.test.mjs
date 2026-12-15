@@ -263,3 +263,12 @@ test('a request between two GST numbers saved before the rule offers only Reject
   assert.equal(entries.write(old.id, giver, { action: 'Reject request', rev: 1, rejectReason: 'Different GST No.' }).status, 'Rejected');
   db.close();
 });
+
+test('the Inter Unit Transfer request names its two sites Requested Site and Receiving Site', () => {
+  const db = openDieselDatabase(':memory:'), entries = createEntryStore(db);
+  const asker = { site: 'Dudhichua OC', profile: roleKey('Site Store'), id: 'Dudhichua OC-x', name: 'Store' };
+  const html = detailPage(asker, entries.fresh('E19', asker), [], [], null);
+  assert.match(html, /<label><span>Requested Site<b class="req" aria-hidden="true">\*<\/b><\/span><select name="fromSite"/);
+  assert.match(html, /<label><span>Receiving Site<b class="req" aria-hidden="true">\*<\/b><\/span><select name="toSite"/);
+  assert.doesNotMatch(html.slice(html.indexOf('Transfer Request')), /<span>(From|To) Site</);
+});
