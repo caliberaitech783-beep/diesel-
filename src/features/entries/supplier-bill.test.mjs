@@ -104,3 +104,10 @@ test('the bill takes the basic rate from the purchase order breakup, not the lan
 test('E8 is called Purchase bill everywhere it is listed', () => {
   assert.equal(byId.E8.name, 'Purchase bill');
 });
+
+test('a saved bill opens even when a Tax Master (TDS) row carries no section names', () => {
+  const html = supplierBillFields({ site: 'Jayant OC', businessDay: day, tdsRates: [{ label: '194Q TDS ON PURCHASE', rate: 0.1 }],
+    supplierBills: { bills: [{ id: 'grn-1', site: 'Jayant OC', party: 'SANA PETROLEUM', bill: '606189449', billDate: day, tdsNature: 'TDS ON PURCHASE', lines: [{ chq: 1, rec: 1, rate: 1 }], grn: { no: 'G1' } }], drafts: [] } },
+    { id: 'b', day, rev: 1, status: 'Draft', data: { ...values, invoiceFile: [] } }, byId.E8, []);
+  assert.match(html, /name="tdsNature"/);
+});

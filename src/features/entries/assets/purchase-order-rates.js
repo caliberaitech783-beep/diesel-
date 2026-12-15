@@ -70,9 +70,9 @@ export const tdsRateFor = (rows, party) => tdsRowFor(rows, party)?.rate;
 // The Tax Master (TDS) record itself, so a form can show which one a party takes.
 export function tdsRowFor(rows, { nature, payee }) {
   if (!nature) return undefined;
-  let named = (rows ?? []).filter(row => row.names.some(name => same(name, nature)));
+  let named = (rows ?? []).filter(row => (row.names ?? [row.label]).some(name => same(name, nature)));
   // The Account Master calls it "TDS ON PURCHASE"; the Tax Master (TDS) holds it as its section 194Q record.
-  if (!named.length && /purchase/i.test(nature)) named = (rows ?? []).filter(row => row.names.some(name => /194\s*-?\s*q/i.test(name)));
+  if (!named.length && /purchase/i.test(nature)) named = (rows ?? []).filter(row => (row.names ?? [row.label]).some(name => /194\s*-?\s*q/i.test(name)));
   return named.find(row => same(row.payee, payee)) ?? named.find(row => !row.payee) ?? (named.length === 1 ? named[0] : undefined);
 }
 // Payment: TDS is the percent of the deductible amount, to the whole rupee; the net amount is what is paid less the TDS.
