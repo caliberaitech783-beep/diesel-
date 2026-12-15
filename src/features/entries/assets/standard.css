@@ -60,7 +60,7 @@ main:has(> #entry-form) h1 { font-size: 24px; line-height: 1.2; }
   body #entry-form > .form-actions .save-and-new { order: -1; flex: 1 0 100% !important; font-size: 13px; }
   form.filters { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   form.filters .search-field { grid-column: 1 / -1; }
-  form.filters :is(input, select, button) { width: 100%; min-height: 44px; font-size: 16px; }
+  form.filters :is(input, select, button:not(.dmy-pick)) { width: 100%; min-height: 44px; font-size: 16px; }
 }
 @media print { #entry-form > .form-actions { display: none !important; } }
 

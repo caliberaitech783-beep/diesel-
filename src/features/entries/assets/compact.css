@@ -271,7 +271,9 @@ html[data-theme="dark"] :is(.bar, .entry-record-heading, .pb-heading, .order-hea
 .register-panel .filters .search-field { flex: 2 1 260px; }
 .register-panel .filters label:not(.search-field) { flex: 1 1 140px; }
 .register-panel .filters :is(input, select) { height: 34px; min-height: 34px; font-size: 13px; text-transform: none; letter-spacing: 0; }
-.register-panel .filters button { height: 34px; padding: 0 16px; border-radius: 8px; background: var(--primary-bg, #1f5fe0); color: #fff; border: 0; font-weight: 600; }
+/* The Filter button only: the small calendar button inside a date box (.dmy-pick) and the location picker keep their own look. */
+.register-panel .filters > button, .register-panel .filters button.ticks-button { height: 34px; padding: 0 16px; border-radius: 8px; background: var(--primary-bg, #1f5fe0); color: #fff; border: 0; font-weight: 600; }
+.register-panel .filters .dmy-box > .dmy-text { padding-right: 30px; }
 .register-panel .filters [data-clear-filters] { align-self: center; font-size: 13px; color: var(--link); }
 .register-panel .panel-head .actions { gap: 6px; }
 .register-panel .panel-head .export { display: inline-flex; align-items: center; height: 30px; padding: 0 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface, #fff); font-size: 12px; font-weight: 600; text-decoration: none; }
