@@ -171,3 +171,10 @@ select.ticks-source { position:absolute !important; width:1px !important; height
 .ticks-all { font-weight:600; border-bottom:1px solid var(--border, #e3e8ef); border-radius:6px 6px 0 0; margin-bottom:4px; }
 .ticks-group { padding:8px 8px 2px; font-size:11px; font-weight:600; letter-spacing:.4px; text-transform:uppercase; opacity:.7; }
 .ticks-done { display:block; width:100%; margin-top:6px; padding:7px; font:inherit; font-weight:600; color:#fff; background:#185fa5; border:0; border-radius:6px; cursor:pointer; }
+/* The location picker's list keeps its own look inside any filter bar: small tick boxes, plain labels, one Done button.
+   (Filter bars style their own inputs and labels with stronger selectors; these are stronger still.) */
+form.filters .ticks-panel label.ticks-item, .register-panel .filters .ticks-panel label.ticks-item, .indent-workspace .filters .ticks-panel label.ticks-item { display:flex !important; gap:8px; padding:6px 8px; font-size:13px; font-weight:400; letter-spacing:0; text-transform:none; color:inherit; }
+form.filters .ticks-panel label.ticks-all, .register-panel .filters .ticks-panel label.ticks-all { font-weight:600; }
+form.filters .ticks-panel input, .register-panel .filters .ticks-panel input, .indent-workspace .filters .ticks-panel input { width:16px !important; height:16px !important; min-height:0 !important; min-width:0; padding:0; font-size:inherit; }
+form.filters .ticks-panel .ticks-group, .register-panel .filters .ticks-panel .ticks-group { font-size:11px; }
+form.filters .ticks-panel .ticks-done, .register-panel .filters .ticks-panel .ticks-done, .indent-workspace .filters .ticks-panel .ticks-done { width:100%; height:auto; min-height:0; padding:7px; font-size:13px; }
