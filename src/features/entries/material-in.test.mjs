@@ -172,7 +172,7 @@ test('a new Material In starts with upload, scan or manual entry, matches the sc
   assert.equal(orderRates({data:{}}),null,'an order without a saved breakup has nothing to compare');
   const fresh=detailPage(actor,store.fresh('E18',actor),rows,[],null,store.definition('E18','Jayant'));
   assert.match(fresh,/data-mi-stage="start"/);
-  for(const part of ['data-mi-start-upload','data-mi-start-camera','capture="environment"','data-mi-start-manual','Upload invoice','Scan live','Enter manually','name="sealNos"','name="driverLicence"','name="rateCst"','data-mi-po="rateBasic"'])assert.ok(fresh.includes(part),part);
+  for(const part of ['data-mi-start-upload','data-mi-start-camera','capture="environment"','data-mi-start-manual','Upload invoice','Scan live','(Mobile scanning)','Enter manually','name="sealNos"','name="driverLicence"','name="rateCst"','data-mi-po="rateBasic"'])assert.ok(fresh.includes(part),part);
   const saved=store.write(randomUUID(),actor,{type:'E18',action:'Submit',day,rev:0,data:{ds:jay.schedule.id,receivingSite:site,invoiceNo:'184756',supplierName:'SAMPLE ENERGY LIMITED',dcpiNo:'606189756',invoiceKl:40,
     sealNos:'NG00421X2,NG00425X8',driverName:'TEST DRIVER',loadingDensity:831.5,rateBasic:112.92775,rateSpecial:0,rateCst:17.98843}});
   assert.deepEqual([saved.data.dcpiNo,saved.data.invoiceKl,saved.data.rateSpecial,saved.data.rateCst],['606189756',40,0,17.98843]);

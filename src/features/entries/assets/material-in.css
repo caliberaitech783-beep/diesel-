@@ -131,6 +131,7 @@ span.mi-created { font-size:13px; font-weight:600; }
 .mi-choice{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:150px;padding:18px;border:1.5px solid #cbd6e1;border-radius:14px;background:#fff;color:inherit;font:inherit;cursor:pointer;text-align:center}
 .mi-choice:hover,.mi-choice:focus-within,.mi-choice:focus-visible{border-color:#2563eb;box-shadow:0 0 0 3px #2563eb22;outline:0}
 .mi-choice strong{font-size:16px;color:#1d4ed8}.mi-choice small{font-size:12px;line-height:1.5;color:#5b6b7c;font-weight:400}
+.mi-choice .mi-choice-note{display:block;margin-top:-2px;font-size:12px;font-style:normal;font-weight:600;color:#1d4ed8}
 .mi-choice input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 .mi-read-note:empty{display:none}.mi-read-note{margin:0 0 10px;padding:8px 12px;border-radius:8px;background:#eef6ff;border:1px solid #cfe1f7;color:#1e3a5f;font-size:13px}
 .mi-shell input.mi-filled{background:#fffbe6;border-color:#e6c200}
