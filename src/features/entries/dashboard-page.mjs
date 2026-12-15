@@ -37,7 +37,8 @@ function change(now, was) {
 const card = link => ({ label, icon: name, value, unit = '', note, warn, type, now, was }) => {
   const inside = `<span class="kpi-top"><span class="kpi-label">${esc(label)}</span><span class="kpi-ic">${icon(name)}</span></span>
   <strong class="kpi-value">${value === null ? '—' : esc(value)}${value !== null && unit ? `<small>${esc(unit)}</small>` : ''}</strong><span class="kpi-note">${warn && value !== null ? icon('alert', 13) : ''}${esc(value === null ? 'No data yet' : note)}${value === null ? '' : change(now, was)}</span>`;
-  return type ? `<a class="kpi${warn ? ' warn' : ''}" href="${esc(link(type))}" title="Open these records">${inside}</a>` : `<div class="kpi${warn ? ' warn' : ''}">${inside}</div>`;
+  const key = ` data-dash-item="${esc(label)}"`;
+  return type ? `<a class="kpi${warn ? ' warn' : ''}"${key} href="${esc(link(type))}" title="Open these records">${inside}</a>` : `<div class="kpi${warn ? ' warn' : ''}"${key}>${inside}</div>`;
 };
 const moneyCard = (value, rest) => { const [shown, unit] = money(value); return { value: shown, unit, ...rest }; };
 
@@ -198,7 +199,7 @@ function recentTable(rows, columns) {
       <td><span class="status-pill ${statusTone(row.status)}">${esc(row.status)}</span></td></tr>`).join('')}</tbody></table></div>`;
 }
 const narrow = draw => { W = 380; try { return draw(); } finally { W = 720; } };
-const panel = (title, note, body, wide = '') => `<section class="dash-card${wide}"><header><h2>${esc(title)}</h2><p class="dash-note">${esc(note)}</p></header>${body}</section>`;
+const panel = (title, note, body, wide = '') => `<section class="dash-card${wide}" data-dash-item="${esc(title)}"><header><h2>${esc(title)}</h2><p class="dash-note">${esc(note)}</p></header>${body}</section>`;
 const amount = value => typeof value === 'number' ? whole(value) : '—';
 
 function charts(tab, f, range, siteNameOf) {
@@ -272,7 +273,9 @@ function drawDashboard(actor, rows, query, { sites, site, today, movements = [],
       <div class="dash-presets" role="group" aria-label="Period">${presets(today).map(preset => `<a href="${esc(link({ preset: preset.id, from: '', to: '' }))}"${preset.id === range.preset ? ' aria-current="true"' : ''}>${esc(preset.label)}</a>`).join('')}</div>
       <span class="dash-range">${icon('calendar', 15)}<input type="date" name="from" value="${esc(range.from)}" max="${esc(today)}" aria-label="From date"><span>to</span><input type="date" name="to" value="${esc(range.to)}" max="${esc(today)}" aria-label="To date"></span>
       <label class="dash-site">${icon('pin', 15)}<span>Site</span><select name="site" multiple data-ticks="All sites" aria-label="Sites">${sites.map(([value, name]) => option(value, name, ticked.includes(value))).join('')}</select></label>
-      ${Object.entries(kept).map(([name, value]) => `<input type="hidden" name="${esc(name)}" value="${esc(value)}">`).join('')}<button class="primary dash-show">Show</button></form>${controls}
+      ${Object.entries(kept).map(([name, value]) => `<input type="hidden" name="${esc(name)}" value="${esc(value)}">`).join('')}<button class="primary dash-show">Show</button>
+      <button type="button" class="dash-customise" data-dash-customise aria-pressed="false" title="Move or remove the cards on this page; your layout is kept on this computer">Customise</button></form>${controls}
+    <div class="dash-custom-bar" data-dash-custom-bar hidden><span>Use the arrows on each card to move it, ✕ to remove it. Your layout is kept on this computer only.</span><span class="dash-hidden" data-dash-hidden></span><button type="button" class="secondary" data-dash-reset>Reset layout</button><button type="button" class="primary" data-dash-done>Done</button></div>
     <nav class="dash-tabs" aria-label="Dashboard sections">${tabs.map(([id, label, icon]) => `<a href="${esc(link({ tab: id }))}"${id === tab ? ' aria-current="page"' : ''}>${icons[icon]}<span>${esc(label)}</span></a>`).join('')}</nav>
     ${tab === 'overview' ? attention(figures, register, id => link({ tab: id })) : ''}${cards(tab, figures, before, register)}
     <div class="dash-grid">${charts(tab, figures, range, siteNameOf)}</div>`;
