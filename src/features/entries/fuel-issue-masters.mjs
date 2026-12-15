@@ -59,15 +59,22 @@ export function fleetVehicles(equipment = [], drivers = [], capacities = new Map
   // A vehicle's drivers by its door number or registration, the latest logbook date first.
   const crewOf = (...keys) => [...new Set(keys.flatMap(key => (key ? crews.get(key) ?? [] : []))
     .sort((a, b) => clean(b.lastDate).localeCompare(clean(a.lastDate))).map(driver => clean(driver.name)))];
+  // Pulse keeps a door number as "V335 - 2330926" (vehicle code - engine number); the card says V335. The code before
+  // " - " is the vehicle's number in Diesel, unless two vehicles share it: then the full door number is kept.
+  const codeOf = door => clean(door).split(/\s+-\s+/)[0];
+  const codes = new Map();
+  for (const row of equipment ?? []) { const code = plate(codeOf(row?.door)); if (code) codes.set(code, (codes.get(code) ?? 0) + 1); }
   const seen = new Set(), list = [];
   for (const row of equipment ?? []) {
-    const no = clean(row?.door) || clean(row?.reg), key = plate(no);
+    const door = clean(row?.door), code = codeOf(door), unique = code && codes.get(plate(code)) === 1;
+    const no = (unique ? code : door) || clean(row?.reg), key = plate(no);
     if (!key || seen.has(key)) continue;
     seen.add(key);
-    const reg = clean(row.reg), drvs = crewOf(key, plate(reg)), driver = drvs.length ? { name: drvs[0] } : undefined;
-    list.push({ no, reg: plate(reg) && plate(reg) !== key ? reg : '', type: clean(row.category) || clean(row.group) || clean(row.equipmentName),
+    const reg = clean(row.reg), full = door && plate(door) !== key ? door : '';
+    const drvs = crewOf(key, plate(reg), plate(full)), driver = drvs.length ? { name: drvs[0] } : undefined;
+    list.push({ no, full, reg: plate(reg) && plate(reg) !== key ? reg : '', type: clean(row.category) || clean(row.group) || clean(row.equipmentName),
       name: clean(row.equipmentName), loc: clean(row.currentLocation), drv: clean(driver?.name), drvs,
-      cap: capacities.get(key) ?? (reg ? capacities.get(plate(reg)) : undefined) ?? null });
+      cap: capacities.get(key) ?? (full ? capacities.get(plate(full)) : undefined) ?? (reg ? capacities.get(plate(reg)) : undefined) ?? null });
   }
   return list.sort((a, b) => a.no.localeCompare(b.no, 'en', { numeric: true }));
 }
@@ -75,7 +82,7 @@ export function fleetVehicles(equipment = [], drivers = [], capacities = new Map
 export const sameLocation = (a, b) => canonicalSite(clean(a)) === canonicalSite(clean(b));
 export const findVehicle = (vehicles, value) => {
   const key = plate(value);
-  return key ? vehicles.find(vehicle => plate(vehicle.no) === key || (vehicle.reg && plate(vehicle.reg) === key)) : undefined;
+  return key ? vehicles.find(vehicle => plate(vehicle.no) === key || (vehicle.full && plate(vehicle.full) === key) || (vehicle.reg && plate(vehicle.reg) === key)) : undefined;
 };
 export const driverNames = drivers => [...new Set((drivers ?? []).map(driver => clean(driver?.name)).filter(Boolean))].sort((a, b) => a.localeCompare(b));
 

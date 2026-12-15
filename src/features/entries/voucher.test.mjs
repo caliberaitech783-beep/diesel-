@@ -223,3 +223,21 @@ test('every voucher\'s account entries show a Location column between Dr / Cr an
   assert.doesNotMatch(html, /<th>Account<\/th>/);
   assert.match(html, /<tfoot><tr><td colspan="5">Total/);
 });
+
+test('a Purchase Bill passed with a separate TDS voucher gets it merged into its one voucher, once', async () => {
+  const { openDieselDatabase } = await import('../../data/database.mjs');
+  const { createEntryStore } = await import('./entry-store.mjs');
+  const db = openDieselDatabase(':memory:');
+  createEntryStore(db);
+  const put = doc => db.prepare('INSERT INTO entry_review_docs(id,document) VALUES(?,?)').run(doc.id, JSON.stringify(doc));
+  const lines = [{ side: 'Cr', account: 'RELIANCE', amount: 100 }, { side: 'Dr', account: 'GR/IR ACCOUNT COST', amount: 100 }];
+  put({ id: 'v1', type: 'E21', site: 'Majri', status: 'Posted', rev: 1, day: '2026-12-15', number: 'CMLL/VCH/MOB/26-27/00016', data: { narration: 'Purchase', lines }, result: { lines, total: 100 } });
+  const tdsLines = [{ side: 'Dr', account: 'RELIANCE', amount: 2 }, { side: 'Cr', account: 'TDS 194Q PURCHASE OF GOODS PAYABLE', amount: 2 }];
+  put({ id: 'v2', type: 'E21', site: 'Majri', status: 'Posted', rev: 1, day: '2026-12-15', number: 'CMLL/VCH/MOB/26-27/00017', data: { narration: 'TDS', lines: tdsLines }, result: { lines: tdsLines, total: 2 } });
+  put({ id: 'b1', type: 'E8', site: 'Majri', status: 'Posted', rev: 1, day: '2026-12-15', number: 'CMLL/SBM/MOB/26-27/00004', data: { location: 'CMPL Nagpur' },
+    result: { voucher: { id: 'v1', number: 'CMLL/VCH/MOB/26-27/00016' }, tdsVoucher: { id: 'v2', number: 'CMLL/VCH/MOB/26-27/00017' } } });
+  createEntryStore(db);
+  const every = createEntryStore(db).everyEntry(), one = every.find(row => row.id === 'v1'), old = every.find(row => row.id === 'v2'), bill = every.find(row => row.id === 'b1');
+  assert.deepEqual(one.data.lines.map(line => line.account), ['RELIANCE', 'GR/IR ACCOUNT COST', 'RELIANCE', 'TDS 194Q PURCHASE OF GOODS PAYABLE']);
+  assert.deepEqual([one.result.total, one.data.narration, old.status, bill.result.tdsVoucher], [102, 'Purchase · TDS', 'Superseded', undefined]);
+});
