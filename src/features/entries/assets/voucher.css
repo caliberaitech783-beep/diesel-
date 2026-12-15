@@ -98,3 +98,5 @@ html[data-theme=dark] :is(.vch,.vch-heading){--v-navy:#cfe0f1;--v-blue:#8fbfe8;-
 .vch-table tfoot td{background:#fff6dd;color:var(--v-ink);font-weight:800;font-size:14px;border-top:2px solid #ba7517}
 .vch-table tfoot td:first-child{box-shadow:inset 4px 0 0 #ba7517}
 html[data-theme=dark] .vch-table tbody tr > td,html[data-theme=dark] .vch-table tfoot td{background:#3a2c10}
+/* Debit and credit amounts read in the same colour, whether typed, filled in or saved. */
+.vch-table .vch-am,.vch-table .vch-am:disabled,.vch-table td.n{color:var(--v-ink)!important;-webkit-text-fill-color:var(--v-ink);opacity:1}
