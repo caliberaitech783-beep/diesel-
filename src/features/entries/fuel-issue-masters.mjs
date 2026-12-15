@@ -48,25 +48,31 @@ export function tankCapacities(rows = []) {
   return found;
 }
 export function fleetVehicles(equipment = [], drivers = [], capacities = new Map()) {
-  const latest = new Map();
+  // Every driver the Driver Master links to a vehicle, the latest first.
+  const crews = new Map();
   for (const driver of drivers ?? []) {
     const key = plate(driver?.vehicle), name = clean(driver?.name);
     if (!key || !name) continue;
-    const known = latest.get(key);
-    if (!known || clean(driver.lastDate) > clean(known.lastDate)) latest.set(key, driver);
+    crews.set(key, [...(crews.get(key) ?? []), driver]);
   }
+  for (const list of crews.values()) list.sort((a, b) => clean(b.lastDate).localeCompare(clean(a.lastDate)));
+  // A vehicle's drivers by its door number or registration, the latest logbook date first.
+  const crewOf = (...keys) => [...new Set(keys.flatMap(key => (key ? crews.get(key) ?? [] : []))
+    .sort((a, b) => clean(b.lastDate).localeCompare(clean(a.lastDate))).map(driver => clean(driver.name)))];
   const seen = new Set(), list = [];
   for (const row of equipment ?? []) {
     const no = clean(row?.door) || clean(row?.reg), key = plate(no);
     if (!key || seen.has(key)) continue;
     seen.add(key);
-    const reg = clean(row.reg), driver = latest.get(key) ?? (reg ? latest.get(plate(reg)) : undefined);
+    const reg = clean(row.reg), drvs = crewOf(key, plate(reg)), driver = drvs.length ? { name: drvs[0] } : undefined;
     list.push({ no, reg: plate(reg) && plate(reg) !== key ? reg : '', type: clean(row.category) || clean(row.group) || clean(row.equipmentName),
-      name: clean(row.equipmentName), loc: clean(row.currentLocation), drv: clean(driver?.name),
+      name: clean(row.equipmentName), loc: clean(row.currentLocation), drv: clean(driver?.name), drvs,
       cap: capacities.get(key) ?? (reg ? capacities.get(plate(reg)) : undefined) ?? null });
   }
   return list.sort((a, b) => a.no.localeCompare(b.no, 'en', { numeric: true }));
 }
+// The same site, however Pulse spells it (Sasti OC, SASTI, Sasti).
+export const sameLocation = (a, b) => canonicalSite(clean(a)) === canonicalSite(clean(b));
 export const findVehicle = (vehicles, value) => {
   const key = plate(value);
   return key ? vehicles.find(vehicle => plate(vehicle.no) === key || (vehicle.reg && plate(vehicle.reg) === key)) : undefined;
@@ -134,6 +140,11 @@ export function checkFuelIssue(actor, data, vehicles, breakdowns = []) {
   if (!found && !clean(data.override)) {
     if (!vehicles.length) fail('Diesel has no copy of the Equipment Master from Pulse yet, so ' + vehicle + ' cannot be checked. Open Master Data, then Equipment Master, once, and save again.');
     fail(vehicle + ' is not in the Equipment Master from Pulse. Check the vehicle number, or ask for it to be added in Pulse.');
+  }
+  // Only the location's own vehicles: the Current location in the Equipment Master must be this location.
+  if (found && !clean(data.override)) {
+    if (!found.loc) fail(found.no + ' has no Current location in the Equipment Master, so it cannot be issued diesel. Set its Current location in the Equipment Master, then save again.');
+    if (!sameLocation(found.loc, location)) fail(found.no + ' is at ' + found.loc + ' in the Equipment Master, not ' + location + '. Choose a ' + location + ' vehicle, or update its Current location in the Equipment Master.');
   }
   return { ...data, location, storage, vehicle: found ? found.no : vehicle };
 }

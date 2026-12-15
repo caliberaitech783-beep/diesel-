@@ -92,7 +92,7 @@ test('Master Data lists the Pulse Location, Region, Equipment, Employee and Driv
   assert.match(equipment, /data-live-records/);
   assert.match(equipment, /live-records.js/);
   assert.match(equipment, /<aside class="sidebar" id="masters-sidebar" hidden>/);
-  assert.match(equipment, /<h1[^>]*>Equipment Master<\/h1>\s*<form class="master-data-search"/);
+  assert.match(equipment, /<h1[^>]*>Equipment Master<\/h1>\s*<form class="pulse-search"/);
   assert.equal([...equipment.slice(equipment.indexOf('<main')).matchAll(/type="search"/g)].length, 1);
   assert.doesNotMatch(equipment, /<label>Search|<button>Search<\/button>/);
   assert.match(equipment, /data-export-source="\/pulse-masters\/records\?master=equipment"/);

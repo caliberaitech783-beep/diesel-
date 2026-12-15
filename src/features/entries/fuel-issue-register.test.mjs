@@ -106,3 +106,14 @@ test('each issue is checked against the machine\'s own tank capacity from the Co
   assert.doesNotMatch(script,/TANK|'Excavator': 450|tank size/);
   assert.match(script,/findVeh\(r\.eq\)\?\.cap > 0 && q > findVeh\(r\.eq\)\.cap/);
 });
+
+test('a vehicle lists every driver the Driver Master links to it, the latest first, and its location decides where it is issued', async () => {
+  const { fleetVehicles, sameLocation } = await import('./fuel-issue-masters.mjs');
+  const fleet = fleetVehicles([{ door: 'S225', reg: 'MH34BZ5159', currentLocation: 'Sasti OC' }, { door: 'DG14', currentLocation: 'Majri OC' }],
+    [{ name: 'Ramesh Kumar', vehicle: 'S225', lastDate: '2026-12-01' }, { name: 'Suresh Yadav', vehicle: 'MH34BZ5159', lastDate: '2026-12-10' }]);
+  const dumper = fleet.find(v => v.no === 'S225'), loader = fleet.find(v => v.no === 'DG14');
+  assert.deepEqual([dumper.drv, dumper.drvs], ['Suresh Yadav', ['Suresh Yadav', 'Ramesh Kumar']]);
+  assert.deepEqual([loader.drv, loader.drvs], ['', []], 'no driver linked: the name is typed');
+  assert.equal(sameLocation('Sasti OC', 'SASTI OC'), true);
+  assert.equal(sameLocation(dumper.loc, 'Majri OC'), false);
+});

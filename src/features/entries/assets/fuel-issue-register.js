@@ -39,6 +39,11 @@ async function send(url, body) {
 
 /* ----- masters ----- */
 const VEH = D.vehicles;
+// A vehicle belongs to the location chosen when its Current location in the Equipment Master is that location.
+const siteKey = value => String(value ?? '').toUpperCase().replace(/\b(OC|UG|MINE|PROJECT)\b/g, '').replace(/[^A-Z0-9]/g, '');
+const atLoc = (v, loc) => Boolean(loc && v.loc && siteKey(v.loc) === siteKey(loc));
+// Which vehicle each driver is linked to in the Driver Master.
+const driverVehicle = new Map(D.vehicles.flatMap(v => (v.drvs ?? []).map(name => [name, v.no])));
 const findVeh = value => { const key = plate(value); return key ? VEH.find(v => plate(v.no) === key || (v.reg && plate(v.reg) === key)) : undefined; };
 const LAST = D.last;
 const lastOf = no => LAST[plate(no)] ?? {};
@@ -79,7 +84,8 @@ function bowsers(selected) {
 function bowserHint() { const s = storesAt($('h_loc').value).find(x => x.code === $('h_bowser').value); $('h_bowserH').textContent = s ? 'In stock ' + fmt(s.stock, 1) + ' L' : ''; }
 $('h_loc').addEventListener('change', () => { bowsers(''); summary(); });
 $('h_bowser').addEventListener('change', () => { bowserHint(); summary(); });
-$('eqList').innerHTML = VEH.map(v => `<option value="${esc(v.no)}">`).join('');
+const eqOptions = () => { $('eqList').innerHTML = VEH.filter(v => atLoc(v, $('h_loc').value)).map(v => `<option value="${esc(v.no)}">`).join(''); };
+eqOptions(); $('h_loc').addEventListener('change', eqOptions);
 
 /* ---------- upload ---------- */
 $('file').addEventListener('change', e => {
@@ -132,6 +138,7 @@ function check(r) {
   const p = [], w = [], h = num(r.hmr), m = num(r.kmr), q = num(r.qty), L = lastOf(r.eq);
   if (!r.eq) p.push('Equipment missing');
   else if (!findVeh(r.eq)) p.push('Not in Equipment Master');
+  else if ($('h_loc').value && !atLoc(findVeh(r.eq), $('h_loc').value)) p.push(findVeh(r.eq).loc ? 'At ' + findVeh(r.eq).loc + ', not ' + $('h_loc').value : 'No location in Equipment Master');
   if (isNaN(q) || q <= 0) p.push('Qty missing');
   // Checked against the machine's own fuel tank capacity in the Cost Centre / Vehicle Master; no capacity there, no check.
   else if (findVeh(r.eq)?.cap > 0 && q > findVeh(r.eq).cap) p.push(`Qty above tank capacity (${fmt(findVeh(r.eq).cap, 0)} L)`);
@@ -296,7 +303,9 @@ function typeahead(input, items, id) {
   const mark = () => [...list.children].forEach((node, i) => { node.classList.toggle('on', i === at); if (i === at) { node.scrollIntoView({ block: 'nearest' }); input.setAttribute('aria-activedescendant', node.id); } });
   function open() {
     const words = input.value.trim().toLowerCase().split(/\s+/).filter(Boolean).map(key), typed = key(input.value);
-    const found = items().filter(item => words.every(word => item.find.includes(word)));
+    const all = items();
+    if (!all.length) { close(); return; }
+    const found = all.filter(item => words.every(word => item.find.includes(word)));
     found.sort((a, b) => Number(!(typed && key(b.value).startsWith(typed))) - Number(!(typed && key(a.value).startsWith(typed))) || Number(Boolean(a.off)) - Number(Boolean(b.off)));
     shown = found.slice(0, 60);
     list.innerHTML = shown.length ? shown.map((item, i) => `<div class="ta-item${item.off ? ' off' : ''}" id="${id}-${i}" role="option"${item.off ? ' aria-disabled="true"' : ''}><b>${esc(item.value)}</b>${item.note ? `<small>${esc(item.note)}</small>` : ''}${item.off ? `<em>${esc(item.off)}</em>` : ''}</div>`).join('')
@@ -325,9 +334,10 @@ function typeahead(input, items, id) {
   }, true);
 }
 // A vehicle under breakdown in BDMS shows greyed with the reason and cannot be picked.
-typeahead($('m_veh'), () => VEH.map(v => ({ value: v.no, note: [v.type, v.reg].filter(Boolean).join(' · '), off: v.down ? 'Under breakdown' : '',
+typeahead($('m_veh'), () => VEH.filter(v => atLoc(v, $('m_loc').value)).map(v => ({ value: v.no, note: [v.type, v.reg].filter(Boolean).join(' · '), off: v.down ? 'Under breakdown' : '',
   find: [v.no, v.reg, v.type].join(' ').toLowerCase().replace(/[\s\-./]+/g, '') })), 'm_vehTa');
-typeahead($('m_drv'), () => D.drivers.map(name => ({ value: name, find: String(name).toLowerCase().replace(/[\s\-./]+/g, '') })), 'm_drvTa');
+// The drivers the Driver Master links to the chosen vehicle, the latest first. A vehicle with none: the name is typed.
+typeahead($('m_drv'), () => (V()?.drvs ?? []).map((name, i) => ({ value: name, note: i === 0 ? 'Latest' : '', find: String(name).toLowerCase().replace(/[\s\-./]+/g, '') })), 'm_drvTa');
 function setShift(s) { mShift = s; document.querySelectorAll('#m_shift button').forEach(b => { b.classList.toggle('on', b.dataset.s === s); b.setAttribute('aria-checked', b.dataset.s === s); }); clr($('m_shift')); renderList(); stockInfo(); }
 setShift(new Date().getHours() < 14 ? 'Morning' : 'Evening');
 $('m_shift').onclick = e => { const b = e.target.closest('button'); if (b) setShift(b.dataset.s); $('m_shift').focus(); };
@@ -342,6 +352,10 @@ function onVehicle() {
   const v = V(), L = v ? lastOf(v.no) : {}; clr($('m_veh')); twice();
   if (v?.down) { bad($('m_veh'), v.down); toast(v.down, true); }
   if (v && v.drv && (!$('m_drv').value || $('m_drv').dataset.auto)) { $('m_drv').value = v.drv; $('m_drv').dataset.auto = '1'; }
+  else if ($('m_drv').dataset.auto && !v?.drv) { $('m_drv').value = ''; delete $('m_drv').dataset.auto; }
+  // No driver linked to the vehicle in the Driver Master: the name is typed by hand.
+  $('m_drv').placeholder = v && !(v.drvs ?? []).length ? 'No driver linked · type the name' : 'Fills from vehicle';
+  driverNote();
   $('m_vehH').innerHTML = v ? `<b>${esc(v.type || v.name || 'Equipment Master')}</b>${v.loc ? ' · ' + esc(v.loc) : ''}` : '&nbsp;';
   $('m_kmrH').innerHTML = L.kmr != null ? `Last <b>${fmt(L.kmr, 1)}</b> · ${esc(dmy(L.kmrAt))}` : '&nbsp;';
   $('m_hmrH').innerHTML = L.hmr != null ? `Last <b>${fmt(L.hmr, 1)}</b> · ${esc(dmy(L.hmrAt))}` : '&nbsp;';
@@ -349,7 +363,17 @@ function onVehicle() {
 }
 ['m_kmr', 'm_hmr'].forEach(k => $(k).addEventListener('input', () => { clr($('m_kmr')); clr($('m_hmr')); calc(); }));
 $('m_veh').addEventListener('input', onVehicle);
-$('m_drv').addEventListener('input', () => { delete $('m_drv').dataset.auto; clr($('m_drv')); });
+$('m_drv').addEventListener('input', () => { delete $('m_drv').dataset.auto; clr($('m_drv')); driverNote(); });
+// A driver the Driver Master links to another vehicle is allowed, with a warning.
+function driverNote() {
+  const v = V(), name = $('m_drv').value.trim(), other = name && driverVehicle.get(name), note = $('m_drvH');
+  if (!note) return;
+  if (v && !(v.drvs ?? []).length && !name) note.textContent = 'No driver linked to ' + v.no + ' in the Driver Master';
+  else if (v && other && other !== v.no && !(v.drvs ?? []).includes(name)) note.innerHTML = '<span class="warn">⚠ ' + esc(name) + ' drives ' + esc(other) + ' in the Driver Master</span>';
+  else note.textContent = '';
+}
+// Another location: a vehicle of the earlier one is cleared, since only this location's vehicles are offered.
+$('m_loc').addEventListener('change', () => { const v = V(); if (v && !atLoc(v, $('m_loc').value)) { $('m_veh').value = ''; onVehicle(); } });
 function setInfo(id, txt) { const b = $(id); b.innerHTML = txt || '—'; b.classList.toggle('dim', !txt); b.title = b.textContent; }
 function calc() {
   const v = V(), q = num($('m_qty').value); let last = '', run = '', avg = '';
@@ -428,6 +452,7 @@ function validate() { const er = [], v = V(), q = num($('m_qty').value);
   else if ($('m_date').value > D.today || $('m_date').value < D.earliest) er.push([$('m_date'), 'Date from ' + dmy(D.earliest) + ' to ' + dmy(D.today)]);
   if (!mShift) er.push([$('m_shift'), 'Select shift']);
   if (!$('m_veh').value.trim()) er.push([$('m_veh'), 'Enter vehicle']); else if (!v) er.push([$('m_veh'), 'Not in Equipment Master']); else if (v.down) er.push([$('m_veh'), v.down]);
+  else if ($('m_loc').value && !atLoc(v, $('m_loc').value)) er.push([$('m_veh'), v.loc ? 'At ' + v.loc + ', not ' + $('m_loc').value : 'No Current location in Equipment Master']);
   if (!$('m_drv').value.trim()) er.push([$('m_drv'), 'Enter driver name']);
   { const r = RD(), L = v ? lastOf(v.no) : {};
     if (isNaN(r.kmr) && isNaN(r.hmr)) er.push([$('m_kmr'), 'Enter KMR or HMR']);

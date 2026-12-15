@@ -125,7 +125,7 @@ export function fuelIssuePage(actor, data) {
     <div class="mh"><i>2</i>Vehicle Details</div>
     <div class="fgrid">
      <div class="field"><label for="m_veh">Vehicle No.${req}</label><input id="m_veh" placeholder="Type or pick vehicle" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="m_vehTa" autocomplete="off" maxlength="60"><span class="help" id="m_vehH">&nbsp;</span></div>
-     <div class="field"><label for="m_drv">Driver Name${req}</label><input id="m_drv" placeholder="Fills from vehicle" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="m_drvTa" autocomplete="off" maxlength="200"><span class="help"></span></div>
+     <div class="field"><label for="m_drv">Driver Name${req}</label><input id="m_drv" placeholder="Fills from vehicle" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="m_drvTa" autocomplete="off" maxlength="200"><span class="help" id="m_drvH"></span></div>
      <div class="field"><label for="m_kmr">KMR (Closing)</label><input id="m_kmr" type="number" inputmode="decimal" step="any" min="0"><span class="help" id="m_kmrH">&nbsp;</span></div>
      <div class="field"><label for="m_hmr">HMR (Closing)</label><input id="m_hmr" type="number" inputmode="decimal" step="any" min="0"><span class="help" id="m_hmrH">&nbsp;</span></div>
     </div>

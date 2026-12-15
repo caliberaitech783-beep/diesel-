@@ -9,7 +9,7 @@ const employeeColumns = [
 export const pulseMasters = [
   { slug: 'site', name: 'Location Master', columns: [['name', 'Location'], ['region', 'Region'], ['regionCode', 'Region short name'], ['state', 'State code'], ['gstNo', 'GST No.']] },
   { slug: 'region', name: 'Region Master', columns: [['name', 'Region name'], ['code', 'Short name'], ['state', 'State code'], ['sites', 'Sites']] },
-  { slug: 'equipment', name: 'Equipment Master', siteColumn: 'currentLocation', columns: [
+  { slug: 'equipment', name: 'Equipment Master', siteColumn: 'currentLocation', filters: [['category', 'categories'], ['status', 'statuses']], columns: [
     ['door', 'Door / registration'], ['reg', 'Registration no.'], ['currentLocation', 'Current location'],
     ['equipmentName', 'Equipment name'], ['category', 'Equipment category'], ['group', 'Equipment group'],
     ['itemName', 'Item name'], ['itemSpecification', 'Item specification name'], ['acquisitionDate', 'Acquisition date'],
@@ -18,7 +18,7 @@ export const pulseMasters = [
   ] },
   { slug: 'employee', name: 'Employee Master', siteColumn: 'site', columns: employeeColumns },
   // Everyone the ERP has recorded driving or operating a machine, with the latest site, vehicle and date.
-  { slug: 'driver', name: 'Driver Master', siteColumn: 'site', columns: [
+  { slug: 'driver', name: 'Driver Master', siteColumn: 'site', filters: [['status', 'statuses']], columns: [
     ['empId', 'Emp code'], ['name', 'Driver name'], ['site', 'Last site'], ['vehicle', 'Last vehicle'],
     ['lastDate', 'Last logbook date'], ['source', 'Source'], ['designation', 'Designation'], ['department', 'Department'],
     ['status', 'Status'], ['phone', 'Phone no.'],
