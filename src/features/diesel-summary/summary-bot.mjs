@@ -1,6 +1,7 @@
 // The Diesel summary bot: daily, weekly, 15-day and monthly summaries on Telegram for the people an administrator lists,
 // each for the sites they look after. A person links once by sharing their mobile number with the bot.
 import express from 'express';
+import { fileURLToPath } from 'node:url';
 import { timingSafeEqual } from 'node:crypto';
 import { createTelegram, validBotToken } from '../indent-approval/telegram.mjs';
 import { approverShell } from '../indent-approval/approver-page.mjs';
@@ -15,6 +16,7 @@ const kinds = ['daily', 'weekly', 'fortnight', 'monthly'];
 const defaults = { daily: '20:00', weekly: '09:00', fortnight: '09:00', monthly: '09:00', days: '4', shortage: '50' };
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const kind = { approversPath: summaryPath, register: ['/entries/dashboard', 'Dashboard'] };
+const assets = fileURLToPath(new URL('../indent-approval/assets/', import.meta.url));
 // The time in India now: its date, its weekday (Monday 1) and HH:MM.
 export function indiaNow(now = new Date()) {
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', weekday: 'short', hour12: false })
@@ -145,32 +147,36 @@ export function registerSummaryBot(app, { db, env, fetcher, publicOrigin, getPro
   const scopes = ['All sites', ...locations.map(row => row.name), ...entrySites.map(row => row.name)];
   const show = (response, person, notice, bad) => {
     const settings = store.settings(), people = store.all();
-    const rows = people.map(row => `<tr><td>${escape(row.name)}</td><td>${escape(row.phone)}</td><td>${escape(row.scope)}</td><td>${escape(row.kinds.map(item => periodTitle[item]).join(', '))}</td>
-      <td>${row.chat ? 'Connected ✓' : 'Not connected'}</td><td><form method="post" action="${summaryPath}/test"><input type="hidden" name="id" value="${row.id}"><button${row.chat && telegram ? '' : ' disabled'}>Send test now</button></form>
-      <form method="post" action="${summaryPath}/remove"><input type="hidden" name="id" value="${row.id}"><button aria-label="Remove ${escape(row.name)}">Remove</button></form></td></tr>`).join('');
-    const bot = !status.configured ? '<p role="alert">The summary bot is not set up: add <code>DIESEL_SUMMARY_BOT_TOKEN</code> in Azure (App Service → Environment variables) and restart.</p>'
-      : status.problem ? `<p role="alert">${escape(status.problem)}</p>` : `<p>The summary bot is set up.${status.last ? ' Last sent: ' + escape(status.last) + '.' : ''}</p>`;
-    response.status(bad ? 422 : 200).type('html').send(approverShell(person.name, `<h1>Summary recipients</h1>${bot}
-      <p>Each person on this list gets the diesel summaries they are ticked for, for their sites, on Telegram from the summary bot, with a PDF. They link once: open the bot in Telegram, press Start and share their mobile number.</p>
-      ${notice ? `<p role="${bad ? 'alert' : 'status'}">${escape(notice)}</p>` : ''}
-      <h2>Add a person</h2><form class="approver-form" method="post" action="${summaryPath}">
-        <label>Name<input name="name" required maxlength="80" autocomplete="off"></label>
-        <label>Mobile<input name="phone" required inputmode="numeric" maxlength="14" autocomplete="off" placeholder="10-digit mobile"></label>
-        <label>Pulse username (optional)<input name="pulseLogin" maxlength="80" autocomplete="off"></label>
-        <label>Sites<select name="scope" required>${scopes.map(item => `<option>${escape(item)}</option>`).join('')}</select></label>
-        <fieldset><legend>Summaries</legend>${kinds.map(item => `<label><input type="checkbox" name="kinds" value="${item}"${item === 'daily' ? ' checked' : ''}> ${periodTitle[item]}</label>`).join(' ')}</fieldset>
-        <button>Add</button></form>
-      <h2>People (${people.length})</h2>${people.length ? `<table><thead><tr><th>Name</th><th>Mobile</th><th>Sites</th><th>Summaries</th><th>Telegram</th><th></th></tr></thead><tbody>${rows}</tbody></table>` : '<p>No one has been added yet.</p>'}
-      <h2>Times and warnings</h2><form class="approver-form" method="post" action="${summaryPath}/settings">
-        <label>Daily at<input type="time" name="daily" value="${escape(settings.daily)}"></label>
-        <label>Weekly, Monday at<input type="time" name="weekly" value="${escape(settings.weekly)}"></label>
-        <label>15-day, 1st and 16th at<input type="time" name="fortnight" value="${escape(settings.fortnight)}"></label>
-        <label>Monthly, 1st at<input type="time" name="monthly" value="${escape(settings.monthly)}"></label>
-        <label>Warn below days of stock<input type="number" min="0" step="any" name="days" value="${escape(settings.days)}"></label>
-        <label>Warn on GRN shortage above (L)<input type="number" min="0" step="any" name="shortage" value="${escape(settings.shortage)}"></label>
-        <button>Save</button></form>`, 'Summary recipients', kind));
+    const rows = people.map(row => `<tr><td><b>${escape(row.name)}</b>${row.pulse_login ? `<small>${escape(row.pulse_login)}</small>` : ''}</td><td>${escape(row.phone)}</td><td>${escape(row.scope)}</td>
+      <td>${row.kinds.map(item => `<span class="sum-chip">${periodTitle[item]}</span>`).join('')}</td>
+      <td>${row.chat ? '<span class="linked">Connected ✓</span>' : '<span class="waiting">Not connected</span>'}</td>
+      <td class="sum-actions"><form method="post" action="${summaryPath}/test"><input type="hidden" name="id" value="${row.id}"><button${row.chat && telegram ? '' : ' disabled title="Connects after the person presses Start in the bot"'}>Send test</button></form>
+      <form method="post" action="${summaryPath}/remove"><input type="hidden" name="id" value="${row.id}"><button class="sum-remove" aria-label="Remove ${escape(row.name)}">Remove</button></form></td></tr>`).join('');
+    const bot = !status.configured ? '<p class="bot off">The summary bot is not set up: add <code>DIESEL_SUMMARY_BOT_TOKEN</code> in Azure (App Service → Environment variables) and restart.</p>'
+      : status.problem ? `<p class="bot off">${escape(status.problem)}</p>` : `<p class="bot"><span class="linked">● Summary bot connected</span>${status.last ? ' · Last sent: ' + escape(status.last) : ''}</p>`;
+    const field = (label, control, wide = '') => `<label class="sum-field${wide}"><span>${label}</span>${control}</label>`;
+    response.status(bad ? 422 : 200).type('html').send(approverShell(person.name, `<div class="summary-page"><h1>Summary recipients</h1>${bot}
+      <p>Each person gets the summaries ticked for them, for their sites, on Telegram with a PDF. They link once: open the summary bot, press <b>Start</b> and share their mobile number.</p>
+      ${notice ? `<p class="sum-notice${bad ? ' bad' : ''}" role="${bad ? 'alert' : 'status'}">${escape(notice)}</p>` : ''}
+      <section class="sum-card"><h2>Add a person</h2><form class="sum-form" method="post" action="${summaryPath}">
+        ${field('Name', '<input name="name" required maxlength="80" autocomplete="off" placeholder="Full name">')}
+        ${field('Mobile', '<input name="phone" required inputmode="numeric" maxlength="14" autocomplete="off" placeholder="10-digit mobile">')}
+        ${field('Pulse username <em>(optional)</em>', '<input name="pulseLogin" maxlength="80" autocomplete="off" placeholder="e.g. ashish.thakur">')}
+        ${field('Sites', `<select name="scope" required>${scopes.map(item => `<option>${escape(item)}</option>`).join('')}</select>`)}
+        <fieldset class="sum-kinds"><legend>Summaries</legend>${kinds.map(item => `<label class="sum-check"><input type="checkbox" name="kinds" value="${item}"${item === 'daily' ? ' checked' : ''}><span>${periodTitle[item]}</span></label>`).join('')}</fieldset>
+        <div class="sum-submit"><button class="sum-primary">Add person</button></div></form></section>
+      <section class="sum-card"><h2>People <small>${people.length}</small></h2>${people.length ? `<div class="sum-table"><table><thead><tr><th>Name</th><th>Mobile</th><th>Sites</th><th>Summaries</th><th>Telegram</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="sum-empty">No one has been added yet. Add a person above.</p>'}</section>
+      <section class="sum-card"><h2>Times and warnings</h2><form class="sum-form sum-settings" method="post" action="${summaryPath}/settings">
+        ${field('Daily, every day at', `<input type="time" name="daily" value="${escape(settings.daily)}">`)}
+        ${field('Weekly, Monday at', `<input type="time" name="weekly" value="${escape(settings.weekly)}">`)}
+        ${field('15-day, 1st and 16th at', `<input type="time" name="fortnight" value="${escape(settings.fortnight)}">`)}
+        ${field('Monthly, 1st at', `<input type="time" name="monthly" value="${escape(settings.monthly)}">`)}
+        ${field('Warn below days of stock', `<input type="number" min="0" step="any" name="days" value="${escape(settings.days)}">`)}
+        ${field('Warn on GRN shortage above (L)', `<input type="number" min="0" step="any" name="shortage" value="${escape(settings.shortage)}">`)}
+        <div class="sum-submit"><button class="sum-primary">Save times and warnings</button></div></form></section></div>`, 'Summary recipients', kind));
   };
   const form = express.urlencoded({ extended: false, limit: '4kb' });
+  app.use(summaryPath + '/assets', express.static(assets, { index: false }));
   app.get(summaryPath, admin((_request, response, person) => show(response, person)));
   app.post(summaryPath, form, admin((request, response, person) => {
     try { store.add(request.body ?? {}, person.login, now().toISOString()); } catch (error) { return show(response, person, error.message, true); }

@@ -75,7 +75,8 @@ export function registerIndentApproval(app, { db, env, fetcher, publicOrigin, ge
     });
   }
 
-  if (kind.pages !== false) app.use(approversPath + '/assets', express.static(assets, { index: false }));
+  // The approver pages' styles; a list without its own pages (Inter Unit Transfer) still styles the page it shares.
+  app.use(approversPath + '/assets', express.static(assets, { index: false }));
   const admin = handler => async (request, response, next) => {
     try {
       const profile = await getProfile(request);

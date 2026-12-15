@@ -57,7 +57,7 @@ test('people are listed by an administrator, link by sharing their number, and e
   const formPost = (path, body) => fetch(origin + path, { method: 'POST', redirect: 'manual', body, headers: { Origin: 'https://diesel.test' } });
   const add = new URLSearchParams({ name: 'Ashish Thakur', phone: '9000000077', scope: 'Majri OC' }); add.append('kinds', 'daily'); add.append('kinds', 'weekly');
   assert.equal((await formPost('/summary-recipients', add)).status, 303);
-  assert.match(await (await fetch(origin + '/summary-recipients')).text(), /Ashish Thakur<\/td><td>9000000077<\/td><td>Majri OC<\/td><td>Daily, Weekly<\/td>\s*<td>Not connected/);
+  assert.match(await (await fetch(origin + '/summary-recipients')).text(), /<b>Ashish Thakur<\/b><\/td><td>9000000077<\/td><td>Majri OC<\/td>\s*<td><span class="sum-chip">Daily<\/span><span class="sum-chip">Weekly<\/span><\/td>\s*<td><span class="waiting">Not connected/);
   await fetch(origin + '/telegram/diesel-summary', { method: 'POST', headers: { 'content-type': 'application/json', 'x-telegram-bot-api-secret-token': createTelegram(token).webhookSecret },
     body: JSON.stringify({ message: { chat: { id: 55, type: 'private' }, from: { id: 55 }, contact: { user_id: 55, phone_number: '+919000000077' } } }) });
   assert.match(sent.at(-1).text, /Linked, Ashish Thakur\. Your diesel summaries \(Daily, Weekly\) will come here/);

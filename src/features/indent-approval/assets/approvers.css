@@ -35,3 +35,36 @@
 .approvers .declined { color: #b42318; font-weight: 600; }
 @media (max-width: 720px) { .indent-decision { grid-template-columns: 1fr; } }
 .indent-decision.no-quantity { grid-template-columns: minmax(0, 1fr) auto auto; }
+
+/* Summary recipients: cards with a grid form, chip checkboxes and a tidy table */
+.summary-page { display: grid; gap: 14px; }
+.summary-page > h1, .summary-page > p { margin: 0; }
+.sum-card { padding: 16px 18px; border: 1px solid var(--border, #e3e7ec); border-radius: 10px; background: var(--surface, #fff); }
+.sum-card h2 { margin: 0 0 12px; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+.sum-card h2 small { padding: 1px 8px; border-radius: 10px; background: var(--folder-bg, #e8eefc); color: var(--folder-ink, #1f4fb8); font-size: 12px; }
+.sum-form { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 14px; align-items: end; }
+.sum-settings { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.sum-field { display: grid; gap: 5px; font-size: 13px; color: var(--muted, #5f6b7a); }
+.sum-field em { font-style: normal; opacity: .75; }
+.sum-field :is(input, select) { width: 100%; min-height: 40px; padding: 8px 10px; border: 1px solid var(--control-border, #cdd7e1); border-radius: 6px; background: var(--surface, #fff); color: var(--ink, #1f2933); font: inherit; box-sizing: border-box; }
+.sum-kinds { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; border: 0; }
+.sum-kinds legend { width: 100%; margin-bottom: 6px; padding: 0; font-size: 13px; color: var(--muted, #5f6b7a); }
+.sum-check { display: inline-flex; align-items: center; gap: 7px; padding: 7px 14px; border: 1px solid var(--control-border, #cdd7e1); border-radius: 999px; cursor: pointer; font-size: 14px; color: var(--ink, #1f2933); }
+.sum-check input { width: 16px; height: 16px; margin: 0; accent-color: #1f5fe0; }
+.sum-check:has(input:checked) { border-color: #1f5fe0; background: #eef3ff; color: #1f5fe0; font-weight: 600; }
+.sum-submit { grid-column: 1 / -1; display: flex; justify-content: flex-end; }
+.approvers .sum-primary { background: #1f5fe0; border-color: #1f5fe0; color: #fff; font-weight: 600; padding: 8px 18px; }
+.sum-table { overflow-x: auto; }
+.sum-table td small { display: block; color: var(--muted, #5f6b7a); font-size: 12px; }
+.sum-chip { display: inline-block; margin: 2px 4px 2px 0; padding: 2px 9px; border-radius: 10px; background: var(--folder-bg, #e8eefc); color: var(--folder-ink, #1f4fb8); font-size: 12px; }
+.sum-actions { white-space: nowrap; text-align: end; }
+.sum-actions form { display: inline-block; margin-left: 6px; }
+.approvers .sum-remove { border-color: #e0a3a3; color: #b42318; }
+.approvers button[disabled] { opacity: .5; cursor: not-allowed; }
+.sum-notice { padding: 10px 14px; border-radius: 8px; background: #e8f5ee; color: #1a7050 !important; font-weight: 600; }
+.sum-notice.bad { background: #fde8e8; color: #b42318 !important; }
+.sum-empty { margin: 0; }
+html[data-theme=dark] .sum-check:has(input:checked) { background: #1b2a4a; color: #9cb8ff; border-color: #4b74d6; }
+html[data-theme=dark] .sum-notice { background: #16392a; } html[data-theme=dark] .sum-notice.bad { background: #3d1d1d; }
+@media (max-width: 860px) { .sum-form, .sum-settings { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 560px) { .sum-form, .sum-settings { grid-template-columns: 1fr; } }
