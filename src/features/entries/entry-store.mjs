@@ -1,4 +1,5 @@
 import { freightAdviceVouchers, isFreightAdvice } from './freight-advice.mjs';
+import { referenceTexts } from './document-references.mjs';
 import { randomUUID } from 'node:crypto';
 import { paymentData } from './purchase-order-payment.mjs';
 import { byId } from './catalog.mjs';
@@ -410,14 +411,13 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
           } else if (doc.result.approvals.length) doc.status='Awaiting approval'; else finish(doc);
         }
         if (doc.type==='E1') assignNumber(doc);
-      } else if (action==='Edit' && doc.type==='E4') {
-        // The maker takes a saved Delivery Schedule back to change it. It keeps its number, and saving it posts it again.
-        const name='The Delivery Schedule '+formatIndentNumber(doc.number);
-        check(doc.status==='Posted',name+' is already open for editing. Open it and change it there.');
-        const user=usedBy(doc);
-        check(!user,name+' was not opened for editing because '+named(user??doc)+' uses it. Delete that entry first, then edit this schedule.');
-        check(doc.site===actor.site && doc.maker===actor.id,name+' was not opened for editing because only the person who made it can edit it. Ask '+(doc.createdBy||'that person')+' to edit it.');
-        check(byId.E4.maker===role,name+' was not opened for editing because it is edited in the '+byId.E4.maker+' role. Switch to that role and try again.');
+      } else if (action==='Edit' && doc.type!=='E2') {
+        // The maker takes a saved entry back to change it. It keeps its number, and saving it runs its checks and approvals
+        // again. Only the last stage of a chain can be reopened: see changeRefusal.
+        const name=doc.number?'The '+byId[doc.type].name+' '+formatIndentNumber(doc.number):'This '+byId[doc.type].name;
+        check(doc.status!=='Draft',name+' is already open for editing. Change it on this page and save it.');
+        const refusal=changeRefusal(doc,actor,{admin:body.admin===true,verb:'opened for editing'});
+        check(!refusal,refusal);
         checkLocks(doc);
         doc.status='Draft';doc.stage=0;log='Reopened for editing';
       } else if (action==='Edit') {
@@ -517,8 +517,33 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     } catch(e) { db.exec(nested ? 'ROLLBACK TO entry_write; RELEASE entry_write' : 'ROLLBACK');throw e; }
   }
   // The entry that is made against this one, if any. A superseded entry no longer counts.
-  const usedBy = doc => all().find(row=>row.id!==doc.id && row.status!=='Superseded'
-    && (Object.values(row.data??{}).includes(doc.id) || row.result?.sources?.includes(doc.id)));
+  // A later document that uses this one: it names this document's id or number anywhere in its boxes or rows.
+  const usedBy = doc => {
+    const keys=new Set([doc.id,...(doc.number?[formatIndentNumber(doc.number)]:[])]);
+    return all().find(row=>row.id!==doc.id && row.status!=='Superseded'
+      && (row.result?.sources?.includes(doc.id) || [...referenceTexts(row.data)].some(text=>keys.has(text))));
+  };
+  // Entries that move stock. A posted one is changed only while it is the last stock entry of its site, so the stock
+  // that later entries took is never undone under them.
+  const stockTypes=['E7','E11','E19','E20','E22'];
+  const stockAfter = doc => stockTypes.includes(doc.type) && doc.status!=='Draft'
+    ? all().find(row=>row.id!==doc.id && stockTypes.includes(row.type) && row.status!=='Draft' && row.status!=='Superseded'
+      && (row.site===doc.site || [row.data?.fromSite,row.data?.toSite,row.data?.location].includes(doc.site)) && String(row.created)>String(doc.created))
+    : undefined;
+  // Why this person cannot edit or delete this entry now, or nothing when they can. Only the last stage of a chain can
+  // be changed: an entry another entry was made from is changed only after that later entry is deleted.
+  function changeRefusal(doc,actor,{admin=false,verb='changed'}={}) {
+    const name=doc.number?'The '+byId[doc.type].name+' '+formatIndentNumber(doc.number):'This draft '+byId[doc.type].name;
+    const madeBySystem=!doc.maker || /^pulse/i.test(String(doc.createdBy??'')) || doc.data?.auto===true;
+    if (!(admin || doc.maker===actor.id || (madeBySystem && byId[doc.type].maker===entryRole(actor))))
+      return name+' was not '+verb+' because only the person who made it, or a Diesel administrator, can do that. Ask '+(doc.createdBy||'that person')+' or an administrator.';
+    const user=usedBy(doc);
+    if (user) return name+' was not '+verb+' because '+named(user)+' was made from it. Delete that later entry first, then come back to this one.';
+    if (closed(doc.site,doc.day)) return name+' was not '+verb+' because the month of its date is closed. A closed month cannot be changed.';
+    const later=stockAfter(doc);
+    if (later) return name+' was not '+verb+' because '+named(later)+' moved stock after it. Only the latest stock entry of a site can be changed.';
+    return '';
+  }
   const named = row => row.number ? 'the '+byId[row.type].name+' '+formatIndentNumber(row.number) : 'a draft '+byId[row.type].name;
   // A Delivery Schedule is deleted outright, with its history, by the person who made it or a Diesel administrator.
   // Its quantity goes back to the purchase order. The last number given out is given again to the next schedule.
@@ -527,18 +552,16 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     try {
       const doc=get(id);
       check(doc && visible(doc,actor.site),'Entry unavailable for this site.');
-      check(doc.type==='E4','Only a Delivery Schedule can be deleted. Other entries are changed with a correction request.');
-      const name=doc.number?'The Delivery Schedule '+formatIndentNumber(doc.number):'This draft Delivery Schedule';
-      check(admin || doc.maker===actor.id,name+' was not deleted because only the person who made it, or a Diesel administrator, can delete it. Ask '+(doc.createdBy||'that person')+' or an administrator to delete it.');
-      const user=usedBy(doc);
-      check(!user,name+' was not deleted because '+named(user??doc)+' uses it. Delete that entry first, then delete this schedule.');
-      check(!closed(doc.site,doc.day),name+' was not deleted because the month of its date is closed. A closed month cannot be changed.');
+      const name=doc.number?'The '+byId[doc.type].name+' '+formatIndentNumber(doc.number):'This draft '+byId[doc.type].name;
+      const refusal=changeRefusal(doc,actor,{admin,verb:'deleted'});
+      check(!refusal,refusal);
       check(!db.prepare('SELECT 1 FROM entry_review_moves WHERE doc=?').get(id),name+' was not deleted because stock has been booked against it.');
       if (doc.number) {
+        // The last number given out is given again to the next entry of the series.
         const series=indentSeries(doc);
-        const last=db.prepare('SELECT n FROM entry_review_numbers WHERE site=? AND type=? AND year=?').get(series.scope,'E4',series.year);
+        const last=db.prepare('SELECT n FROM entry_review_numbers WHERE site=? AND type=? AND year=?').get(series.scope,doc.type,series.year);
         if (last && doc.number===series.label+'/'+String(last.n).padStart(5,'0')) {
-          db.prepare('UPDATE entry_review_numbers SET n=n-1 WHERE site=? AND type=? AND year=?').run(series.scope,'E4',series.year);
+          db.prepare('UPDATE entry_review_numbers SET n=n-1 WHERE site=? AND type=? AND year=?').run(series.scope,doc.type,series.year);
         }
       }
       for (const table of ['entry_review_history','entry_review_requests','entry_review_files']) db.prepare('DELETE FROM '+table+' WHERE doc=?').run(id);
@@ -669,6 +692,8 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     // Every posted Vehicle fuel issue made on the Diesel Issue Register form, whichever site it is filed under.
     // Every saved entry of every site, for the Document Reference strip; opening one still checks access.
     everyEntry:()=>all(),
+    // Why an entry cannot be edited or deleted by this person now; empty when it can.
+    changeRefusal:(id,actor,options)=>{ const doc=get(id); return doc?changeRefusal(doc,actor,options):'This entry is no longer there.'; },
     fuelIssues:()=>all().filter(row=>row.status==='Posted'&&isFuelIssue(row)),
     transferNotices:actor=>transferNotices(all(),actor,approverLogins),
     // Where a saved entry is filed, so a record page can say why it does not open rather than a bare Not Found.

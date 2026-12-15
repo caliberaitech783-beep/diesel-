@@ -65,13 +65,13 @@ test('a Delivery Schedule clicked in its records list is edited or deleted from 
   for (const step of ['edit','delete']) {
     const refused=await post('/entries/delivery-schedule/'+first+'/'+step,{actor:me});
     assert.equal(refused.status,422);
-    assert.match((await refused.json()).error,/because the Material In\/Gate Entry CMLL\/MTI\/JOC\/26-27\/00001 uses it/);
+    assert.match((await refused.json()).error,/because the Material In\/Gate Entry CMLL\/MTI\/JOC\/26-27\/00001 was made from it/);
   }
   db.prepare('DELETE FROM entry_review_docs WHERE id=?').run('gate');
 
   // Only the person who made it, or a Diesel administrator, deletes it.
-  assert.throws(()=>store.remove(second,{...account('Jayant','Site Store'),id:'another'}),/only the person who made it, or a Diesel administrator, can delete it/);
-  assert.throws(()=>store.remove(order.id,account('Jayant','Procurement Executive')),/Only a Delivery Schedule can be deleted/);
+  assert.throws(()=>store.remove(second,{...account('Jayant','Site Store'),id:'another'}),/only the person who made it, or a Diesel administrator, can do that/);
+  assert.throws(()=>store.remove(order.id,account('Jayant','Procurement Executive')),/was not deleted because the Delivery Schedule .* was made from it/);
 
   // Delete removes the schedule and its history, frees the purchase order quantity, and gives the number out again.
   const gone=await post('/entries/delivery-schedule/'+second+'/delete',{actor:me});

@@ -1,4 +1,5 @@
 import { transferOpenTo } from './site-transfer.mjs';
+import { recordActionTools } from './record-actions.mjs';
 import { documentReferences } from './document-references.mjs';
 import { quickView } from './quick-view.mjs';
 import { breakdownMessage, breakdownOf, currentBreakdowns } from './vehicle-breakdowns.mjs';
@@ -505,8 +506,16 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     catch { return recordNotice(res,404,'This record is filed under '+where.site+', which your login is not working in. Choose '+where.site+' in the site and role picker, then open it again.'); }
     // An Inter Unit Transfer opens for the people who approve or receive it, whatever role they are working in.
     // Every saved record ends with its Document Reference strip: the earlier and later documents of its chain.
+    // A saved record also gets Edit / Delete at the top right, which opens a small window over the page.
     { const send=res.send.bind(res), refs=documentReferences(doc,store.everyEntry());
-      if (refs) res.send=body=>send(typeof body==='string'&&body.includes('<section id="offline-entries"')?body.replace('<section id="offline-entries"',refs+'<section id="offline-entries"'):body); }
+      const tools=recordActionTools(doc, doc.status==='Draft' ? '' : store.changeRefusal(doc.id,{...a,site:doc.site},{admin:a.admin===true,verb:'changed'}));
+      res.send=body=>{
+        if (typeof body!=='string') return send(body);
+        let page=body;
+        if (refs&&page.includes('<section id="offline-entries"')) page=page.replace('<section id="offline-entries"',refs+'<section id="offline-entries"');
+        if (tools&&page.includes('<div class="page-tools">')) page=page.replace('<div class="page-tools">','<div class="page-tools">'+tools.button).replace('</body>',tools.window+'<script type="module" src="/entries/assets/record-actions.js"></script></body>');
+        return send(page);
+      }; }
     if (!canRead(doc,a) && !transferOpenTo(doc,a,approverLogins)) return recordNotice(res,404,doc.status==='Draft'
       ? 'This is a draft, and a draft opens only for the person who saved it.'
       : 'Your role ('+(a.role??a.profile??'')+') does not open this kind of entry. Switch to a role that works on it.');
@@ -638,6 +647,28 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
       store.removeFreightAdvice(doc.id,writer,{admin:actor.admin===true});
       res.json({url:'/entries/type/E9'});
     } catch (e) { res.status(422).json({error:e.message}); }
+  });
+  // Edit and Delete of any saved record, from the small window at the top right of the record. Only the last stage of a
+  // chain can be changed; the window says why when it cannot.
+  for (const step of ['edit','delete']) router.post('/record/:id/'+step,express.json({limit:'2kb'}),(req,res)=>{
+    const actor=req.dieselActor;
+    if (req.body?.actor!==(actor.actionContext ?? actor.id)) return res.status(403).json({error:'This page was opened under another site or role. Refresh the page and try again.'});
+    const where=store.whereIs(req.params.id);
+    if (!where) return res.status(404).json({error:'This entry is no longer there. It may already have been deleted. Refresh the page.'});
+    const places=new Set([actor.site,...openSites(actor).map(([site])=>site),...materialInSites(actor),...deliveryScheduleSites(actor)]);
+    if (!places.has(where.site)) return res.status(403).json({error:'This entry is filed under '+where.site+', which your login is not working in. Choose '+where.site+' in the site and role picker first.'});
+    const writer={...actor,site:where.site};
+    try {
+      if (step==='delete') {
+        store.remove(req.params.id,writer,{admin:actor.admin===true});
+        return res.json({url:'/entries/type/'+where.type,message:'Deleted.'});
+      }
+      const doc=store.read(req.params.id,where.site,writer);
+      if (doc.status!=='Draft') store.write(doc.id,writer,{action:'Edit',rev:doc.rev,admin:actor.admin===true});
+      if (where.site!==actor.site) req.activateEntryContext?.({site:where.site,role:actor.profile});
+      res.json({url:'/entries/record/'+doc.id});
+    }
+    catch (e) { res.status(422).json({error:e.message}); }
   });
   // Edit and Delete, offered when a Delivery Schedule is clicked in its records list.
   const scheduleFor=(actor,id)=>{
