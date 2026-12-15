@@ -34,7 +34,11 @@
     if (input.dataset.dmyNative !== undefined || !input.isConnected) return;
     const timed = input.type === 'datetime-local';
     const parent = input.parentNode;
-    const block = getComputedStyle(input).display === 'block' || (parent instanceof HTMLElement && parent.clientWidth > 0 && input.offsetWidth > 0 && input.offsetWidth >= parent.clientWidth - 8);
+    // A box that fills its column stays full width. One on a hidden panel (a form shown after scanning) has no size yet,
+    // so it is taken as full width too, and lines up with the boxes around it when the panel opens.
+    const style = getComputedStyle(input);
+    const block = style.display === 'block' || /%$/.test(style.width) || input.offsetWidth === 0
+      || (parent instanceof HTMLElement && parent.clientWidth > 0 && input.offsetWidth >= parent.clientWidth - 8);
     const box = document.createElement('span');
     box.className = 'dmy-box' + (block ? ' dmy-block' : '');
     const text = document.createElement('input');
