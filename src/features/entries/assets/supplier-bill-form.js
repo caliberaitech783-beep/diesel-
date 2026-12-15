@@ -54,6 +54,11 @@ import { billFigures, passFigures } from './supplier-bill-figures.js';
       if (bill && !location.value) location.value = bill.location;
       if (bill) {
         box('bedRate').value = bill.bedRate ?? ''; box('vat').value = bill.vatPercent ?? ''; box('roundOff').value = '';
+        // Taken from the purchase order, so not typed; an order without them leaves the boxes open.
+        for (const [name, given] of [['bedRate', bill.bedRate], ['vat', bill.vatPercent]]) {
+          const fromOrder = given !== '' && given !== undefined && given !== null;
+          box(name).readOnly = fromOrder; box(name).title = fromOrder ? 'From the purchase order ' + (bill.po || '') : '';
+        }
         chooseNature(bill.tdsNature, bill.tdsPayee);
       }
       search.setCustomValidity('');
