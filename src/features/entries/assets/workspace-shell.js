@@ -92,13 +92,14 @@ if (document.querySelector('#global-search')) {
 
 // ---- Bell: how much is waiting for this person.
 // A notification pop-up: when an approval waiting for this person, or an entry returned to them, is new, a blinking
-// card says so with Open and Dismiss, and the bell flashes. What was seen (opened, dismissed, the bell or My approvals
-// clicked) is remembered for this person and role, so only something new shows the card again.
+// card says so with Open and Dismiss, and the bell flashes. Once the card has been shown (or the bell or My approvals
+// opened), those items count as seen for this person, so only something new shows the card again.
 function notify(bell, waiting) {
-  const key = 'diesel-seen-notices:' + (document.body.dataset.actor || ''), give = waiting.keys?.give ?? [], back = waiting.keys?.back ?? [];
+  // Remembered per person signed in, so it holds across pages, sites and roles.
+  const key = 'diesel-seen-notices:' + (waiting.who || document.body.dataset.actor || ''), give = waiting.keys?.give ?? [], back = waiting.keys?.back ?? [];
   let seen = [];
   try { seen = JSON.parse(localStorage.getItem(key) ?? '[]'); if (!Array.isArray(seen)) seen = []; } catch { seen = []; }
-  const remember = () => { try { localStorage.setItem(key, JSON.stringify([...new Set([...give, ...back])].slice(-500))); } catch { /* storage unavailable */ } };
+  const remember = () => { try { localStorage.setItem(key, JSON.stringify([...new Set([...seen, ...give, ...back])].slice(-500))); } catch { /* storage unavailable */ } };
   // Opening My approvals or the returned entries counts as seeing them all.
   if (location.pathname === '/entries/approvals' || new URLSearchParams(location.search).get('status') === 'Returned') { remember(); return; }
   bell.addEventListener('click', remember, { once: true });
@@ -115,6 +116,8 @@ function notify(bell, waiting) {
   const dismiss = make('button', { type: 'button', className: 'secondary', textContent: 'Dismiss' });
   card.replaceChildren(make('strong', { textContent: 'New notification' }), make('p', { textContent: parts.join(' · ') + '.' }), make('div', { className: 'notice-pop-buttons' }, dismiss, open));
   card.hidden = false;
+  // Shown once is seen: the card stays on this page until Open or Dismiss, but does not come back for the same items.
+  remember();
   const done = () => { card.hidden = true; bell.classList.remove('ringing'); remember(); };
   dismiss.addEventListener('click', done); open.addEventListener('click', remember);
 }

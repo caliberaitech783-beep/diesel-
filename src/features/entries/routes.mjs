@@ -238,7 +238,8 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     return {...work,transfers,total:work.total+transfers,keys:{...work.keys,give:[...work.keys.give,...notices.map(notice=>notice.id+':'+notice.kind)]}};
   };
   router.get('/shell-parts.html',(req,res)=>res.set('Cache-Control','no-store').type('html').send(shellParts(req.dieselActor)));
-  router.get('/pending.json',(req,res)=>res.set('Cache-Control','no-store').json(waitingFor(req.dieselActor)));
+  // `who` names the person signed in, so what they have seen is remembered for them whatever page or site they open.
+  router.get('/pending.json',(req,res)=>res.set('Cache-Control','no-store').json({...waitingFor(req.dieselActor),who:String(req.dieselActor.login??req.dieselActor.id??'')}));
   // Search box: saved entries by number, supplier, vehicle or entry name, across the sites this person may open.
   router.get('/search.json',(req,res)=>{
     const actor=req.dieselActor;
