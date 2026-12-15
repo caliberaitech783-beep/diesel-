@@ -168,7 +168,7 @@ test('a passed Purchase Bill makes the ERP purchase voucher and the TDS voucher 
   assert.deepEqual([made.purchase.day, made.purchase.data.voucherType, made.purchase.data.autoRef, made.purchase.data.bill], ['2026-12-09', 'Journal', 'CMLL/SBM/DOT/26-27/00004', 'b9']);
   assert.equal(made.purchase.data.narration, 'Being the Amt credited towards purchase of DIESEL (HSD BS VI) for Qty 35000.000 @ 96.64 per LITER as per Bill No. 2410016406 Dt 05-12-2026 · Purchase Bill CMLL/SBM/DOT/26-27/00004 · GRN CMLL/GRN/DOT/26-27/00011');
   assert.deepEqual(made.tds.data.lines.map(line => [line.side, line.account, line.amount]), [['Dr', 'RELIANCE INDUSTRIES LTD(BG)', 3382], ['Cr', 'TDS 194Q PURCHASE OF GOODS PAYABLE', 3382]]);
-  assert.equal(made.tds.data.narration, 'Being amount debited towards TDS on Bill No 2410016406');
+  assert.equal(made.tds.data.narration, 'Being amount debited towards TDS on Bill No 2410016406 Dt 05-12-2026');
   // A bill below the GRN value credits the price difference; no TDS, no TDS voucher; the GRN's own posted voucher sets GR/IR.
   const lower = billVouchers({ ...bill, result: { ...bill.result, pbAmount: 4180000, roundOff: 0, tds: 0 } }, grn,
     [{ type: 'E21', status: 'Posted', data: { grn: 'g9', lines: [{ side: 'Cr', account: 'GR/IR ACCOUNT COST', amount: 4190000 }] } }]);
