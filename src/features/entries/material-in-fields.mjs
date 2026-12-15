@@ -31,7 +31,7 @@ export function materialInFields(actor, doc, _meta, rows) {
   // A new entry begins with how the invoice comes in; the form follows once that is chosen.
   const start = `<section class="mi-start" data-mi-start><h2>How do you want to start this entry?</h2><div class="mi-start-choices">
       <label class="mi-choice"><input type="file" form="mi-picker" data-mi-start-upload accept="application/pdf,image/png,image/jpeg"><strong>Upload invoice</strong><small>Choose the invoice PDF, JPG or PNG. Its details are read and filled in.</small></label>
-      <label class="mi-choice"><input type="file" form="mi-picker" data-mi-start-camera accept="image/*" capture="environment"><strong>Scan live</strong><small>${reading ? 'Open the camera and photograph the invoice. Its details are read and filled in.' : 'Open the camera and photograph the invoice. The photo is attached to the entry.'}</small></label>
+      <label class="mi-choice"><input type="file" form="mi-picker" data-mi-start-camera accept="image/*" capture="environment"><strong>Scan live</strong><em class="mi-choice-note">(Mobile scanning)</em><small>${reading ? 'Open the camera and photograph the invoice. Its details are read and filled in.' : 'Open the camera and photograph the invoice. The photo is attached to the entry.'}</small></label>
       <button type="button" class="mi-choice" data-mi-start-manual><strong>Enter manually</strong><small>Open the empty form and type the details.</small></button></div>
       <p class="mi-scan-note" data-mi-start-note role="status"></p>
       <p class="ds-helper mi-reading">System PDFs are read by the built-in reader. Photo and scan reading by Gemini: <b>${reading ? 'on' : 'off'}</b></p></section>`;
