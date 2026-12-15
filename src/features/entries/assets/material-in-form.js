@@ -208,3 +208,22 @@
   }
 }
 
+// Gate Entry Time: only digits are typed; the ":" comes by itself. 0945 reads 09:45, and a first digit of 2 to 9 is an
+// hour on its own, so 945 reads 09:45 too.
+{
+  const time=document.querySelector('#entry-form [data-mi-time]');
+  const shape=value=>{
+    let digits=value.replace(/\D/g,'');
+    if (/^[2-9]/.test(digits)) digits='0'+digits;
+    digits=digits.slice(0,4);
+    return digits.length>2?digits.slice(0,2)+':'+digits.slice(2):digits;
+  };
+  time?.addEventListener('keydown',event=>{ if (event.key.length===1&&!/\d/.test(event.key)&&!event.ctrlKey&&!event.metaKey) event.preventDefault(); });
+  time?.addEventListener('input',event=>{
+    const shaped=shape(time.value);
+    // Deleting the ":" deletes the digit before it, so backspace never gets stuck.
+    if (event.inputType==='deleteContentBackward'&&time.value.length===2&&shaped.length===2&&/:$/.test(time.dataset.last??'')) time.value=shaped.slice(0,1);
+    else if (shaped!==time.value) time.value=shaped;
+    time.dataset.last=time.value;
+  });
+}
