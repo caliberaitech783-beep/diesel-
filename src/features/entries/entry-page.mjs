@@ -308,7 +308,8 @@ export function detailPage(actor,d,rows,history,picture,meta=byId[d.type],remote
   const freightAdvice=d.type==='E9'&&(!d.rev||isFreightAdvice(d));
   const order=(['E2','E4','E7','E8','E18','E21'].includes(d.type)||freightAdvice)&&editable;
   const orderLabels=freightAdvice?{'Save draft':'Save',Submit:'✓ Save &amp; Pass'}:{'Save draft':d.type==='E8'?'Save Bill':'Save as Draft',Submit:['E4','E18','E21'].includes(d.type)?'Save':d.type==='E7'?'✓ Save &amp; Submit':d.type==='E8'?(d.rev>0?'✓ Pass Bill':'Save &amp; Pass'):'Save PO',Edit:'Edit PO'};
-  const submitButton=name=>`<button class="${(indent||order)&&name==='Save draft'?'secondary':'primary'}" type="submit" value="${name}"${indent&&name==='Save draft'?' formnovalidate':''}>${order||name==='Edit'?orderLabels[name]??name:name}</button>`;
+  // A saved indent's button reads Update indent, so it is plain the indent is already saved and this changes it.
+  const submitButton=name=>`<button class="${(indent||order)&&name==='Save draft'?'secondary':'primary'}" type="submit" value="${name}"${indent&&name==='Save draft'?' formnovalidate':''}>${order||name==='Edit'?orderLabels[name]??name:name==='Save indent'&&d.rev>0&&d.status==='Saved'?'Update indent':name}</button>`;
   const displayValue=v=>{
     const source = typeof v==='string' && rows.find(row=>row.id===v);
     if (!source) return display(v);

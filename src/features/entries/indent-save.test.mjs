@@ -86,6 +86,9 @@ test('the indent screen switches site at the top and saves without showing appro
   const saved=await (await fetch(origin+'/entries/record/'+id,{headers})).text();
   assert.match(saved,/CMLL\/IND\/DEO\/\d{2}-\d{2}\/00001/);
   assert.match(saved,/>Saved<\/span>/);
+  assert.match(saved,/value="Save indent"[^>]*>Update indent<\/button>/,'a saved indent says Update, so it is plain it is already saved');
+  const script=await (await fetch(origin+'/entries/assets/entry-form.js')).text();
+  assert.match(script,/action==='Save indent'\)&&!\/draft\/i\.test\(action\)&&form\.dataset\.rev==='0'/,'saving a new indent goes straight on to the next new indent');
   assert.match(saved,/value="Dudhichua East OC" selected/);
   assert.doesNotMatch(saved,/HSN code/);
   assert.doesNotMatch(saved,/Awaiting approval|value="Approve"|Review as|Review via Telegram/);
