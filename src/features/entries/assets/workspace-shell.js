@@ -63,7 +63,7 @@ function setupClock(clock) {
   const date = clock.querySelector('#today-date'), time = clock.querySelector('#today-time');
   const tick = () => {
     const now = new Date();
-    date.textContent = now.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+    date.textContent = String(now.getDate()).padStart(2, '0') + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + now.getFullYear();
     time.textContent = now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true }).toUpperCase();
   };
   tick();

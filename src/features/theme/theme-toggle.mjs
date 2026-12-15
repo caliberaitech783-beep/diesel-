@@ -1,7 +1,7 @@
 import { updateNoticeHead } from '../update-notice/update-notice.mjs';
 
 // The one head snippet every page carries, so the update notice rides on it.
-export const themeHead = `<script src="/theme/assets/theme.js"></script>
+export const themeHead = `<script src="/theme/assets/theme.js"></script><script defer src="/theme/assets/dates.js"></script>
   <link rel="preload" href="/theme/assets/fonts/dm-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/theme/assets/fonts.css"><link rel="stylesheet" href="/theme/assets/theme.css">${updateNoticeHead()}`;
 

@@ -100,7 +100,7 @@ test('a saved indent goes to every linked approver as a PDF, and the first decis
   const closed = telegram.take();
   const edits = closed.filter(call => call.method === 'editMessageCaption');
   assert.equal(edits.length, 2, 'both copies lose their buttons');
-  assert.ok(edits.every(call => /✅ Approved by Bina Rao · 24 Nov 2026.*\nSanctioned: 10,000 litres/.test(call.caption) && call.reply_markup.inline_keyboard.length === 0));
+  assert.ok(edits.every(call => /✅ Approved by Bina Rao · 24-11-2026.*\nSanctioned: 10,000 litres/.test(call.caption) && call.reply_markup.inline_keyboard.length === 0));
   assert.equal(closed.find(call => call.method === 'sendMessage').text, 'Approved CMLL/JOC/IND/26-27/001. Sanctioned 10,000 litres.');
   assert.equal(approval.decision(indent.id).label, 'Approved');
   assert.equal(approval.decision(indent.id).sanctioned, 10000);

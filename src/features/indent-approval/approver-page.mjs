@@ -1,12 +1,13 @@
 import { themeHead, themeToggle } from '../theme/theme-toggle.mjs';
 import { indentKind } from './approval-kinds.mjs';
+import { istDate, istDateTime } from '../date-format/date-format.mjs';
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 })[char]);
 export const approversPath = '/indent-approvers';
 export const approvalsPath = '/indent-approvals';
-const istDay = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeZone: 'Asia/Kolkata' });
+const istDay = { format: istDate };
 
 export const approverShell = (...parts) => shell(...parts);
 function shell(name, body, title = 'Indent approvers', kind = indentKind) {
@@ -75,7 +76,7 @@ export function approversPage({ name, approvers, bot, error, kind = indentKind }
       <li>They press <strong>Share my mobile number</strong>. The status above changes to Linked.</li></ol>`, kind.title + ' approvers', kind);
 }
 
-const istTime = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' });
+const istTime = { format: istDateTime };
 const litres = value => Number(value).toLocaleString('en-IN', { maximumFractionDigits: 2 });
 
 // The Approve and Decline controls an approver uses in Diesel, on the list below and on the record itself.

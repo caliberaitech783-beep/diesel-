@@ -19,7 +19,7 @@
     };
     const usable = field => (field?.matches('input:not([type=hidden]):not([type=file]):not([type=checkbox]):not([type=radio]):not([type=submit]):not([type=button]):not([type=reset]), select, textarea')
       || (purchaseOrder && field?.matches('[data-loading-gross], button[data-terms], button[type=submit][value=Submit]')))
-      && field.form === form && !field.disabled && field.offsetParent !== null && (!field.readOnly || picker(field));
+      && field.form === form && !field.hasAttribute('data-dmy-native') && !field.disabled && field.offsetParent !== null && (!field.readOnly || picker(field));
     // A box that depends on another (the purchase order's Lifting Location lists the chosen vendor's depots) is
     // filled after it, wherever it sits on the page, so it never blocks the box it depends on.
     const fields = () => {
@@ -30,8 +30,10 @@
       }
       return list;
     };
-    const incomplete = field => !field.matches('button') && (field.validity?.valid === false
-      || ((field.required || field.hasAttribute('data-required')) && !String(field.value ?? '').trim()));
+    // A dd-mm-yyyy date box is complete when the real date box under it is (see theme/assets/dates.js).
+    const incomplete = box => { const field = box.classList?.contains('dmy-text') ? box.parentElement.querySelector('[data-dmy-native]') ?? box : box;
+      return !field.matches('button') && (field.validity?.valid === false
+      || ((field.required || field.hasAttribute('data-required')) && !String(field.value ?? '').trim())); };
     // Two boxes that fill each other (an indent's Required by days and its Required date) are either-or: the second
     // can be typed while the first is still empty, and filling either one fills the other.
     const either = (item, field) => item.dataset?.either && field.matches(item.dataset.either);

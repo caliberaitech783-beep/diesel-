@@ -1,5 +1,6 @@
 import { themeHead, themeToggle } from '../theme/theme-toggle.mjs';
 import { siteToday } from './indent-rules.mjs';
+import { dmy } from '../date-format/date-format.mjs';
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -18,7 +19,7 @@ export function indentList(actor, drafts) {
   return layout('Diesel indents', actor, `<p>${escape(actor.site)} · Drafts</p>
     ${actor.canEditMasters ? '<p><a class="record-primary" href="/entries/indents/new">New indent</a></p>' : ''}
     ${drafts.length ? `<div class="record-list"><table><thead><tr><th>Required by</th><th>Requested litres</th><th>Remarks</th></tr></thead><tbody>${drafts.map(d =>
-      `<tr><td><a href="/entries/indents/${d.id}">${escape(d.requiredBy)}</a></td><td>${escape(d.quantity)}</td><td>${escape(d.remarks)}</td></tr>`).join('')}</tbody></table></div>` : '<p>No draft indents for this site.</p>'}`);
+      `<tr><td><a href="/entries/indents/${d.id}">${escape(dmy(d.requiredBy))}</a></td><td>${escape(d.quantity)}</td><td>${escape(d.remarks)}</td></tr>`).join('')}</tbody></table></div>` : '<p>No draft indents for this site.</p>'}`);
 }
 
 export function indentPage(actor, draft, { location, item, safeFill }, message = '') {

@@ -1,8 +1,9 @@
 import { formatIndentDate, formatIndentNumber, indentDueDate, indentFormData } from '../entries/indent-details.mjs';
 import { indentPdf } from './indent-pdf.mjs';
 import { indentKind } from './approval-kinds.mjs';
+import { istDateTime } from '../date-format/date-format.mjs';
 
-const istTime = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' });
+const istTime = { format: istDateTime };
 const when = stamp => istTime.format(new Date(stamp)) + ' IST';
 // An OTP request has one button, Reject: approving is done by giving the OTP to the person who saved the entry.
 const buttons = (kind, doc) => kind.otp ? [[{ text: '❌ Reject', callback_data: kind.callback + ':decline:' + doc }]]
