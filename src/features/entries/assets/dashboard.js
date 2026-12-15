@@ -51,3 +51,45 @@
     chart.addEventListener('pointerleave', hide);
   }
 }
+
+// The Money, Litres and Charts choices are remembered for this person on this device: a Dashboard opened without them
+// opens with the last ones chosen.
+{
+  const url = new URL(location.href), keys = ['money', 'lit', 'group'];
+  try {
+    const stored = JSON.parse(localStorage.getItem('diesel-dashboard-units') || '{}');
+    if (keys.some(key => url.searchParams.has(key))) {
+      localStorage.setItem('diesel-dashboard-units', JSON.stringify(Object.fromEntries(keys.map(key => [key, url.searchParams.get(key) ?? '']))));
+    } else if (keys.some(key => stored[key]) && document.querySelector('.dash-units')) {
+      for (const key of keys) if (stored[key]) url.searchParams.set(key, stored[key]);
+      location.replace(url);
+    }
+    // Choosing KL or automatic money clears what was remembered for it.
+    for (const link of document.querySelectorAll('.dash-units a')) link.addEventListener('click', () => {
+      const next = new URL(link.href, location.href);
+      localStorage.setItem('diesel-dashboard-units', JSON.stringify(Object.fromEntries(keys.map(key => [key, next.searchParams.get(key) ?? '']))));
+    });
+  } catch { /* Storage is not available: the choice holds for this visit. */ }
+}
+
+// Download a chart's figures as a CSV file that opens in Excel: the date and each series, from the chart's hover data.
+{
+  for (const chart of document.querySelectorAll('svg.chart[data-tip]')) {
+    const card = chart.closest('.dash-card'), header = card?.querySelector('header');
+    if (!header) continue;
+    let tips = [];
+    try { tips = JSON.parse(chart.dataset.tip); } catch { continue; }
+    const button = document.createElement('button');
+    button.type = 'button'; button.className = 'chart-download'; button.textContent = '⇩ Download';
+    button.addEventListener('click', () => {
+      const names = [...new Set(tips.flatMap(tip => tip.v.map(([name]) => name)))];
+      const cell = value => '"' + String(value ?? '').replaceAll('"', '""') + '"';
+      const lines = [['Date', ...names], ...tips.map(tip => [tip.l, ...names.map(name => tip.v.find(([series]) => series === name)?.[1] ?? '')])];
+      const blob = new Blob(['﻿' + lines.map(line => line.map(cell).join(',')).join('\r\n')], { type: 'text/csv' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = (header.querySelector('h2')?.textContent || 'chart').trim().replace(/[^\w ]+/g, '').replace(/\s+/g, ' ') + '.csv';
+      a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    });
+    header.prepend(button);
+  }
+}

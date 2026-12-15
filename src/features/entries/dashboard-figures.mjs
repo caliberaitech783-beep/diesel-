@@ -25,9 +25,11 @@ export function presets(today) {
 // The period asked for: a preset, or a custom from and to. Anything unreadable falls back to the last 30 days.
 export function period(query, today) {
   const list = presets(today);
-  if (isDay(query.from) && isDay(query.to) && query.from <= query.to && !query.preset) return { preset: '', from: query.from, to: query.to };
+  // group: how the charts' points are grouped — day, week or month — or '' to choose by the length of the period.
+  const group = ['day', 'week', 'month'].includes(query.group) ? query.group : '';
+  if (isDay(query.from) && isDay(query.to) && query.from <= query.to && !query.preset) return { preset: '', from: query.from, to: query.to, group };
   const preset = list.find(row => row.id === query.preset) ?? list[2];
-  return { preset: preset.id, from: preset.from, to: today };
+  return { preset: preset.id, from: preset.from, to: today, group };
 }
 
 // The period of the same length that ended the day before this one began.
@@ -42,12 +44,13 @@ const total = (rows, pick) => round2(rows.reduce((sum, row) => sum + number(pick
 const rate = (value, litres) => litres > 0 ? round2(value / litres) : null;
 
 // One point for each day, week or month, depending on how long the period is.
-function buckets(from, to) {
+function buckets(from, to, group = '') {
   const days = Math.round((Date.parse(to) - Date.parse(from)) / 864e5) + 1, list = [];
+  const by = group || (days <= 31 ? 'day' : days <= 120 ? 'week' : 'month');
   // Points are labelled as the prototype labels them: "14 Nov".
   const short = dmy;
-  if (days <= 31) for (let day = from; day <= to; day = addDays(day, 1)) list.push({ from: day, to: day, label: short(day) });
-  else if (days <= 120) for (let day = from; day <= to; day = addDays(day, 7)) {
+  if (by === 'day') for (let day = from; day <= to; day = addDays(day, 1)) list.push({ from: day, to: day, label: short(day) });
+  else if (by === 'week') for (let day = from; day <= to; day = addDays(day, 7)) {
     const end = addDays(day, 6) > to ? to : addDays(day, 6);
     list.push({ from: day, to: end, label: short(day) });
   } else for (let day = from; day <= to;) {
@@ -56,7 +59,7 @@ function buckets(from, to) {
     list.push({ from: day, to: end, label: new Date(day + 'T00:00:00Z').toLocaleString('en-IN', { month: 'short', timeZone: 'UTC' }) + ' ' + String(year).slice(2) });
     day = next;
   }
-  return { list, per: days <= 31 ? 'daily' : days <= 120 ? 'weekly' : 'monthly', days };
+  return { list, per: { day: 'daily', week: 'weekly', month: 'monthly' }[by], days };
 }
 
 // Rows grouped by a name, summed, largest first.
@@ -77,7 +80,7 @@ const litresOf = row => row.result?.litres ?? row.data?.litres;
 // rows: saved entries of the chosen sites (all dates, so a bill booked later still clears its GRN).
 // movements: the stock book's movements [{ site, storage, qty, date, ... }] of the chosen sites.
 // siteName: site key → name. vehicleType: vehicle number → equipment type, from the Equipment Master.
-export function dashboardFigures(rows, { from, to }, { movements = [], siteName = site => site, vehicleType = () => '' } = {}) {
+export function dashboardFigures(rows, { from, to, group = '' }, { movements = [], siteName = site => site, vehicleType = () => '' } = {}) {
   const saved = rows.filter(row => row.rev > 0 && !['Draft', 'Superseded'].includes(row.status));
   const inPeriod = saved.filter(row => row.day >= from && row.day <= to);
   const of = (...types) => inPeriod.filter(row => types.includes(row.type));
@@ -87,7 +90,7 @@ export function dashboardFigures(rows, { from, to }, { movements = [], siteName 
   const invoiced = total(grns, row => row.result?.invoiceLitres), shortage = total(grns, row => row.result?.shortage);
   const receivedValue = total(grns, row => row.result?.value);
   const ordered = total(orders, row => row.result?.litres), orderValue = total(orders, row => row.result?.value);
-  const { list, per, days } = buckets(from, to);
+  const { list, per, days } = buckets(from, to, group);
   const between = (set, bucket) => set.filter(row => row.day >= bucket.from && row.day <= bucket.to);
 
   // A site's closing stock is the total of all its storage locations: everything moved in less everything moved out, to that day.
@@ -120,7 +123,9 @@ export function dashboardFigures(rows, { from, to }, { movements = [], siteName 
     trend: list.map(bucket => {
       const g = between(grns, bucket), o = between(orders, bucket), gl = total(g, row => row.result?.accepted), gv = total(g, row => row.result?.value);
       const ol = total(o, row => row.result?.litres), ov = total(o, row => row.result?.value);
-      return { label: bucket.label, received: gl, issued: total(between(issues, bucket), litresOf), purchaseValue: gv, purchaseRate: rate(gv, gl),
+      // Each point keeps its dates (a bar opens its records) and each site's share (bars stack by site).
+      const sites = grouped(g, row => siteName(row.site), { received: row => row.result?.accepted, value: row => row.result?.value });
+      return { label: bucket.label, from: bucket.from, to: bucket.to, sites, received: gl, issued: total(between(issues, bucket), litresOf), purchaseValue: gv, purchaseRate: rate(gv, gl),
         ordered: ol, orderRate: rate(ov, ol), closing: movements.length ? round2([...stockOn(bucket.to).values()].reduce((sum, qty) => sum + qty, 0)) : null };
     }),
     stockBySite: [...closingSites].map(([site, litres]) => ({ name: siteName(site), litres })).sort((a, b) => b.litres - a.litres),
