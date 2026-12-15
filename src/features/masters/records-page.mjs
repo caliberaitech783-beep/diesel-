@@ -14,6 +14,7 @@ import { legacyTaxSections } from '../tax-masters/rules.mjs';
 import { accountVendors } from '../entries/account-vendors.mjs';
 import { masterReferences } from './master-references.mjs';
 import { rateMasterContent } from './rate-master-page.mjs';
+import { istDateTime } from '../date-format/date-format.mjs';
 
 // Active Account Master parties, by name, with the A/C code shown beside each in the search list. They are read each
 // time a form is drawn, so an account saved a moment ago is among them, like in the entry forms.
@@ -62,8 +63,8 @@ export function recordsPage({ prefix = '', master, rows, actor, record, project,
   const home = prefix + '/records?master=' + master.slug;
   const mastersHome = submissionsOnly || prefix ? '/' : '/records';
   const scope = record?.site ?? actor.site ?? '';
-  const history = record && revisions.length ? `<section><h2>Revision history</h2><ol class="revisions">${revisions.map(event =>
-    `<li><a href="${home}&amp;id=${record.id}&amp;revision=${event.revision}${dialog ? '&amp;dialog=1' : ''}">Revision ${event.revision}</a> · ${escape(event.action)} · ${escape(event.actorName)} · <time>${escape(event.at)}</time>${event.reason ? ' · ' + escape(event.reason) : ''}</li>`).join('')}</ol></section>` : '';
+  const history = record && revisions.length ? `<section class="page-history"><h2>Revision history</h2><ol class="revisions">${revisions.map(event =>
+    `<li><a href="${home}&amp;id=${record.id}&amp;revision=${event.revision}${dialog ? '&amp;dialog=1' : ''}">Revision ${event.revision}</a> · ${escape(event.action)} · ${escape(event.actorName)} · <time datetime="${escape(event.at)}">${escape(istDateTime(event.at) || event.at)}</time>${event.reason ? ' · ' + escape(event.reason) : ''}</li>`).join('')}</ol></section>` : '';
   const editing = Boolean(record || creating);
   const itemEditing = editing && master.slug === 'item-master';
   const showSidebar = !editing && !masterSelected;
