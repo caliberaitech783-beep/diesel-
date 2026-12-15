@@ -172,6 +172,10 @@ test('Master Data shows the overview, site checklist, data checks, counts, colum
   const sites = await page('/pulse-masters?master=equipment');
   assert.match(sites, /<select name="f_currentLocation" aria-label="Current location" data-pulse-apply><option value="">All sites<\/option>/);
   assert.match(sites, /class="pulse-page-no">Page 1 of 1 · /);
+  // A download gives what the page shows: the same search and filters.
+  assert.match(sites, /data-export-source="\/pulse-masters\/records\?master=equipment"/);
+  const volvo = await (await get('/pulse-masters/records?master=equipment&q=volvo')).json();
+  assert.ok(volvo.records.length > 0 && volvo.records.every(record => JSON.stringify(record.fields).toLowerCase().includes('volvo')));
   assert.doesNotMatch(await page('/pulse-masters?master=equipment&q=volvo&by=door'), /T-101/);
   assert.match(byMake, /<td data-label="Make">Volvo<\/td>/);
 

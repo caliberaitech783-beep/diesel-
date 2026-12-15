@@ -184,8 +184,13 @@ test('Master Data lists the Pulse Location, Region, Equipment, Employee and Driv
   assert.equal(fetched, 6);
   await page('/pulse-masters?master=employee', 'v');
   assert.equal(fetched, 6, 'an outage retries at the next interval instead of on every user request');
-  assert.equal((await req('/pulse-masters/download?master=driver', 'a')).status, 503, 'downloads do not silently export stale data');
-  assert.equal((await req('/pulse-masters/records?master=driver', 'a')).status, 503);
+  // With Pulse down, a download gives the last fetched copy and says so.
+  const staleCsv = await req('/pulse-masters/download?master=driver', 'a');
+  assert.equal(staleCsv.status, 200);
+  assert.match(staleCsv.headers.get('content-disposition'), /last fetched copy/);
+  const staleJson = await (await req('/pulse-masters/records?master=driver', 'a')).json();
+  assert.match(staleJson.note, /^Pulse could not be reached · downloaded the copy fetched at \d{1,2}:\d{2} (AM|PM) on \d{2}-\d{2}-\d{4}\.$/);
+  assert.ok(staleJson.records.length > 0);
   pulseUp = true;
   clock += 30_000;
   const recovered = await page('/pulse-masters?master=equipment', 'a');
