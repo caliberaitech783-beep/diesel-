@@ -43,8 +43,9 @@ test('dashboard periods follow the presets, a custom range and the April financi
   assert.deepEqual(presets('2026-11-27').map(preset => [preset.label, preset.from]), [['Today', '2026-11-27'], ['7 Days', '2026-11-21'], ['30 Days', '2026-10-29'],
     ['This Month', '2026-11-01'], ['This Quarter', '2026-10-01'], ['FY 2026-27', '2026-04-01']]);
   assert.equal(presets('2026-02-10')[5].from, '2025-04-01');
-  assert.deepEqual(period({}, '2026-11-27'), { preset: '30d', from: '2026-10-29', to: '2026-11-27' });
-  assert.deepEqual(period({ from: '2026-11-01', to: '2026-11-05' }, '2026-11-27'), { preset: '', from: '2026-11-01', to: '2026-11-05' });
+  assert.deepEqual(period({}, '2026-11-27'), { preset: '30d', from: '2026-10-29', to: '2026-11-27', group: '' });
+  assert.deepEqual(period({ from: '2026-11-01', to: '2026-11-05' }, '2026-11-27'), { preset: '', from: '2026-11-01', to: '2026-11-05', group: '' });
+  assert.equal(period({ group: 'week' }, '2026-11-27').group, 'week', 'the charts can be grouped by week');
   assert.equal(period({ from: '2026-11-09', to: '2026-11-05' }, '2026-11-27').preset, '30d');
 });
 
@@ -80,7 +81,7 @@ test('dashboard figures come only from saved entries in the period, and closing 
   const sites = [['Jayant', 'Jayant OC'], ['Sasti', 'Sasti OC']], base = { sites, site: 'all', today: '2026-11-27', movements, vehicleType: vehicle => type[vehicle] };
   const page = tab => dashboardPage(actor, rows, { tab, from: '2026-11-18', to: '2026-11-27' }, base);
   const expect = {
-    overview: ['Diesel Received', 'Diesel Issued', 'Closing Stock', 'Purchase Value', 'Shortage', 'Days of Cover', 'Diesel Received vs Issued', 'Average Purchase Rate', '40.8<small>KL</small>', '<strong>21.7</strong> KL · all storage locations', '<em>53%</em>', 'class="chart-line accent"', '₹ 27.06<small>lakh</small>', 'class="chart-cursor"', '&quot;l&quot;:&quot;22-11-2026&quot;,&quot;v&quot;:[[&quot;Received&quot;,&quot;19.9 KL&quot;,&quot;series-0&quot;],[&quot;Issued&quot;,&quot;0 KL&quot;,&quot;accent&quot;]]'],
+    overview: ['Diesel Received', 'Diesel Issued', 'Closing Stock', 'Purchase Value', 'Shortage', 'Days of Cover', 'Diesel Received vs Issued', 'Average Purchase Rate', '40.8<small>KL</small>', '<strong>21.7</strong> KL · all storage locations', '<em>53%</em>', 'class="chart-line accent"', '₹ 27.06<small>lakh</small>', 'class="chart-cursor"', '&quot;l&quot;:&quot;22-11-2026&quot;,&quot;v&quot;:[[&quot;Received&quot;,&quot;19.9 KL&quot;,&quot;series-0&quot;]', '[&quot;Issued&quot;,&quot;0 KL&quot;,&quot;accent&quot;]]', 'class="chart-value"', 'class="chart-axis chart-date"', '>22-11</text>', 'Nov 2026'],
     buy: ['Indents Raised', 'Purchase Orders', 'Ordered Qty', 'PO Value', 'Average Rate', 'Payment Advices', 'PO Qty and Value by Supplier', 'Average Rate by Supplier', 'Average Purchase Rate Trend', 'Recent PO Records'],
     receive: ['GRNs Made', 'Qty Received', 'Invoice Qty', 'Received Value', 'Diesel Received', 'Shortage % by Supplier', 'GRNs Made by Site', 'Recent GRNs'],
     stock: ['Closing Stock', 'Days of Cover', 'Site to Site Transfers', 'Internal Transfers', 'Closing Stock by Site', 'Closing Stock Trend', 'Recent Transfers'],
@@ -112,7 +113,7 @@ test('dashboard cards open their records and show the change from the period bef
   const rows = [row('E7', '2026-11-20', 'Posted', { accepted: 20000, value: 1800000 }), row('E7', '2026-11-10', 'Posted', { accepted: 10000, value: 900000 })];
   const html = dashboardPage(actor, rows, { from: '2026-11-18', to: '2026-11-27' }, { sites: [['Jayant', 'Jayant OC']], site: 'all', today: '2026-11-27' });
   assert.match(html, /<a class="kpi" href="\/entries\/type\/E7\?from=2026-11-18&amp;to=2026-11-27&amp;sites=all" title="Open these records"><span class="kpi-top"><span class="kpi-label">Purchase Value<\/span>/);
-  assert.match(html, /class="kpi-change up" title="Against the period just before">▲ 100%<\/span>/);
+  assert.match(html, /class="kpi-change up" title="Against the period just before">▲ 100% vs previous period<\/span>/);
   assert.ok(html.includes('id="pending-bell"') && !html.includes('favourite') && !html.includes('id="print-page"'), 'no favourites, and Print only on a saved record');
 });
 
@@ -322,4 +323,20 @@ test('Fuel Issued shows second fillings in a shift for review', () => {
   assert.match(html, /<div class="kpi warn">[^]*?Second Fillings[^]*?<strong class="kpi-value">1<\/strong>/);
   assert.match(html, /<section class="dash-card span-3 exception"><header><h2>Second Fillings in a Shift<\/h2>/);
   assert.ok(html.includes('CMLL/VFI/JOC/26-27/00001 · 300 L') && html.includes('Tank top-up after breakdown'));
+});
+
+test('the Dashboard reads money in ₹, lakh or crore and litres in L or KL as chosen, and its bars open their records', async () => {
+  const { dashboardPage } = await import('./dashboard-page.mjs');
+  const grn = (id, site, day, litres, value) => ({ id, type: 'E7', site, day, rev: 1, status: 'Posted', number: 'G' + id, data: {}, result: { accepted: litres, received: litres, value, invoiceLitres: litres, shortage: 0, supplier: 'RELIANCE' } });
+  const rows = [grn('1', 'Majri', '2026-12-01', 25000, 2500000), grn('2', 'Sasti', '2026-12-01', 12000, 1250000)];
+  const actor = { site: 'Majri', name: 'A', profile: 'admin', id: 'a', businessDay: '2026-12-15' };
+  const draw = query => dashboardPage(actor, rows, query, { sites: [['Majri', 'Majri OC'], ['Sasti', 'Sasti OC']], site: 'all', today: '2026-12-15', movements: [] });
+  assert.match(draw({ money: 'cr' }), /₹ 0\.38<small>Cr<\/small>/);
+  assert.match(draw({ money: 'rs' }), /₹ 37,50,000/);
+  assert.match(draw({ lit: 'l' }), /37,000<small>L<\/small>/);
+  const page = draw({});
+  assert.match(page, /class="chart-bar shade-0"[^]*class="chart-bar shade-1"/, 'bars stack by site');
+  assert.match(page, /<a href="\/entries\/type\/E7\?from=2026-12-01&amp;to=2026-12-01&amp;sites=all"/, 'a bar opens that day’s GRNs');
+  assert.match(page, /aria-label="Charts"><span>Charts<\/span><a href="[^"]*group=day"[^>]*aria-current/);
+  assert.match(draw({ group: 'week' }), /Weekly<\/a>/);
 });

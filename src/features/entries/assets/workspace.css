@@ -451,3 +451,24 @@ section.dash-card { position: relative; } .chart[data-tip] { cursor: crosshair; 
   .dash-site { flex: 1 1 170px; min-width: 0; max-width: 280px; margin-left: auto; }
   .dash-site { padding: 0 8px; gap: 6px; } .dash-site select { flex: 1; min-width: 0; width: 100%; padding: 0 2px; }
 }
+
+/* Dashboard charts: bold dd-mm dates with the month and year once underneath, figures above bars and points, faint empty
+   days, bars stacked by site and opening their records, and the Money / Litres / Charts switches. */
+.chart-axis.chart-date { fill: var(--ink, #1f2937); font-size: 12px; font-weight: 600; }
+.chart-axis.chart-span { fill: var(--muted); font-size: 11.5px; font-weight: 600; }
+.chart-value { fill: var(--ink, #1f2937); font-size: 11px; font-weight: 600; paint-order: stroke; stroke: var(--surface, #fff); stroke-width: 3px; stroke-linejoin: round; }
+.chart-value.accent { fill: #c2410c; }
+.chart-bar.empty { fill: var(--border); opacity: .7; animation: none; }
+.chart.opens a { cursor: pointer; } .chart.opens a:hover rect, .chart.opens a:focus rect { opacity: .78; }
+.chart-bar.shade-0 { fill: #185fa5; } .chart-bar.shade-1 { fill: #85b7eb; } .chart-bar.shade-2 { fill: #0f6e56; } .chart-bar.shade-3 { fill: #5dcaa5; }
+.chart-bar.shade-4 { fill: #ba7517; } .chart-bar.shade-5 { fill: #fac775; } .chart-bar.shade-6 { fill: #534ab7; } .chart-bar.shade-7 { fill: #afa9eb; }
+.chart-legend .site::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; background: #185fa5; }
+.chart-legend .site.shade-1::before { background: #85b7eb; } .chart-legend .site.shade-2::before { background: #0f6e56; } .chart-legend .site.shade-3::before { background: #5dcaa5; }
+.chart-legend .site.shade-4::before { background: #ba7517; } .chart-legend .site.shade-5::before { background: #fac775; } .chart-legend .site.shade-6::before { background: #534ab7; } .chart-legend .site.shade-7::before { background: #afa9eb; }
+.dash-units { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; justify-content: flex-end; margin: 10px 0 2px; }
+.dash-seg { display: inline-flex; align-items: center; gap: 0; font-size: 13px; }
+.dash-seg > span { margin-right: 8px; color: var(--muted); font-weight: 600; }
+.dash-seg a { padding: 5px 12px; border: 1px solid var(--border); margin-left: -1px; color: inherit; text-decoration: none; background: var(--surface); }
+.dash-seg a:first-of-type { border-radius: 8px 0 0 8px; margin-left: 0; } .dash-seg a:last-of-type { border-radius: 0 8px 8px 0; }
+.dash-seg a[aria-current] { background: #185fa5; border-color: #185fa5; color: #fff; font-weight: 600; }
+.dash-card .chart-download { float: right; margin: -4px 0 0 8px; padding: 4px 10px; font-size: 12px; }
