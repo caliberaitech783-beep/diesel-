@@ -32,7 +32,9 @@ export function supplierBillPass(d, c) {
   check(d.passDate >= c.doc.day, 'The pass date ' + shown(d.passDate) + ' is before the receiving date ' + shown(c.doc.day) + '. Choose a pass date on or after it.');
   check(d.passDate <= businessDay(), 'The pass date ' + shown(d.passDate) + ' is in the future. Choose today or an earlier date.');
   check(d.tdsNature, 'Select the TDS nature. Choose NO TDS where none is deducted.');
-  check(Array.isArray(d.invoiceFile) && d.invoiceFile.length, 'Attach the supplier invoice before passing the bill.');
+  // An invoice attached earlier on the GRN or its Material In is carried to the bill when none is attached here.
+  if (!(Array.isArray(d.invoiceFile) && d.invoiceFile.length) && bill.invoice?.files.length) d.invoiceFile = bill.invoice.files;
+  check(Array.isArray(d.invoiceFile) && d.invoiceFile.length, 'Attach the supplier invoice before passing the bill. None was attached on ' + which + ' or its Material In.');
   const figures = billFigures(bill.lines, { bedRate: d.bedRate, vatPercent: d.vat, roundOff: d.roundOff });
   check(Math.abs(figures.roundOff) <= 100, 'The round off of ₹ ' + figures.roundOff + ' is more than ₹ 100. Enter a round off of ₹ 100 or less, or leave it to work out.');
   const pass = passFigures(figures, { tdsPercent: d.tdsPercent });

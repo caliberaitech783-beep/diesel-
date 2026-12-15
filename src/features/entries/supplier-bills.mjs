@@ -39,6 +39,17 @@ const materialName = value => String(value ?? '').replace(/^\d+\s*·\s*/, '');
 
 export const supplierBillActor = paymentActor;
 
+const filesOf = value => Array.isArray(value) ? value.filter(file => file?.id && file?.name) : [];
+// The supplier invoice already attached earlier for this delivery: on the GRN, else on its Material In/Gate Entry.
+// It is carried to the bill, so it is not uploaded again.
+export function earlierInvoice(grn, rows) {
+  const own = filesOf(grn?.data?.invoiceFile);
+  if (own.length) return { files: own, from: 'GRN ' + formatIndentNumber(grn.number || '') };
+  const inward = grn?.data?.materialIn ? rows.find(row => row.type === 'E18' && row.number === grn.data.materialIn) : null;
+  const carried = filesOf(inward?.data?.invoiceFile);
+  return carried.length ? { files: carried, from: 'Material In ' + formatIndentNumber(inward.number || '') } : { files: [], from: '' };
+}
+
 // What the bill takes from its GRN and the GRN's purchase order: party, bill number and date, and the material lines.
 export function grnBill(grn, rows, siteName = grn.site) {
   const order = rows.find(row => row.id === grn.data?.po && row.type === 'E2');
@@ -47,7 +58,7 @@ export function grnBill(grn, rows, siteName = grn.site) {
     city: vendor?.city ?? '', gstin: vendor?.gstin ?? '', pan: vendor?.pan ?? '', tdsNature: vendor?.tdsNature ?? '', tdsPayee: vendor?.tdsPayee ?? '',
     bill: String(d.refDocNo ?? grn.result?.invoice ?? ''), billDate: d.refDocDate ?? '', day: grn.day,
     po: order ? formatIndentNumber(order.number) : formatIndentNumber(grn.result?.order ?? ''), transactionType: order?.data?.transactionType ?? '',
-    ...orderDuties(order),
+    ...orderDuties(order), invoice: earlierInvoice(grn, rows),
     grn: { no: formatIndentNumber(grn.number || ''), day: grn.day, challan: String(d.refDocNo ?? ''), vehicle: d.vehicleNo ?? grn.result?.vehicle ?? '' },
     lines: rowsOf(d.materials).map(line => ({ po: order ? formatIndentNumber(order.number) : '', material: materialName(line.material), hsn: hsnOf(line.material), unit: 'Litre',
       rate: basic ?? (Number(line.rate) || 0), rateSource: basic ? 'Basic rate' : 'GRN rate', chq: Number(line.invoiceQty) || 0, rec: Number(line.receivedQty) || 0 })) };

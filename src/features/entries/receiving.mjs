@@ -29,6 +29,8 @@ export const receiving = {
   E7(d,c) {
     // A GRN made against a Material In/Gate Entry takes that entry's purchase order, whichever site the order is filed under.
     const inward=d.materialIn?c.all.find(row=>row.type==='E18'&&row.status==='Posted'&&row.number===d.materialIn):null;
+    // The invoice attached on the Material In is carried to the GRN when none is attached here.
+    if (inward&&!(Array.isArray(d.invoiceFile)&&d.invoiceFile.length)&&Array.isArray(inward.data.invoiceFile)&&inward.data.invoiceFile.length) d.invoiceFile=inward.data.invoiceFile;
     check(!inward || !d.po || !inward.result.orderId || d.po===inward.result.orderId,'Choose the purchase order of the selected Material In No.');
     const po=d.po?(inward?.result.orderId===d.po?c.all.find(row=>row.id===d.po&&row.type==='E2'&&row.status==='Posted'):null)??c.linked('po','E2'):null;
     if (d.ds) check(!po || c.linked('ds','E4').data.po===po.id,'Choose a delivery schedule of the selected purchase order.');

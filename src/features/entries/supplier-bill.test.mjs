@@ -126,3 +126,20 @@ test('Basic Excise Duty and VAT come from the purchase order\'s Rate Master brea
   assert.deepEqual(orderDuties({ data: { exciseRate: 5, vatPercent: 12 } }), { bedRate: 5, vatPercent: 12 }, 'an older order keeps its typed figures');
   assert.equal(grnBill(grn, [{ ...order, data: { ...order.data, rateBreakup: rateBreakup.map(row => row.label.startsWith('Less') ? { ...row, rate: 2 } : row) } }, grn]).lines[0].rate, 90.28703, 'the discount comes off the basic rate');
 });
+
+test('an invoice attached on the Material In or the GRN is carried to the bill, so it is not uploaded again', async () => {
+  const { grnBill } = await import('./supplier-bills.mjs');
+  const inward = { id: 'mi-1', type: 'E18', site: 'Jayant OC', status: 'Posted', number: 'CMLL/MTI/JOC/26-27/00001', data: { invoiceFile: [{ id: 'f9', name: '0606207859.PDF' }] }, result: {} };
+  const fromInward = { ...grn, data: { ...grn.data, materialIn: inward.number } };
+  const all = [fromInward, order, inward];
+  assert.deepEqual(grnBill(fromInward, all).invoice, { files: [{ id: 'f9', name: '0606207859.PDF' }], from: 'Material In CMLL/MTI/JOC/26-27/00001' });
+  const data = { ...values, invoiceFile: undefined };
+  accountsAndClose.E8(data, { doc: { id: 'bill-1', day }, all, linked: () => fromInward });
+  assert.deepEqual(data.invoiceFile, [{ id: 'f9', name: '0606207859.PDF' }], 'the bill keeps the carried invoice');
+  // A file attached on the GRN itself comes first; one chosen on the bill is kept as it is.
+  const ownGrn = { ...fromInward, data: { ...fromInward.data, invoiceFile: [{ id: 'g1', name: 'grn.pdf' }] } };
+  assert.equal(grnBill(ownGrn, [ownGrn, order, inward]).invoice.from, 'GRN CMLL/GRN/JOC/26-27/00001');
+  const typed = { ...values };
+  accountsAndClose.E8(typed, { doc: { id: 'bill-1', day }, all, linked: () => fromInward });
+  assert.deepEqual(typed.invoiceFile, [{ id: 'f1', name: 'invoice.pdf' }]);
+});

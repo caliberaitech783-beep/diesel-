@@ -47,6 +47,16 @@ import { billFigures, passFigures } from './supplier-bill-figures.js';
       select.value = option.value;
       if (option.dataset.rate !== '') box('tdsPercent').value = option.dataset.rate;
     }
+    // The invoice already attached on the GRN or its Material In is shown and used, unless a new file is chosen here.
+    function carried(bill) {
+      const file = box('invoiceFile'), drop = sheet.querySelector('[data-pb-drop]'), own = JSON.parse(file.dataset.own ?? file.dataset.saved ?? '[]');
+      file.dataset.own = JSON.stringify(own);
+      const earlier = own.length ? [] : bill?.invoice?.files ?? [];
+      file.dataset.saved = JSON.stringify(own.length ? own : earlier);
+      if (file.files.length) return;
+      drop.classList.toggle('has', own.length > 0 || earlier.length > 0);
+      put('file', own.length ? own.map(item => item.name).join(', ') : earlier.length ? earlier.map(item => item.name).join(', ') + ' · from ' + bill.invoice.from : 'Attach invoice');
+    }
     function pick(bill, keepText = false) {
       chosen = bill ?? null;
       if (!keepText) search.value = bill ? bill.bill : '';
@@ -58,6 +68,7 @@ import { billFigures, passFigures } from './supplier-bill-figures.js';
         for (const name of ['bedRate', 'vat']) { box(name).readOnly = false; box(name).title = 'From the purchase order ' + (bill.po || '') + ' · type to change'; }
         chooseNature(bill.tdsNature, bill.tdsPayee);
       }
+      carried(bill);
       search.setCustomValidity('');
       put('po', bill?.po || '—'); put('billDate', dmy(bill?.billDate)); put('transactionType', bill?.transactionType || '—');
       put('grnNo', bill?.grn.no || '—'); put('grnDay', dmy(bill?.grn.day)); put('challan', bill?.grn.challan || '—'); put('vehicle', bill?.grn.vehicle || '—');
