@@ -44,7 +44,7 @@ const siteKey = value => String(value ?? '').toUpperCase().replace(/\b(OC|UG|MIN
 const atLoc = (v, loc) => Boolean(loc && v.loc && siteKey(v.loc) === siteKey(loc));
 // Which vehicle each driver is linked to in the Driver Master.
 const driverVehicle = new Map(D.vehicles.flatMap(v => (v.drvs ?? []).map(name => [name, v.no])));
-const findVeh = value => { const key = plate(value); return key ? VEH.find(v => plate(v.no) === key || (v.reg && plate(v.reg) === key)) : undefined; };
+const findVeh = value => { const key = plate(value); return key ? VEH.find(v => plate(v.no) === key || (v.full && plate(v.full) === key) || (v.reg && plate(v.reg) === key)) : undefined; };
 const LAST = D.last;
 const lastOf = no => LAST[plate(no)] ?? {};
 const LOCS = D.locations;

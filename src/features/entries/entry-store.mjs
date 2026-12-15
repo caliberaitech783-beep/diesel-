@@ -290,6 +290,29 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
       } catch { try { db.exec('ROLLBACK'); } catch { /* nothing open */ } }
     }
   }
+  // Purchase Bills passed when TDS had a voucher of its own: the TDS lines move onto the bill's purchase voucher, once,
+  // and the separate TDS voucher is superseded, so every bill has one voucher.
+  function mergeBillTdsVouchers() {
+    const waiting=all().filter(row=>row.type==='E8'&&row.status==='Posted'&&row.result?.voucher?.id&&row.result?.tdsVoucher?.id);
+    for (const bill of waiting) {
+      try {
+        db.exec('BEGIN IMMEDIATE');
+        const purchase=get(bill.result.voucher.id), tds=get(bill.result.tdsVoucher.id);
+        if (purchase&&tds&&tds.status==='Posted'&&Array.isArray(tds.data?.lines)) {
+          const lines=[...(purchase.data.lines??[]),...tds.data.lines];
+          const total=Math.round(lines.filter(row=>row.side==='Dr').reduce((sum,row)=>sum+Number(row.amount||0),0)*100)/100;
+          purchase.data={...purchase.data,lines,narration:[purchase.data.narration,tds.data.narration].filter(Boolean).join(' · ')};
+          purchase.result={...purchase.result,lines,total};
+          persist(purchase,'Pulse','TDS lines of '+formatIndentNumber(tds.number)+' moved onto this voucher, so the Purchase Bill '+formatIndentNumber(bill.number)+' has one voucher');
+          tds.status='Superseded'; tds.result={...tds.result,mergedInto:{id:purchase.id,number:formatIndentNumber(purchase.number)}};
+          persist(tds,'Pulse','Merged into '+formatIndentNumber(purchase.number)+', the one voucher of the Purchase Bill '+formatIndentNumber(bill.number));
+          bill.result.mergedTdsVoucher=bill.result.tdsVoucher; delete bill.result.tdsVoucher;
+          persist(bill,'Pulse','TDS voucher '+formatIndentNumber(tds.number)+' merged into '+formatIndentNumber(purchase.number));
+        }
+        db.exec('COMMIT');
+      } catch (error) { try { db.exec('ROLLBACK'); } catch { /* nothing open */ } console.error('Diesel could not merge the TDS voucher of '+(bill.number??bill.id)+':',error?.message??error); }
+    }
+  }
   // The accounting entry of a posted Stock Journal: a Journal voucher made by Pulse at the journal's site.
   function journalVoucher(journal) {
     const made=stockJournalVoucher(journal);
@@ -683,6 +706,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
   }
   backfillGrnVouchers();
   backfillBillVouchers();
+  mergeBillTdsVouchers();
   retireFreightAdvices(['CMLL/DNF/MOB/26-27/00001']);
   return {read,write,remove,removeFreightAdvice,fresh,openIndent,definition,stockPicture,storageBalances,dayFor,approveIndent,decideOrder,decidePayment,decideTransfer,savePayment,previewPayment,
     paymentReferences:(actor,query)=>paymentReferences(paymentContext(actor,query),all()),

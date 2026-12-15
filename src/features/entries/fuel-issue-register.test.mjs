@@ -101,7 +101,7 @@ test('the Diesel Issue Register has dark-mode colours and no fixed white panels'
 test('each issue is checked against the machine\'s own tank capacity from the Cost Centre / Vehicle Master, not a fixed group size',async()=>{
   const caps=tankCapacities([{ 'Fleet No.':'V29-MH34','Fuel tank capacity (L)':'800' },{ 'Fleet No.':'X1','Registration No.':'MH 34 AB 1234','Fuel tank capacity (L)':'600' },{ 'Fleet No.':'V0','Fuel tank capacity (L)':'' }]);
   const list=fleetVehicles([{ door:'V29 - MH34',category:'EXCAVATOR' },{ door:'D7',reg:'MH34AB1234' },{ door:'V108-MH3',category:'EXCAVATOR' }],[],caps);
-  assert.deepEqual(Object.fromEntries(list.map(v=>[v.no,v.cap])),{ 'V29 - MH34':800,D7:600,'V108-MH3':null });
+  assert.deepEqual(Object.fromEntries(list.map(v=>[v.no,v.cap])),{ V29:800,D7:600,'V108-MH3':null });
   const script=await readFile(new URL('./assets/fuel-issue-register.js',import.meta.url),'utf8');
   assert.doesNotMatch(script,/TANK|'Excavator': 450|tank size/);
   assert.match(script,/findVeh\(r\.eq\)\?\.cap > 0 && q > findVeh\(r\.eq\)\.cap/);
@@ -116,4 +116,16 @@ test('a vehicle lists every driver the Driver Master links to it, the latest fir
   assert.deepEqual([loader.drv, loader.drvs], ['', []], 'no driver linked: the name is typed');
   assert.equal(sameLocation('Sasti OC', 'SASTI OC'), true);
   assert.equal(sameLocation(dumper.loc, 'Majri OC'), false);
+});
+
+test('a card\'s vehicle code finds the Pulse door number "V335 - 2330926" (code - engine number), and a shared code is never guessed', async () => {
+  const { fleetVehicles, findVehicle, checkFuelIssue } = await import('./fuel-issue-masters.mjs');
+  const fleet = fleetVehicles([{ door: 'V335 - 2330926', currentLocation: 'Majri OC' }, { door: 'D9 - 111', currentLocation: 'Majri OC' }, { door: 'D9 - 222', currentLocation: 'Majri OC' }]);
+  assert.equal(findVehicle(fleet, 'v335').no, 'V335');
+  assert.equal(findVehicle(fleet, 'V-335').full, 'V335 - 2330926');
+  assert.equal(findVehicle(fleet, 'V335 - 2330926').no, 'V335', 'the full door number still matches');
+  assert.equal(findVehicle(fleet, 'D9'), undefined, 'two vehicles share D9: the full number is needed');
+  assert.equal(findVehicle(fleet, 'D9 - 222').no, 'D9 - 222');
+  const script = await readFile(new URL('./assets/fuel-issue-register.js', import.meta.url), 'utf8');
+  assert.match(script, /v\.full && plate\(v\.full\) === key/);
 });
