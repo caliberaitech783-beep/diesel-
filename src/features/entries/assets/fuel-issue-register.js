@@ -105,7 +105,7 @@ $('bRead').onclick = async () => {
     toast('Card read · ' + data.card.rows.length + ' entries. Check every flagged entry against the scan.');
   } catch (error) { note(error.message, true); $('bRead').disabled = false; }
 };
-function note(m, bad) { $('upNote').textContent = m || ''; $('upNote').classList.toggle('bad', Boolean(bad)); }
+function note(m, bad) { $('upNote').textContent = m || ''; $('upNote').classList.toggle('bad', Boolean(bad)); $('upNote').classList.toggle('scan-busy', /^Reading/.test(m || '')); }
 const matchLoc = name => { const k = String(name ?? '').toLowerCase().replace(/[^a-z0-9]/g, ''); return k ? LOCS.find(l => { const x = l.toLowerCase().replace(/[^a-z0-9]/g, ''); return x.includes(k) || k.includes(x.replace(/oc|ob/g, '')); }) ?? '' : ''; };
 const matchBowser = (loc, written) => { const k = plate(written); if (!k) return ''; const list = storesAt(loc); return (list.find(s => plate(s.code) === k) ?? list.find(s => plate(s.reg).endsWith(k) || plate(s.code).includes(k) || plate(s.name).includes(k)))?.code ?? ''; };
 function showScans(imgs) {

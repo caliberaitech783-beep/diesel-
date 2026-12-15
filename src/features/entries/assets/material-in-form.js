@@ -176,14 +176,14 @@
       } catch { return chosen; }
     }
     async function readInvoice(chosen,busy) {
-      if(chosen.size>5*1024*1024) { busy.textContent='Choose a file up to 5 MB.'; return false; }
-      busy.textContent='Reading the invoice…';
+      if(chosen.size>5*1024*1024) { busy.textContent='Choose a file up to 5 MB.'; busy.classList.remove('scan-busy'); return false; }
+      busy.textContent='Reading the invoice… this can take up to a minute.'; busy.classList.add('scan-busy'); form.classList.add('scan-reading');
       let result;
       try {
         const response=await fetch('/entries/material-in/invoice.json',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({name:chosen.name,data:await encoded(chosen)})});
         result=response.ok?await response.json():{read:false,reason:'unreadable'};
       } catch { result={read:false,reason:'unreadable'}; }
-      busy.textContent='';
+      busy.textContent=''; busy.classList.remove('scan-busy'); form.classList.remove('scan-reading');
       if(!result.read) { reveal(result.reason==='photo'?'The photo is attached. Photo reading is switched off on this server, so enter the details by hand.':'The file is attached, but its details could not be read. Enter them by hand.'); return true; }
       let matched='';
       try { if(result.details.vehicleNo) matched=' '+await matchSchedule(result.details.vehicleNo); } catch { /* the person picks the schedule */ }
@@ -198,7 +198,7 @@
     // Uploading and photographing work the same way: the file is read, attached, and the form opens.
     for(const picker of [upload,snap]) picker?.addEventListener('change',async()=>{
       const taken=picker.files[0]; if(!taken) return;
-      startNote.textContent='Preparing the file…';
+      startNote.textContent='Preparing the file…'; startNote.classList.add('scan-busy');
       const chosen=await lighter(taken);
       if(await readInvoice(chosen,startNote)) attach(chosen);
     });

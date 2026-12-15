@@ -117,3 +117,11 @@ body.order-workspace [class*="panel-head"] { padding-top:8px; padding-bottom:8px
 .record-actions button.danger{background:#b91c1c;color:#fff;border-color:#b91c1c}
 .record-actions button:disabled{opacity:.45;cursor:not-allowed}
 .record-actions output{display:block;margin:0 16px 12px;font-size:13px;color:#b91c1c}
+
+/* While a scan is read (an invoice, a photo, a stock card): a turning circle before the message, and the form dimmed
+   and still under it so nothing is typed into boxes that are about to be filled. */
+.scan-busy{display:inline-flex!important;align-items:center;gap:10px;font-weight:600;color:var(--ink,#1f3245)}
+.scan-busy::before{content:"";flex:none;width:20px;height:20px;border-radius:50%;border:3px solid rgba(40,100,148,.22);border-top-color:#286494;animation:scan-turn .8s linear infinite}
+@keyframes scan-turn{to{transform:rotate(360deg)}}
+.scan-reading section:not(.mi-start),.scan-reading fieldset{opacity:.55;pointer-events:none;transition:opacity .2s}
+@media (prefers-reduced-motion:reduce){.scan-busy::before{animation-duration:2.4s}}
