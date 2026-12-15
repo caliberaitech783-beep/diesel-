@@ -270,7 +270,7 @@ export function detailPage(actor,d,rows,history,picture,meta=byId[d.type],remote
   // Vehicle fuel issue: a new entry opens the Diesel Issue Register form, and an entry made on it opens in that layout.
   if (d.type==='E11'&&actor.fuelIssue&&!d.rev) return page(meta.name,actor,'E11','/entries/new/E11',fuelIssuePage(actor,actor.fuelIssue),fuelIssueHeading(d));
   if (d.rev>0&&isFuelIssue(d)) return page(meta.name,actor,'E11',recordPath(d),`<p class="record-back"><a href="/entries/type/E11">← ${esc(allOf(meta))}</a></p>${fuelIssueView(d)}
-    ${history.length?`<section class="record-history"><h2>History</h2><ol>${history.map(h=>`<li>${esc(h.action)} · ${esc(h.actor)} · <time>${esc(h.stamp)}</time></li>`).join('')}</ol></section>`:''}`,fuelIssueHeading(d));
+    ${history.length?`<section class="record-history"><h2>History</h2><ol>${history.map(h=>`<li>${esc(h.action)} · ${esc(h.actor)} · <time datetime="${esc(h.stamp)}">${esc(istDateTime(h.stamp)||h.stamp)}</time></li>`).join('')}</ol></section>`:''}`,fuelIssueHeading(d));
   const indent=d.type==='E1', payment=d.type==='E3';
   if(indent) d={...d,data:indentFormData(d)};
   if (indent) remoteApproval=false;
@@ -379,7 +379,7 @@ export function detailPage(actor,d,rows,history,picture,meta=byId[d.type],remote
     ${indent&&d.decide?`<section class="indent-decision-panel" id="indent-decision"><h2>Approve this indent</h2><p>Requested ${esc(d.data.litres??'')} litres. Enter the sanction quantity and select Approve, or select Decline.</p>${decisionForm(d.decide,recordPath(d))}</section>`:''}
     ${remoteApproval?'<div class="actions"><button type="button" id="send-telegram-approval">Review via Telegram</button><output id="telegram-approval-status" role="status"></output></div>':''}
     ${reviewable&&!actor.assignments&&!actor.siteEntryTypes&&d.result.telegramAllowed!==false?`<details class="inbox"><summary>Test Telegram approval locally</summary><button type="button" id="request-otp">Request test SMS</button><output id="sms-code"></output><label>Six-digit code<input id="otp" inputmode="numeric" maxlength="6"></label><button type="button" id="confirm-otp">Confirm approval</button></details>`:''}
-    ${!indent&&history.length?`<section class="record-history"><h2>History</h2><ol>${history.map(h=>`<li>${esc(h.action)} · ${esc(h.actor)} · <time>${esc(h.stamp)}</time>
+    ${!indent&&history.length?`<section class="record-history"><h2>History</h2><ol>${history.map(h=>`<li>${esc(h.action)} · ${esc(h.actor)} · <time datetime="${esc(h.stamp)}">${esc(istDateTime(h.stamp)||h.stamp)}</time>
       ${h.meta ? `<details><summary>Action details</summary><dl>${Object.entries(h.meta).map(([key,value])=>`<dt>${esc(key)}</dt><dd>${display(value)}</dd>`).join('')}</dl></details>` : ''}
       </li>`).join('')}</ol></section>`:''}`, withDocStrip((payment?paymentHeading():d.type==='E19'?siteTransferHeading(d):d.type==='E20'?internalTransferHeading(d):d.type==='E22'?stockJournalHeading(d):freightAdvice?freightAdviceHeading(d):d.type==='E9'?debitNoteHeading(d,meta.name):d.type==='E21'?voucherHeading(d):indent?indentHeading(d):['E2','E4','E7','E8','E18'].includes(d.type)?(d.type==='E4'?dispatchHeading(d):d.type==='E18'?materialInHeading(d):d.type==='E7'?grnHeading(d):d.type==='E8'?supplierBillHeading(d,actor):purchaseOrderHeading(d,actor)):undefined)??`<h1>${esc(meta.name)}</h1>`,d,stripOptions(d)), remoteApproval,indent&&editable);
 }

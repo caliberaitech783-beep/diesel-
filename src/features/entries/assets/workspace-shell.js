@@ -547,3 +547,15 @@ if (entryForm) {
     event.preventDefault(); open(link);
   });
 }
+
+// ---- History always sits at the very bottom of the page, after every other section, wherever it is drawn.
+{
+  const sink = () => {
+    for (const history of document.querySelectorAll('.record-history, .page-history')) {
+      const main = history.closest('main') ?? history.parentElement;
+      if (main && main.lastElementChild !== history) main.append(history);
+    }
+  };
+  sink();
+  window.addEventListener('load', sink);
+}
