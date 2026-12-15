@@ -11,7 +11,8 @@ const stamp = value => value ? new Intl.DateTimeFormat('en-IN', { timeZone: 'Asi
 export const numberLabels = { E1: 'Indent No.', E2: 'P.O. No.', E3: 'Payment Advice No.', E4: 'Delivery Schedule No.', E7: 'GRN No.', E8: 'Purchase Bill No.',
   E11: 'Entry No.', E18: 'Material In No.', E19: 'Request No.', E20: 'Transfer No.', E22: 'Journal No.', E21: 'Voucher No.' };
 
-const tile = (label, value, note, pending = false) => `<div${pending ? ' class="pend"' : ''}><span>${esc(label)}</span><b>${esc(value)}</b><small>${note ? esc(note) : '&nbsp;'}</small></div>`;
+// kind: 'here' for the document being viewed (dark yellow, "Viewing"), 'link' for another document it opens.
+const tile = (label, value, note, pending = false, kind = '') => `<div${pending || kind ? ` class="${pending ? 'pend' : 'doc-' + kind}"` : ''}><span>${esc(label)}${kind === 'here' ? '<em class="doc-viewing">Viewing</em>' : ''}</span><b>${esc(value)}</b><small>${note ? esc(note) : '&nbsp;'}</small></div>`;
 
 // extra: further numbers a form carries, e.g. the Inter Unit Transfer's challan and receive numbers, after the three.
 export function docStrip(doc, { extra = [] } = {}) {
@@ -19,10 +20,10 @@ export function docStrip(doc, { extra = [] } = {}) {
   const [day, ...time] = saved ? stamp(doc.created) : [];
   const role = doc.createdByRole ?? '';
   return `<div class="doc-strip" aria-label="Document details">`
-    + tile(numberLabels[doc.type] ?? 'Entry No.', number || 'Auto-generated', number ? '' : saved ? 'On submit' : 'On save', !number)
+    + tile(numberLabels[doc.type] ?? 'Entry No.', number || 'Auto-generated', number ? '' : saved ? 'On submit' : 'On save', !number, number && saved ? 'here' : '')
     + tile('Created On', day || '—', time.join(' '), !day)
     + tile('Created By', saved ? doc.createdBy || '—' : '—', saved ? role : '', !saved)
-    + extra.map(([label, value, note]) => tile(label, value || 'Not yet', note, !value)).join('')
+    + extra.map(([label, value, note]) => tile(label, value || 'Not yet', note, !value, value ? 'link' : '')).join('')
     + `</div>`;
 }
 

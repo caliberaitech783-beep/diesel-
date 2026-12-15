@@ -98,3 +98,12 @@
 @media (max-width:1100px) { .tr-docs { margin-left:0; width:100%; flex-wrap:wrap; } .tr-row2 { grid-template-columns:1fr; } .tr-strip { grid-template-columns:repeat(3,1fr); } .tr-lotbox { margin-left:0; max-width:none; } }
 @media (max-width:700px) { .tr-grid, .tr-grid.g3 { grid-template-columns:minmax(0,1fr); } .tr-track { grid-template-columns:1fr; } .tr-strip { grid-template-columns:1fr 1fr; } .tr-drops { grid-template-columns:1fr; } .tr-split { display:block; } .tr-lotbox { margin-top:12px; } .tr-table .tr-qty { width:auto; } }
 .tr-gst-block { background:var(--t-reds); border-color:var(--t-red); }
+
+/* Steps: a finished step shows a dark amber tick and underline; the step on screen is pale yellow. */
+.tr-step.done .dot { background:#854f0b; color:#fff; font-size:0; }
+.tr-step.done .dot::before { content:"\2713"; font-size:14px; }
+.tr-sheet button.tr-step.done { box-shadow:inset 0 -3px 0 #854f0b; }
+.tr-step.ready .dot { background:#ba7517; color:#fff; }
+.tr-sheet button.tr-step.on { background:#fff6dd; }
+.tr-step.on::after { background:#854f0b; }
+:root[data-theme="dark"] .tr-sheet button.tr-step.on { background:#3a2c10; }
