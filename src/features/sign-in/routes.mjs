@@ -4,6 +4,7 @@ import { taxMasterRecords } from '../entries/diesel-rates.mjs';
 import { companyRecords } from '../company-records/company-records.mjs';
 import { createPulseClient, isProof, newProof, sameProof } from './pulse-client.mjs';
 import { createSessionValidation } from './session-validation.mjs';
+import { createSessionMemory } from './session-memory.mjs';
 import { loginPage, signInPage } from './page.mjs';
 import { registerItemSubmissions } from '../masters/item-submission-routes.mjs';
 import { registerHostedReview } from '../entries/hosted-review.mjs';
@@ -98,7 +99,7 @@ export function registerSignIn(app, { env, fetcher, itemSubmissions, entryReview
   });
   // Vehicles under breakdown in BDMS, read with the shared secret for the Vehicle Fuel Issue.
   setBreakdownReader(async () => (await pulse.request('breakdowns', {}, 8000))?.breakdowns ?? null);
-  const sessions = createSessionValidation({ validate: grant => pulse.request('validate', { grant }) });
+  const sessions = createSessionValidation({ validate: grant => pulse.request('validate', { grant }), memory: createSessionMemory(sharedMasterDb ?? siteMasterDb) });
   const page = (response, status, data = {}) => response.status(status).type('html').send(signInPage(data));
   const route = handler => async (request, response) => {
     try {

@@ -126,7 +126,10 @@ export function registerHostedReview(app, { directory, publicOrigin, getProfile,
     let profile;
     // Only a failed check with Pulse is reported as Pulse sign-in being unavailable.
     try { profile = await getProfile(req); }
-    catch { return res.status(503).send('Pulse sign-in is temporarily unavailable. Diesel could not confirm your sign-in with Pulse just now. Wait a few seconds and refresh the page.'); }
+    catch {
+      const text = 'Pulse sign-in is temporarily unavailable. Diesel could not confirm your sign-in with Pulse just now. Nothing was saved; wait a few seconds and press the button again.';
+      return req.method !== 'GET' || req.accepts(['html', 'json']) === 'json' ? res.status(503).json({ error: text }) : res.status(503).send(text);
+    }
     try {
       if (!profile) {
         if (req.method === 'GET' && req.accepts('html')) {

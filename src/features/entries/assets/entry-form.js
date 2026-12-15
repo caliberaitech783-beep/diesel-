@@ -146,13 +146,22 @@ async function outbox(method,value) {
   });
 }
 async function transmit(item) {
-  const response=await fetch('/entries/record/'+item.id,{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(item)});
+  // Pulse sometimes does not answer Diesel's sign-in check for a few seconds (for example while Diesel restarts after an
+  // update). Such a save is tried twice more before it is reported, so a passing moment does not stop the work.
+  let response;
+  for (let attempt=0; attempt<3; attempt++) {
+    response=await fetch('/entries/record/'+item.id,{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(item)});
+    if (![502,503,504].includes(response.status) || attempt===2) break;
+    await new Promise(resolve=>setTimeout(resolve,2500));
+  }
   if (response.status===401) throw Error('Sign back in with the same Pulse account to sync.');
   if (response.status===403 && !response.headers.get('Content-Type')?.includes('application/json')) {
     throw Error('This account or site no longer has access to the queued entry.');
   }
-  const data=await response.json();
+  const text=await response.text();
+  let data; try { data=JSON.parse(text); } catch { data={error:text.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim().slice(0,300)}; }
   if(!response.ok) throw Error(data.error||'Could not save this entry.');
+  if(!data.url) throw Error(data.error||'Diesel did not confirm the save. Refresh the page and check the register before saving again.');
   return data.url;
 }
 let flushing = false;
