@@ -90,3 +90,11 @@ html[data-theme=dark] :is(.vch,.vch-heading){--v-navy:#cfe0f1;--v-blue:#8fbfe8;-
 [data-locked] .vch :is(.vch-add,.vch-sub,.vch-foot){display:none}
 [data-locked] .vch .vch-panel{border:0}
 [data-locked] .vch :is(.req,.vch-field>label .req){display:none}
+
+/* Every voucher line and the total row share one amber, as in the ERP voucher; the total row is bold. */
+.vch-table tbody tr > td{background:#fff6dd}
+.vch-table tbody tr > td:first-child{box-shadow:inset 4px 0 0 #ba7517}
+.vch-table tbody tr + tr > td{border-top:2px solid var(--v-card)}
+.vch-table tfoot td{background:#fff6dd;color:var(--v-ink);font-weight:800;font-size:14px;border-top:2px solid #ba7517}
+.vch-table tfoot td:first-child{box-shadow:inset 4px 0 0 #ba7517}
+html[data-theme=dark] .vch-table tbody tr > td,html[data-theme=dark] .vch-table tfoot td{background:#3a2c10}

@@ -12,6 +12,19 @@ import { formatIndentNumber } from './indent-details.mjs';
 export const grirCostAccount = 'GR/IR ACCOUNT COST', grirFreightAccount = 'GR/IR ACCOUNT FREIGHT';
 const money = value => Math.round((Number(value) + Number.EPSILON) * 100) / 100;
 
+// The end of a GRN voucher's narration: the dispatched (invoice) quantity and the quantity received at site.
+const litres = value => Number(value).toLocaleString('en-IN', { maximumFractionDigits: 2 }) + ' L';
+export function quantityNote(grn) {
+  const g = grn?.result ?? {};
+  return [Number(g.invoiceLitres) > 0 ? 'Dispatched Qty ' + litres(g.invoiceLitres) : '', Number(g.received) > 0 ? 'Received Qty ' + litres(g.received) : '']
+    .filter(Boolean).join(' · ');
+}
+// A narration with the quantities at its end, once.
+export const withQuantities = (narration, grn) => {
+  const note = quantityNote(grn), text = String(narration ?? '');
+  return !note || text.includes('Dispatched Qty') || text.includes('Received Qty') ? text : (text ? text + ' · ' : '') + note;
+};
+
 export function grnVoucher(grn) {
   const d = grn.data ?? {}, g = grn.result ?? {};
   const received = Number(g.received), net = Number(g.accepted ?? g.received);
@@ -23,7 +36,7 @@ export function grnVoucher(grn) {
     ...(freight > 0 ? [{ side: 'Cr', account: grirFreightAccount, amount: freight }] : [])];
   const site = d.receivingSite || grn.site, location = entrySites.find(row => row.site === site)?.name ?? site;
   const narration = ['Being debit towards purchase from Supplier ' + (g.supplier ?? d.supplier ?? ''), d.refDocNo ? 'BILL No ' + d.refDocNo : '',
-    'VehicleNo ' + (g.vehicle ?? d.vehicleNo ?? ''), d.transporter ? 'Transporter ' + d.transporter : ''].filter(Boolean).join(' ');
+    'VehicleNo ' + (g.vehicle ?? d.vehicleNo ?? ''), d.transporter ? 'Transporter ' + d.transporter : ''].filter(Boolean).join(' ') + (quantityNote(grn) ? ' · ' + quantityNote(grn) : '');
   return { site: storeSite(site), day: grn.day,
     data: { location, voucherType: 'Journal', autoRef: formatIndentNumber(grn.number), narration, lines, grn: grn.id },
     result: { voucherType: 'Journal', location, lines, total: inventory, grn: grn.id, approvals: [] } };

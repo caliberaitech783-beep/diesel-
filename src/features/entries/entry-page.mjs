@@ -236,7 +236,7 @@ function editableFields(meta, doc, rows, actor) {
   // An older one-GRN debit note shows only the boxes of its own form.
   if (doc.type==='E9') meta={...meta,fields:meta.fields.filter(field=>['grn','bill','billDate'].includes(field.key))};
   if (doc.type==='E18') return materialInFields(actor,doc,meta,rows);
-  if (doc.type==='E21') return voucherFields(actor,doc);
+  if (doc.type==='E21') return voucherFields(actor,doc,rows);
   const readingControl = actor.siteEntryTypes && ['E11','E15'].includes(doc.type)
     ? `<label>Reading time (IST)<input name="readingTime" type="datetime-local" value="${localReadingTime(doc.readingAt)}"></label>` : '';
   const dateControl = `<label>Posting Date<input name="day" type="date" min="${entryDayMin(actor.businessDay??businessDay(),doc)}" max="${actor.businessDay??businessDay()}" value="${doc.day}"></label>`+readingControl;
