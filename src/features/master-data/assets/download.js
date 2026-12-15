@@ -39,11 +39,12 @@ for (const button of buttons) {
     try {
       const response = await fetch(tools.dataset.exportSource, { cache: 'no-store', headers: { Accept: 'application/json' } });
       if (response.status === 401) throw new Error('Sign in again to download Master Data.');
-      if (!response.ok) throw new Error('Master Data could not be loaded. Try again.');
-      const { records, showSite, columns } = await response.json();
+      if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || 'Master Data could not be loaded. Try again.');
+      const { records, showSite, columns, note } = await response.json();
       const format = formats[extension];
       downloadFile(await format.write(records, showSite, columns), format.type, (tools.dataset.exportName || 'master-data') + '.' + extension);
-      feedback.textContent = '';
+      // Downloaded from the last fetched copy when Pulse could not be reached: says when that copy is from.
+      feedback.textContent = note || '';
     } catch (error) {
       feedback.textContent = error.message;
     } finally {

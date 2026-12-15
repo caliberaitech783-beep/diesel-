@@ -11,6 +11,10 @@ const pageSize = 50;
 const staleAfter = 30_000;
 const recentEnough = 15 * 60_000;
 const unavailable = 'Pulse could not be reached just now. Showing the last fetched copy.';
+// When a copy was fetched, as India shows the time: "at 10:28 AM on 15-12-2026".
+const fetchedAt = iso => { if (!iso) return 'earlier'; const date = new Date(iso);
+  return 'at ' + new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit', hour12: true }).format(date).toUpperCase()
+    + ' on ' + new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', day: '2-digit', month: '2-digit', year: 'numeric' }).format(date).replace(/\//g, '-'); };
 const driversPartial = 'Pulse could not read the ERP driver list just now, so only directory drivers are shown. Retrying automatically.';
 // Spreadsheet programs run cells that begin with these characters as formulas.
 const cell = value => /^[=+\-@\t\r]/.test(value) ? "'" + value : value;
@@ -76,25 +80,31 @@ export function registerPulseMasters(app, { db, getAccess, fetchMasters, startSi
     return Boolean(syncedAt && now() - Date.parse(syncedAt) < staleAfter) || await refresh(access.grant);
   }
 
+  // The records a page shows, and a download gives: the search, the quick filters (site, category, status) and the sort.
+  function narrow(master, records, query, search) {
+    const keys = master.columns.map(([key]) => key);
+    const by = keys.includes(query.by) ? query.by : '';
+    const sort = keys.includes(query.sort) ? query.sort : '';
+    const dir = query.dir === 'desc' ? 'desc' : 'asc';
+    // Quick filters: one site, category or status, each chosen from the values the records hold.
+    const filters = quickFilters(master).map(([key, plural]) => {
+      const values = [...new Set(records.map(record => String(record[key] ?? '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
+      const chosen = typeof query[filterParam(key)] === 'string' && values.includes(query[filterParam(key)]) ? query[filterParam(key)] : '';
+      return { key, plural, label: master.columns.find(([column]) => column === key)?.[1] ?? key, values, chosen };
+    });
+    const narrowed = records.filter(record => filters.every(filter => !filter.chosen || String(record[filter.key] ?? '').trim() === filter.chosen));
+    const searched = by ? filterAndSort(narrowed, keys, (record, key) => record[key], { search, by }) : matching(master, narrowed, search);
+    const found = sort ? filterAndSort(searched, keys, (record, key) => record[key], { sort, descending: dir === 'desc' }) : searched;
+    return { by, sort, dir, filters, found };
+  }
+
   app.get(pulseMastersPath, route(async (request, response, access, master) => {
     const search = typeof request.query.q === 'string' ? request.query.q.slice(0, 256) : '';
     const offset = Number(request.query.offset ?? 0);
     if (!Number.isSafeInteger(offset) || offset < 0) return response.status(400).send('Choose a valid page.');
     const refreshed = await ensureFresh(master, access);
     const { records, syncedAt } = visible(master, access);
-    const keys = master.columns.map(([key]) => key);
-    const by = keys.includes(request.query.by) ? request.query.by : '';
-    const sort = keys.includes(request.query.sort) ? request.query.sort : '';
-    const dir = request.query.dir === 'desc' ? 'desc' : 'asc';
-    // Quick filters: one site, category or status, each chosen from the values the records hold.
-    const filters = quickFilters(master).map(([key, plural]) => {
-      const values = [...new Set(records.map(record => String(record[key] ?? '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
-      const chosen = typeof request.query[filterParam(key)] === 'string' && values.includes(request.query[filterParam(key)]) ? request.query[filterParam(key)] : '';
-      return { key, plural, label: master.columns.find(([column]) => column === key)?.[1] ?? key, values, chosen };
-    });
-    const narrowed = records.filter(record => filters.every(filter => !filter.chosen || String(record[filter.key] ?? '').trim() === filter.chosen));
-    const searched = by ? filterAndSort(narrowed, keys, (record, key) => record[key], { search, by }) : matching(master, narrowed, search);
-    const found = sort ? filterAndSort(searched, keys, (record, key) => record[key], { sort, descending: dir === 'desc' }) : searched;
+    const { by, sort, dir, filters, found } = narrow(master, records, request.query, search);
     response.type('html').send(pulseMasterPage({
       actor: access.actor, master, rows: found.slice(offset, offset + pageSize), total: found.length, all: records.length, filters, offset, pageSize, search, by, sort, dir,
       syncedAt, site: master.siteColumn ? access.sites?.[0] : undefined, masterDataPath: access.masterDataPath,
@@ -126,17 +136,23 @@ export function registerPulseMasters(app, { db, getAccess, fetchMasters, startSi
     response.redirect(303, page(master, Number.isSafeInteger(id) && store.remove(master.slug, id) ? 'Record removed.' : 'That record was already removed.'));
   }));
 
-  app.get(pulseMastersPath + '/records', route(async (_request, response, access, master) => {
-    if (!await ensureFresh(master, access)) return response.status(503).json({ error: 'Download is temporarily unavailable. Try again shortly.' });
-    const { records } = visible(master, access);
-    response.json(pulseMasterExport(master, records));
+  // A download gives what the page shows. When Pulse cannot be reached it gives the last fetched copy and says when
+  // that copy is from; only with no copy at all is there nothing to download.
+  app.get(pulseMastersPath + '/records', route(async (request, response, access, master) => {
+    const fresh = await ensureFresh(master, access);
+    const { records, syncedAt } = visible(master, access);
+    if (!syncedAt && !records.length) return response.status(503).json({ error: 'No copy of the ' + master.name + ' has been fetched from Pulse yet, so there is nothing to download. Try again when Pulse is back.' });
+    const search = typeof request.query.q === 'string' ? request.query.q.slice(0, 256) : '';
+    const { found } = narrow(master, records, request.query, search);
+    response.json({ ...pulseMasterExport(master, found), ...(fresh ? {} : { note: 'Pulse could not be reached · downloaded the copy fetched ' + fetchedAt(syncedAt) + '.' }) });
   }));
 
   app.get(pulseMastersPath + '/download', route(async (_request, response, access, master) => {
-    if (!await ensureFresh(master, access)) return response.status(503).send('Download is temporarily unavailable. Retrying automatically on the master page.');
-    const { records } = visible(master, access);
+    const fresh = await ensureFresh(master, access);
+    const { records, syncedAt } = visible(master, access);
+    if (!syncedAt && !records.length) return response.status(503).send('No copy of the ' + master.name + ' has been fetched from Pulse yet, so there is nothing to download. Try again when Pulse is back.');
     const rows = records.map(record => master.columns.map(([key]) => cell(record[key])));
-    response.attachment(master.name + ' (Pulse).csv').type('text/csv')
+    response.attachment(master.name + (fresh ? ' (Pulse).csv' : ' (Pulse, last fetched copy).csv')).type('text/csv')
       .send('﻿' + stringify([master.columns.map(([, label]) => label), ...rows]));
   }));
   // Other Master Data views read the same copy and keep it fresh the same way.

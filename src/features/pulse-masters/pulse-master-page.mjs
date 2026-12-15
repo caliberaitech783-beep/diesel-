@@ -62,7 +62,7 @@ export function pulseMasterPage({ actor, master, rows, total, all = total, filte
         ${mastersMenuLink(masterDataPath, 'Back to Master Data')}
         <h1 id="workspace-title">${escape(master.name)}</h1>
         ${pulseSearchBar({ master, search, filters, sort, dir })}
-        <div class="master-data-tools" data-export-source="${escape(pulseMastersPath + '/records?' + new URLSearchParams({ master: master.slug }))}" data-export-name="${master.slug}-master">
+        <div class="master-data-tools" data-export-source="${escape(pulseMastersPath + '/records?' + new URLSearchParams({ master: master.slug, ...(search ? { q: search } : {}), ...(by ? { by } : {}), ...(sort ? { sort, dir } : {}), ...chosen }))}" data-export-name="${master.slug}-master">
           ${masterDataFileMenu('Download')}
           <label class="pulse-import">Import CSV / Excel<input type="file" id="pulse-import-file" accept=".csv,.xlsx" hidden data-master="${master.slug}"
             data-name="${escape(master.name)}" data-columns="${escape(JSON.stringify(master.columns))}"></label>
