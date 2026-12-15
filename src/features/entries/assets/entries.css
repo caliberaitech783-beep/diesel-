@@ -211,12 +211,18 @@ body.rail-hidden .rail { display: none; }
 @media (max-width: 760px) { .doc-strip { margin-left: 0; width: 100%; } .doc-strip div { flex: 1 1 33%; min-width: 0; } }
 @media print { .doc-strip { border-color: #999; } }
 
-/* The document being viewed stands out in dark yellow; the other documents in the strip read as blue links. */
-.doc-strip div.doc-here { background:#fac775; box-shadow:inset 0 3px 0 #854f0b; }
-.doc-strip div.doc-here span { color:#633806; display:flex; align-items:center; justify-content:space-between; gap:8px; }
-.doc-strip div.doc-here b { color:#412402; }
-.doc-strip div.doc-here small { color:#633806; }
-.doc-strip .doc-viewing { font-style:normal; font-size:10px; font-weight:600; letter-spacing:.2px; text-transform:none; color:#633806; border:1px solid #854f0b; border-radius:3px; padding:0 5px; line-height:15px; }
-.doc-strip div.doc-link b { color:#185fa5; }
-:root[data-theme="dark"] .doc-strip div.doc-link b { color:#85b7eb; }
-@media print { .doc-strip div.doc-here { background:none; box-shadow:none; } .doc-strip .doc-viewing { display:none; } }
+/* The number strip: the open document in solid blue with "Open", record details in grey, linked stage documents in
+   green with a green edge, and vouchers under them in purple. */
+.doc-strip div.doc-here { background:#185fa5; }
+.doc-strip div.doc-here span { color:#e6f1fb; display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.doc-strip div.doc-here b, .doc-strip div.doc-here b .doc-open { color:#fff; }
+.doc-strip div.doc-here small { color:#e6f1fb; }
+.doc-strip .doc-viewing { font-style:normal; font-size:11px; font-weight:600; letter-spacing:0; text-transform:none; color:#0c447c; background:#e6f1fb; border-radius:4px; padding:0 6px; line-height:17px; }
+.doc-strip div.doc-info { background:#f3f4f6; }
+:root[data-theme="dark"] .doc-strip div.doc-info { background:#232a33; }
+.doc-strip div.doc-link { box-shadow:inset 3px 0 0 #1d9e75; }
+.doc-strip div.doc-link span, .doc-strip div.doc-link b, .doc-strip div.doc-link b .doc-open { color:#0f6e56; }
+.doc-strip div.doc-link small .doc-open { color:#534ab7; }
+:root[data-theme="dark"] .doc-strip div.doc-link span, :root[data-theme="dark"] .doc-strip div.doc-link b, :root[data-theme="dark"] .doc-strip div.doc-link b .doc-open { color:#5dcaa5; }
+:root[data-theme="dark"] .doc-strip div.doc-link small .doc-open { color:#afa9ec; }
+@media print { .doc-strip div.doc-here, .doc-strip div.doc-info { background:none; box-shadow:none; } .doc-strip div.doc-here :is(span, b, small) { color:inherit; } .doc-strip .doc-viewing { display:none; } }
