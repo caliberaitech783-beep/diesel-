@@ -439,3 +439,15 @@ section.dash-card { position: relative; } .chart[data-tip] { cursor: crosshair; 
 .ledger-table { font-size: 13px; } .ledger-table :is(th, td) { padding-left: 9px; padding-right: 9px; }
 .ledger-table .ledger-narration { max-width: 220px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ledger-table .ledger-edge td { background: var(--readonly-bg); font-weight: 700; } .ledger-empty { padding: 40px 0; }
+/* Dashboard filter: period, dates and site on one line on a laptop or wider screen. The date boxes are sized to a date,
+   and the site box takes what is left; narrower screens still wrap. */
+@media (min-width: 1340px) {
+  .dash-filter { flex-wrap: nowrap; gap: 8px; }
+  .dash-presets { flex: none; flex-wrap: nowrap; }
+  .dash-presets a { padding: 7px 7px; font-size: 12.5px; }
+  .dash-range { flex: none; gap: 6px; }
+  .dash-range input { width: 7.2em; } .dash-range input::-webkit-calendar-picker-indicator { margin-left: 2px; padding: 0; }
+  .dash-range > svg { display: none; }
+  .dash-site { flex: 1 1 170px; min-width: 0; max-width: 280px; margin-left: auto; }
+  .dash-site { padding: 0 8px; gap: 6px; } .dash-site select { flex: 1; min-width: 0; width: 100%; padding: 0 2px; }
+}
