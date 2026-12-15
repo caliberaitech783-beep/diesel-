@@ -49,7 +49,7 @@ document.querySelector('#read-invoice')?.addEventListener('click', async event =
   const button = event.currentTarget;
   const status = document.querySelector('#entry-message');
   button.disabled = true;
-  status.textContent = 'Reading invoice photo…';
+  status.textContent = 'Reading invoice photo… this can take up to a minute.'; status.classList.add('scan-busy');
   try {
     const { canvas } = await imageCanvas(entryForm.elements.billPhoto.files[0], 1600);
     const image = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
@@ -67,7 +67,7 @@ document.querySelector('#read-invoice')?.addEventListener('click', async event =
   } catch (error) {
     status.textContent = error.message;
   } finally {
-    button.disabled = false;
+    button.disabled = false; status.classList.remove('scan-busy');
   }
 });
 
