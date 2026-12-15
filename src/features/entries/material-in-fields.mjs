@@ -45,6 +45,8 @@ export function materialInFields(actor, doc, _meta, rows) {
         </div></div>
       <label><span>Posting Date${star}</span><input name="day" type="date" data-required="true" min="${esc(entryDayMin(actor.businessDay ?? doc.day, doc))}" max="${esc(actor.businessDay ?? doc.day)}" value="${esc(doc.day)}"${ds ? '' : ' disabled'}>
         <small class="ds-helper" data-mi-date-hint data-mi-po-delivery="${esc(ds?.poDelivery ?? '')}">${ds ? 'Type the date as DD-MM-YYYY, or pick it.' : 'Select a Delivery Schedule to enable the date.'}</small></label>
+      <label class="mi-time"><span>Gate Entry Time (IST)${star}</span><span class="mi-time-row"><input name="gateTime" type="text" inputmode="numeric" maxlength="5" placeholder="hh:mm" autocomplete="off" pattern="(0?[1-9]|1[0-2]):[0-5][0-9]" title="Type the time as hh:mm, for example 09:45" data-required="true" data-mi-time value="${esc(d.gateTime ?? '')}"${ds ? '' : ' disabled'}><select name="gateAmPm" aria-label="AM or PM" data-required="true"${ds ? '' : ' disabled'}><option value="">AM / PM</option>${['AM', 'PM'].map(part => `<option${d.gateAmPm === part ? ' selected' : ''}>${part}</option>`).join('')}</select></span>
+        <small class="ds-helper">The time the vehicle came in, India time.</small></label>
       <label><span>Selected Delivery Schedule${star}</span><input type="text" readonly tabindex="-1" data-mi="number" data-required="true" placeholder="Selected DS No. will appear here" value="${esc(ds?.number ?? '')}">
         <small class="ds-helper" data-mi-summary>${ds ? 'DS Date: ' + esc(String(ds.day).split('-').reverse().join('-')) : 'No Delivery Schedule selected.'}</small></label>
       <input type="hidden" name="ds" value="${esc(d.ds ?? '')}">
@@ -96,7 +98,7 @@ export function materialInView(doc, link) {
   const list = rows => `<dl class="order-view-list">${rows.map(([label, value]) => `<div><dt>${esc(label)}</dt><dd>${value}</dd></div>`).join('')}</dl>`;
   const files = (Array.isArray(d.invoiceFile) ? d.invoiceFile : []).map(file => `<a href="/entries/file/${esc(file.id)}">${esc(file.name)}</a>`).join(', ');
   return `<div class="order-view"><div class="ds-shell order-dispatch order-view-record"><div class="ds-top"><strong>Material In/Gate Entry</strong></div><div class="ds-body">
-    <section class="ds-section"><h2 class="ds-head">Delivery reference</h2>${list([['Site', shown(d.receivingSite ?? r.site ?? d.location ?? doc.site)], ['Posting Date', shown(date(doc.day))],
+    <section class="ds-section"><h2 class="ds-head">Delivery reference</h2>${list([['Site', shown(d.receivingSite ?? r.site ?? d.location ?? doc.site)], ['Posting Date', shown(date(doc.day))], ['Gate Entry Time (IST)', shown(d.gateTime ? d.gateTime + ' ' + (d.gateAmPm ?? '') : '')],
       ['Delivery Schedule No.', link(d.ds) || shown(r.schedule)], ['Dispatched Quantity (L)', shown(r.scheduled)], ['Party Name', shown(r.party)], ['Purchase Order No.', link(r.orderId) || shown(r.order)], ['Material Name', shown(r.material)]])}</section>
     <section class="ds-section"><h2 class="ds-head">Invoice details</h2>${list([['Invoice No.', shown(d.invoiceNo)], ['Invoice Date', shown(date(d.invoiceDate))], ['Invoice Amount (₹)', shown(d.invoiceAmount)],
       ['Supplier Name on the Invoice', shown(d.supplierName)], ['DCPI No.', shown(d.dcpiNo)], ['Invoice Quantity (KL)', shown(d.invoiceKl)], ['Dispatch date and time', shown(d.dispatchAt)], ['Delivery No.', shown(d.deliveryNo)], ['Shipment No.', shown(d.shipmentNo)]])}</section>

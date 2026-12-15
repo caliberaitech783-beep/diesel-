@@ -14,6 +14,9 @@ export const receiving = {
     const vehicle=d.vehicleNo?String(d.vehicleNo).toUpperCase().replace(/[\s-]/g,''):schedule.result.vehicle;
     check(!d.vehicleNo || /^[A-Z]{2}\d{1,2}[A-Z]{1,3}\d{4}$/.test(vehicle),'Enter the vehicle number like MH34BZ4428.');
     for (const [key,label] of [['invoiceDate','invoice'],['lrDate','LR']]) check(!d[key] || d[key]<=c.doc.day,'The '+label+' date cannot be after the Material In date.');
+    // The gate-in time is typed by hand in India time, as hh:mm with AM or PM.
+    check(!d.gateTime || /^(0?[1-9]|1[0-2]):[0-5]\d$/.test(String(d.gateTime).trim()),'Enter the Gate Entry Time as hh:mm between 01:00 and 12:59, for example 09:45, then choose AM or PM.');
+    check(!d.gateTime || ['AM','PM'].includes(d.gateAmPm),'Choose AM or PM for the Gate Entry Time.');
     const po=c.all.find(row=>row.id===schedule.data.po&&row.type==='E2');
     // The quantity is the schedule's dispatched quantity. An earlier Material In that typed its own keeps it.
     const litres=d.litres??schedule.result.litres;
