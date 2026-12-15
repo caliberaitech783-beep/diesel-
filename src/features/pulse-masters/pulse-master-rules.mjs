@@ -42,10 +42,8 @@ const squash = value => String(value ?? '').toLowerCase().replace(/[\s\-./]+/g, 
 export function matching(master, records, search) {
   const words = String(search ?? '').toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return records;
-  return records.filter(record => {
-    const line = master.columns.map(([key]) => record[key]).join(' ').toLowerCase(), joined = squash(line);
-    return words.every(word => line.includes(word) || joined.includes(squash(word)));
-  });
+  // Smart search (theme/assets/smart-search.js), best matches first.
+  return globalThis.dieselSmart.rank(records, record => master.columns.map(([key]) => record[key]).join(' '), search);
 }
 // The quick filters of a master: its site column, then the columns it lists (category, status).
 export const quickFilters = master => [...(master.siteColumn ? [[master.siteColumn, 'sites']] : []), ...(master.filters ?? [])];

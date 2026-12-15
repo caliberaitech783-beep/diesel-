@@ -208,16 +208,17 @@ function charts(tab, f, range, siteNameOf) {
 export function dashboardPage(actor, rows, query, { sites, site, today, movements = [], names: keyNames = [], vehicleType }) {
   const range = period(query, today), tab = tabs.some(([id]) => id === query.tab) ? query.tab : query.tab === 'vehicle' ? 'issue' : 'overview';
   const all = !site || site === 'all', names = new Map([...keyNames, ...sites]), siteNameOf = value => names.get(value) ?? value;
+  const ticked = all ? [] : String(site).split(','), shownSites = all ? 'All sites' : ticked.length > 2 ? ticked.length + ' sites' : ticked.map(siteNameOf).join(', ');
   const figures = { ...dashboardFigures(rows, range, { movements, siteName: siteNameOf, vehicleType }), to: range.to };
   const before = dashboardFigures(rows, previousPeriod(range), { movements, siteName: siteNameOf, vehicleType });
   // A card opens that entry's register for the same dates and the same site or sites the Dashboard is showing.
   const register = type => '/entries/type/' + type + '?' + new URLSearchParams({ from: range.from, to: range.to, ...(site === actor.site ? {} : { sites: site || 'all' }) });
   const link = change => '/entries/dashboard?' + new URLSearchParams({ tab, site, ...(range.preset ? { preset: range.preset } : { from: range.from, to: range.to }), ...change });
-  const heading = `<div class="ws-heading dash-head"><h1>Diesel Dashboard</h1><p>${esc(dayText(range.from))} to ${esc(dayText(range.to))} · ${esc(all ? 'All sites' : siteNameOf(site))}</p></div>`;
+  const heading = `<div class="ws-heading dash-head"><h1>Diesel Dashboard</h1><p>${esc(dayText(range.from))} to ${esc(dayText(range.to))} · ${esc(shownSites)}</p></div>`;
   const body = `<form class="dash-filter" method="get" action="/entries/dashboard" data-dash-filter><input type="hidden" name="tab" value="${esc(tab)}">
       <div class="dash-presets" role="group" aria-label="Period">${presets(today).map(preset => `<a href="${esc(link({ preset: preset.id, from: '', to: '' }))}"${preset.id === range.preset ? ' aria-current="true"' : ''}>${esc(preset.label)}</a>`).join('')}</div>
       <span class="dash-range">${icon('calendar', 15)}<input type="date" name="from" value="${esc(range.from)}" max="${esc(today)}" aria-label="From date"><span>to</span><input type="date" name="to" value="${esc(range.to)}" max="${esc(today)}" aria-label="To date"></span>
-      <label class="dash-site">${icon('pin', 15)}<span>Site</span><select name="site">${option('', 'Select a site', !site)}${option('all', 'All sites', site === 'all')}${sites.map(([value, name]) => option(value, name, value === site)).join('')}</select></label>
+      <label class="dash-site">${icon('pin', 15)}<span>Site</span><select name="site" multiple data-ticks="All sites" aria-label="Sites">${sites.map(([value, name]) => option(value, name, ticked.includes(value))).join('')}</select></label>
       <button class="primary dash-show">Show</button></form>
     <nav class="dash-tabs" aria-label="Dashboard sections">${tabs.map(([id, label, icon]) => `<a href="${esc(link({ tab: id }))}"${id === tab ? ' aria-current="page"' : ''}>${icons[icon]}<span>${esc(label)}</span></a>`).join('')}</nav>
     ${tab === 'overview' ? attention(figures, register, id => link({ tab: id })) : ''}${cards(tab, figures, before, register)}

@@ -145,7 +145,7 @@ export function registerPage(actor,rows,type,query={},sources=rows) {
   rows=rows.filter(isRegisterRecord);
   const meta=byId[type], path=meta?'/entries/type/'+type:'/entries';
   const filters=registerFilters(type==='E1'?{...query,status:'Saved'}:query);
-  const { q: text, status, from, to, truck, vehicle } = filters, location = filters.site || filters.location;
+  const { q: text, status, from, to, truck, vehicle } = filters, location = [filters.location, filters.site].filter(Boolean).join(',');
   // All entries carries a tab for each kind of entry that has records; kind is the tab chosen.
   const matching=filterRegister(rows, type, filters,sources);
   const kind=!type&&byId[query.kind]&&matching.some(r=>r.type===query.kind)?query.kind:'';
@@ -185,7 +185,7 @@ export function registerPage(actor,rows,type,query={},sources=rows) {
     <a class="export" href="${esc('/entries/export.csv?'+exportQuery)}">Export CSV</a>
     <a class="export" href="${esc('/entries/export.pdf?'+exportQuery)}">Export PDF</a></div></div>
     ${tabs}<form class="filters"><label class="search-field"><span${type==='E1'?'':' class="sr-only"'}>Search</span><input type="search" name="q" value="${esc(text)}" placeholder="${type==='E1'?'Search indent number':'Search number, party or vehicle'}"></label><label><span${type==='E1'?'':' class="sr-only"'}>Status</span><select name="status">${(type==='E1'?['Saved']:['','Draft',waiting,'Saved','Awaiting approval','Awaiting Treasury','In transit','Receipt review','Requested','Rejected','Returned','Posted','Superseded']).map(s=>option(s,s===waiting?'Waiting (all kinds)':s||'All statuses',s===status)).join('')}</select></label>${type==='E1'?'':'<button>Filter</button>'}
-    <label><span${type==='E1'?'':' class="sr-only"'}>Location</span><select name="location" aria-label="Location">${option('','All locations',!location)}${locationChoices(actor,location)}</select></label>
+    <label><span${type==='E1'?'':' class="sr-only"'}>Location</span><select name="location" aria-label="Location" multiple data-ticks="All locations">${locationChoices(actor,location)}</select></label>
     <label>From <input name="from" type="date" value="${esc(from)}"></label><label>To <input name="to" type="date" value="${esc(to)}"></label>
     ${truck ? `<input type="hidden" name="truck" value="${esc(truck)}"><span>Truck · ${esc(truck)}</span>` : ''}
     ${vehicle ? `<input type="hidden" name="vehicle" value="${esc(vehicle)}"><span>Vehicle · ${esc(vehicle)}</span>` : ''}
@@ -263,7 +263,8 @@ function locationChoices(actor,chosen) {
   const sites=[...new Map(entrySiteDirectory(actor).filter(row=>row.allowed!==false).map(row=>[row.name,row])).values()];
   return locations.map(place=>{
     const under=sites.filter(row=>locationName(row.site)===place.name||locationName(row.name)===place.name);
-    return `<optgroup label="${esc(place.name)}">${option(place.name,'All of '+place.name,chosen===place.name)}${under.map(row=>option(row.name,row.name,chosen===row.name)).join('')}</optgroup>`;
+    const ticked=String(chosen??'').split(',');
+    return `<optgroup label="${esc(place.name)}">${option(place.name,'All of '+place.name,ticked.includes(place.name))}${under.map(row=>option(row.name,row.name,ticked.includes(row.name))).join('')}</optgroup>`;
   }).join('');
 }
 export function detailPage(actor,d,rows,history,picture,meta=byId[d.type],remoteApproval=false) {

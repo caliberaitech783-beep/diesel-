@@ -305,7 +305,7 @@ function typeahead(input, items, id) {
     const words = input.value.trim().toLowerCase().split(/\s+/).filter(Boolean).map(key), typed = key(input.value);
     const all = items();
     if (!all.length) { close(); return; }
-    const found = all.filter(item => words.every(word => item.find.includes(word)));
+    const found = all.filter(item => words.every(word => item.find.includes(word)) || Boolean(globalThis.dieselSmart?.match(item.find + ' ' + item.value, input.value)));
     found.sort((a, b) => Number(!(typed && key(b.value).startsWith(typed))) - Number(!(typed && key(a.value).startsWith(typed))) || Number(Boolean(a.off)) - Number(Boolean(b.off)));
     shown = found.slice(0, 60);
     list.innerHTML = shown.length ? shown.map((item, i) => `<div class="ta-item${item.off ? ' off' : ''}" id="${id}-${i}" role="option"${item.off ? ' aria-disabled="true"' : ''}><b>${esc(item.value)}</b>${item.note ? `<small>${esc(item.note)}</small>` : ''}${item.off ? `<em>${esc(item.off)}</em>` : ''}</div>`).join('')

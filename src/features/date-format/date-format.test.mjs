@@ -25,3 +25,15 @@ test('History is moved to the bottom of every page that shows it', async () => {
   const page = await readFile(new URL('../entries/entry-page.mjs', import.meta.url), 'utf8');
   assert.equal(page.match(/istDateTime\(h\.stamp\)/g)?.length, 2, 'History times read DD-MM-YYYY');
 });
+
+test('smart search: punctuation, word order, a spelling slip and the way a date is typed do not matter', async () => {
+  await import('../theme/assets/smart-search.js');
+  const { match, rank } = globalThis.dieselSmart;
+  const voucher = 'CMLL/VCH/MOB/26-27/00016 Majri OC RELIANCE INDUSTRIES LTD(BG) 2026-12-15';
+  for (const query of ['00016', 'reliance majri', 'majri reliance', 'relaince', '15-12-2026', '15/12', 'vch mob 00016', 'V-335'.replace('V-335', 'cmll vch')]) assert.ok(match(voucher, query), query);
+  for (const query of ['sasti', 'reliance sasti', '16-12-2026']) assert.ok(!match(voucher, query), query);
+  assert.ok(match('V335 - 2330926', 'v-335') && match('V335 - 2330926', 'V 335'));
+  assert.deepEqual(rank(['TAXACCOUNT', 'COST CENTRE', 'ACCOUNT HEAD'], text => text, 'acc'), ['ACCOUNT HEAD', 'TAXACCOUNT'], 'the start of a word first; no match left out');
+  assert.match(themeHead, /smart-search\.js/);
+  assert.match(themeHead, /site-ticks\.js/);
+});

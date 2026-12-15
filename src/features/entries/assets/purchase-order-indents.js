@@ -1,9 +1,11 @@
 // The PO indent combobox uses only the approved, site-scoped choices rendered by the server.
 const words = value => String(value ?? '').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 export function filterOrderIndents(rows, query) {
-  const terms = words(query).split(/\s+/).filter(Boolean);
+  const terms = words(query).split(/\s+/).filter(Boolean), line = row => [row.label, row.site, row.day, row.remarks, row.remaining].join(' ');
+  // Smart search (theme/assets/smart-search.js) where the page has it: best matches first.
+  if (globalThis.dieselSmart) return globalThis.dieselSmart.rank(rows, line, query);
   return rows.filter(row => {
-    const text = words([row.label, row.site, row.day, row.remarks, row.remaining].join(' '));
+    const text = words(line(row));
     return terms.every(term => text.includes(term));
   });
 }

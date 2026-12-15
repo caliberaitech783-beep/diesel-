@@ -24,7 +24,7 @@ function filterList({ list, entries }, query) {
   const byField = [];
   const hidden = [];
   for (const entry of entries) {
-    const matches = terms => query.every(word => terms.some(term => term.startsWith(word)));
+    const matches = terms => query.every(word => terms.some(term => term.startsWith(word))) || Boolean(globalThis.dieselSmart?.match(terms.join(' '), query.join(' ')));
     const group = matches(entry.name) ? byName : matches([...entry.name, ...entry.fields]) ? byField : hidden;
     entry.item.hidden = group === hidden;
     group.push(entry.item);

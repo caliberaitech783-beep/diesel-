@@ -60,7 +60,10 @@ test('an initial workspace is unfiltered and a site-only choice persists without
   const get=(path,cookie)=>fetch(origin+path,{redirect:'manual',headers:cookie?{Cookie:cookie}:{}});
   const initial=await (await get('/entries/dashboard')).text();
   assert.doesNotMatch(initial,/id="site-context"/);
-  assert.match(initial,/<select name="site"><option value="" selected>Select a site<\/option><option value="all">All sites<\/option>/);
+  // The Dashboard opens on All sites: a tick list with nothing ticked, and the heading says All sites.
+  assert.match(initial,/<select name="site" multiple data-ticks="All sites" aria-label="Sites"><option value="[^"]+">/);
+  assert.doesNotMatch(initial,/<select name="site"[^>]*>[^]*?<option value="[^"]*" selected>[^]*?<\/select>/);
+  assert.match(initial,/· All sites<\/p>/);
   const switchSite=site=>fetch(origin+'/workspace/role',{method:'POST',redirect:'manual',headers:{Origin:origin},
     body:new URLSearchParams({siteOnly:'1',site,returnTo:'/entries/workspace'})});
   assert.equal((await switchSite('')).status,400);

@@ -251,11 +251,12 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
   const registerSources = (actor,query) => {
     const places=openSites(actor).map(([value])=>value);
     // A location filter lists every site this person may open under that location.
-    const under=locationFilter(query.location);
-    // With no location chosen ("All locations") the list holds every site this person may open, unless a link names one site.
-    // A site chosen in the same list lists that one site.
-    const one=siteFilter(query.location);
-    const chosen=one ? places.filter(site=>sameSite(site,one)) : under ? places.filter(site=>locationName(site)===under) : places.includes(query.sites) ? [query.sites] : [...new Set([actor.site,...places])];
+    // Several can be ticked at once: every site under each ticked location, and each ticked site.
+    // With none ticked ("All locations") the list holds every site this person may open, unless a link names sites.
+    const picks=[].concat(query.location??[]).flatMap(value=>String(value).split(',')).map(value=>value.trim()).filter(Boolean);
+    const named=String(query.sites??'').split(',').filter(value=>places.includes(value));
+    const fromPicks=places.filter(site=>picks.some(pick=>{ const one=siteFilter(pick), under=locationFilter(pick); return one ? sameSite(site,one) : under ? locationName(site)===under : false; }));
+    const chosen=picks.length ? fromPicks : named.length ? named : [...new Set([actor.site,...places])];
     return withApproval(recordsOf(actor,chosen),actor);
   };
   // The dashboard reads the saved entries of one site, or of every site this person may open.
@@ -271,8 +272,9 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
   });
   router.get('/dashboard',async (req,res)=>{
     const actor=req.dieselActor, sites=openSites(actor);
-    const requested=req.query.site??actor.selectedSite??'';
-    const site=requested==='all'||sites.some(([value])=>value===requested)?requested:'', chosen=!site||site==='all'?sites.map(([value])=>value):[site];
+    // The Dashboard opens on All sites; one or more sites can be ticked (sent as repeated or comma-separated site values).
+    const ticked=[...new Set([].concat(req.query.site??[]).flatMap(value=>String(value).split(',')).map(value=>value.trim()).filter(value=>sites.some(([open])=>open===value)))];
+    const site=ticked.length&&ticked.length<sites.length?ticked.join(','):'all', chosen=site==='all'?sites.map(([value])=>value):ticked;
     const found=new Map(recordsOf(actor,chosen).map(doc=>[doc.id,doc]));
     // Closing stock is the stock book's movements of every storage location at the chosen sites.
     const keys=new Set(chosen.map(place=>siteKey(place))), movements=store.stockMovements().filter(move=>keys.has(move.site));

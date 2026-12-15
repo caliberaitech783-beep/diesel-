@@ -16,7 +16,7 @@ function setupSearch(dialog, opener) {
     const words = input.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
     let first = null;
     for (const item of items) {
-      item.hidden = !words.every(word => item.textContent.toLowerCase().includes(word));
+      item.hidden = globalThis.dieselSmart ? !globalThis.dieselSmart.match(item.textContent, input.value) : !words.every(word => item.textContent.toLowerCase().includes(word));
       item.classList.remove('is-first');
       if (!item.hidden && !first) first = item;
     }
@@ -384,7 +384,7 @@ if (checkTools) {
     for (const card of cards) {
       let matches = 0;
       for (const item of card.querySelectorAll(':scope > .check-items > li')) {
-        item.hidden = (place && item.dataset.site !== place) || !wanted.every(word => item.textContent.toLowerCase().includes(word));
+        item.hidden = (place && item.dataset.site !== place) || (globalThis.dieselSmart ? !globalThis.dieselSmart.match(item.textContent, words.value) : !wanted.every(word => item.textContent.toLowerCase().includes(word)));
         if (!item.hidden) matches += 1;
       }
       card.hidden = (group && card.dataset.group !== group) || !matches;

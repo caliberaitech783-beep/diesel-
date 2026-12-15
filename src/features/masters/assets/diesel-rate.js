@@ -100,7 +100,8 @@ if (page) {
   const cst = row => v(row, 'CST (%)') !== '' ? v(row, 'CST (%)') : v(row, 'CST (₹/Ltr)') !== '' ? '14.9' : '';
   function render() {
     const q = (text.value || '').toLowerCase(), wanted = state.value;
-    const list = register.filter(row => (!q || [v(row, 'Supplier'), v(row, 'Depot'), v(row, 'Location'), row.code].join(' ').toLowerCase().includes(q)) && (!wanted || status(row) === wanted))
+    const line = row => [v(row, 'Supplier'), v(row, 'Depot'), v(row, 'Location'), row.code].join(' ');
+    const list = register.filter(row => (!q || (globalThis.dieselSmart ? globalThis.dieselSmart.match(line(row), q) : line(row).toLowerCase().includes(q))) && (!wanted || status(row) === wanted))
       .sort((a, b) => v(b, 'Effective from').localeCompare(v(a, 'Effective from')));
     document.getElementById('rm-count').textContent = `${list.length} of ${register.length} rate(s)`;
     body.innerHTML = list.length ? list.map(row => { const s = status(row); return `<tr>

@@ -30,7 +30,9 @@ export const siteFilter = value => { const found = typeof value === 'string' && 
 export const sameSite = (site, name) => site === name || canonicalSite(site) === canonicalSite(name) || entrySites.some(row => row.site === site && row.name === name);
 
 export function registerFilters(query) {
-  return { q: text(query.q), status: text(query.status), location: locationFilter(query.location), site: siteFilter(query.location), from: date(query.from), to: date(query.to),
+  // Location may be ticked several times: each ticked location and site, kept comma-separated.
+  const picks = [].concat(query.location ?? []).flatMap(value => String(value).split(',')).map(value => value.trim()).filter(Boolean);
+  return { q: text(query.q), status: text(query.status), location: [...new Set(picks.map(locationFilter).filter(Boolean))].join(','), site: [...new Set(picks.map(siteFilter).filter(Boolean))].join(','), from: date(query.from), to: date(query.to),
     truck: text(query.truck), vehicle: text(query.vehicle) };
 }
 
@@ -44,6 +46,9 @@ export function traceEntries(rows) {
   };
 }
 
+import '../theme/assets/smart-search.js';
+const smart = globalThis.dieselSmart;
+
 export function filterRegister(rows, type, filters, sources=rows) {
   // Search finds an entry by any word of its number, party, transporter, vehicle or other typed detail, and by the
   // numbers of the entries it is made from. Every word typed must be found; spaces and punctuation do not matter.
@@ -56,8 +61,10 @@ export function filterRegister(rows, type, filters, sources=rows) {
     if (!isRegisterRecord(row)) return false;
     if ((type && row.type !== type) || (filters.status && (filters.status===waiting ? !waitingStates.includes(row.status) : (filters.status==='Saved'?indentStatus(row):row.status) !== filters.status))
       || (filters.from && row.day < filters.from) || (filters.to && row.day > filters.to)) return false;
-    if (filters.location && recordLocation(row) !== filters.location) return false;
-    if (filters.site && !sameSite(row.site, filters.site)) return false;
+    if (filters.location || filters.site) {
+      const locations = filters.location ? filters.location.split(',') : [], sites = filters.site ? filters.site.split(',') : [];
+      if (!locations.includes(recordLocation(row)) && !sites.some(site => sameSite(row.site, site))) return false;
+    }
     const { truck, vehicle } = trace(row);
     if ((filters.truck && filters.truck.toLowerCase() !== truck?.toLowerCase())
       || (filters.vehicle && filters.vehicle.toLowerCase() !== vehicle?.toLowerCase())) return false;
@@ -65,8 +72,8 @@ export function filterRegister(rows, type, filters, sources=rows) {
     const typed = Object.values(row.data).filter(value => typeof value === 'string' && value.length < 200);
     const found = [row.number, row.number ? formatIndentNumber(row.number) : '', ...(row.legacyNumbers ?? []), row.type, byId[row.type].name, truck, vehicle,
       ...typed, ...typed.map(value => numbers.get(value) ?? ''), ...Object.values(row.result ?? {}).filter(value => typeof value === 'string' && value.length < 200)].join(' ');
-    const text = ' ' + searchWords(found) + ' ', joined = text.replaceAll(' ', '');
-    return terms.every(term => text.includes(term) || joined.includes(term));
+    // Smart search (theme/assets/smart-search.js): punctuation, word order, a spelling slip and the date's spelling do not matter.
+    return smart.match(found + ' ' + row.day + ' ' + String(row.day ?? '').split('-').reverse().join('-'), filters.q);
   }).toSorted(newest);
 }
 
