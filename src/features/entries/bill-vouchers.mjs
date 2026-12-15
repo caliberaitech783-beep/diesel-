@@ -61,5 +61,5 @@ export function billVouchers(bill, grn, vouchers = []) {
   const account = tdsAccount(d.tdsNature);
   if (!account) return { purchase, tdsMissing: 'the TDS nature ' + d.tdsNature + ' names no TDS section' };
   const tdsLines = [{ side: 'Dr', account: supplier, amount: deducted }, { side: 'Cr', account, amount: deducted }];
-  return { purchase, tds: made({ autoRef: '', narration: 'Being amount debited towards TDS on Bill No ' + d.bill, lines: tdsLines, bill: bill.id, tdsOf: true }, deducted) };
+  return { purchase, tds: made({ autoRef: '', narration: 'Being amount debited towards TDS on Bill No ' + d.bill + (d.billDate ? ' Dt ' + dmy(d.billDate) : ''), lines: tdsLines, bill: bill.id, tdsOf: true }, deducted) };
 }
