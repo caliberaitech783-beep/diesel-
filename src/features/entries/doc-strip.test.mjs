@@ -10,7 +10,9 @@ test('a new entry shows its number comes on saving, and no date or maker yet', (
 
 test('a saved entry shows its number, when it was created and by whom, in the same order on every form', () => {
   const doc = { type: 'E2', rev: 2, number: 'CMLL/JOC/PO/26-27/001', created: '2026-12-09T05:00:00Z', createdBy: 'Rahul Patil' };
-  assert.equal(text(docStrip(doc)), 'P.O. No. CMLL/JOC/PO/26-27/001 Created On 09-12-2026 10:30 AM Created By Rahul Patil');
+  // The number of the document being viewed is marked Viewing and stands out in dark yellow.
+  assert.match(docStrip(doc), /<div class="doc-here"><span>P\.O\. No\.<em class="doc-viewing">Viewing<\/em><\/span>/);
+  assert.equal(text(docStrip(doc)), 'P.O. No. Viewing CMLL/JOC/PO/26-27/001 Created On 09-12-2026 10:30 AM Created By Rahul Patil');
   assert.equal(text(docStrip({ ...doc, type: 'E16', number: '' })), 'Entry No. Auto-generated On submit Created On 09-12-2026 10:30 AM Created By Rahul Patil');
 });
 
