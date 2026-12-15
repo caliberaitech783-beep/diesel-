@@ -111,3 +111,18 @@ test('a saved bill opens even when a Tax Master (TDS) row carries no section nam
     { id: 'b', day, rev: 1, status: 'Draft', data: { ...values, invoiceFile: [] } }, byId.E8, []);
   assert.match(html, /name="tdsNature"/);
 });
+
+test('Basic Excise Duty and VAT come from the purchase order\'s Rate Master breakup, so the bill equals the order', async () => {
+  const { orderDuties, grnBill } = await import('./supplier-bills.mjs');
+  const rateBreakup = [{ label: 'Basic rate', rate: 92.28703 }, { label: 'Less: Discount on Basic price', rate: 0 }, { label: 'Excise duty', rate: 1.8 },
+    { label: 'Additional Excise duty', rate: 2 }, { label: 'Special Additional Excise duty', rate: 0 }, { label: 'AID', rate: 4 }, { label: 'CST', rate: 14.91297 }, { label: 'Landed Rate', rate: 115 }];
+  const order = { id: 'po', type: 'E2', number: 'CMLL/POD/SCO/26-27/00005', data: { rateBreakup, transactionType: 'Inter State' } };
+  assert.deepEqual(orderDuties(order), { bedRate: 7.8, vatPercent: 14.9 });
+  const grn = { id: 'g', type: 'E7', site: 'Sasti OC', day, number: 'CMLL/GRN/SCO/26-27/00003', data: { po: 'po', supplier: 'RELIANCE INDUSTRIES LTD(BG)', refDocNo: '118211', materials: [{ material: 'Diesel (HSD BS VI)', invoiceQty: 35000, receivedQty: 35000, rate: 92.28703 }] } };
+  const bill = grnBill(grn, [order, grn]);
+  assert.deepEqual([bill.bedRate, bill.vatPercent], [7.8, 14.9]);
+  const figures = billFigures(bill.lines, { bedRate: bill.bedRate, vatPercent: bill.vatPercent });
+  assert.equal(figures.pb, 4025000, '35,000 L at the landed ₹115');
+  assert.deepEqual(orderDuties({ data: { exciseRate: 5, vatPercent: 12 } }), { bedRate: 5, vatPercent: 12 }, 'an older order keeps its typed figures');
+  assert.equal(grnBill(grn, [{ ...order, data: { ...order.data, rateBreakup: rateBreakup.map(row => row.label.startsWith('Less') ? { ...row, rate: 2 } : row) } }, grn]).lines[0].rate, 90.28703, 'the discount comes off the basic rate');
+});

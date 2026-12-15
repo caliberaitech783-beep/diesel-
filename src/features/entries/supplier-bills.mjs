@@ -8,7 +8,24 @@ import { breakupOf } from './assets/purchase-order-rates.js';
 
 // The supplier bills diesel at its basic rate; duty and VAT are added in the bill footer. The basic rate is the one in the
 // purchase order's rate breakup (from the Rate Master). An order without a breakup falls back to the GRN's rate.
-const basicRate = order => { const row = breakupOf(order?.data?.rateBreakup).find(item => /^basic rate$/i.test(item.label ?? '')); return row && Number(row.rate) > 0 ? Number(row.rate) : undefined; };
+// The excise and VAT the bill charges come from its purchase order's Rate Master breakup: Basic Excise Duty is the per-litre
+// total of Excise, Additional Excise, Special Additional Excise and AID; VAT is the CST percent, worked back from the CST per
+// litre on the basic (less discount) plus those duties. An older order that typed them keeps its own figures.
+export function orderDuties(order) {
+  const rows = breakupOf(order?.data?.rateBreakup), rate = pattern => Number(rows.find(item => pattern.test(item.label ?? ''))?.rate) || 0;
+  const typedExcise = order?.data?.exciseRate, typedVat = order?.data?.vatPercent;
+  if (!rows.some(item => /^basic rate$/i.test(item.label ?? ''))) return { bedRate: typedExcise ?? '', vatPercent: typedVat ?? '' };
+  const duty = rate(/^excise duty$/i) + rate(/^additional excise duty$/i) + rate(/^special additional excise duty$/i) + rate(/^aid$/i);
+  const before = rate(/^basic rate$/i) - rate(/discount/i) + duty, cst = rate(/^cst$/i);
+  const round = (value, places) => Math.round(value * 10 ** places) / 10 ** places;
+  return { bedRate: typedExcise ?? round(duty, 4), vatPercent: typedVat ?? (before > 0 ? round(cst / before * 100, 2) : 0) };
+}
+// The bill's material rate: the order's basic rate less its discount on the basic price.
+const basicRate = order => {
+  const rows = breakupOf(order?.data?.rateBreakup), row = rows.find(item => /^basic rate$/i.test(item.label ?? ''));
+  const discount = Number(rows.find(item => /discount/i.test(item.label ?? ''))?.rate) || 0;
+  return row && Number(row.rate) > 0 ? Math.round((Number(row.rate) - discount) * 1e5) / 1e5 : undefined;
+};
 
 const open = row => !['Draft','Returned','Superseded'].includes(row.status);
 const rowsOf = value => {
@@ -30,7 +47,7 @@ export function grnBill(grn, rows, siteName = grn.site) {
     city: vendor?.city ?? '', gstin: vendor?.gstin ?? '', pan: vendor?.pan ?? '', tdsNature: vendor?.tdsNature ?? '', tdsPayee: vendor?.tdsPayee ?? '',
     bill: String(d.refDocNo ?? grn.result?.invoice ?? ''), billDate: d.refDocDate ?? '', day: grn.day,
     po: order ? formatIndentNumber(order.number) : formatIndentNumber(grn.result?.order ?? ''), transactionType: order?.data?.transactionType ?? '',
-    bedRate: order?.data?.exciseRate ?? '', vatPercent: order?.data?.vatPercent ?? '',
+    ...orderDuties(order),
     grn: { no: formatIndentNumber(grn.number || ''), day: grn.day, challan: String(d.refDocNo ?? ''), vehicle: d.vehicleNo ?? grn.result?.vehicle ?? '' },
     lines: rowsOf(d.materials).map(line => ({ po: order ? formatIndentNumber(order.number) : '', material: materialName(line.material), hsn: hsnOf(line.material), unit: 'Litre',
       rate: basic ?? (Number(line.rate) || 0), rateSource: basic ? 'Basic rate' : 'GRN rate', chq: Number(line.invoiceQty) || 0, rec: Number(line.receivedQty) || 0 })) };
