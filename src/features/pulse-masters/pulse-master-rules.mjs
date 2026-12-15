@@ -36,11 +36,17 @@ export function forSite(master, records, sites) {
   return records.filter(record => keys.has(canonicalSite(record[master.siteColumn])));
 }
 
+// Every word must be found somewhere in the record, in any order; spaces, dashes, dots and slashes are ignored, so
+// "S-225", "s225" and "MH34 BZ5159" all find their vehicle.
+const squash = value => String(value ?? '').toLowerCase().replace(/[\s\-./]+/g, '');
 export function matching(master, records, search) {
   const words = String(search ?? '').toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return records;
   return records.filter(record => {
-    const line = master.columns.map(([key]) => record[key]).join(' ').toLowerCase();
-    return words.every(word => line.includes(word));
+    const line = master.columns.map(([key]) => record[key]).join(' ').toLowerCase(), joined = squash(line);
+    return words.every(word => line.includes(word) || joined.includes(squash(word)));
   });
 }
+// The quick filters of a master: its site column, then the columns it lists (category, status).
+export const quickFilters = master => [...(master.siteColumn ? [[master.siteColumn, 'sites']] : []), ...(master.filters ?? [])];
+export const filterParam = key => 'f_' + key;

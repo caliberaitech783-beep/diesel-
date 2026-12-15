@@ -2,7 +2,7 @@ import express from 'express';
 import { stringify } from 'csv-stringify/sync';
 import { pulseMaster, pulseMastersPath } from './pulse-master-catalog.mjs';
 import { pulseMasterPage } from './pulse-master-page.mjs';
-import { forSite, matching, readAddedRecords, readPulseMasters } from './pulse-master-rules.mjs';
+import { filterParam, forSite, matching, quickFilters, readAddedRecords, readPulseMasters } from './pulse-master-rules.mjs';
 import { createPulseMasterStore } from './pulse-master-store.mjs';
 import { pulseMasterExport } from './pulse-master-export.mjs';
 import { filterAndSort } from '../master-insights/insights.mjs';
@@ -86,10 +86,17 @@ export function registerPulseMasters(app, { db, getAccess, fetchMasters, startSi
     const by = keys.includes(request.query.by) ? request.query.by : '';
     const sort = keys.includes(request.query.sort) ? request.query.sort : '';
     const dir = request.query.dir === 'desc' ? 'desc' : 'asc';
-    const found = by || sort ? filterAndSort(records, keys, (record, key) => record[key], { search, by, sort, descending: dir === 'desc' })
-      : matching(master, records, search);
+    // Quick filters: one site, category or status, each chosen from the values the records hold.
+    const filters = quickFilters(master).map(([key, plural]) => {
+      const values = [...new Set(records.map(record => String(record[key] ?? '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
+      const chosen = typeof request.query[filterParam(key)] === 'string' && values.includes(request.query[filterParam(key)]) ? request.query[filterParam(key)] : '';
+      return { key, plural, label: master.columns.find(([column]) => column === key)?.[1] ?? key, values, chosen };
+    });
+    const narrowed = records.filter(record => filters.every(filter => !filter.chosen || String(record[filter.key] ?? '').trim() === filter.chosen));
+    const searched = by ? filterAndSort(narrowed, keys, (record, key) => record[key], { search, by }) : matching(master, narrowed, search);
+    const found = sort ? filterAndSort(searched, keys, (record, key) => record[key], { sort, descending: dir === 'desc' }) : searched;
     response.type('html').send(pulseMasterPage({
-      actor: access.actor, master, rows: found.slice(offset, offset + pageSize), total: found.length, offset, pageSize, search, by, sort, dir,
+      actor: access.actor, master, rows: found.slice(offset, offset + pageSize), total: found.length, all: records.length, filters, offset, pageSize, search, by, sort, dir,
       syncedAt, site: master.siteColumn ? access.sites?.[0] : undefined, masterDataPath: access.masterDataPath,
       notice: !refreshed ? unavailable : master.slug === 'driver' && withoutErpDrivers ? driversPartial : '',
       message: typeof request.query.done === 'string' ? request.query.done.slice(0, 200) : '',

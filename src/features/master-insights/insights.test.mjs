@@ -167,7 +167,11 @@ test('Master Data shows the overview, site checklist, data checks, counts, colum
   const byMake = await page('/pulse-masters?master=equipment&q=volvo&by=make&sort=door&dir=desc');
   assert.ok(byMake.indexOf('T-303') > 0 && byMake.indexOf('T-303') < byMake.indexOf('T-101'), 'Z → A by door');
   assert.doesNotMatch(byMake, /T-202/);
-  assert.match(byMake, /<option value="make" selected>Make<\/option>/);
+  assert.match(byMake, /<option value="door" selected>Sort: Door \/ registration<\/option>/);
+  // One box searches every column; a site, category or status is chosen from its own drop-down.
+  const sites = await page('/pulse-masters?master=equipment');
+  assert.match(sites, /<select name="f_currentLocation" aria-label="Current location" data-pulse-apply><option value="">All sites<\/option>/);
+  assert.match(sites, /class="pulse-page-no">Page 1 of 1 · /);
   assert.doesNotMatch(await page('/pulse-masters?master=equipment&q=volvo&by=door'), /T-101/);
   assert.match(byMake, /<td data-label="Make">Volvo<\/td>/);
 
