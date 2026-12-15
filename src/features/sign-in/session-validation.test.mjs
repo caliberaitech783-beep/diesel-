@@ -99,3 +99,21 @@ test('a Pulse check that gets no answer is tried again, then a person confirmed 
   mode = 'ok'; await sessions.verify({ method: 'GET' }, grant); sessions.forget(grant);
   mode = 'down'; await assert.rejects(sessions.verify({ method: 'GET' }, grant), /unavailable/, 'signing out ends it');
 });
+
+test('a person Pulse confirmed just before Diesel restarted keeps working while Pulse does not answer', async () => {
+  const { openDieselDatabase } = await import('../../data/database.mjs');
+  const { createSessionMemory } = await import('./session-memory.mjs');
+  const db = openDieselDatabase(':memory:'), grant = 'g'.repeat(43);
+  let now = 1_000_000, up = true;
+  const validate = async () => { if (!up) throw Error('Pulse did not answer'); return { profile: { login: 'ashish' } }; };
+  const before = createSessionValidation({ now: () => now, pause: 0, validate, memory: createSessionMemory(db, { now: () => now }) });
+  assert.equal((await before.verify({ method: 'POST' }, grant)).profile.login, 'ashish');
+  // Diesel restarts (a new instance with no memory of its own) and Pulse is slow for a moment.
+  up = false; now += 60_000;
+  const after = createSessionValidation({ now: () => now, pause: 0, validate, memory: createSessionMemory(db, { now: () => now }) });
+  assert.equal((await after.verify({ method: 'POST' }, grant)).profile.login, 'ashish');
+  assert.ok(!JSON.stringify(db.prepare('SELECT * FROM sign_in_confirmations').all()).includes(grant), 'only a hash of the grant is kept');
+  // Past the grace, a check Pulse does not answer is still refused.
+  now += 11 * 60_000;
+  await assert.rejects(() => after.verify({ method: 'POST' }, grant));
+});
