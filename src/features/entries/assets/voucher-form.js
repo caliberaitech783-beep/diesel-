@@ -43,13 +43,15 @@
     }
     const diff = () => r2((num(lines[0].amount) || 0) - lines.slice(1).filter(l => !l.bank).reduce((s, l) => s + (num(l.amount) || 0), 0));
 
+    // Every line shows the voucher's Location, and follows it when the Location changes.
+    box('location')?.addEventListener('change', () => root.querySelectorAll('[data-vch-loc]').forEach(cell => { cell.textContent = box('location').value; }));
     function render() {
       const tb = q('[data-vch-lines]'), fixed = banked();
       tb.innerHTML = lines.map((l, i) => {
         const dc = sideOf(l), acc = accountOf(l.account), bal = l.bank ? (D.banks.find(b => b.name === l.account)?.balance ?? 0) : acc?.balance;
         const sideCell = i === 0 ? `<div class="vch-seg" role="group" aria-label="Row 1 side"><button type="button" data-side="Dr" class="${dc === 'Dr' ? 'on' : ''}"${fixed ? ' disabled' : ''}>Dr</button><button type="button" data-side="Cr" class="${dc === 'Cr' ? 'on' : ''}"${fixed ? ' disabled' : ''}>Cr</button></div>` : `<span class="vch-dctag">${dc}</span>`;
-        return `<tr data-id="${l.id}"><td class="c">${i + 1}</td><td class="dc">${sideCell}</td>
-          <td class="acc"><div class="vch-cb"><input form="vch-line" class="vch-ai" value="${esc(l.account)}" placeholder="Type account name or code" autocomplete="off"${l.bank ? ' disabled' : ''} aria-label="Account, line ${i + 1}"><div class="vch-cbl" hidden></div>
+        return `<tr data-id="${l.id}"><td class="c">${i + 1}</td><td class="dc">${sideCell}</td><td class="loc" data-vch-loc>${esc(box('location')?.value ?? '')}</td>
+          <td class="acc"><div class="vch-cb"><input form="vch-line" class="vch-ai" value="${esc(l.account)}" placeholder="Type account head name or code" autocomplete="off"${l.bank ? ' disabled' : ''} aria-label="Account head, line ${i + 1}"><div class="vch-cbl" hidden></div>
             <small class="vch-help">${l.bank ? 'Bank line · fills automatically' : acc ? esc(acc.code + ' · ' + acc.group) : ''}</small></div></td>
           <td class="n bal">${l.account ? balTxt(bal ?? 0) : '—'}</td>
           <td class="amt"><input form="vch-line" class="vch-am" data-s="Dr" type="number" step="any" min="0" value="${dc === 'Dr' ? esc(l.amount) : ''}"${dc !== 'Dr' || l.bank ? ' disabled' : ''} aria-label="Debit, line ${i + 1}"></td>
@@ -154,7 +156,7 @@
       need(box('location'), 'Select the location.'); need(box('day'), 'Select the voucher date.');
       if (banked()) { need(box('mode'), 'Select the mode.'); need(box('bank'), 'Select the bank.'); }
       const used = lines.filter(l => l.account || num(l.amount));
-      used.forEach((l, i) => { if (!l.account) found.push('Line ' + (i + 1) + ': select the account.'); else if (!l.bank && !accountOf(l.account)) found.push('Line ' + (i + 1) + ': ' + l.account + ' is not in the Account Master.'); if (!(num(l.amount) > 0)) found.push('Line ' + (i + 1) + ': enter the amount.'); });
+      used.forEach((l, i) => { if (!l.account) found.push('Line ' + (i + 1) + ': select the account head.'); else if (!l.bank && !accountOf(l.account)) found.push('Line ' + (i + 1) + ': ' + l.account + ' is not in the Account Master.'); if (!(num(l.amount) > 0)) found.push('Line ' + (i + 1) + ': enter the amount.'); });
       if (used.length < 2) found.push('Enter at least one Dr and one Cr line.');
       const { dr, cr } = totals();
       if (Math.abs(dr - cr) > 0.004) found.push('Debit and Credit totals must match.');

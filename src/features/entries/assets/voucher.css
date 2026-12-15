@@ -100,3 +100,6 @@ html[data-theme=dark] :is(.vch,.vch-heading){--v-navy:#cfe0f1;--v-blue:#8fbfe8;-
 html[data-theme=dark] .vch-table tbody tr > td,html[data-theme=dark] .vch-table tfoot td{background:#3a2c10}
 /* Debit and credit amounts read in the same colour, whether typed, filled in or saved. */
 .vch-table .vch-am,.vch-table .vch-am:disabled,.vch-table td.n{color:var(--v-ink)!important;-webkit-text-fill-color:var(--v-ink);opacity:1}
+
+/* Location of each account line: the voucher's Location. */
+.vch-table td.loc{width:170px;padding-top:10px;color:var(--v-label);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
