@@ -42,7 +42,7 @@
     panel.append(done);
     const summary = () => {
       const ticked = options.filter(option => option.selected).map(option => option.textContent.trim());
-      button.textContent = !ticked.length ? allLabel : ticked.length > 2 ? ticked.length + ' selected' : ticked.join(', ');
+      button.textContent = !ticked.length ? allLabel : ticked.length > 1 ? ticked.length + ' locations' : ticked[0];
       button.title = ticked.join(', ') || allLabel;
     };
     let before = '';
