@@ -146,3 +146,15 @@
 #go-back { min-height: 32px; padding: 4px 12px; margin-right: 8px; border: 1px solid var(--control-border, #c6d3df); border-radius: 6px; background: transparent; color: inherit; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
 #go-back:hover { background: rgba(127, 127, 127, .12); }
 @media print { #go-back { display: none !important; } }
+
+/* Date boxes read dd-mm-yyyy (theme/assets/dates.js): the real date box sits invisibly under a text box. */
+.dmy-box { position: relative; display: inline-block; max-width: 100%; vertical-align: middle; }
+.dmy-box.dmy-block { display: block; width: 100%; }
+.dmy-box > [data-dmy-native] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; pointer-events: none; }
+.dmy-box > .dmy-text { padding-right: 30px; }
+.dmy-box.dmy-block > .dmy-text { width: 100%; box-sizing: border-box; }
+.dmy-box > .dmy-pick { position: absolute; top: 50%; right: 6px; transform: translateY(-50%); display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; min-height: 0; padding: 0; margin: 0; border: 0; border-radius: 4px; background: transparent; color: inherit; opacity: .7; cursor: pointer; }
+.dmy-box > .dmy-pick:hover { opacity: 1; background: rgba(127, 127, 127, .14); }
+.dmy-box > .dmy-pick[hidden] { display: none; }
+.dmy-box > .dmy-text.dmy-wrong { border-color: #c62828; outline-color: #c62828; }
+@media print { .dmy-box > .dmy-pick { display: none; } .dmy-box > .dmy-text { padding-right: 0; } }

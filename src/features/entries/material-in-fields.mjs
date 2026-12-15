@@ -3,12 +3,13 @@
 import { entryDayMin } from './entry-rules.mjs';
 import { materialInFreightTypes, materialInSiteNames, receivingSite, scheduleDetails } from './material-in-schedules.mjs';
 import { accountVendors } from './account-vendors.mjs';
+import { istDateTime } from '../date-format/date-format.mjs';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const star = ' <b class="req" aria-hidden="true">*</b>';
 const inward = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 7v10l8 4 8-4V7z"/><path d="m4 7 8 4 8-4M12 11v10"/></svg>';
 const figure = value => typeof value === 'number' ? value.toLocaleString('en-IN', { maximumFractionDigits: 2 }) : value;
-const clock = value => value ? new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }).format(new Date(value)) : '';
+const clock = value => value ? istDateTime(value) : '';
 
 export function materialInHeading(doc) {
   return `<div class="order-heading"><span class="order-heading-icon" aria-hidden="true">${inward}</span>

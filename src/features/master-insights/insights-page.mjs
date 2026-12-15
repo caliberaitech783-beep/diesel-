@@ -3,6 +3,7 @@ import { themeHead, themeToggle } from '../theme/theme-toggle.mjs';
 import { masterSidebar } from '../masters/master-sidebar.mjs';
 import { masters as catalog } from '../masters/catalog.mjs';
 import { pulseMasters as pulseCatalog } from '../pulse-masters/pulse-master-catalog.mjs';
+import { dmy, istDateTime } from '../date-format/date-format.mjs';
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -10,7 +11,7 @@ const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
 export const insightsPath = '/master-insights';
 // Data review: what needs correcting, which sites are ready, and what Diesel holds from Pulse.
 const views = [['checks', 'Data overview'], ['sites', 'Site checklist'], ['overview', 'Pulse and equipment']];
-const istTime = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' });
+const istTime = { format: istDateTime };
 const table = (label, headings, rows) => `<div class="master-data-table insight-table" role="region" aria-label="${escape(label)}" tabindex="0"><table>
   <thead><tr>${headings.map(heading => `<th scope="col">${escape(heading)}</th>`).join('')}</tr></thead>
   <tbody>${rows.map(cells => `<tr>${cells.map((cell, index) => {
@@ -81,7 +82,7 @@ function finding(row, check, decisions, action) {
     ${action === 'restore' && row.by ? `<small>Accepted by ${escape(row.by)}</small>` : ''}${decide}</li>`;
 }
 const shownLimit = 200;
-const dayText = day => new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(day + 'T00:00:00Z'));
+const dayText = dmy;
 
 // findings: every check with its open and accepted findings. before: the last earlier day's total, when one is kept.
 function checks({ findings, before, decisions, opened, progress = [] }) {

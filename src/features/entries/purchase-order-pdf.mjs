@@ -7,6 +7,7 @@ import { formatIndentNumber } from './indent-details.mjs';
 import { review } from './review-masters.mjs';
 import { locationName } from './site-locations.mjs';
 import { letterheadPainter } from './letterhead.mjs';
+import { istDate } from '../date-format/date-format.mjs';
 
 // The built-in PDF fonts cover Latin text only; anything else is shown as "?" so the file always opens.
 const latin = value => String(value ?? '').replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, '-').replace(/₹/g, 'Rs.')
@@ -52,7 +53,7 @@ export function purchaseOrderSheet(doc, sources = []) {
     closing: [
       ['Freight & Logistics', [['Lifting Location', d.depot], ['Freight Type', freightTypes[d.basis] ?? d.basis], ['Freight Rate (Rs./L)', d.freightRate], ['Landing on Gross', d.loadingOnGross]]],
       ['Tolerance & Shortage', [['Tolerance (%)', d.tolerance], ['Shortage Deduction From', d.shortageFrom], ['Shortage Deduction Method', d.shortageMethod], ['Freight Deduction Rate', d.freightDeductionRate]]],
-      ['Record Information', [['Creation Date', ist(doc.created, { day: '2-digit', month: 'short', year: 'numeric' }).replace(/ /g, '-')],
+      ['Record Information', [['Creation Date', istDate(doc.created)],
         ['Creation Time', ist(doc.created, { hour: '2-digit', minute: '2-digit', hour12: true }).toUpperCase()], ['Created By', doc.createdBy]]],
     ],
   };

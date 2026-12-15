@@ -6,6 +6,7 @@ import { locations } from '../entries/site-locations.mjs';
 import { paymentLocation } from './payment-sites.mjs';
 import { tdsRowFor } from '../entries/assets/purchase-order-rates.js';
 import { formatIndentNumber } from '../entries/indent-details.mjs';
+import { istDateTime } from '../date-format/date-format.mjs';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const money = value => typeof value === 'number' && Number.isFinite(value) ? value.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}) : '—';
@@ -95,7 +96,7 @@ export function paymentAdviceFields(actor,doc,meta,rows,{editable=false,treasury
     <label class="advice-remarks">Payment evidence<input name="utrEvidence" type="file" multiple accept="application/pdf,image/png,image/jpeg"><small>PDF, PNG or JPEG · up to 5 MB each</small></label>
     <label class="advice-remarks">Treasury notes<textarea name="paymentNotes" maxlength="2000" rows="2"></textarea></label>
     <label class="advice-remarks">Reason to return to Accounts<input name="reason" maxlength="2000" placeholder="Required only when returning an unpaid advice"></label>`
-    :r.utr?`<div class="advice-grid">${read('Bank UTR / reference',r.utr)}${read('Payment date',date(r.paymentDate))}${read('Payment mode',r.paymentMode)}${read('Paying bank / account reference',r.paymentBank)}${read('Confirmed by',r.confirmedBy)}${read('Confirmed at',r.confirmedAt?new Date(r.confirmedAt).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})+' IST':'')}</div>${files(doc.data.utrEvidence)}${read('Treasury notes',r.paymentNotes)}`
+    :r.utr?`<div class="advice-grid">${read('Bank UTR / reference',r.utr)}${read('Payment date',date(r.paymentDate))}${read('Payment mode',r.paymentMode)}${read('Paying bank / account reference',r.paymentBank)}${read('Confirmed by',r.confirmedBy)}${read('Confirmed at',r.confirmedAt?istDateTime(r.confirmedAt)+' IST':'')}</div>${files(doc.data.utrEvidence)}${read('Treasury notes',r.paymentNotes)}`
     :`<p class="advice-helper">${doc.status==='Awaiting Treasury'?'Approved and awaiting Treasury confirmation.':'Treasury confirms the UTR after the advice is approved.'}</p>`;
   const summary=`<div class="advice-summary" aria-live="polite"><div><span>Amount to debit</span><strong data-payment-gross>₹ ${money(amount)}</strong></div><div><span>TDS</span><strong data-payment-summary-tds>₹ ${money(deducted)}</strong></div><div class="advice-net"><span>Net amount</span><strong data-payment-net>₹ ${money(r.net)}</strong></div></div>`;
   const dialog=editable?`<dialog class="advice-reference-dialog" data-payment-dialog aria-labelledby="payment-reference-title"><header><h2 id="payment-reference-title">Reference selection</h2><button type="button" data-payment-close aria-label="Close reference selection">×</button></header>

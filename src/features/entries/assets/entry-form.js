@@ -162,7 +162,7 @@ function showOfflineEntries(items) {
   const list=offlineEntries.querySelector('ul');
   list.replaceChildren(...items.map(item=>{
     const row=document.createElement('li');
-    row.textContent=[item.type,item.action,item.data?.vehicle||item.data?.truck,item.day].filter(Boolean).join(' · ');
+    row.textContent=[item.type,item.action,item.data?.vehicle||item.data?.truck,String(item.day??'').split('-').reverse().join('-')].filter(Boolean).join(' · ');
     return row;
   }));
 }

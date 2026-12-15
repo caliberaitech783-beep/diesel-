@@ -74,13 +74,13 @@ test('dashboard figures come only from saved entries in the period, and closing 
   assert.deepEqual(figures.issueByShift.map(row => row.name), ['Morning', 'Evening']);
   assert.deepEqual(figures.poBySupplier.map(row => [row.name, row.litres, row.rate]), [['NAYARA', 20000, 90], ['BPCL', 10000, 92]]);
   assert.deepEqual(figures.shortageBySupplier.map(row => [row.name, row.percent]), [['NAYARA', 0.5], ['BPCL', 0.5]]);
-  assert.equal(figures.trend.find(point => point.label === '24 Nov').closing, 40800);
+  assert.equal(figures.trend.find(point => point.label === '24-11-2026').closing, 40800);
   assert.equal(dashboardFigures(rows, { from: '2026-04-01', to: '2026-11-27' }).per, 'monthly');
 
   const sites = [['Jayant', 'Jayant OC'], ['Sasti', 'Sasti OC']], base = { sites, site: 'all', today: '2026-11-27', movements, vehicleType: vehicle => type[vehicle] };
   const page = tab => dashboardPage(actor, rows, { tab, from: '2026-11-18', to: '2026-11-27' }, base);
   const expect = {
-    overview: ['Diesel Received', 'Diesel Issued', 'Closing Stock', 'Purchase Value', 'Shortage', 'Days of Cover', 'Diesel Received vs Issued', 'Average Purchase Rate', '40.8<small>KL</small>', '<strong>21.7</strong> KL · all storage locations', '<em>53%</em>', 'class="chart-line accent"', '₹ 27.06<small>lakh</small>', 'class="chart-cursor"', '&quot;l&quot;:&quot;22 Nov&quot;,&quot;v&quot;:[[&quot;Received&quot;,&quot;19.9 KL&quot;,&quot;series-0&quot;],[&quot;Issued&quot;,&quot;0 KL&quot;,&quot;accent&quot;]]'],
+    overview: ['Diesel Received', 'Diesel Issued', 'Closing Stock', 'Purchase Value', 'Shortage', 'Days of Cover', 'Diesel Received vs Issued', 'Average Purchase Rate', '40.8<small>KL</small>', '<strong>21.7</strong> KL · all storage locations', '<em>53%</em>', 'class="chart-line accent"', '₹ 27.06<small>lakh</small>', 'class="chart-cursor"', '&quot;l&quot;:&quot;22-11-2026&quot;,&quot;v&quot;:[[&quot;Received&quot;,&quot;19.9 KL&quot;,&quot;series-0&quot;],[&quot;Issued&quot;,&quot;0 KL&quot;,&quot;accent&quot;]]'],
     buy: ['Indents Raised', 'Purchase Orders', 'Ordered Qty', 'PO Value', 'Average Rate', 'Payment Advices', 'PO Qty and Value by Supplier', 'Average Rate by Supplier', 'Average Purchase Rate Trend', 'Recent PO Records'],
     receive: ['GRNs Made', 'Qty Received', 'Invoice Qty', 'Received Value', 'Diesel Received', 'Shortage % by Supplier', 'GRNs Made by Site', 'Recent GRNs'],
     stock: ['Closing Stock', 'Days of Cover', 'Site to Site Transfers', 'Internal Transfers', 'Closing Stock by Site', 'Closing Stock Trend', 'Recent Transfers'],
@@ -288,19 +288,19 @@ test('downloads carry the form fields and the creation time, and a printed recor
   const indent = { ...row('E1', '2026-11-27', 'Posted', { sanctioned: 5555, stock: { 'Tank and bowser stock (L)': 9 } }, { litres: 5000, unit: 'Litre', priority: 'Normal', requiredBy: 2 }), id: 'in', number: 'CMLL/JOC/IND/26-27/001', created: '2026-11-27T11:10:00.000Z' };
   const one = entryExportRows([schedule], [schedule, order]);
   assert.deepEqual(one[0], ['Document', 'Posting Date', 'Status', 'Site', 'Purchase order', 'Location', 'Expected Delivery Date', 'Delivery location', 'Item name', 'DSL Qty (L)', 'Vehicle No.', 'Transporter', 'Creation Date', 'Creation Time', 'Created By']);
-  assert.deepEqual(one[1], ['E4-JAY-2026-0001', '2026-11-27', 'Posted', 'Jayant', 'CMLL/CMP/PO/26-27/001', '', '2026-11-28', 'CMPL Chandrapur', 'Diesel', 300, 'MH34BZ4330', 'ASHOK ROADWAYS', '27-Nov-2026', '04:40 PM', 'SIDDHARTH HOONKA']);
+  assert.deepEqual(one[1], ['E4-JAY-2026-0001', '27-11-2026', 'Posted', 'Jayant', 'CMLL/CMP/PO/26-27/001', '', '28-11-2026', 'CMPL Chandrapur', 'Diesel', 300, 'MH34BZ4330', 'ASHOK ROADWAYS', '27-11-2026', '04:40 PM', 'SIDDHARTH HOONKA']);
   const indents = entryExportRows([indent]);
   assert.ok(indents[0].includes('Sanction quantity') && indents[1].includes(5555) && indents[0].includes('Status'));
   assert.ok(!JSON.stringify(indents).includes('Tank and bowser stock'), 'no site stock in a download');
   const mixed = entryCsvRows([schedule, indent], [schedule, indent, order]);
   assert.deepEqual(mixed[0], ['Document', 'Entry', 'Site', 'Posting Date', 'Status', 'Details', 'Creation Date', 'Creation Time', 'Created By']);
-  assert.match(mixed[1][5], /^Purchase order: CMLL\/CMP\/PO\/26-27\/001; Expected Delivery Date: 2026-11-28; .*Transporter: ASHOK ROADWAYS$/);
+  assert.match(mixed[1][5], /^Purchase order: CMLL\/CMP\/PO\/26-27\/001; Expected Delivery Date: 28-11-2026; .*Transporter: ASHOK ROADWAYS$/);
   assert.ok(!JSON.stringify(mixed).includes('balance') && !JSON.stringify(mixed).includes('{'), 'no worked-out results and no raw data');
 
   const page = detailPage({ ...actor, profile: roleKey('Procurement Executive') }, schedule, [schedule, order], [{ action: 'Approve', actor: 'Asha', stamp: '2026-11-27T11:12:00.000Z' }], null);
-  assert.match(page, /<div class="print-only print-head"><h1>Delivery Schedule · E4-JAY-2026-0001<\/h1>\s*<p>Created on 27 Nov 2026, 04:40 pm IST by SIDDHARTH HOONKA<\/p>\s*<p class="print-approval">/);
+  assert.match(page, /<div class="print-only print-head"><h1>Delivery Schedule · E4-JAY-2026-0001<\/h1>\s*<p>Created on 27-11-2026 04:40 PM IST by SIDDHARTH HOONKA<\/p>\s*<p class="print-approval">/);
   // The approval prints in the head, so it is on the first page however long the form is.
-  assert.match(page, /<p class="print-approval">Approved by Asha · 27 Nov 2026, 04:42 pm IST<\/p><\/div>/);
+  assert.match(page, /<p class="print-approval">Approved by Asha · 27-11-2026 04:42 PM IST<\/p><\/div>/);
   assert.ok(!page.includes('print-foot'));
   assert.match(page, /<p class="record-back">/);
 });

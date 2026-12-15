@@ -10,6 +10,7 @@ import { rupeesInWords } from './assets/purchase-order-totals.js';
 import { purchaseOrderFigures } from './purchase-order-pdf.mjs';
 import { review } from './review-masters.mjs';
 import { locationName } from './site-locations.mjs';
+import { dmy, isoDay, istDate } from '../date-format/date-format.mjs';
 
 const text = value => typeof value === 'string' ? value.trim().slice(0, 100) : '';
 const date = value => validDate(value) ? value : '';
@@ -76,7 +77,7 @@ export function entryCsv(rows) {
 
 // The time an entry was first saved, as two cells: 27-Nov-2026 and 04:40 PM, in IST.
 const istPart = (stamp, options) => stamp ? new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', ...options }).format(new Date(stamp)) : '';
-export const createdCells = row => [istPart(row.created, { day: '2-digit', month: 'short', year: 'numeric' }).replace(/ /g, '-'),
+export const createdCells = row => [istDate(row.created),
   istPart(row.created, { hour: '2-digit', minute: '2-digit', hour12: true }).toUpperCase(), row.createdBy ?? ''];
 
 // One form field as a cell: a linked document by its number, attachments by name, a table of rows as readable text.
@@ -92,7 +93,7 @@ function fieldCell(field, value, numberOf, paymentReferenceNumber = numberOf) {
     return rows.map((row, index) => (index + 1) + ') ' + Object.entries(row).filter(([, cell]) => cell !== '' && cell !== undefined && cell !== null)
       .map(([key, cell]) => label(key) + ': ' + (field.key==='references'&&key==='reference'?paymentReferenceNumber(cell)||cell:cell)).join(', ')).join(' | ');
   }
-  return typeof value === 'object' ? '' : value;
+  return typeof value === 'object' ? '' : isoDay(value) ? dmy(value) : value;
 }
 
 // A download holds what was entered on the form and when the entry was made, and nothing worked out afterwards:
@@ -113,11 +114,11 @@ export function entryExportRows(rows, sources = rows) {
       ['UTR / bank reference',row=>row.result?.utr],['Payment date',row=>row.result?.paymentDate],['Payment mode',row=>row.result?.paymentMode],
       ['Paying bank',row=>row.result?.paymentBank],['Confirmed by',row=>row.result?.confirmedBy],['Payment evidence',row=>(row.data?.utrEvidence??[]).map(file=>file.name).join(', ')]] : [];
     return [['Document', ...(hasLegacy?['Previous document number']:[]), 'Posting Date', 'Status', 'Site', ...fields.map(field => field.label), ...extra.map(([label]) => label), 'Creation Date', 'Creation Time', 'Created By'],
-      ...rows.map(row => [formatIndentNumber(row.number), ...priorNumbers(row), row.day, row.status, row.site, ...fields.map(field => fieldCell(field, row.data?.[field.key], numberOf, referenceNumber)),
+      ...rows.map(row => [formatIndentNumber(row.number), ...priorNumbers(row), dmy(row.day), row.status, row.site, ...fields.map(field => fieldCell(field, row.data?.[field.key], numberOf, referenceNumber)),
         ...extra.map(([, value]) => value(row)), ...createdCells(row)])];
   }
   return [['Document', ...(hasLegacy?['Previous document number']:[]), 'Entry', 'Site', 'Posting Date', 'Status', 'Details', 'Creation Date', 'Creation Time', 'Created By'],
-    ...rows.map(row => [formatIndentNumber(row.number), ...priorNumbers(row), byId[row.type].name, row.site, row.day, row.status,
+    ...rows.map(row => [formatIndentNumber(row.number), ...priorNumbers(row), byId[row.type].name, row.site, dmy(row.day), row.status,
       byId[row.type].fields.map(field => [field.label, fieldCell(field, row.data?.[field.key], numberOf, referenceNumber)]).filter(([, cell]) => cell !== '').map(([label, cell]) => label + ': ' + cell).join('; '),
       ...createdCells(row)])];
 }
@@ -138,11 +139,11 @@ export function purchaseOrderExportRows(rows, sources = rows) {
     'Freight Deduction Rate', 'Creation Date', 'Creation Time', 'Created By'];
   return [head, ...rows.map((row, index) => {
     const d = row.data ?? {}, figure = figures[index], rates = new Map(figure.breakup.slice(0, -1).map(part => [part.label, part.rate]));
-    return [formatIndentNumber(row.number), ...(hasLegacy?[(row.legacyNumbers??[]).join(' | ')]:[]), row.day, row.status, locationName(row.site), row.site, d.deliveryDate, d.undersigned, numberOf(d.indent), d.depot, d.supplier,
+    return [formatIndentNumber(row.number), ...(hasLegacy?[(row.legacyNumbers??[]).join(' | ')]:[]), dmy(row.day), row.status, locationName(row.site), row.site, dmy(d.deliveryDate), d.undersigned, numberOf(d.indent), d.depot, d.supplier,
       d.transactionType, d.supplyNature, d.type, review.item, figure.litres || '', figure.landed || '', figure.total, rupeesInWords(figure.total),
       ...components.map(label => rates.get(label) ?? ''), freightTypes[d.basis] ?? d.basis, d.freightRate, d.loadingOnGross, d.tolerance, d.shortageFrom, d.shortageMethod,
       d.freightDeductionRate,
-      ist(row.created, { day: '2-digit', month: 'short', year: 'numeric' }).replace(/ /g, '-'), ist(row.created, { hour: '2-digit', minute: '2-digit', hour12: true }).toUpperCase(), row.createdBy ?? ''];
+      istDate(row.created), ist(row.created, { hour: '2-digit', minute: '2-digit', hour12: true }).toUpperCase(), row.createdBy ?? ''];
   })];
 }
 // A register filtered to purchase orders downloads in that fuller layout.

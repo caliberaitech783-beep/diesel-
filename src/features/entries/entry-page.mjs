@@ -37,6 +37,7 @@ import { stockJournalFields, stockJournalHeading } from './stock-journal-fields.
 import { paymentAdviceFields, paymentHeading } from '../payment-advice/payment-fields.mjs';
 import { fuelIssueHeading, fuelIssuePage, fuelIssueView } from './fuel-issue-fields.mjs';
 import { isFuelIssue } from './fuel-issue-masters.mjs';
+import { dmy, isoDay, istDate, istDateTime } from '../date-format/date-format.mjs';
 
 const recordPath=d=>'/entries/record/'+d.id;
 // The link back to a module's list names the list: "All Purchase Orders", "All GRNs" …
@@ -46,7 +47,7 @@ export const allOf=meta=>allNames[meta.id]??'All '+meta.name+' entries';
 function switchTo(role,site,path,label) {
   return `<form method="post" action="/workspace/role"><input type="hidden" name="role" value="${esc(role)}"><input type="hidden" name="site" value="${esc(site)}"><input type="hidden" name="returnTo" value="${esc(path)}"><button>${esc(label)}</button></form>`;
 }
-const formatDay = new Intl.DateTimeFormat('en-GB', {day:'numeric', month:'short', year:'numeric', timeZone:'UTC'});
+const formatDay = { format: istDate };
 function traceLinks({truck, vehicle}) {
   return Object.entries({truck, vehicle}).filter(([, value]) => value).map(([key, value]) =>
     `<a href="/entries?${key}=${encodeURIComponent(value)}">${esc(value)}</a>`).join(' · ');
@@ -223,7 +224,7 @@ function display(value) {
   // A document kept on another (a GRN's voucher) shows as its number.
   if (value && typeof value==='object' && value.id && typeof value.number==='string') return esc(formatIndentNumber(value.number));
   if (value && typeof value==='object') return value.id&&value.name?`<a href="/entries/file/${esc(value.id)}">${esc(value.name)}</a>`:Object.entries(value).map(([k,v])=>esc(k)+' · '+display(v)).join(', ');
-  return typeof value==='number'?esc(value.toLocaleString('en-IN',{maximumFractionDigits:6})):esc(formatIndentNumber(value??'—'));
+  return typeof value==='number'?esc(value.toLocaleString('en-IN',{maximumFractionDigits:6})):isoDay(value)?esc(dmy(value)):esc(formatIndentNumber(value??'—'));
 }
 function editableFields(meta, doc, rows, actor) {
   if (doc.type==='E1') return indentFields(actor,doc,meta,(fields,d)=>fields.map(field=>fieldControl(field,d,rows,actor)).join(''));
@@ -347,7 +348,7 @@ export function detailPage(actor,d,rows,history,picture,meta=byId[d.type],remote
       <div class="bar${lockedForm?' record-bar':''}"><strong>${d.type==='E18'||lockedForm?'':esc(formatIndentNumber(d.number||'New draft'))+' · '}<span class="status-pill ${listed&&d.approval.status!=='pending'?approvalTones[d.approval.status]:statusTone(d.status)}">${esc(listed&&d.approval.status!=='pending'?d.approval.label:(d.type==='E8'||freightAdvice)&&d.status==='Posted'?'Passed':d.status)}</span></strong>${listed?`<span class="indent-approval is-${d.approval.status}"><strong>${esc(d.approval.label)}</strong> ${esc(d.approval.detail)}</span>`:''}<span>${lockedForm?`<strong class="record-number">${esc(formatIndentNumber(d.number||''))}</strong> · `:''}${esc(d.site)} · ${esc(String(d.day).replace(/^(\d{4})-(\d{2})-(\d{2})$/,'$3-$2-$1'))}${d.shift ? ' · '+esc(d.shift.name) : ''}</span></div>`;
   // On paper a record is one page: its form's details, when it was made, and who approved it. The page's heading, status
   // badges, site stock, worked-out figures and history are for the screen only.
-  const stamp=value=>value?new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:true}).format(new Date(value))+' IST':'';
+  const stamp=value=>value?istDateTime(value)+' IST':'';
   const approvedBy=d.approval&&d.approval.status!=='pending'?d.approval.label+' '+d.approval.detail
     : (found=>found?'Approved by '+found.actor+' · '+stamp(found.stamp):'')(history.findLast?.(h=>/^approve/i.test(h.action)));
   const printHead=d.rev>0?`${letterheadHtml()}<div class="print-only print-head"><h1>${esc(meta.name)}${d.number?' · '+esc(formatIndentNumber(d.number)):''}</h1>

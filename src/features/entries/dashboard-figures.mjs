@@ -1,3 +1,4 @@
+import { dmy } from '../date-format/date-format.mjs';
 // Figures for the Diesel Dashboard, worked out from saved entries and the stock book only. Nothing here is estimated:
 // a figure with no entries behind it is zero, and a figure that cannot be worked out is null (shown as —).
 
@@ -44,7 +45,7 @@ const rate = (value, litres) => litres > 0 ? round2(value / litres) : null;
 function buckets(from, to) {
   const days = Math.round((Date.parse(to) - Date.parse(from)) / 864e5) + 1, list = [];
   // Points are labelled as the prototype labels them: "14 Nov".
-  const short = day => day.slice(8) + ' ' + new Date(day + 'T00:00:00Z').toLocaleString('en-IN', { month: 'short', timeZone: 'UTC' });
+  const short = dmy;
   if (days <= 31) for (let day = from; day <= to; day = addDays(day, 1)) list.push({ from: day, to: day, label: short(day) });
   else if (days <= 120) for (let day = from; day <= to; day = addDays(day, 7)) {
     const end = addDays(day, 6) > to ? to : addDays(day, 6);

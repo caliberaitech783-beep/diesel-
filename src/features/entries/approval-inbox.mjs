@@ -2,6 +2,7 @@
 import { esc } from './entry-shell.mjs';
 import { byId } from './catalog.mjs';
 import { formatIndentNumber } from './indent-details.mjs';
+import { dmy } from '../date-format/date-format.mjs';
 
 const quiet = new Set(['generateGRN', 'telegramAllowed', 'tds', 'pan', 'tdsFromFirstDay', 'extended']);
 const words = key => key.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, c => c.toUpperCase());
@@ -34,7 +35,7 @@ export function approvalCard(doc, rows) {
   return `<article class="approval-card" data-id="${esc(doc.id)}" data-rev="${esc(doc.rev)}" data-type="${esc(doc.type)}">
     <header><a class="record-link" href="/entries/record/${esc(doc.id)}"><small aria-hidden="true">${esc(doc.type)}</small><span>${esc(meta.name)}</span></a>
       <span class="doc-number">${esc(formatIndentNumber(doc.number))}</span><span class="approval-step">Step ${doc.stage + 1} of ${steps.length} · ${esc(steps[doc.stage] ?? '')}</span></header>
-    <p class="approval-meta">${esc(doc.site)} · ${esc(doc.day)}${doc.shift ? ' · ' + esc(doc.shift.name) : ''}</p>
+    <p class="approval-meta">${esc(doc.site)} · ${esc(dmy(doc.day))}${doc.shift ? ' · ' + esc(doc.shift.name) : ''}</p>
     <ul class="checks">${checks.length ? checks.map(([label, tone]) => `<li class="check ${tone}">${esc(label)}</li>`).join('')
       : '<li class="check ok">All checks passed</li>'}</ul>
     ${fields.length ? `<dl>${fields.slice(0, 8).map(f => `<dt>${esc(f.label)}</dt><dd>${esc(value(f, doc.data[f.key], rows))}</dd>`).join('')}</dl>` : ''}

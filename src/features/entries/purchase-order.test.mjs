@@ -224,7 +224,7 @@ test('a purchase order download has a column for every field, its totals, and wh
   assert.ok(head.indexOf('Transaction Type')<head.indexOf('Diesel Qty (L)')&&head.indexOf('P.O. Amount')<head.indexOf('Freight Type'),'tax comes before the material, freight after the amount');
   assert.match(cell('Indent No.'),/IND|E1-/);
   assert.match(cell('PO Amount in Words'),/^Rupees Fifty Three Lakh/);
-  assert.match(cell('Creation Date'),/^\d{2}-[A-Z][a-z]{2}-\d{4}$/);
+  assert.match(cell('Creation Date'),/^\d{2}-\d{2}-\d{4}$/);
   assert.match(cell('Creation Time'),/^\d{2}:\d{2} [AP]M$/);
 });
 
