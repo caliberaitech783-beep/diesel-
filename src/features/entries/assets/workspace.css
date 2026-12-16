@@ -476,7 +476,7 @@ section.dash-card { position: relative; } .chart[data-tip] { cursor: crosshair; 
 .dash-seg a[aria-current] { background: #185fa5; border-color: #185fa5; color: #fff; font-weight: 600; }
 .dash-card .chart-download { float: right; margin: -4px 0 0 8px; padding: 4px 10px; font-size: 12px; }
 /* Dashboard customise mode: small arrows and a remove mark on each card, a bar with the removed cards, Reset and Done. */
-.dash-customise { height: 38px; padding: 0 12px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); font-weight: 600; font-size: 13px; cursor: pointer; }
+.dash-customise { display: inline-flex; align-items: center; gap: 6px; margin-right: auto; height: 32px; padding: 0 12px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); font-weight: 600; font-size: 13px; cursor: pointer; }
 .dash-customise.on { background: var(--blue); color: #fff; border-color: var(--blue); }
 .dash-custom-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin: -6px 0 12px; padding: 8px 10px; border: 1px dashed var(--blue); border-radius: 10px; background: #eef4ff; }
 .dash-custom-bar[hidden] { display: none; }
@@ -492,7 +492,7 @@ section.dash-card { position: relative; } .chart[data-tip] { cursor: crosshair; 
 .dash-tools button:hover { background: #eef4ff; color: var(--blue); }
 .dash-tools button:last-child { color: #b91c1c; font-size: 10px; } .dash-tools button:last-child:hover { background: #fee2e2; }
 @media (max-width: 720px) {
-  .dash-customise { flex: 1 0 100%; }
+  .dash-customise { flex: 1 0 100%; justify-content: center; height: 38px; }
   .dash-custom-bar { margin-top: 0; }
   .dash-custom-bar button.primary, .dash-custom-bar button.secondary { flex: 1 1 45%; }
   .dash-tools button { width: 24px; height: 22px; font-size: 10px; }
