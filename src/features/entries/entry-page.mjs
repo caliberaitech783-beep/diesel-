@@ -357,8 +357,13 @@ export function detailPage(actor,d,rows,history,picture,meta=byId[d.type],remote
     <p>Created on ${esc(stamp(d.created))}${d.createdBy?' by '+esc(d.createdBy):''}</p>
     ${approvedBy?`<p class="print-approval">${esc(approvedBy)}</p>`:''}</div>`:'';
   // The approval prints in the head, beside when the entry was made, so it is always on the first page.
+  // On screen the approval reads as a large banner under the heading: green approved, amber waiting, red declined.
+  // An indent shows it in its own heading.
+  const approvalTone=d.approval?.status==='approved'?'approved':d.approval?.status==='pending'?'pending':d.approval?'declined':'approved';
+  const approvalText=d.approval&&d.approval.status==='pending'?'Waiting for approval'+(d.approval.detail?' · '+d.approval.detail:''):approvedBy;
+  const approvalBanner=!indent&&approvalText?`<p class="approval-banner is-${approvalTone}" role="status"><span class="approval-mark" aria-hidden="true">${approvalTone==='approved'?'✓':approvalTone==='pending'?'⧗':'✕'}</span><span>${esc(approvalText)}</span></p>`:'';
   const previousNumbers=d.legacyNumbers?.length?`<p class="legacy-document-number">Previous document number${d.legacyNumbers.length===1?'':'s'}: ${d.legacyNumbers.map(number=>esc(formatIndentNumber(number))).join(', ')}</p>`:'';
-  return page(meta.name,actor,d.type,back,`${printHead}${payment?'':recordHeading}${previousNumbers}
+  return page(meta.name,actor,d.type,back,`${printHead}${payment?'':recordHeading}${approvalBanner}${previousNumbers}
     <form id="entry-form" data-id="${d.id}" data-type="${d.type}" data-rev="${d.rev}" data-site="${esc(actor.site)}" autocomplete="off">
     ${picture&&!indent&&!order?`<section class="site-stock"><h2>Site stock</h2>${stock}</section>`:''}
     ${payment?paymentAdviceFields(actor,d,meta,rows,{editable,treasury:d.status==='Awaiting Treasury'&&role==='Treasury'}):transfer?`<section class="order-form-panel"><h2 class="sr-only">Entry details</h2>${(d.type==='E19'?siteTransferFields:d.type==='E22'?stockJournalFields:internalTransferFields)(actor,d,meta,rows,{editable})}</section>`:editable?`<section${indent?' class="indent-form-panel"':order?' class="order-form-panel"':''}><h2${indent||order?' class="sr-only"':''}>Entry details</h2>${editableFields(meta,d,rows,actor)}

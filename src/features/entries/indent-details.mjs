@@ -24,7 +24,7 @@ export function indentFormData(doc) {
   return data;
 }
 
-export const formatIndentDate = day => /^\d{4}-\d{2}-\d{2}$/.test(day??'') ? day.split('-').reverse().join('/') : '';
+export const formatIndentDate = day => /^\d{4}-\d{2}-\d{2}$/.test(day??'') ? day.split('-').reverse().join('-') : '';
 
 export function indentDueDate(doc) {
   const raw=doc.data.requiredBy;

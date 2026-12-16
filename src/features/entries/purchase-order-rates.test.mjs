@@ -143,7 +143,7 @@ test('lifting locations and the rate master’s depots come from the Depot Maste
   const form = recordsPage({ master: masterDefinition('diesel-rate-master'), actor: { id: 'm', name: 'Maker' }, rows: [], creating: true, editingAllowed: true, submissionsOnly: true, supplierDepots: depots });
   assert.match(form, /name="Depot"[^>]*data-field-key="rate-depot"[^>]*list="field-\d+-options"/);
   assert.match(form, /<datalist id="field-\d+-options"><option value="HAZIRA"><\/option><option value="JAMNAGAR"><\/option><\/datalist>/);
-  assert.match(form, /data-depot-map value="\[\{&quot;supplier&quot;:&quot;RELIANCE INDUSTRIES LTD\(BG\)&quot;,&quot;depot&quot;:&quot;HAZIRA&quot;\}/);
+  assert.match(form, /data-depot-map value="\[\{&quot;supplier&quot;:&quot;RELIANCE INDUSTRIES LTD\(BG\)&quot;,&quot;depot&quot;:&quot;HAZIRA&quot;,&quot;place&quot;:&quot;[^&]*&quot;\}/);
   assert.match(form, /data-field-key="rate-supplier"/);
 });
 

@@ -71,7 +71,7 @@ export function purchaseOrderFields(actor, doc, meta, rows) {
   // Vendors come from the Account Master: the approved accounts of a live site, otherwise the company's own list.
   const supplierField = field('supplier');
   const vendorChoices = supplierField.options.map(value => ({ value, label: supplierField.optionLabels?.get(value) ?? value }));
-  const vendorDetails = meta.accountDetails ?? Object.fromEntries(accountVendors.map(vendor => [vendor.name, { address: vendor.address, contact: vendor.contact, tdsNature: vendor.tdsNature, tdsPayee: vendor.tdsPayee }]));
+  const vendorDetails = meta.accountDetails ?? Object.fromEntries(accountVendors.map(vendor => [vendor.name, { address: vendor.address, contact: vendor.contact, gstin: vendor.gstin, tdsNature: vendor.tdsNature, tdsPayee: vendor.tdsPayee }]));
 
   // The undersigned is the signed-in person: their Employee Master name and ID, or their Pulse name when no employee record matches.
   const employee = undersigned(doc, actor);

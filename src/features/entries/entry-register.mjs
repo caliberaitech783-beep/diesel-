@@ -49,6 +49,22 @@ export function traceEntries(rows) {
 import '../theme/assets/smart-search.js';
 const smart = globalThis.dieselSmart;
 
+// The filters a person may type into a register's search, and the words left to search for.
+export function searchFilters(query) {
+  let site = '', status = '', above = null, below = null;
+  const rest = String(query ?? '').replace(/\b(site|location|status):\s*("[^"]*"|\S+)/gi, (_, key, value) => {
+    const text = value.replace(/^"|"$/g, '');
+    if (/status/i.test(key)) status = text; else site = text;
+    return ' ';
+  }).replace(/(^|\s)([<>])\s*([\d,]+(?:\.\d+)?)(?=\s|$)/g, (_, space, sign, figure) => {
+    const value = Number(figure.replace(/,/g, ''));
+    if (sign === '>') above = value; else below = value;
+    return ' ';
+  }).replace(/\s+/g, ' ').trim();
+  return { rest, site, status, above, below };
+}
+const isIndent = row => row.type === 'E1';
+
 export function filterRegister(rows, type, filters, sources=rows) {
   // Search finds an entry by any word of its number, party, transporter, vehicle or other typed detail, and by the
   // numbers of the entries it is made from. Every word typed must be found; spaces and punctuation do not matter.
@@ -69,11 +85,22 @@ export function filterRegister(rows, type, filters, sources=rows) {
     if ((filters.truck && filters.truck.toLowerCase() !== truck?.toLowerCase())
       || (filters.vehicle && filters.vehicle.toLowerCase() !== vehicle?.toLowerCase())) return false;
     if (!terms.length) return true;
-    const typed = Object.values(row.data).filter(value => typeof value === 'string' && value.length < 200);
-    const found = [row.number, row.number ? formatIndentNumber(row.number) : '', ...(row.legacyNumbers ?? []), row.type, byId[row.type].name, truck, vehicle,
-      ...typed, ...typed.map(value => numbers.get(value) ?? ''), ...Object.values(row.result ?? {}).filter(value => typeof value === 'string' && value.length < 200)].join(' ');
+    // Filters typed into the search: site:majri, status:approved, >30000 or <5000 (the entry's litres, else its amount).
+    const { rest, site, status, above, below } = searchFilters(filters.q);
+    if (site && !smart.match([row.site, recordLocation(row)].join(' '), site)) return false;
+    if (status && !smart.match([row.status, row.approval?.label, isIndent(row) ? indentStatus(row) : ''].join(' '), status)) return false;
+    if (above !== null || below !== null) {
+      const figure = Number(row.result?.litres ?? row.result?.accepted ?? row.data?.litres ?? row.data?.quantity ?? row.result?.pbAmount ?? row.result?.value ?? row.data?.amount ?? NaN);
+      if (!Number.isFinite(figure) || (above !== null && !(figure > above)) || (below !== null && !(figure < below))) return false;
+    }
+    if (!rest) return true;
+    // Every column's words are searched: the typed details, the worked-out figures, numbers, site, status and dates.
+    const typed = Object.values(row.data).filter(value => (typeof value === 'string' && value.length < 200) || typeof value === 'number');
+    const worked = Object.values(row.result ?? {}).filter(value => (typeof value === 'string' && value.length < 200) || typeof value === 'number');
+    const found = [row.number, row.number ? formatIndentNumber(row.number) : '', ...(row.legacyNumbers ?? []), row.type, byId[row.type].name, truck, vehicle, row.site, row.status, row.createdBy,
+      ...typed, ...typed.map(value => numbers.get(value) ?? ''), ...worked].join(' ');
     // Smart search (theme/assets/smart-search.js): punctuation, word order, a spelling slip and the date's spelling do not matter.
-    return smart.match(found + ' ' + row.day + ' ' + String(row.day ?? '').split('-').reverse().join('-'), filters.q);
+    return smart.match(found + ' ' + row.day + ' ' + String(row.day ?? '').split('-').reverse().join('-'), rest);
   }).toSorted(newest);
 }
 

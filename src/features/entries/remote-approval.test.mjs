@@ -119,7 +119,7 @@ test('Telegram site approval survives Pulse sign-in and requires the assigned re
   const excel = await request('/entries/export.xlsx?type=E1&from='+day,'r',null,reviewerSite);
   assert.equal(excel.status,200);
   const workbook = readWorkbook(Buffer.from(await excel.arrayBuffer()));
-  const rows = workbookUtils.sheet_to_json(workbook.Sheets['Diesel Entries'],{range:4});
+  const rows = workbookUtils.sheet_to_json(workbook.Sheets['Diesel Entries'],{range:4}).filter(row=>!Object.values(row).includes('Total'));
   assert.equal(rows.length,1);
   assert.match(rows[0].Document,/^CMLL\/IND\/MN\/\d{2}-\d{2}\/00001$/);
   assert.equal(rows[0].Site,site);

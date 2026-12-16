@@ -158,8 +158,41 @@ if (form?.querySelector('[name="litres"]')) {
     if (listed) { liftPick.value = kept ?? (depots.length === 1 ? depots[0] : ''); el('depot').value = liftPick.value || (kept ? el('depot').value : ''); }
     else liftType.value = el('depot').value;
   }
-  const lifted = control => { el('depot').value = control.value.trim(); rates(true); };
+  const lifted = control => { el('depot').value = control.value.trim(); rates(true); supplyState(); };
+
+  // Transaction Type fills itself from where the diesel is lifted: Intra State when the lifting location is in Maharashtra
+  // (the company's state, GSTIN 27), Inter State when it is outside. The state comes from the Depot Master's
+  // "Depot location (city, state)", else from the depot's name for the depots known, else from the first two digits of
+  // the vendor's GSTIN. A choice made by hand is kept.
+  const outside = /gujarat|jamnagar|vadinar|kandla|hazira|dahej|sikka|madhya pradesh|bhopal|indore|telangana|hyderabad|karnataka|chhattisgarh|raipur|andhra|goa|rajasthan|delhi|uttar pradesh|haryana|punjab|tamil nadu|kerala|west bengal|odisha|bihar|jharkhand/i;
+  const inside = /maharashtra|\bmh\b|tadali|tarali|chandrapur|nagpur|khapri|borkhedi|mumbai|sewree|wadala|vashi|pune|loni|manmad|panewadi|akola|aurangabad|solapur|miraj|nashik/i;
+  const stateOf = text => inside.test(text ?? '') ? 'inside' : outside.test(text ?? '') ? 'outside' : '';
+  const transaction = el('transactionType');
+  let handPicked = Boolean(transaction?.value) && form.dataset.saved === 'true';
+  transaction?.addEventListener('change', event => { if (event.isTrusted) handPicked = true; });
+  function supplyState() {
+    if (!transaction || handPicked) return;
+    const depot = el('depot').value.trim().toLowerCase(), supplier = el('supplier').value;
+    const row = JSON.parse(liftPick?.dataset.depots || '[]').find(item => String(item.depot ?? '').trim().toLowerCase() === depot);
+    let where = stateOf(row?.place) || stateOf(depot);
+    if (!where) {
+      const accounts = JSON.parse(form.querySelector('.vendor-contact')?.dataset.accounts || '{}');
+      const label = form.querySelector('[data-search-for=supplier]')?.value;
+      const gstin = (accounts[supplier] ?? accounts[label] ?? {}).gstin ?? '';
+      if (/^\d{2}/.test(gstin)) where = gstin.startsWith('27') ? 'inside' : 'outside';
+    }
+    if (!where) return;
+    const wanted = where === 'inside' ? 'Intra State' : 'Inter State';
+    if (transaction.value !== wanted && [...transaction.options].some(option => option.value === wanted)) {
+      transaction.value = wanted;
+      transaction.dispatchEvent(new Event('change', { bubbles: true }));
+      transaction.title = 'Filled from the lifting location: ' + (where === 'inside' ? 'in Maharashtra' : 'outside Maharashtra') + '. Change it if needed.';
+    }
+  }
   liftPick?.addEventListener('change', () => lifted(liftPick));
+  el('supplier')?.addEventListener('change', () => setTimeout(supplyState));
+  form.querySelector('[data-search-for=supplier]')?.addEventListener('change', () => setTimeout(supplyState));
+  setTimeout(supplyState);
   liftType?.addEventListener('input', () => lifted(liftType));
 
   // Freight Rate follows the Freight Type. To Pay: the Rate Master's freight rate, locked, or typed when it has none.
