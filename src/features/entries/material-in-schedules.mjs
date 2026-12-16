@@ -61,7 +61,7 @@ export function materialInMatches(actor, rows, {vehicle,day,recordId,savedSite}=
 
 export function materialInSchedules(actor, rows, {site,day,recordId,savedSite}={}) {
   const sites=new Set(materialInSites(actor));
-  return rows.filter(row=>row.type==='E4'&&row.rev>0&&sites.has(row.site)&&canonicalSite(receivingSite(row,actor))===canonicalSite(site)
+  return rows.filter(row=>row.type==='E4'&&row.rev>0&&row.status!=='Superseded'&&sites.has(row.site)&&canonicalSite(receivingSite(row,actor))===canonicalSite(site)
     &&mayViewEntry(row,materialInActor(actor,row.site))).map(schedule=>{
     const received=rows.some(row=>row.type==='E18'&&row.id!==recordId&&row.data?.ds===schedule.id&&open(row));
     const reason=schedule.status!=='Posted'?'This Delivery Schedule is '+schedule.status.toLowerCase()+'.'

@@ -100,7 +100,8 @@ export const purchasing = {
     check(d.litres>0,'Enter the quantity to dispatch.');
     const vehicle=String(d.vehicleNo).toUpperCase().replace(/[\s-]/g,'');
     check(/^[A-Z]{2}\d{1,2}[A-Z]{1,3}\d{4}$/.test(vehicle),'Enter the vehicle number like MH34BZ4428.');
-    const scheduled=c.sum(c.reserved('E4').filter(row=>row.data.po===po.id),'litres');
+    // Pulse's own schedule of the whole PO does not count: a typed schedule replaces it (see the entry store).
+    const scheduled=c.sum(c.reserved('E4').filter(row=>row.data.po===po.id&&!row.result?.auto),'litres');
     check(round(scheduled+d.litres)<=po.result.litres,'This schedule takes the dispatches past the purchase order quantity. '
       +Math.max(0,round(po.result.litres-scheduled)).toLocaleString('en-IN')+' L is left to schedule.');
     return { litres:d.litres, order:po.number, supplier:po.data.supplier, vehicle, balance:round(po.result.litres-scheduled-d.litres), approvals:[] };

@@ -272,9 +272,13 @@ test('E4 Delivery Schedule dispatches an approved purchase order within its quan
   const schedule={po:waiting.id,deliveryDate:day,deliveryLocation:'Jayant OC',deliveryAddress:'Jayant camp storage',item:review.item,litres:14000,vehicleNo:'mh34 bz 4428',transporter:'SANDEEP GASOLENES'};
   assert.throws(()=>submit('E4',schedule),/The Purchase order .* is awaiting approval\. It can be used once it is approved\./,'the purchase order must be approved first');
   const po=approve(waiting);
+  // Approval makes Pulse's schedule of the whole PO (00001); a schedule typed afterwards replaces it.
+  const auto=store.read(po.result.schedule.id,'Jayant');
+  assert.deepEqual([auto.number,auto.status,auto.result.litres],['CMLL/DSD/JOC/'+po.number.split('/')[3]+'/00001','Posted',40000]);
   const first=submit('E4',schedule);
+  assert.equal(store.read(auto.id,'Jayant').status,'Superseded','the typed schedule replaces the automatic one');
   const financialYear=po.number.split('/')[3];
-  assert.deepEqual([first.status,first.number,first.result.litres,first.result.vehicle,first.result.balance,first.result.order],['Posted','CMLL/DSD/JOC/'+financialYear+'/00001',14000,'MH34BZ4428',26000,po.number]);
+  assert.deepEqual([first.status,first.number,first.result.litres,first.result.vehicle,first.result.balance,first.result.order],['Posted','CMLL/DSD/JOC/'+financialYear+'/00002',14000,'MH34BZ4428',26000,po.number]);
   assert.throws(()=>submit('E4',{...schedule,vehicleNo:'TRUCK'}),/vehicle number like MH34BZ4428/);
   assert.throws(()=>submit('E4',{...schedule,deliveryDate:'2000-01-01'}),/delivery date on or after/);
   assert.throws(()=>submit('E4',{...schedule,deliveryLocation:'Nowhere'}),/Delivery location/);
@@ -305,7 +309,7 @@ test('E4 Delivery Schedule dispatches an approved purchase order within its quan
     assert.ok(saved.includes('<dt>'+label+'</dt>'),label);
   assert.ok(!saved.includes('Calculated and carried forward')&&!saved.includes('<h2>Entry details</h2>'));
   assert.doesNotMatch(form,new RegExp('value="'+po.id+'"'),'a fully scheduled order is no longer offered');
-  assert.ok(registerPage(buyer,store.list('Jayant'),'E4').includes('CMLL/DSD/JOC/'+financialYear+'/00002'));
+  assert.ok(registerPage(buyer,store.list('Jayant'),'E4').includes('CMLL/DSD/JOC/'+financialYear+'/00003'));
 });
 
 test('purchase orders are numbered CMLL/POD/site/financial year/five digit serial and count up one by one', t => {
@@ -333,10 +337,10 @@ test('Delivery Schedule numbers are unique by site and financial year and indepe
     let po=store.write(randomUUID(),maker,{type:'E2',action:'Submit',rev:0,day,
       data:{...order,indent:indent.id,deliveryDate:day,litres:1000,deliveries:'',advanceAmount:undefined}});
     while(po.status==='Awaiting approval') po=store.write(po.id,actor(po.result.approvals[po.stage],site),{action:'Approve',rev:po.rev});
-    const id=randomUUID(),body={type:'E4',action:'Submit',rev:0,day,token:randomUUID(),data:{po:po.id,deliveryDate:day,
-      deliveryLocation:'Jayant OC',deliveryAddress:'Site storage',item:review.item,litres:100,vehicleNo:'MH34BZ4428',transporter:'SANDEEP GASOLENES'}};
-    const doc=store.write(id,maker,body);
-    assert.equal(store.write(id,maker,body).number,doc.number,'retrying the same save keeps the assigned number');
+    // The approved PO's Delivery Schedule is made by Pulse and numbered in the schedule series.
+    assert.ok(po.result.schedule?.id,'approving the PO makes its Delivery Schedule');
+    const doc=store.read(po.result.schedule.id,site);
+    assert.deepEqual([doc.type,doc.status,doc.result.auto,doc.data.po,doc.result.litres],['E4','Posted',true,po.id,1000]);
     return {doc,po};
   }
   const first=save('Jayant','2026-03-31');

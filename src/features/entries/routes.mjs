@@ -413,6 +413,8 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
   router.get('/new/:type',(req,res)=>{
     const a=req.dieselActor, t=byId[req.params.type];
     if (!allowedType(req.params.type) || !t.maker) return res.sendStatus(404);
+    // Delivery Schedules are made from approved POs; New entry opens their list.
+    if (t.id==='E4') return res.redirect(303,'/entries/type/E4');
     // A payment advice started from Payment advice › To pay opens with the ticked items chosen, at their site.
     if (t.id==='E3'&&req.query.refs) {
       const refs=startingReferences(req.query.refs), site=typeof req.query.site==='string'?req.query.site:'', writer=site&&paymentActor(a,site);
@@ -553,6 +555,13 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
       if(doc.type==='E1') {
         // Historical records remain readable if their date predates the site's opening stock.
         try {picture=store.stockPicture(a.site,doc.day);} catch { /* Show the stock availability message. */ }
+      }
+      // A schedule made from a PO: the buyer of its site may route it, until Material In is made against it.
+      if (doc.type==='E4'&&doc.result?.auto) {
+        const received=store.everyEntry().some(row=>row.type==='E18'&&row.data?.ds===doc.id&&!['Draft','Returned','Superseded'].includes(row.status));
+        const buyer=deliveryScheduleActor(a,doc.site);
+        doc.route={may:Boolean(buyer)&&!received,refusal:received?'Material In is made, so the route is fixed.':buyer?'':'Only the Procurement Executive of '+doc.site+' updates the route.',
+          sites:entrySiteDirectory(a).map(row=>row.name)};
       }
       // A record saved before Created By was kept shows its maker's name when Diesel knows it.
       if (!doc.createdBy && doc.maker && store.knownName(doc.maker)) doc.createdBy=store.knownName(doc.maker);
@@ -696,10 +705,24 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
         return res.json({url:'/entries/type/'+where.type,message:'Deleted.'});
       }
       const doc=store.read(req.params.id,where.site,writer);
+      if (doc.type==='E4'&&doc.result?.auto) return res.status(422).json({error:'This Delivery Schedule is made from its PO. Change where it goes with Update Route, or edit the PO.'});
       if (doc.status!=='Draft') store.write(doc.id,writer,{action:'Edit',rev:doc.rev,admin:actor.admin===true});
       if (where.site!==actor.site) req.activateEntryContext?.({site:where.site,role:actor.profile});
       res.json({url:'/entries/record/'+doc.id});
     }
+    catch (e) { res.status(422).json({error:e.message}); }
+  });
+  // Update Route on a Delivery Schedule made from a PO, by the Procurement Executive of its site.
+  router.post('/record/:id/route',express.json({limit:'2kb'}),(req,res)=>{
+    const actor=req.dieselActor;
+    if (req.body?.actor!==(actor.actionContext ?? actor.id)) return res.status(403).json({error:'This page was opened under another site or role. Refresh the page and try again.'});
+    const where=store.whereIs(req.params.id);
+    if (!where||where.type!=='E4') return res.status(404).json({error:'This Delivery Schedule is no longer there. Refresh the page.'});
+    const buyer=deliveryScheduleActor(actor,where.site);
+    if (!buyer) return res.status(403).json({error:'Only the Procurement Executive of '+where.site+' updates the route.'});
+    const to=typeof req.body.to==='string'?req.body.to.trim():'';
+    if (!entrySiteDirectory(actor).some(row=>row.name===to)) return res.status(422).json({error:'Select diversion site'});
+    try { const doc=store.routeSchedule(req.params.id,{...buyer,requestedBy:actor.requestedBy,employee:actor.employee},to); res.json({url:'/entries/record/'+doc.id,message:'Route updated'}); }
     catch (e) { res.status(422).json({error:e.message}); }
   });
   // Edit and Delete, offered when a Delivery Schedule is clicked in its records list.

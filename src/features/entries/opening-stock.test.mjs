@@ -160,7 +160,8 @@ test('site Entry reconciles approved opening stock, purchasing and receipts thro
   const firstSchedule=await submit('E4','Procurement Executive',scheduleInput);
   const secondSchedule=await submit('E4','Procurement Executive',scheduleInput);
   const schedulePrefix=order.number.replace('/POD/','/DSD/').replace(/00001$/,'');
-  assert.deepEqual([firstSchedule.number,secondSchedule.number],[schedulePrefix+'00001',schedulePrefix+'00002'],
+  // Pulse made the first approved PO's own schedule (00001); the two typed here replace it, and the second PO's is replaced in turn.
+  assert.deepEqual([firstSchedule.number,secondSchedule.number],[schedulePrefix+'00002',schedulePrefix+'00003'],
     'site-stock Delivery Schedules use their own site and financial-year sequence');
   const materialIn=await submit('E18','Site Store',{ds:firstSchedule.id,litres:98.5,invoiceNo:'INV-77',vehicleNo:'MH34BZ4428'});
   assert.match(materialIn.number,/^CMLL\/MTI\/JOC\/\d{2}-\d{2}\/00001$/);

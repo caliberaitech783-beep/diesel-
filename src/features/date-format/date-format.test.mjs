@@ -23,7 +23,7 @@ test('History is moved to the bottom of every page that shows it', async () => {
   const shell = await readFile(new URL('../entries/assets/workspace-shell.js', import.meta.url), 'utf8');
   assert.match(shell, /querySelectorAll\('\.record-history, \.page-history'\)[\s\S]*main\.append\(history\)/);
   const page = await readFile(new URL('../entries/entry-page.mjs', import.meta.url), 'utf8');
-  assert.equal(page.match(/istDateTime\(h\.stamp\)/g)?.length, 2, 'History times read DD-MM-YYYY');
+  assert.equal(page.match(/istDateTime\(h\.stamp\)/g)?.length, 3, 'History times read DD-MM-YYYY');
 });
 
 test('smart search: punctuation, word order, a spelling slip and the way a date is typed do not matter', async () => {

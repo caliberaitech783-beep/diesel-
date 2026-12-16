@@ -23,6 +23,7 @@ import { grnVoucher } from './grn-voucher.mjs';
 import { billVouchers, advanceTdsVoucher, paymentVouchers } from './bill-vouchers.mjs';
 import { stockJournalVoucher } from './journal-voucher.mjs';
 import { consumptionVoucher } from './consumption-voucher.mjs';
+import { scheduleFromOrder } from './delivery-schedule-auto.mjs';
 import { siteTransferStep, transferSeenAt, transferOpenTo, transferNotices } from './site-transfer.mjs';
 import { transferStock } from './transfer-stock.mjs';
 import { fuelIssueDefinition, isFuelIssueData, isFuelIssue } from './fuel-issue-masters.mjs';
@@ -410,6 +411,8 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     doc.status='Posted';
     if (doc.type==='E7') purchaseVoucher(doc);
     if (doc.type==='E22') journalVoucher(doc);
+    if (doc.type==='E2') orderSchedule(doc);
+    if (doc.type==='E4' && !doc.result.auto) retireOrderSchedule(doc);
     if (doc.type==='E11' && isFuelIssue(doc)) issueVoucher(doc);
     if (doc.type==='E9' && isFreightAdvice(doc)) freightVouchers(doc);
     if (doc.type==='E8' && doc.data.location!==undefined) { const note=purchaseBillVouchers(doc); if (!doc.result.voucher) doc.result.voucherNote=note; }
@@ -704,6 +707,39 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     else return false;
     return true;
   }
+  // An approved purchase order gets its Delivery Schedule from Pulse, once, for the whole PO quantity.
+  function orderSchedule(po) {
+    if (po.type!=='E2' || po.status!=='Posted' || po.result?.schedule) return;
+    if (all().some(row=>row.type==='E4'&&row.data?.po===po.id&&!['Draft','Returned','Superseded'].includes(row.status))) return;
+    const made=scheduleFromOrder(po);
+    const doc={id:randomUUID(),type:'E4',site:made.site,maker:'Pulse',role:'System',createdBy:'System',createdByRole:'On PO approval',day:made.day,created:new Date().toISOString(),rev:0,status:'Posted',number:'',data:made.data,result:made.result,stage:0};
+    assignNumber(doc);
+    persist(doc,'Pulse','Delivery Schedule made on approval of '+formatIndentNumber(po.number));
+    po.result.schedule={id:doc.id,number:formatIndentNumber(doc.number)};
+  }
+  // A schedule typed for a PO replaces Pulse's schedule of that PO, unless something was already received against it.
+  function retireOrderSchedule(typed) {
+    for (const auto of all().filter(row=>row.type==='E4'&&row.result?.auto&&row.data?.po===typed.data.po&&row.status==='Posted')) {
+      if (all().some(row=>row.type==='E18'&&row.data?.ds===auto.id&&!['Draft','Returned','Superseded'].includes(row.status))) continue;
+      const doc=get(auto.id); doc.status='Superseded'; persist(doc,'Pulse','Replaced by the typed schedule '+formatIndentNumber(typed.number||''));
+    }
+  }
+  // Update Route: the buyer diverts a schedule to another site. Material In then receives it there. Each change is kept.
+  function routeSchedule(id,actor,to) {
+    const doc=get(id);
+    check(doc&&doc.type==='E4'&&doc.result?.auto,'Only a Delivery Schedule made from a PO can be routed here.');
+    check(typeof to==='string'&&to.trim(),'Select diversion site');
+    to=to.trim();
+    check(!all().some(row=>row.type==='E18'&&row.data?.ds===doc.id&&!['Draft','Returned','Superseded'].includes(row.status)),'Material In is already made for this schedule, so its route cannot change.');
+    const from=doc.data.deliveryLocation;
+    if (from===to) return doc;
+    const by=personOf(actor)||actor.id, at=new Date().toISOString();
+    doc.data={...doc.data,deliveryLocation:to};
+    doc.result={...doc.result,route:to===doc.data.orderSite?null:{to,by,at},routeHistory:[...(doc.result.routeHistory??[]),{at,from,to,by}]};
+    db.exec('BEGIN IMMEDIATE');
+    try { persist(doc,actor.id,'Route updated · '+from+' → '+to,personOf(actor)); db.exec('COMMIT'); } catch (error) { db.exec('ROLLBACK'); throw error; }
+    return doc;
+  }
   // A Payment Advice decided by its approvers (OTPs or in Diesel): approval sends it to Treasury; a rejection returns it.
   function decidePayment(id,{status,by,reason}) {
     const doc=get(id);
@@ -802,7 +838,20 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
       } catch (error) { try { db.exec('ROLLBACK'); } catch { /* nothing open */ } console.error('Diesel could not make the Consumption voucher of '+(issue.number??issue.id)+':',error?.message??error); }
     }
   }
+  // Approved purchase orders from before schedules were made automatically get theirs once, oldest first.
+  function backfillSchedules() {
+    const waiting=all().filter(row=>row.type==='E2'&&row.status==='Posted'&&!row.result?.schedule).sort((a,b)=>String(a.day).localeCompare(String(b.day)));
+    for (const po of waiting) {
+      try {
+        db.exec('BEGIN IMMEDIATE');
+        orderSchedule(po);
+        if (po.result.schedule) persist(po,'Pulse','Delivery Schedule '+po.result.schedule.number+' made for this approved PO');
+        db.exec('COMMIT');
+      } catch (error) { try { db.exec('ROLLBACK'); } catch { /* nothing open */ } console.error('Diesel could not make the Delivery Schedule of '+(po.number??po.id)+':',error?.message??error); }
+    }
+  }
   learnNames();
+  backfillSchedules();
   backfillGrnVouchers();
   backfillBillVouchers();
   backfillIssueVouchers();
@@ -835,6 +884,6 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
         const {lastAction,shift}=JSON.parse(snapshot), named={...row,login:actor,actor:person||knownName(actor)||roleName(actor)};
         return lastAction ? {...named,meta:{...lastAction,...(shift ? {shift:shift.name} : {})}} : named;
       }),
-    roleName,rememberName,knownName,learnNames,
+    roleName,rememberName,knownName,learnNames,routeSchedule,
     file(id,site) { const f=db.prepare('SELECT * FROM entry_review_files WHERE id=?').get(id);check(f,'Attachment unavailable.');read(f.doc,site);return f; }};
 }
