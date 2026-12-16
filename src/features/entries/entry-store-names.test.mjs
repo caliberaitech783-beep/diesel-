@@ -55,3 +55,22 @@ test('records read once per request stay correct after a save in the same reques
   db.prepare('INSERT INTO entry_review_docs VALUES(?,?)').run('new-one', JSON.stringify({ id: 'new-one', type: 'E1', site: 'Jayant', status: 'Draft' }));
   assert.equal(store.everyEntry().length, before + 1, 'a write shows at once, without waiting for the next request');
 });
+
+test('an approved PO gets its Delivery Schedule from Pulse; Update Route diverts it and keeps the history', async t => {
+  const db = openDieselDatabase(':memory:'); t.after(() => db.close());
+  createEntryStore(db);
+  const po = { id: 'po-1', type: 'E2', site: 'Sasti', status: 'Posted', number: 'CMLL/POD/SCO/26-27/00009', day: '2026-12-16', created: '2026-12-16T05:00:00Z', rev: 2,
+    data: { location: 'CMPL Nagpur', supplier: 'NAYARA ENERGY LIMITED', item: 'Diesel (HSD BS VI)', litres: 35000, deliveryDate: '2026-12-20', vehicleNo: 'MH34BZ4428', transporter: 'ASHOK ROADWAYS' },
+    result: { litres: 35000 } };
+  db.prepare('INSERT INTO entry_review_docs VALUES(?,?)').run(po.id, JSON.stringify(po));
+  const store = createEntryStore(db);
+  const savedPo = store.everyEntry().find(row => row.id === 'po-1');
+  const ds = store.everyEntry().find(row => row.id === savedPo.result.schedule.id);
+  assert.deepEqual([ds.type, ds.status, ds.createdBy, ds.data.deliveryLocation, ds.data.deliveryDate, ds.result.litres, ds.result.order],
+    ['E4', 'Posted', 'System', 'Sasti OC', '2026-12-20', 35000, 'CMLL/POD/SCO/26-27/00009']);
+  const routed = store.routeSchedule(ds.id, { id: 'suyog', site: 'Sasti', requestedBy: 'SUYOG SUBHASH PATIL' }, 'Majri OC');
+  assert.deepEqual([routed.data.deliveryLocation, routed.result.route.to, routed.result.route.by], ['Majri OC', 'Majri OC', 'SUYOG SUBHASH PATIL']);
+  assert.deepEqual(routed.result.routeHistory.map(step => [step.from, step.to]), [['Sasti OC', 'Majri OC']]);
+  createEntryStore(db);
+  assert.equal(store.everyEntry().filter(row => row.type === 'E4').length, 1, 'made only once');
+});

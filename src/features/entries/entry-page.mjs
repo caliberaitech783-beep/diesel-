@@ -39,6 +39,7 @@ import { stockJournalFields, stockJournalHeading } from './stock-journal-fields.
 import { paymentAdviceFields, paymentHeading } from '../payment-advice/payment-fields.mjs';
 import { fuelIssueHeading, fuelIssuePage, fuelIssueView } from './fuel-issue-fields.mjs';
 import { isFuelIssue } from './fuel-issue-masters.mjs';
+import { scheduleHeading, scheduleView } from './delivery-schedule-view.mjs';
 import { dmy, isoDay, istDate, istDateTime } from '../date-format/date-format.mjs';
 
 const recordPath=d=>'/entries/record/'+d.id;
@@ -122,7 +123,7 @@ export function roleHomePage(actor, rows, alerts, today = {}) {
   if (role === 'Bowser operator') tasks.sort((a, b) => Number(b.id === 'E11') - Number(a.id === 'E11'));
   const approvals = rows.filter(doc => doc.type!=='E1'&&mayApproveEntry(doc, actor)).length;
   const links = [
-    ...tasks.map(entry => [entry.name, '/entries/new/' + entry.id]),
+    ...tasks.filter(entry => entry.id !== 'E4').map(entry => [entry.name, '/entries/new/' + entry.id]),
     ['My approvals (' + approvals + ')', '/entries/approvals'],
     ['My alerts (' + alerts.length + ')', '/entries/alerts'],
   ];
@@ -284,6 +285,13 @@ export function detailPage(actor,d,rows,history,picture,meta=byId[d.type],remote
   if (d.type==='E11'&&actor.fuelIssue&&!d.rev) return page(meta.name,actor,'E11','/entries/new/E11',fuelIssuePage(actor,actor.fuelIssue),fuelIssueHeading(d));
   if (d.rev>0&&isFuelIssue(d)) return page(meta.name,actor,'E11',recordPath(d),`<p class="record-back"><a href="/entries/type/E11">← ${esc(allOf(meta))}</a></p>${fuelIssueView(d)}
     ${history.length?`<section class="record-history"><h2>History</h2><ol>${history.map(h=>`<li>${esc(h.action)} · ${esc(h.actor)} · <time datetime="${esc(h.stamp)}">${esc(istDateTime(h.stamp)||h.stamp)}</time></li>`).join('')}</ol></section>`:''}`,withDocStrip(fuelIssueHeading({...d,rev:0}),d,stripOptions(d)));
+  // A Delivery Schedule made by Pulse from an approved PO opens in its own layout: details, route and route history.
+  if (d.type==='E4'&&d.rev>0&&d.result?.auto) {
+    const po=rows.find(row=>row.id===d.data?.po);
+    const mayRoute=Boolean(d.route?.may), body=scheduleView(d,{po,mayRoute,routeRefusal:d.route?.refusal,sites:d.route?.sites});
+    return page(meta.name,actor,'E4',recordPath(d),`<link rel="stylesheet" href="/entries/assets/delivery-schedule-auto.css">${body}<script type="module" src="/entries/assets/delivery-schedule-route.js"></script>
+    ${history.length?`<section class="record-history"><h2>History</h2><ol>${history.map(h=>`<li>${esc(h.action)} · ${esc(h.actor)} · <time datetime="${esc(h.stamp)}">${esc(istDateTime(h.stamp)||h.stamp)}</time></li>`).join('')}</ol></section>`:''}`,scheduleHeading(d));
+  }
   const indent=d.type==='E1', payment=d.type==='E3';
   if(indent) d={...d,data:indentFormData(d)};
   if (indent) remoteApproval=false;

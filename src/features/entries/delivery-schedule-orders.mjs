@@ -23,7 +23,7 @@ export function deliveryScheduleOrders(actor, rows, {location,day,recordId,saved
   return rows.filter(row=>row.type==='E2'&&row.rev>0&&sites.has(row.site)&&scheduleLocation(row.site)===location
     &&mayViewEntry(row,deliveryScheduleActor(actor,row.site))).map(po=>{
     const litres=Number(po.result?.litres??po.data?.litres??Number(po.data?.kl)*1000)||0;
-    const allocated=rows.filter(row=>row.type==='E4'&&row.id!==recordId&&row.data?.po===po.id&&!['Draft','Returned','Superseded'].includes(row.status))
+    const allocated=rows.filter(row=>row.type==='E4'&&!row.result?.auto&&row.id!==recordId&&row.data?.po===po.id&&!['Draft','Returned','Superseded'].includes(row.status))
       .reduce((sum,row)=>sum+Number(row.result?.litres??0),0);
     const remaining=Math.max(0,Math.round((litres-allocated)*100)/100);
     const reason=po.status!=='Posted'?'This PO is '+po.status.toLowerCase()+'.':po.day>day?'This PO is dated after the schedule date.'

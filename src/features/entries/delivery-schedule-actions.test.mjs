@@ -30,19 +30,19 @@ test('a Delivery Schedule clicked in its records list is edited or deleted from 
   const first=randomUUID(), second=randomUUID();
   assert.equal((await save(first,200)).status,200);
   assert.equal((await save(second,300)).status,200);
-  assert.match(store.read(second,'Jayant').number,/\/00002$/);
+  assert.match(store.read(second,'Jayant').number,/\/00003$/);
 
   // Edit and Delete sit at the end of each row of the records list; the row itself still opens the schedule.
   const list=await (await fetch(origin+'/entries/type/E4',{headers:{Cookie:cookie}})).text();
   assert.match(list,/<th>Status<\/th><th class="row-actions-head">Actions<\/th><\/tr>/);
-  assert.match(list,new RegExp('<tr data-record="'+second+'" data-kind="E4" data-number="[^"]*00002">[\\s\\S]*?<td class="row-actions"><button type="button" class="row-action" data-schedule-edit>Edit</button><button type="button" class="row-action danger" data-schedule-delete>Delete</button></td></tr>'));
+  assert.match(list,new RegExp('<tr data-record="'+second+'" data-kind="E4" data-number="[^"]*00003">[\\s\\S]*?<td class="row-actions"><button type="button" class="row-action" data-schedule-edit>Edit</button><button type="button" class="row-action danger" data-schedule-delete>Delete</button></td></tr>'));
   assert.match(list,/<dialog class="ds-actions" id="schedule-actions"/); assert.match(list,/data-schedule-delete-yes>Yes, delete</);
   assert.match(list,/delivery-schedule-actions\.js/);
   const orders=await (await fetch(origin+'/entries/type/E2',{headers:{Cookie:cookie}})).text();
   assert.doesNotMatch(orders,/id="schedule-actions"|row-actions/);
   // A saved schedule carries the same two buttons at its foot.
   const saved=await (await fetch(origin+'/entries/record/'+second,{headers:{Cookie:cookie}})).text();
-  assert.match(saved,new RegExp('<div class="actions ds-record-actions" data-record="'+second+'" data-number="[^"]*00002"><button type="button" class="row-action" data-schedule-edit>Edit</button>'));
+  assert.match(saved,new RegExp('<div class="actions ds-record-actions" data-record="'+second+'" data-number="[^"]*00003"><button type="button" class="row-action" data-schedule-edit>Edit</button>'));
   assert.match(saved,/id="schedule-actions"/);
 
   // Edit reopens the saved schedule; it keeps its number and posts again on save.
@@ -87,5 +87,5 @@ test('a Delivery Schedule clicked in its records list is edited or deleted from 
   store.remove(first,{...account('Jayant','Site Store'),id:'admin'},{admin:true});
   const fourth=randomUUID();
   assert.equal((await save(fourth,200)).status,200);
-  assert.match(store.read(fourth,'Jayant').number,/\/00003$/);
+  assert.match(store.read(fourth,'Jayant').number,/\/00004$/);
 });

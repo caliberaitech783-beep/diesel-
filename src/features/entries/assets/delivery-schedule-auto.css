@@ -1,0 +1,57 @@
+/* Delivery Schedule made from a PO — details, route, Update Route window and route history. */
+.ds-auto-head { display:flex; align-items:center; gap:12px; }
+.ds-auto-icon { width:42px; height:42px; border-radius:10px; background:var(--primary,#1f5fd6); color:#fff; display:grid; place-items:center; flex:none; }
+.ds-auto-head h1 { margin:0; font-size:23px; font-weight:600; line-height:1.15; }
+.ds-auto-head p { margin:2px 0 0; font-size:13px; color:var(--muted,#6f7c8f); }
+.ds-auto { display:grid; gap:12px; margin-top:4px; }
+.ds-sub { display:flex; align-items:center; gap:10px; margin:0; font-size:13px; }
+.ds-sub a { color:var(--primary,#1f5fd6); }
+.ds-tag { display:inline-flex; align-items:center; gap:6px; height:24px; padding:0 10px; border-radius:12px; font-size:12px; font-weight:600; }
+.ds-tag::before { content:""; width:6px; height:6px; border-radius:50%; background:currentColor; }
+.ds-tag.auto { background:#eef3fd; color:#1f5fd6; } .ds-tag.div { background:#fff4e0; color:#9a6200; } .ds-tag.old { background:#f1f3f6; color:#6f7c8f; }
+.ds-card { background:var(--surface,#fff); border:1px solid var(--line,#dfe5ee); border-radius:12px; overflow:hidden; }
+.ds-ch { display:flex; align-items:center; gap:10px; padding:12px 18px; border-bottom:1px solid var(--line-soft,#edf1f6); flex-wrap:wrap; }
+.ds-n { background:#eef3fd; color:#1f5fd6; border-radius:6px; padding:1px 10px; font-size:12px; font-weight:700; }
+.ds-ch h2 { margin:0; font-size:14px; font-weight:600; letter-spacing:.6px; text-transform:uppercase; }
+.ds-sp { flex:1; }
+.ds-ch button, .ds-mf button { height:36px; border-radius:8px; padding:0 14px; display:inline-flex; align-items:center; gap:8px; font-weight:600; font-size:13.5px; }
+.ds-ch kbd { font:600 10.5px inherit; border:1px solid #ffffff40; border-bottom-width:2px; border-radius:4px; padding:1px 5px; background:#ffffff26; }
+.ds-route-note { font-size:12.5px; color:var(--muted,#6f7c8f); }
+.ds-grid { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); }
+.ds-f { padding:12px 18px; border-right:1px solid var(--line-soft,#edf1f6); min-width:0; }
+.ds-f:last-child { border-right:0; }
+.ds-f span { display:block; font-size:11.5px; font-weight:600; color:var(--muted,#6f7c8f); letter-spacing:.3px; text-transform:uppercase; margin-bottom:3px; }
+.ds-f b { display:block; font-size:14.5px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.ds-f b.ds-link a { color:var(--primary,#1f5fd6); text-decoration:none; } .ds-f b.ds-link a:hover { text-decoration:underline; }
+.ds-f small { display:block; font-size:11.5px; color:var(--muted,#6f7c8f); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.ds-route { display:flex; align-items:center; gap:14px; padding:12px 18px; border-top:1px solid var(--line-soft,#edf1f6); background:var(--surface-2,#fafbfd); font-size:13px; flex-wrap:wrap; }
+.ds-lb { font-size:11.5px; font-weight:600; color:var(--muted,#6f7c8f); letter-spacing:.3px; text-transform:uppercase; }
+.ds-pt { display:inline-flex; align-items:center; height:28px; padding:0 12px; border-radius:14px; font-weight:600; font-size:13.5px; background:#eef3fd; color:#1f5fd6; }
+.ds-pt.to { background:#e8f6ee; color:#1c7a4b; } .ds-pt.old { background:#f1f3f6; color:#6f7c8f; text-decoration:line-through; }
+.ds-arr { color:#9fb0c4; font-size:18px; }
+.ds-meta { margin-left:auto; color:var(--muted,#6f7c8f); font-size:12.5px; } .ds-meta b { color:var(--ink,#3d4b60); font-weight:600; }
+.ds-table { overflow-x:auto; }
+.ds-hist table { width:100%; border-collapse:collapse; }
+.ds-hist th { font-size:11.5px; font-weight:600; color:var(--muted,#6f7c8f); text-transform:uppercase; letter-spacing:.3px; text-align:left; padding:8px 18px; background:var(--surface-2,#fafbfd); border-bottom:1px solid var(--line-soft,#edf1f6); }
+.ds-hist td { padding:9px 18px; border-bottom:1px solid var(--line-soft,#edf1f6); font-size:13px; }
+.ds-hist tr:last-child td { border-bottom:0; }
+.ds-empty { color:var(--muted,#6f7c8f); text-align:center; }
+.ds-route-dialog { width:min(560px,94vw); padding:0; border:0; border-radius:12px; box-shadow:0 20px 60px #16233a40; }
+.ds-route-dialog::backdrop { background:#16233a59; }
+.ds-mh { display:flex; align-items:center; gap:10px; padding:13px 18px; border-bottom:1px solid var(--line-soft,#edf1f6); }
+.ds-mh h3 { margin:0; font-size:16px; font-weight:600; } .ds-mh small { color:var(--muted,#6f7c8f); font-size:12.5px; }
+.ds-x { margin-left:auto; border:0; background:none; font-size:22px; color:#9aa8b6; width:32px; height:32px; border-radius:7px; cursor:pointer; }
+.ds-mb { padding:16px 18px; display:grid; grid-template-columns:1fr 34px 1fr; gap:10px; align-items:end; }
+.ds-mb label span { display:block; font-size:13px; font-weight:500; color:var(--ink,#3d4b60); margin-bottom:5px; }
+.ds-in { height:40px; width:100%; border:1px solid #cfd8e3; border-radius:7px; padding:0 12px; font-size:14px; font-weight:600; background:#fff; }
+.ds-in[readonly] { background:#f3f5f9; color:#4f5e72; }
+.ds-in.bad { border-color:#c23b3b; background:#fff7f7; }
+.ds-marr { height:40px; display:grid; place-items:center; color:#1f5fd6; font-size:22px; }
+.ds-err { grid-column:3; font-size:12px; color:#c23b3b; font-weight:600; min-height:16px; margin-top:-4px; }
+.ds-mf { display:flex; justify-content:flex-end; gap:10px; padding:12px 18px; border-top:1px solid var(--line-soft,#edf1f6); background:var(--surface-2,#fafbfd); }
+@media (max-width:1000px) { .ds-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } .ds-f:nth-child(3n) { border-right:0; } .ds-f:nth-child(-n+3) { border-bottom:1px solid var(--line-soft,#edf1f6); } }
+@media (max-width:600px) { .ds-grid { grid-template-columns:1fr 1fr; } .ds-f { border-right:0; border-bottom:1px solid var(--line-soft,#edf1f6); } .ds-mb { grid-template-columns:1fr; } .ds-marr { display:none; } .ds-err { grid-column:1; } .ds-meta { margin-left:0; } }
+@media print { .ds-ch button, .ds-route-dialog, .ds-sub a { display:none !important; } }
+.ds-auto section.ds-card { padding:0; margin:0; box-shadow:none; }
+.ds-auto .ds-ch h2 { border:0; padding:0; }
+@media (min-width:1001px) { .ds-grid { grid-template-columns:1fr .9fr 1.5fr 1.15fr 1.1fr .9fr; } }

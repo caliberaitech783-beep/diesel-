@@ -49,10 +49,9 @@ test('the location picker API and save support a PO at another site under that l
     body:new URLSearchParams({role:buyer,site:'Jayant',returnTo:'/entries/new/E4'})});
   const cookie=signIn.headers.get('set-cookie').split(';')[0];
   const get=path=>fetch(origin+path,{headers:{Cookie:cookie}});
-  const form=await (await get('/entries/new/E4')).text();
-  assert.match(form,/data-dispatch-po-open aria-controls="dispatch-po-list"/);
-  assert.match(form,/<ul id="dispatch-po-list" class="ds-po-menu" role="listbox"/);
-  assert.doesNotMatch(form,/Delivery Address|name="deliveryAddress"/);
+  // Delivery Schedules are made by Pulse from approved POs: New entry opens their list instead of a form.
+  const opened=await fetch(origin+'/entries/new/E4',{headers:{Cookie:cookie},redirect:'manual'});
+  assert.deepEqual([opened.status,opened.headers.get('location')],[303,'/entries/type/E4']);
   const choices=await (await get('/entries/delivery-schedule/orders.json?'+new URLSearchParams({location,day}))).json();
   assert.deepEqual(new Set(choices.map(row=>row.id)),new Set([jay.id,dudh.id,pending.id]));
   assert.equal(choices.find(row=>row.id===dudh.id).litres,750);
@@ -63,9 +62,6 @@ test('the location picker API and save support a PO at another site under that l
   assert.equal((await write(randomUUID(),sasti.id,300)).status,422,'a PO from another location is rejected');
   assert.equal((await write(randomUUID(),pending.id,100)).status,422,'unapproved POs cannot be scheduled');
   // The delivery location is one under the schedule's own location.
-  assert.match(form,/<select name="deliveryLocation" data-required="true" data-dispatch-delivery>/);
-  assert.match(form,/<option value="Sasti OC" data-location="CMPL Nagpur">/);
-  assert.match(form,/<option value="Dudhichua OC" data-location="CMPL Madhya Pradesh">/);
   const elsewhere=await fetch(origin+'/entries/record/'+randomUUID(),{method:'POST',headers:{Origin:origin,Cookie:cookie,'Content-Type':'application/json'},
     body:JSON.stringify({actor:'Jayant-'+buyer,type:'E4',action:'Submit',day,rev:0,data:{po:dudh.id,location,litres:10,deliveryDate:day,deliveryLocation:'Sasti OC',item:review.item,vehicleNo:'MH34BZ4428',transporter:'SANDEEP GASOLENES'}})});
   assert.equal(elsewhere.status,422); assert.match((await elsewhere.json()).error??'',/Choose a delivery location under CMPL Madhya Pradesh/);
@@ -82,7 +78,7 @@ test('the location picker API and save support a PO at another site under that l
   const record=store.read(id,'Dudhichua OC');
   assert.equal(record.data.litres,750); assert.equal(record.data.location,location);
   assert.equal(record.data.deliveryAddress,undefined);
-  assert.match(record.number,/^CMLL\/DSD\/DOB\/\d{2}-\d{2}\/00001$/);
+  assert.match(record.number,/^CMLL\/DSD\/DOB\/\d{2}-\d{2}\/00002$/);
   const nextCookie=saved.headers.get('set-cookie').split(';')[0], result=await saved.json();
   const reopened=await fetch(origin+result.url,{headers:{Cookie:nextCookie}});
   assert.equal(reopened.status,200); assert.doesNotMatch(await reopened.text(),/Delivery Address/);
