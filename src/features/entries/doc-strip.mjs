@@ -12,7 +12,7 @@ export const numberLabels = { E1: 'Indent No.', E2: 'P.O. No.', E3: 'Payment Adv
   E11: 'Entry No.', E18: 'Material In No.', E19: 'Request No.', E20: 'Transfer No.', E22: 'Journal No.', E21: 'Voucher No.' };
 
 // kind: 'here' for the document being viewed (solid blue, "Open"), 'info' for record details, 'link' for another document it opens.
-const tile = (label, value, note, pending = false, kind = '') => `<div${pending || kind ? ` class="${pending ? 'pend' : 'doc-' + kind}"` : ''}><span>${esc(label)}${kind === 'here' ? '<em class="doc-viewing">Open</em>' : ''}</span><b>${esc(value)}</b><small>${note ? esc(note) : '&nbsp;'}</small></div>`;
+const tile = (label, value, note, pending = false, kind = '') => `<div${pending || kind ? ` class="${pending ? 'pend' : 'doc-' + kind}"` : ''}><span>${esc(label)}</span><b>${esc(value)}</b><small>${note ? esc(note) : '&nbsp;'}</small></div>`;
 
 // extra: further numbers a form carries, e.g. the Inter Unit Transfer's challan and receive numbers, after the three.
 export function docStrip(doc, { extra = [] } = {}) {

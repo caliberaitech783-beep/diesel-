@@ -44,7 +44,7 @@ function recordField(field, value, index, base, editable, enhanced = false, prev
     control = `<textarea ${attributes} rows="3">${escape(value)}</textarea>`;
   } else {
     const list = Array.isArray(field.suggestions) ? `list="${id}-options"` : '';
-    control = `<input ${attributes} type="${field.type ?? 'text'}" value="${escape(value)}" ${list} ${field.type === 'number' ? 'step="' + (field.step ?? 'any') + '"' : ''}>`;
+    control = `<input ${attributes} type="${field.type ?? 'text'}" value="${escape(value)}" ${list} ${field.type === 'number' ? 'step="' + (field.step ?? 'any') + '"' + (field.min !== undefined ? ' min="' + field.min + '"' : '') + (field.max !== undefined ? ' max="' + field.max + '"' : '') : ''}>`;
     if (list) control += `<datalist id="${id}-options">${field.suggestions.map(option => `<option value="${escape(option)}"${field.suggestionLabels?.has(option) ? ` label="${escape(field.suggestionLabels.get(option))}"` : ''}></option>`).join('')}</datalist>`;
   }
   const hint = field.hint ? `<small class="field-hint" id="${id}-hint">${escape(field.hint)}</small>` : '';

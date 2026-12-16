@@ -175,7 +175,7 @@ test('Azure Item Master saves to app storage and every signed-in Pulse account s
       const files = { name: 'test.pdf', base64: pdf.toString('base64') };
       const sample = { number: '100', date: '2026-11-19', time: '06:00', email: 'test@example.com', file: files };
       const values = Object.fromEntries(definition.fields.filter(field => field.required && !field.readOnly)
-        .map(field => [field.key, field.options?.[0] ?? sample[field.type] ?? 'Sample']));
+        .map(field => [field.key, field.options?.[0] ?? (field.max !== undefined ? String(field.max) : sample[field.type]) ?? 'Sample']));
       const api = '/api/masters/' + slug + '/records';
       const response = await restarted(api, maker, {
         method: 'POST', headers: { origin: env.DIESEL_PUBLIC_ORIGIN, 'content-type': 'application/json' },

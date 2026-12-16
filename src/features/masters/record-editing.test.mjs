@@ -18,7 +18,7 @@ import { companyRecords } from '../company-records/company-records.mjs';
 const pdf = Buffer.from('%PDF-1.4\n%%EOF');
 const attachment = {name:'sample.pdf',base64:pdf.toString('base64')};
 const maker = {id:'maker',name:'Master Maker',site:'Test site',canEditMasters:true};
-const samples = {number:'100',date:'2026-11-21',time:'06:00',email:'test@example.com',file:attachment};
+const samples = {number:'10',date:'2026-11-21',time:'06:00',email:'test@example.com',file:attachment};
 const sampleValues = slug => Object.fromEntries(masterDefinition(slug).fields.filter(field=>field.required && !field.readOnly)
   .map(field=>[field.key,field.options?.[0] ?? samples[field.type] ?? 'Sample']));
 
