@@ -401,6 +401,8 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
         last:formatIndentNumber(saved.at(-1).number),at:saved.at(-1).created,entries:saved.map(shiftRow)});
     } catch (error) { res.status(422).json({error:error.message}); }
   });
+  // A payment advice may hold one vendor's references at several sites: its page reads the entries of every site the person pays for.
+  const paymentRows=(person,site)=>[...new Map([...store.list(site),...paymentSites(person).flatMap(place=>store.list(place.site))].map(row=>[row.id,row])).values()];
   router.get('/new/:type',(req,res)=>{
     const a=req.dieselActor, t=byId[req.params.type];
     if (!allowedType(req.params.type) || !t.maker) return res.sendStatus(404);
@@ -410,7 +412,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
       if(!refs||!writer) return res.status(422).send('The items chosen to pay could not be opened: choose them again on Payment advice › To pay, from a site where you prepare payments.');
       const advice=store.fresh('E3',writer);
       advice.data={...advice.data,location:paymentLocation(site),references:refs};
-      return res.send(detailPage(writer,advice,store.list(site),[],null,store.definition('E3',site)));
+      return res.send(detailPage(writer,advice,paymentRows(a,site),[],null,store.definition('E3',site)));
     }
     if (!mayStartEntry(a,t)) return res.status(403).send(assigned
       ? 'Your selected assignment cannot create this entry. Use New entry in Workspace to choose a permitted site.'
@@ -546,7 +548,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
       }
       // A record saved before Created By was kept shows its maker's name when Diesel knows it.
       if (!doc.createdBy && doc.maker && store.knownName(doc.maker)) doc.createdBy=store.knownName(doc.maker);
-      res.send(detailPage(a,doc,store.list(a.site),store.history(doc.id),picture,store.definition(doc.type,a.site),
+      res.send(detailPage(a,doc,doc.type==='E3'?paymentRows(a,a.site):store.list(a.site),store.history(doc.id),picture,store.definition(doc.type,a.site),
         remoteApproval?.enabled(doc,a)));
     }
     catch (error) {
@@ -760,10 +762,10 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
         const places=new Map();
         for(const [site] of openSites(actor)) for(const row of store.list(site)) places.set(row.id,row.site);
         const saved=places.get(req.params.id);
-        const filed=paymentWriter(actor,{location:req.body.data.location,references:req.body.data.references,siteOf:id=>places.get(id)});
+        const filed=paymentWriter(actor,{location:req.body.data.location,references:req.body.data.references,siteOf:id=>places.get(id),saved});
         // The advice shows the location of what it pays, whatever was chosen before the references were picked.
         writer=filed.writer; req.body.data.location=filed.location;
-        if(saved&&saved!==writer.site) throw Error('A saved payment advice keeps the site of its references. Choose references of '+saved+'.');
+        if(saved&&saved!==writer.site) throw Error('A saved payment advice stays filed under '+saved+'. Keep at least one reference of '+saved+' on it, or start a new advice.');
         if((writer.site!==actor.site||writer.profile!==actor.profile)&&!req.activateEntryContext) throw Error('Open the payment advice from the site of its references.');
       }
       // A supplier bill is filed under the site of its GRN, worked as Accounts there.

@@ -198,7 +198,8 @@ if (filterForm) {
 }
 
 // ---- Registers: tick records to export them, choose the columns shown, and get back to the last filters used.
-const register = document.querySelector('.register-table');
+// A table with its own tick boxes (Payment advice › To pay) keeps them as the only ones.
+const register = document.querySelector('.register-table:not([data-own-ticks])');
 if (register) {
   const head = register.tHead.rows[0], foot = register.tFoot?.rows[0], body = [...register.tBodies[0].rows];
   const panel = register.closest('section'), tools = make('div', { className: 'register-tools' });

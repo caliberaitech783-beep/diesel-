@@ -13,7 +13,8 @@ export const allocatedToOrder = (docs, id) => cents(docs.reduce((sum, doc) => su
   .filter(row => row.po === id).reduce((value, row) => value + row.amount, 0), 0));
 
 export function orderPaymentSummary(order, docs, orderTotal=Number(order.result.value)||0) {
-  const advices=docs.filter(doc=>doc.type==='E3'&&doc.site===order.site&&active(doc)&&paymentAllocations(doc).some(row=>row.po===order.id));
+  // An advice of any site may pay this order: one advice can pay a vendor's items at several sites.
+  const advices=docs.filter(doc=>doc.type==='E3'&&active(doc)&&paymentAllocations(doc).some(row=>row.po===order.id));
   const paid=allocatedToOrder(advices.filter(doc=>doc.status==='Posted'),order.id);
   const pending=allocatedToOrder(advices.filter(doc=>doc.status!=='Posted'),order.id);
   return {paid,pending,balance:cents(Math.max(0,orderTotal-paid-pending)),
@@ -21,18 +22,27 @@ export function orderPaymentSummary(order, docs, orderTotal=Number(order.result.
       utr:doc.result.utr,paymentDate:doc.result.paymentDate}))};
 }
 
-export function paymentReferences(doc, rows) {
-  const posted = rows.filter(row => row.site === doc.site && row.status === 'Posted' && row.day <= doc.day);
+// The sites an advice pays at: its own, and those of the references chosen on it (one vendor, any of its sites).
+export function adviceSites(doc, rows) {
+  let chosen = doc.data?.references;
+  if (typeof chosen === 'string') { try { chosen = JSON.parse(chosen); } catch { chosen = []; } }
+  const ids = new Set([...(Array.isArray(chosen) ? chosen : []).map(row => row?.reference), ...(doc.result?.allocations ?? []).map(row => row.reference)]);
+  return new Set([doc.site, ...rows.filter(row => ids.has(row.id)).map(row => row.site)]);
+}
+
+export function paymentReferences(doc, rows, sites = adviceSites(doc, rows)) {
+  const posted = rows.filter(row => sites.has(row.site) && row.status === 'Posted' && row.day <= doc.day);
   const orders = new Map(posted.filter(row => row.type === 'E2').map(row => [row.id, row]));
   const receipts = new Map(posted.filter(row => row.type === 'E7').map(row => [row.id, row]));
-  const ledger = rows.filter(row => row.type === 'E3' && row.site === doc.site && row.id !== doc.id && active(row))
+  // What is already paid or in an open advice counts whichever site the advice is filed under.
+  const ledger = rows.filter(row => row.type === 'E3' && row.id !== doc.id && active(row))
     .flatMap(row => paymentAllocations(row).map(allocation => ({ ...allocation, paid: row.status === 'Posted' })));
   const total = (match, paid) => cents(ledger.filter(row => row.paid === paid && match(row)).reduce((sum, row) => sum + row.amount, 0));
   const orderRows = [...orders.values()].map(row => {
     const paid = total(item => item.po === row.id, true), reserved = total(item => item.po === row.id, false);
     // The PO's basic value (basic rate × litres, without excise and VAT): the suggested Basic amount for TDS on an advance.
     const basicRate = Number(breakupOf(row.data?.rateBreakup).find(item => /^basic rate$/i.test(item.label ?? ''))?.rate), litres = Number(row.result?.litres ?? row.data?.litres);
-    return { id: row.id, kind: 'Order', module: 'Purchase order', number: row.number, day: row.day, po: row.id,
+    return { id: row.id, kind: 'Order', module: 'Purchase order', number: row.number, day: row.day, po: row.id, site: row.site,
       ...(basicRate > 0 && litres > 0 ? { basic: cents(basicRate * litres) } : {}),
       supplier: row.data.supplier, total: Number(row.result.value), vat: Number(row.result.vat ?? 0), paid, reserved,
       balance: cents(Math.max(0, Number(row.result.value) - paid - reserved)) };
@@ -50,7 +60,7 @@ export function paymentReferences(doc, rows) {
     // notes reduce the amount still payable, using the source's saved values.
     const gross = passed ? cents(row.result.payable) : cents(row.result.amount * (1 + Number(row.data.vat) / 100));
     const amount = cents(Math.max(0, gross - Number(row.result.creditReceived ?? 0)));
-    return [{ id: row.id, kind: 'Bill', module: 'Supplier bill', number: row.data.bill || row.number, entryNumber: row.number,
+    return [{ id: row.id, kind: 'Bill', module: 'Supplier bill', number: row.data.bill || row.number, entryNumber: row.number, site: row.site,
       day: row.data.billDate || row.day, po: order?.id ?? null, receipt: receipt.id, supplier, total: amount, vat: Number(row.data.vat ?? 0),
       paid: total(item => item.reference === row.id, true), reserved: total(item => item.reference === row.id, false) }];
   }).sort((first, second) => first.day.localeCompare(second.day) || first.id.localeCompare(second.id));
@@ -80,13 +90,13 @@ export function resolvePaymentReferences(doc, rows, references) {
     const source = byId.get(selected.reference), value = Number(selected.amount);
     if (!source || selected.kind !== source.kind) throw Error('Choose a posted bill or purchase order for this site and date.');
     if (seen.has(source.id)) throw Error('A reference can appear only once.');
-    if (supplier && supplier !== source.supplier) throw Error('Every reference must belong to the same party and location.');
+    if (supplier && supplier !== source.supplier) throw Error('Every reference must belong to the same party: this advice is for ' + supplier + '. Make a separate advice for ' + source.supplier + '.');
     if (!Number.isFinite(value) || value <= 0 || Math.abs(value - cents(value)) > 1e-7 || value > source.balance) {
       throw Error('Selected amount exceeds the available balance, or is invalid, for ' + source.number + '.');
     }
     supplier = source.supplier; seen.add(source.id); amount += value;
     beforeVat += value / (1 + source.vat / 100);
-    allocations.push({ reference: source.id, kind: source.kind, po: source.po, number: source.number, day: source.day, amount: cents(value) });
+    allocations.push({ reference: source.id, kind: source.kind, po: source.po, number: source.number, day: source.day, site: source.site, amount: cents(value) });
     sources.add(source.id); if (source.po) sources.add(source.po); if (source.receipt) sources.add(source.receipt);
   }
   for (const id of new Set(allocations.map(row => row.po).filter(Boolean))) {

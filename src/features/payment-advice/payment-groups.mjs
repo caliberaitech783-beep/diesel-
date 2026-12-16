@@ -6,7 +6,7 @@ import express from 'express';
 import { indentPdf } from '../indent-approval/indent-pdf.mjs';
 import { approverShell } from '../indent-approval/approver-page.mjs';
 import { paymentKind } from '../indent-approval/approval-kinds.mjs';
-import { locations } from '../entries/site-locations.mjs';
+import { locations, locationName } from '../entries/site-locations.mjs';
 import { formatIndentNumber } from '../entries/indent-details.mjs';
 import { istDate, istDateTime } from '../date-format/date-format.mjs';
 
@@ -82,7 +82,9 @@ export function registerPaymentGroups(app, { db, getProfile, isAdmin, startSignI
   }
   // Sends the paid advice to each group of its location. Never throws into the payment.
   async function paid(doc) {
-    const groups = store.forLocation(doc.data?.location ?? '');
+    // Every location the advice paid at is told, each group once.
+    const places = new Set([doc.data?.location ?? '', ...(doc.result?.allocations ?? []).map(row => row.site && locationName(row.site)).filter(Boolean)]);
+    const groups = [...new Map([...places].flatMap(place => store.forLocation(place)).map(group => [group.chat_id, group])).values()];
     await Promise.all(groups.map(group => send(group, doc, paidMessage(doc))));
     return groups.length;
   }

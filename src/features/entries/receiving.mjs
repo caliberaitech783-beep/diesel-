@@ -79,7 +79,8 @@ export const receiving = {
   },
   E5(d,c) {
     const po=c.linked('po','E2');
-    const confirmed=allocatedToOrder(c.posted('E3'),po.id);
+    // An advance may be paid on an advice filed under another site of the vendor.
+    const confirmed=allocatedToOrder(c.all.filter(row=>row.type==='E3'&&row.status==='Posted'),po.id);
     check((c.siteConfig && po.data.terms!=='Advance')||confirmed>=po.result.value,'Treasury must confirm payment for the PO before gate entry.');
     if (po.data.basis==='Ex-depot' && po.data.transporter) check(d.transporter===po.data.transporter,'Use the transporter on the PO.');
     check(/^[A-Z0-9 -]{5,16}$/i.test(d.truck) && /^\d{10}$/.test(d.mobile),'Check the registration and 10-digit driver mobile.');
