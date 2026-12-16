@@ -39,9 +39,8 @@ export function fuelIssueRules(d, c) {
     const before = c.all.filter(row => row.id !== doc.id && row.status === 'Posted' && isFuelIssue(row) && plate(row.data.vehicle) === key && row.day === doc.day && shiftOf(row) === shift)
       .sort((a, b) => String(a.created ?? '').localeCompare(String(b.created ?? '')));
     if (before.length) {
-      const first = before[0], reason = String(d.secondFillReason ?? '').trim() || (d.source === 'Scan & Review' ? 'Posted from the shift stock card' : '');
-      check(reason, d.vehicle + ' was already filled ' + litres(first.data.litres) + ' in the ' + shift + ' shift' + (first.data.time ? ' at ' + first.data.time : '')
-        + ' (' + formatIndentNumber(first.number) + ') from ' + first.data.storage + '. Choose the reason for a second filling and save again.');
+      // A second filling in the same shift is saved without asking for a reason; the earlier filling is kept on it for review.
+      const first = before[0], reason = String(d.secondFillReason ?? '').trim() || (d.source === 'Scan & Review' ? 'Posted from the shift stock card' : 'Second filling in the shift');
       secondFill = { reason, earlier: formatIndentNumber(first.number), earlierLitres: first.data.litres, count: before.length + 1 };
     }
   }

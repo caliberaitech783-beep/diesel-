@@ -479,12 +479,10 @@ async function mSave(andNew) {
     sto.stock = +(sto.stock - q).toFixed(2); takeFifo(sto, q);
     const L = (LAST[plate(v.no)] ??= {}); if (data.kmr != null) { L.kmr = data.kmr; L.kmrAt = $('m_date').value; } if (data.hmr != null) { L.hmr = data.hmr; L.hmrAt = $('m_date').value; }
     ENTRIES.unshift(e); mLastNo = { no: e.no, at: stamp(e.at) }; renderList(e.no); mDocs();
-    toast(`${e.no} saved · ${v.no} · ${fmt(q, 0)} L from ${sLabel(sto)}`);
-    savedCard(e.no, v.no, q, data.shift ?? '');
+    // Saved quietly: the entry appears at the top of Entries This Shift, with no pop-up.
     if (andNew) { mClear(true); mLastNo = null; mDocs(); $('m_veh').focus(); } else showSto();
   } catch (error) {
     // Filled earlier this shift from another device: show the reason box with the server's message.
-    if (/second filling/.test(error.message)) { $('m_twiceF').hidden = false; $('m_twiceH').textContent = error.message; bad($('m_twice'), error.message); $('m_twice').focus(); }
     toast(error.message, true);
   }
   finally { saving = false; ['mSave', 'mSaveNew'].forEach(id => $(id).disabled = false); }
@@ -496,7 +494,8 @@ function mClear(keepHead) { ['m_veh', 'm_drv', 'm_kmr', 'm_hmr', 'm_qty', 'm_rm'
 // A vehicle already filled in this shift: the reason box appears, naming the earlier filling.
 function twice() {
   const v = V(), prior = v && ENTRIES.filter(inShift).find(e => plate(e.veh) === plate(v.no)), box = $('m_twiceF');
-  box.hidden = !prior;
+  // No reason is asked for a second filling in the shift; the earlier filling is kept on the entry for review.
+  box.hidden = true;
   if (prior) $('m_twiceH').textContent = `${v.no} was already filled ${fmt(prior.qty, 0)} L this shift${prior.time ? ' at ' + prior.time : ''} (${prior.no})${prior.store ? ' from ' + prior.store : ''}. Choose why it is filled again.`;
   else $('m_twice').value = '';
 }
