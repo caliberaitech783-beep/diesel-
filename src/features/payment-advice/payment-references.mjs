@@ -1,3 +1,4 @@
+import { breakupOf } from '../entries/assets/purchase-order-rates.js';
 const cents = value => Math.round((value + Number.EPSILON) * 100) / 100;
 const active = doc => !['Draft', 'Returned', 'Superseded'].includes(doc.status);
 
@@ -29,7 +30,10 @@ export function paymentReferences(doc, rows) {
   const total = (match, paid) => cents(ledger.filter(row => row.paid === paid && match(row)).reduce((sum, row) => sum + row.amount, 0));
   const orderRows = [...orders.values()].map(row => {
     const paid = total(item => item.po === row.id, true), reserved = total(item => item.po === row.id, false);
+    // The PO's basic value (basic rate × litres, without excise and VAT): the suggested Basic amount for TDS on an advance.
+    const basicRate = Number(breakupOf(row.data?.rateBreakup).find(item => /^basic rate$/i.test(item.label ?? ''))?.rate), litres = Number(row.result?.litres ?? row.data?.litres);
     return { id: row.id, kind: 'Order', module: 'Purchase order', number: row.number, day: row.day, po: row.id,
+      ...(basicRate > 0 && litres > 0 ? { basic: cents(basicRate * litres) } : {}),
       supplier: row.data.supplier, total: Number(row.result.value), vat: Number(row.result.vat ?? 0), paid, reserved,
       balance: cents(Math.max(0, Number(row.result.value) - paid - reserved)) };
   });

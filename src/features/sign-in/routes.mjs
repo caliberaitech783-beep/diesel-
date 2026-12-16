@@ -16,6 +16,7 @@ import { registerTransferApprovers } from '../indent-approval/transfer-approvers
 import { orderKind, paymentKind, transferKind } from '../indent-approval/approval-kinds.mjs';
 import { phoneKey } from '../indent-approval/approval-store.mjs';
 import { registerSummaryBot } from '../diesel-summary/summary-bot.mjs';
+import { registerPaymentGroups } from '../payment-advice/payment-groups.mjs';
 import { telegramApprovalPath } from '../entries/remote-approval.mjs';
 import { approvedLocationDirectory } from '../masters/records.mjs';
 import { registerEntrySetup } from '../entries/entry-setup.mjs';
@@ -196,11 +197,11 @@ export function registerSignIn(app, { env, fetcher, itemSubmissions, entryReview
     }) : undefined;
     // Saved purchase orders go to their own list of approvers, on a separate Telegram bot, with an OTP for each approver.
     // Payment Advice and Inter Unit Transfer requests are sent on the same bot, each to its own list.
-    let paymentApproval, transferOtp, transferApprovers;
+    let paymentApproval, transferOtp, transferApprovers, paymentGroups;
     const signedIn = { env, fetcher, publicOrigin: publicUrl.origin, startSignIn,
       async getProfile(request) { return (await verifySession(request))?.profile ?? null; },
       isAdmin: profile => typeof profile?.login === 'string' && allowedLogins.has(profile.login.trim().toLowerCase()) };
-    const orderApproval = sharedMasterDb ? registerIndentApproval(app, { db: sharedMasterDb, ...signedIn, alsoOnBot: () => [paymentApproval, transferOtp].filter(Boolean) }, {
+    const orderApproval = sharedMasterDb ? registerIndentApproval(app, { db: sharedMasterDb, ...signedIn, alsoOnBot: () => [paymentGroups, paymentApproval, transferOtp].filter(Boolean) }, {
       ...orderKind, alsoListed: phone => [paymentApproval?.listed(phone) && 'Payment advices', transferApprovers?.all().some(row => row.phone && row.phone === phoneKey(phone)) && 'Inter Unit Transfer requests'].filter(Boolean) }) : undefined;
     paymentApproval = sharedMasterDb ? registerIndentApproval(app, { db: sharedMasterDb, ...signedIn }, paymentKind) : undefined;
     // Inter Unit Transfer requests are approved by the people an administrator lists for the site that gives the diesel.
@@ -208,7 +209,10 @@ export function registerSignIn(app, { env, fetcher, itemSubmissions, entryReview
       getProfile: signedIn.getProfile, isAdmin: signedIn.isAdmin, contactChat: phone => orderApproval?.contactChat(phone), botName: () => orderApproval?.status().bot.username ?? '' }) : undefined;
     transferOtp = sharedMasterDb ? registerIndentApproval(app, { db: sharedMasterDb, ...signedIn }, { ...transferKind,
       approversFor: doc => (transferApprovers?.people(doc.data?.toSite) ?? []).map(row => ({ key: 'l' + row.pulse_login, name: row.name, pulse_login: row.pulse_login, phone: row.phone })) }) : undefined;
-    const otpApprovals = { payment: paymentApproval, transfer: transferOtp };
+    // Telegram groups told when a payment advice is paid, on the PO bot.
+    paymentGroups = sharedMasterDb ? registerPaymentGroups(app, { db: sharedMasterDb, publicOrigin: publicUrl.origin, startSignIn, getProfile: signedIn.getProfile, isAdmin: signedIn.isAdmin,
+      telegram: () => orderApproval?.telegram }) : undefined;
+    const otpApprovals = { payment: paymentApproval, transfer: transferOtp, paid: paymentGroups };
     const hosted = registerHostedReview(app,{directory:entryReviewDirectory,publicOrigin:publicUrl.origin,assigned,indentApproval,orderApproval,transferApprovers,otpApprovals,
       isAdmin: profile => typeof profile?.login === 'string' && allowedLogins.has(profile.login.trim().toLowerCase()),
       siteMasterDb:siteStock ? siteMasterDb : undefined,startSignIn,

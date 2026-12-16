@@ -51,7 +51,8 @@ import { masterRows } from './live-masters.mjs';
 import { createRemoteApproval } from './remote-approval.mjs';
 import { registerRemoteApproval } from './remote-approval-routes.mjs';
 import { registerPaymentAdvice } from '../payment-advice/payment-routes.mjs';
-import { paymentActor, paymentSites, paymentWriter } from '../payment-advice/payment-sites.mjs';
+import { paymentActor, paymentSites, paymentWriter, paymentLocation } from '../payment-advice/payment-sites.mjs';
+import { startingReferences } from '../payment-advice/to-pay.mjs';
 import { paymentAdviceCsvRows } from '../payment-advice/payment-export.mjs';
 import { registerWorkbook } from './register-workbook.mjs';
 
@@ -403,6 +404,14 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
   router.get('/new/:type',(req,res)=>{
     const a=req.dieselActor, t=byId[req.params.type];
     if (!allowedType(req.params.type) || !t.maker) return res.sendStatus(404);
+    // A payment advice started from Payment advice › To pay opens with the ticked items chosen, at their site.
+    if (t.id==='E3'&&req.query.refs) {
+      const refs=startingReferences(req.query.refs), site=typeof req.query.site==='string'?req.query.site:'', writer=site&&paymentActor(a,site);
+      if(!refs||!writer) return res.status(422).send('The items chosen to pay could not be opened: choose them again on Payment advice › To pay, from a site where you prepare payments.');
+      const advice=store.fresh('E3',writer);
+      advice.data={...advice.data,location:paymentLocation(site),references:refs};
+      return res.send(detailPage(writer,advice,store.list(site),[],null,store.definition('E3',site)));
+    }
     if (!mayStartEntry(a,t)) return res.status(403).send(assigned
       ? 'Your selected assignment cannot create this entry. Use New entry in Workspace to choose a permitted site.'
       : 'Use New entry in Workspace to choose a site for this module.');
@@ -778,6 +787,10 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
         writer=voucherWriter(actor,req.body.data?.location,places.get(req.params.id));
         if((writer.site!==actor.site||writer.profile!==actor.profile)&&!req.activateEntryContext) throw Error('Open the voucher from the site of its Location.');
       }
+      // The vendor bank details Treasury pays to are kept on the advice, from the Account Master, never from the page.
+      delete req.body.bankDetails;
+      if(req.body.action==='Confirm UTR'){ const current=store.list(writer.site).find(row=>row.id===req.params.id); const party=current?.result?.supplier??current?.data?.party;
+        if(party&&actor.accountBanks?.[party]) req.body.bankDetails=actor.accountBanks[party]; }
       const doc=store.write(req.params.id,writer,req.body);
       if(['E3','E4','E8','E9','E18','E21'].includes(doc.type)&&(writer.site!==actor.site||writer.profile!==actor.profile)) req.activateEntryContext({site:writer.site,role:writer.profile});
       // A saved indent goes to its approvers on Telegram. Delivery never holds up or fails the save.
@@ -787,6 +800,8 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
       if (doc.type==='E2' && req.body.action==='Edit') orderApproval?.withdraw(doc.id);
       // A saved Payment Advice, or an Inter Unit Transfer request, goes to its approvers on Telegram with their OTPs.
       if (doc.type==='E3' && req.body.action==='Submit' && doc.status==='Awaiting approval') paymentApproval?.requested(doc,store.list(doc.site));
+      // A paid advice is told to the Telegram groups of its location, with the advice as a PDF.
+      if (doc.type==='E3' && req.body.action==='Confirm UTR' && doc.status==='Posted') otpApprovals.paid?.paid(doc);
       if (doc.type==='E19' && req.body.action==='Submit' && doc.status==='Requested' && (transferApprovers?.people?.(doc.data?.toSite)?.length)) transferOtp?.requested(doc,store.list(doc.site));
       res.json({url:'/entries/record/'+doc.id,status:doc.status,number:formatIndentNumber(doc.number),
         ...(doc.type==='E11'&&isFuelIssueData('E11',doc.data)?{entry:shiftRow(doc)}:{})});

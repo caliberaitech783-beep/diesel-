@@ -16,9 +16,10 @@ import { transferTarget } from './transfer-destination.mjs';
 import { readingMoment } from './entry-calendar.mjs';
 import { entryReasons, reasonError } from './entry-reasons.mjs';
 import { paymentReferences } from '../payment-advice/payment-references.mjs';
+import { bankOf } from '../payment-advice/bank-check.mjs';
 import { transferVoucher } from './branch-vouchers.mjs';
 import { grnVoucher } from './grn-voucher.mjs';
-import { billVouchers, advanceTdsVoucher } from './bill-vouchers.mjs';
+import { billVouchers, advanceTdsVoucher, paymentVoucher } from './bill-vouchers.mjs';
 import { stockJournalVoucher } from './journal-voucher.mjs';
 import { consumptionVoucher } from './consumption-voucher.mjs';
 import { siteTransferStep, transferSeenAt, transferOpenTo, transferNotices } from './site-transfer.mjs';
@@ -140,7 +141,8 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     check(Object.hasOwn(byId,type) && uuid.test(id),'Choose a valid entry.');
     siteConfig(type, actor.site);
     const now = new Date();
-    return {id,type,site:actor.site,maker:actor.id,role:entryRole(actor),day:dayFor(actor.site,now),created:now.toISOString(),
+    // The maker's Pulse login travels with the entry, so an approval list can leave its maker out.
+    return {id,type,site:actor.site,maker:actor.id,...(actor.login?{makerLogin:String(actor.login).trim().toLowerCase()}:{}),role:entryRole(actor),day:dayFor(actor.site,now),created:now.toISOString(),
       rev:0,status:'Draft',number:'',data:{},result:{},stage:0};
   }
   function checkMaker(doc,actor) {
@@ -514,9 +516,11 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
         const paymentMode=String(body.paymentMode??'').trim(),paymentBank=String(body.paymentBank??'').trim(),paymentNotes=String(body.paymentNotes??'').trim();
         check(!paymentMode || ['RTGS','NEFT','IMPS','Cheque'].includes(paymentMode),'Choose a listed bank payment mode.');
         check(paymentBank.length<=160 && paymentNotes.length<=2000,'Payment bank or notes are too long.');
+        const bankCharges=body.bankCharges===undefined||body.bankCharges===''?0:Number(body.bankCharges);
+        check(Number.isFinite(bankCharges)&&bankCharges>=0&&bankCharges<=100000,'Enter bank charges between ₹ 0 and ₹ 1,00,000, or leave the box empty.');
         if (body.utrEvidence?.length) doc.data.utrEvidence=files(doc,'utrEvidence',body.utrEvidence);
         Object.assign(doc.result,{utr,paymentDate:body.paymentDate,confirmedBy:actor.employee?.name??actor.requestedBy??actor.name??actor.id,confirmedAt:now.toISOString(),
-          ...(paymentMode?{paymentMode}:{}),...(paymentBank?{paymentBank}:{}),...(paymentNotes?{paymentNotes}:{})});doc.status='Posted';
+          ...(paymentMode?{paymentMode}:{}),...(paymentBank||doc.data.bank?{paymentBank:paymentBank||String(doc.data.bank).trim()}:{}),...(paymentNotes?{paymentNotes}:{}),...(bankCharges>0?{bankCharges:money(bankCharges)}:{}),...(bankOf(body.bankDetails)?.accountNo||bankOf(body.bankDetails)?.ifsc?{bankAccount:bankOf(body.bankDetails)}:{})});doc.status='Posted';
         // An advance's TDS goes into the books when the payment is confirmed.
         const tdsMade=advanceTdsVoucher(doc);
         if (tdsMade&&!doc.result.tdsVoucher) {
@@ -524,6 +528,13 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
           assignNumber(voucher); persist(voucher,'Pulse','TDS voucher for the advance Payment Advice '+formatIndentNumber(doc.number||''));
           doc.result.tdsVoucher={id:voucher.id,number:formatIndentNumber(voucher.number)};
         }
+        // The bank payment goes into the books as a Payment voucher: the supplier Dr, the paying bank Cr.
+        const paid=paymentVoucher(doc);
+        if (paid&&!doc.result.paymentVoucher) {
+          const voucher={id:randomUUID(),type:'E21',site:paid.site,maker:'Pulse',role:'System',createdBy:'Pulse',createdByRole:'Auto · Payment Advice',day:paid.day,created:now.toISOString(),rev:0,status:'Posted',number:'',data:paid.data,result:paid.result,stage:0};
+          assignNumber(voucher); persist(voucher,'Pulse','Payment voucher for the Payment Advice '+formatIndentNumber(doc.number||''));
+          doc.result.paymentVoucher={id:voucher.id,number:formatIndentNumber(voucher.number)};
+        } else if (!paid) doc.result.paymentVoucherMissing='No paying bank was entered, so no payment voucher was posted; book it from the bank statement.';
       } else if (action==='Record credit note') {
         // The post-sale discount stays outstanding on the bill match until its credit notes add up to it.
         check(doc.type==='E8' && doc.status==='Posted' && doc.site===actor.site && ['Accounts Executive','Head – Accounts'].includes(role),

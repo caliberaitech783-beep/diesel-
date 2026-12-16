@@ -161,5 +161,7 @@ export function registerIndentApproval(app, { db, env, fetcher, publicOrigin, ge
     resend: (doc, sources) => approval.resend(doc, sources),
     otpView: doc => approval.otpView(doc),
     status: () => ({ bot: { ...bot }, failures: [...failures] }),
+    // The bot itself, for lists that send on it (payment groups). Holds no token in view.
+    telegram,
   };
 }

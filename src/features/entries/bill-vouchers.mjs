@@ -79,3 +79,21 @@ export function advanceTdsVoucher(advice, accounts = voucherAccounts()) {
   return { site, day: r.paymentDate ?? advice.day, data: { location, voucherType: 'Journal', autoRef: number, narration, lines, paymentAdvice: advice.id },
     result: { voucherType: 'Journal', location, lines, total: tds, paymentAdvice: advice.id, approvals: [] } };
 }
+
+// The bank payment of a Payment Advice, posted by Pulse when Treasury confirms the UTR, as a Payment voucher:
+//   Supplier Dr net paid · the paying bank Cr net paid, and bank charges, when entered: BANK CHARGES Dr · the bank Cr.
+// With the advance TDS journal (Supplier Dr TDS · TDS payable Cr) the supplier is debited the gross amount of the advice.
+export function paymentVoucher(advice, accounts = voucherAccounts()) {
+  const r = advice.result ?? {}, supplier = r.supplier ?? advice.data?.party, bank = String(r.paymentBank ?? advice.data?.bank ?? '').trim();
+  const net = money(r.net ?? r.amount ?? 0), charges = money(r.bankCharges ?? 0);
+  if (!supplier || !bank || !(net > 0)) return null;
+  const chargeAccount = accounts.find(row => /bank charge/i.test(row.name))?.name ?? 'BANK CHARGES';
+  const lines = [{ side: 'Dr', account: supplier, amount: net }, ...(charges > 0 ? [{ side: 'Dr', account: chargeAccount, amount: charges }] : []),
+    { side: 'Cr', account: bank, amount: money(net + charges), bank: true }];
+  const site = storeSite(advice.site), location = advice.data?.location ?? advice.site, number = formatIndentNumber(advice.number || '');
+  const refs = (r.allocations ?? []).map(row => formatIndentNumber(row.number ?? '')).filter(Boolean).join(', ');
+  const narration = 'Being payment made vide ' + number + (refs ? ' against ' + refs : '') + (r.paymentMode ? ' · ' + r.paymentMode : '') + (r.utr ? ' UTR ' + r.utr : '')
+    + (charges > 0 ? ' · bank charges ₹ ' + rate2(charges) : '');
+  return { site, day: r.paymentDate ?? advice.day, data: { location, voucherType: 'Payment', bank, mode: r.paymentMode ?? '', autoRef: number, narration, lines, paymentAdvice: advice.id },
+    result: { voucherType: 'Payment', location, bank, lines, total: money(net + charges), paymentAdvice: advice.id, approvals: [] } };
+}
