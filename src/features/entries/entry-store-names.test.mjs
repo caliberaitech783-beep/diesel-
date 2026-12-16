@@ -37,3 +37,21 @@ test('fuel issues posted before Consumption vouchers existed get theirs once at 
   createEntryStore(db);
   assert.equal(db.prepare("SELECT COUNT(*) n FROM entry_review_docs WHERE document LIKE '%\"type\":\"E21\"%'").get().n, 1, 'made only once');
 });
+
+test('a repeat visit writes nothing; a changed name is written once', t => {
+  const db = openDieselDatabase(':memory:'), store = createEntryStore(db); t.after(() => db.close());
+  const writes = () => db.prepare('SELECT total_changes() n').get().n;
+  store.rememberName({ id: 'ravi.k', requestedBy: 'RAVI KUMAR' });
+  const after = writes();
+  for (let i = 0; i < 50; i++) store.rememberName({ id: 'ravi.k', requestedBy: 'RAVI KUMAR' });
+  assert.equal(writes(), after, 'no database write on repeat visits');
+  store.rememberName({ id: 'ravi.k', requestedBy: 'RAVI S KUMAR' });
+  assert.equal(store.knownName('ravi.k'), 'RAVI S KUMAR');
+});
+
+test('records read once per request stay correct after a save in the same request', t => {
+  const db = openDieselDatabase(':memory:'), store = createEntryStore(db); t.after(() => db.close());
+  const before = store.everyEntry().length;
+  db.prepare('INSERT INTO entry_review_docs VALUES(?,?)').run('new-one', JSON.stringify({ id: 'new-one', type: 'E1', site: 'Jayant', status: 'Draft' }));
+  assert.equal(store.everyEntry().length, before + 1, 'a write shows at once, without waiting for the next request');
+});
