@@ -61,7 +61,7 @@ export function purchaseOrderFields(actor, doc, meta, rows) {
     const current = choices.find(choice => choice.value === selected);
     return `<label><span>${esc(label)}${star}</span><input type="search" data-search-for="${key}" data-required="true" list="order-${key}-list" autocomplete="off" placeholder="${esc(placeholder)}" value="${esc(current?.label ?? '')}">
       <input type="hidden" name="${key}" value="${esc(current?.value ?? '')}"><datalist id="order-${key}-list">${choices.map(choice =>
-        `<option value="${esc(choice.label)}" data-value="${esc(choice.value)}"${choice.remaining === undefined ? '' : ` data-remaining="${esc(choice.remaining)}"`}>`).join('')}</datalist></label>`;
+        `<option value="${esc(choice.label)}" data-value="${esc(choice.value)}"${choice.remaining === undefined ? '' : ` data-remaining="${esc(choice.remaining)}"`}${choice.kind === undefined ? '' : ` data-kind="${esc(choice.kind)}"`}>`).join('')}</datalist></label>`;
   }
   const readOnly = (label, value, attrs = '') => `<label>${esc(label)}<input type="text" readonly tabindex="-1" ${attrs} value="${esc(value ?? '')}"></label>`;
 
@@ -70,7 +70,10 @@ export function purchaseOrderFields(actor, doc, meta, rows) {
   const selectedIndent = indentChoices.find(row => row.value === d.indent);
   // Vendors come from the Account Master: the approved accounts of a live site, otherwise the company's own list.
   const supplierField = field('supplier');
-  const vendorChoices = supplierField.options.map(value => ({ value, label: supplierField.optionLabels?.get(value) ?? value }));
+  // Each vendor carries its Vendor Type, so a Bulk PO lists only BULK vendors and a Retail PO only RETAIL vendors.
+  const typeOf = value => (accountVendors.find(vendor => vendor.name === value || vendor.code === value || vendor.name === supplierField.optionLabels?.get(value))?.vendorType) ?? '';
+  const vendorChoices = supplierField.options.map(value => ({ value, label: supplierField.optionLabels?.get(value) ?? value, kind: typeOf(value) }))
+    .filter(choice => choice.kind || choice.value === d.supplier);
   const vendorDetails = meta.accountDetails ?? Object.fromEntries(accountVendors.map(vendor => [vendor.name, { address: vendor.address, contact: vendor.contact, gstin: vendor.gstin, tdsNature: vendor.tdsNature, tdsPayee: vendor.tdsPayee }]));
 
   // The undersigned is the signed-in person: their Employee Master name and ID, or their Pulse name when no employee record matches.

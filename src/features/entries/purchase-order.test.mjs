@@ -109,7 +109,7 @@ test('New entry on Purchase order opens the one-page form', t => {
   assert.ok(html.includes('&quot;value&quot;:&quot;'+indent.id+'&quot;') && html.includes('&quot;remaining&quot;:40000'));
   assert.match(html,/aria-label="Show approved indents"/);
   assert.match(html,/data-search-for="supplier"/);
-  assert.match(html,/<option value="SANDEEP GASOLENES" data-value="SANDEEP GASOLENES">/);
+  assert.match(html,/<option value="SANDEEP GASOLENES" data-value="SANDEEP GASOLENES" data-kind="RETAIL">/);
   assert.match(html,/SANDEEP GASOLENES&quot;:\{&quot;address&quot;:&quot;2, AT-GHUGGUS PHATA, GHUGGUS ROAD, CHANDRAPUR, MAHARASHTRA, 442401&quot;/);
   // A new order starts blank: the browser is told not to bring back earlier text, and nothing is preselected.
   assert.match(html,/<form id="entry-form"[^>]*autocomplete="off">/);
@@ -644,4 +644,12 @@ test('a draft purchase order with no footer heads reopens and saves: its empty f
   assert.ok(footer===undefined || footer==='[]', 'no footer rows go back to the form, got '+footer);
   const saved=store.write(id,maker,{type:'E2',rev:draft.rev,day,action:'Submit',data:{...plain,deliveries:'[]',...(footer===undefined?{}:{footerRows:footer})}});
   assert.equal(saved.status,'Awaiting approval');
+});
+
+test('a PO lists only vendors with a Vendor Type, each tagged so Bulk shows BULK and Retail shows RETAIL', async () => {
+  const { vendorTypeOf, vendorTypeForOrder } = await import('./account-vendors.mjs');
+  assert.equal(vendorTypeOf({ 'A/C Code': '2857' }), 'BULK', 'NAYARA ENERGY LIMITED is a bulk vendor');
+  assert.equal(vendorTypeOf({ 'A/C Code': '2708' }), '', 'INVENTORY DIESEL is a ledger account, not a vendor');
+  assert.equal(vendorTypeOf({ 'A/C Code': '2708', 'Vendor Type': 'retail' }), 'RETAIL', 'a type saved in the Account Master wins');
+  assert.deepEqual([vendorTypeForOrder('Bulk'), vendorTypeForOrder('Retail')], ['BULK', 'RETAIL']);
 });
