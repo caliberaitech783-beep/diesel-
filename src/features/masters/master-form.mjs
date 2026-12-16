@@ -12,7 +12,7 @@ function fieldControl(field, id) {
     control = `<textarea ${attributes} rows="3"></textarea>`;
   } else {
     const list = field.suggestions ? ` list="${id}-options"` : '';
-    const step = field.type === 'number' ? ` step="${field.step ?? 'any'}"` : '';
+    const step = field.type === 'number' ? ` step="${field.step ?? 'any'}"${field.min !== undefined ? ` min="${field.min}"` : ''}${field.max !== undefined ? ` max="${field.max}"` : ''}` : '';
     control = `<input ${attributes} type="${field.type || 'text'}"${step}${list}${field.readOnly ? ' readonly' : ''}>`;
     if (field.suggestions) {
       control += `<datalist id="${id}-options">${field.suggestions.map(value => `<option value="${value}"></option>`).join('')}</datalist>`;

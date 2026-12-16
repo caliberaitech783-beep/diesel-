@@ -68,7 +68,7 @@ const templateCounts = [
   ['tax-master-tds', 17, 2],
   ['location-master', 18, 7],
   ['gst-master', 17, 2],
-  ['supplier-depot-master', 5, 4],
+  ['supplier-depot-master', 6, 5],
   ['diesel-rate-master', 20, 6],
   ['transport-freight-master', 8, 7],
   ['measuring-instrument-master', 7, 7],

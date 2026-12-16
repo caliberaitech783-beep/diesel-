@@ -80,6 +80,9 @@ export function validateScalar(field, raw) {
   if (field.type === 'number') {
     if (!/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(value) || !Number.isFinite(Number(value))) throw new MasterRecordError(field.label + ' must be a finite number.');
     if (field.step === 1 && !Number.isSafeInteger(Number(value))) throw new MasterRecordError(field.label + ' must be a whole number.');
+    if ((field.min !== undefined && Number(value) < field.min) || (field.max !== undefined && Number(value) > field.max)) {
+      throw new MasterRecordError(field.label + ' must be ' + (field.step === 1 ? 'a whole number ' : '') + 'from ' + field.min + ' to ' + field.max + '.');
+    }
   }
   if (field.type === 'date' && (!/^\d{4}-\d{2}-\d{2}$/.test(value) || !Number.isFinite(Date.parse(value)) || new Date(value).toISOString().slice(0, 10) !== value)) {
     throw new MasterRecordError(field.label + ' must be a valid date.');
