@@ -109,3 +109,25 @@ test('one advice pays a vendor at two sites: one approval and UTR, a payment vou
   assert.equal(vouchers.find(row => row.site === 'Jayant').data.lines.find(line => line.account === 'BANK CHARGES').amount, 10, 'bank charges on the advice\'s own site');
   assert.equal(paid.result.paymentVouchers.length, 2);
 });
+
+test('an advice opened from To pay at another site is saved by the person who opened it', async t => {
+  const { default: express } = await import('express');
+  const { once } = await import('node:events');
+  const { createEntriesRouter } = await import('../entries/routes.mjs');
+  const w = setup(t);
+  const order = w.put('E2', { supplier, terms: 'Advance' }, { value: 1000, vat: 10, litres: 10 });
+  const person = { ...actor('Accounts Executive', 'Sasti'), entrySites: [{ site: 'Jayant', name: 'Jayant OC' }, { site: 'Sasti', name: 'Sasti OC' }] };
+  const app = express(); app.use(express.json());
+  app.use((req, res, next) => { req.dieselActor = person; req.activateEntryContext = () => true; next(); });
+  app.use('/entries', createEntriesRouter(w.db));
+  const server = app.listen(0, '127.0.0.1'); await once(server, 'listening'); t.after(() => new Promise(resolve => server.close(resolve)));
+  const base = 'http://127.0.0.1:' + server.address().port, refs = JSON.stringify([{ reference: order.id, kind: 'Order', amount: 1000 }]);
+  const html = await (await fetch(base + '/entries/new/E3?' + new URLSearchParams({ site: 'Jayant', refs }))).text();
+  const opened = /<body[^>]* data-actor="([^"]*)"/.exec(html)?.[1].replace(/&quot;/g, '"');
+  assert.equal(opened, person.id, 'the form carries the person\'s own site and role');
+  const save = await fetch(base + '/entries/record/' + randomUUID(), { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ actor: opened, type: 'E3', action: 'Submit', rev: 0, day, data: { location: 'CMPL Madhya Pradesh', references: refs, mode: 'RTGS', narration: 'Being amount paid' } }) });
+  const body = await save.json();
+  assert.equal(save.status, 200, JSON.stringify(body));
+  assert.equal(w.store.list('Jayant').find(row => body.url.endsWith(row.id))?.site, 'Jayant', 'filed under the site of its references');
+});

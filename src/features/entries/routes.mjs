@@ -412,7 +412,8 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
       if(!refs||!writer) return res.status(422).send('The items chosen to pay could not be opened: choose them again on Payment advice › To pay, from a site where you prepare payments.');
       const advice=store.fresh('E3',writer);
       advice.data={...advice.data,location:paymentLocation(site),references:refs};
-      return res.send(detailPage(writer,advice,paymentRows(a,site),[],null,store.definition('E3',site)));
+      // The form is opened under the person's own site and role, as a normal New entry is; Save files it under the site of its references.
+      return res.send(detailPage({...writer,actionContext:a.actionContext??a.id},advice,paymentRows(a,site),[],null,store.definition('E3',site)));
     }
     if (!mayStartEntry(a,t)) return res.status(403).send(assigned
       ? 'Your selected assignment cannot create this entry. Use New entry in Workspace to choose a permitted site.'
