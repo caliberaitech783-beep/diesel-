@@ -32,6 +32,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
   db.exec(`CREATE TABLE IF NOT EXISTS entry_review_docs(id TEXT PRIMARY KEY,document TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS entry_review_requests(token TEXT PRIMARY KEY,doc TEXT,actor TEXT);
     CREATE TABLE IF NOT EXISTS entry_review_history(seq INTEGER PRIMARY KEY,doc TEXT,actor TEXT,action TEXT,stamp TEXT,snapshot TEXT);
+    CREATE TABLE IF NOT EXISTS entry_review_people(actor TEXT PRIMARY KEY,name TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS entry_review_moves(seq INTEGER PRIMARY KEY,doc TEXT,site TEXT,day TEXT,storage TEXT,litres REAL);
     CREATE TABLE IF NOT EXISTS entry_review_numbers(site TEXT,type TEXT,year TEXT,n INTEGER,PRIMARY KEY(site,type,year));
     CREATE TABLE IF NOT EXISTS entry_review_files(id TEXT PRIMARY KEY,doc TEXT,name TEXT,mime TEXT,bytes BLOB);`);
@@ -378,7 +379,14 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     if (doc.result.generateGRN) autoGrn(doc);
     if (doc.type==='E16') correct(doc);
   }
+  // Each signed-in account's person name, so history and approval lines show who did it rather than the login ID.
+  function rememberName(actor) {
+    const id=String(actor?.id??'').trim(), name=String(actor?.employee?.name??actor?.requestedBy??actor?.person?.name??actor?.name??'').trim().slice(0,200);
+    if (id && name && name!==id) db.prepare('INSERT INTO entry_review_people VALUES(?,?) ON CONFLICT(actor) DO UPDATE SET name=excluded.name').run(id,name);
+  }
+  const nameFor=id=>db.prepare('SELECT name FROM entry_review_people WHERE actor=?').get(String(id??''))?.name??id;
   function write(id,actor,body,channel='Pulse web') {
+    rememberName(actor);
     const nested = db.isTransaction;
     db.exec(nested ? 'SAVEPOINT entry_write' : 'BEGIN IMMEDIATE');
     const commit = () => db.exec(nested ? 'RELEASE entry_write' : 'COMMIT');
@@ -645,6 +653,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
   // The payment section of a saved purchase order, kept apart from the order: it may be filled before or after approval
   // and never changes the order's status, quantity or amount.
   function savePayment(id,actor,body) {
+    rememberName(actor);
     const doc=get(id);
     check(doc && doc.type==='E2' && visible(doc,actor.site),'Entry unavailable for this site.');
     check(doc.rev>0 && !['Superseded'].includes(doc.status),'Save the purchase order before entering its payment.');
@@ -731,9 +740,10 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     whereIs:id=>{ const doc=get(id); return doc?{site:doc.site,type:doc.type,status:doc.status,maker:doc.maker}:undefined; },
     currentShift:(site,now=new Date())=>calendarFor?.(site).shift(now)?.name,list:site=>all().filter(r=>visible(r,site)),history:id=>
     db.prepare('SELECT actor,action,stamp,snapshot FROM entry_review_history WHERE doc=? ORDER BY seq').all(id)
-      .map(({snapshot,...row})=>{
-        const {lastAction,shift}=JSON.parse(snapshot);
-        return lastAction ? {...row,meta:{...lastAction,...(shift ? {shift:shift.name} : {})}} : row;
+      .map(({snapshot,actor,...row})=>{
+        const {lastAction,shift}=JSON.parse(snapshot), named={...row,login:actor,actor:nameFor(actor)};
+        return lastAction ? {...named,meta:{...lastAction,...(shift ? {shift:shift.name} : {})}} : named;
       }),
+    rememberName,nameFor,
     file(id,site) { const f=db.prepare('SELECT * FROM entry_review_files WHERE id=?').get(id);check(f,'Attachment unavailable.');read(f.doc,site);return f; }};
 }
