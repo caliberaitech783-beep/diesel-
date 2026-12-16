@@ -57,3 +57,5 @@ html[data-theme=dark] .payment-workspace{--advice-navy:#bed5ee;--advice-blue:#9e
 .to-pay-link { margin-inline-start: 8px; }
 .to-pay-bank { display: block; color: #b42318; font-weight: 600; font-size: 11px; }
 .advice-bank-warning { margin: 10px 0 0; padding: 10px 12px; border: 1px solid #f3a79f; border-radius: 8px; background: #fdecea; color: #8a1c12; font-weight: 600; }
+.advice-basic { margin-top: 12px; }
+.advice-basic caption { caption-side: top; text-align: start; font-weight: 700; padding: 0 0 6px; }

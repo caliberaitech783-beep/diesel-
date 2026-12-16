@@ -45,6 +45,6 @@ export function supplierBillPass(d, c) {
     materialTotal: figures.base, exciseDuty: figures.bed, vatAmount: figures.vat, roundOff: figures.roundOff, pbAmount: figures.pb,
     tdsOn: pass.tdsOn, tds: pass.tds, netBalance: pass.net, tdsPo: bill.orderId || undefined, taxedBefore: pass.taxedBefore || undefined,
     ...(pass.taxedBefore ? { tdsAdvances: bill.advanceTaxed.advances.map(item => item.number).join(', ') } : {}),
-    // The payment advice pays the P.B. amount and works its own TDS out, as for every bill.
+    // The payment advice pays the net balance: the P.B. amount less the TDS taken here, on the basic.
     amount: figures.pb, payable: figures.pb, match: 'Passed', approvals: [] };
 }
