@@ -114,7 +114,7 @@ test('dashboard cards open their records and show the change from the period bef
   const rows = [row('E7', '2026-11-20', 'Posted', { accepted: 20000, value: 1800000 }), row('E7', '2026-11-10', 'Posted', { accepted: 10000, value: 900000 })];
   const html = dashboardPage(actor, rows, { from: '2026-11-18', to: '2026-11-27' }, { sites: [['Jayant', 'Jayant OC']], site: 'all', today: '2026-11-27' });
   assert.match(html, /<a class="kpi" data-dash-item="Purchase Value" href="\/entries\/type\/E7\?from=2026-11-18&amp;to=2026-11-27&amp;sites=all" title="Open these records"><span class="kpi-top"><span class="kpi-label">Purchase Value<\/span>/);
-  assert.match(html, /class="kpi-change up" title="Against the period just before">▲ 100% vs previous period<\/span>/);
+  assert.match(html, /class="kpi-change up" title="Against the period just before">▲ 100% vs last period<\/span>/);
   assert.ok(html.includes('id="pending-bell"') && !html.includes('favourite') && !html.includes('id="print-page"'), 'no favourites, and Print only on a saved record');
 });
 

@@ -115,7 +115,9 @@ section.dash-card { margin: 0; padding: 20px; } .dash-card.span-2 { grid-column:
 
 /* Dashboard additions */
 a.kpi { color: var(--ink); text-decoration: none; } a.kpi:hover { border-color: var(--blue); box-shadow: 0 6px 16px #0b1f3a1a; }
-.kpi-change { margin-left: 8px; font-weight: 700; white-space: nowrap; } .kpi-change.up { color: #047857; } .kpi-change.down { color: #b91c1c; }
+.kpi-change { margin-left: 8px; font-weight: 700; white-space: normal; overflow-wrap: anywhere; min-width: 0; }
+.kpi-note .kpi-change { margin-left: 0; display: block; width: 100%; }
+.kpi { min-width: 0; overflow: hidden; } .kpi-change.up { color: #047857; } .kpi-change.down { color: #b91c1c; }
 :root[data-theme="dark"] .kpi-change.up { color: #6fd9b0; } :root[data-theme="dark"] .kpi-change.down { color: #ff9ca7; }
 .work-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
 .work-links a { display: grid; gap: 2px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; color: var(--muted); font-size: 13px; text-decoration: none; }
@@ -375,7 +377,7 @@ html[data-theme=dark] .record-locked :disabled { background-color: #1c2a3a; }
 .dash-table td { padding: 11px 12px; border-top: 1px solid var(--border); white-space: nowrap; } .dash-table .number { text-align: right; font-variant-numeric: tabular-nums; }
 .dash-table tbody tr:hover { background: #f6f9ff; } :root[data-theme="dark"] .dash-table tbody tr:hover { background: #1c2a3d; }
 .dash-hint { margin: 14px 0 0; color: var(--muted); font-size: 13px; }
-@media (max-width: 1400px) { .kpi-grid.n7 { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 1400px) { .kpi-grid.n7 { grid-template-columns: repeat(4, minmax(0, 1fr)); } .kpi-grid.n6 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 1200px) { .kpi-grid.n5, .kpi-grid.n6, .kpi-grid.n7 { grid-template-columns: repeat(3, minmax(0, 1fr)); } .kpi-grid.n4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 720px) { .kpi-grid:is(.n3, .n4, .n5, .n6, .n7) { grid-template-columns: 1fr 1fr; } }
 .dash-site { display: inline-flex; } .dash-site > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
