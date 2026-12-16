@@ -1,4 +1,5 @@
 import { review, storageLabels } from './review-masters.mjs';
+import { inHouseTransporter } from './freight-modes.mjs';
 import { paymentModes } from './assets/purchase-order-rates.js';
 import { breakupColumns, deliveryColumns, footerColumns } from './purchase-order.mjs';
 import { accountVendors } from './account-vendors.mjs';
@@ -34,7 +35,7 @@ export const entries = [
     {...pick('unit','Unit',['Litre']),default:'Litre'},
     {...pick('priority','Priority',['Normal','Urgent']),default:'Normal'},
     {...number('requiredBy','Required by (days)'),step:1,min:0,max:3650},reason,remarks]],
-  ['E2','Purchase order','Buy','Procurement Executive',[link('indent','Approved indent','E1'),{...pick('type','PO type',['Bulk','Retail']),default:'Bulk'},party('supplier','Supplier',[review.supplier,review.pump]),text('depot','Lifting location'),pick('basis','Delivery basis',['Delivered','Ex-depot','To Bill']),number('kl','Quantity (KL)',true),Object.assign(party('transporter','Transporter',[review.transporter]),{optional:true}),text('vehicleNo','Vehicle No.',true),number('tolerance','Lower transit tolerance (%)',true),pick('terms','Payment terms',['Advance','Credit'],true),
+  ['E2','Purchase order','Buy','Procurement Executive',[link('indent','Approved indent','E1'),{...pick('type','PO type',['Bulk','Retail']),default:'Bulk'},party('supplier','Supplier',[review.supplier,review.pump]),text('depot','Lifting location'),pick('basis','Delivery basis',['Delivered','Ex-depot','To Bill']),pick('freightBy','Freight by',['In House','Outsourced'],true),number('kl','Quantity (KL)',true),Object.assign(party('transporter','Transporter',[review.transporter,inHouseTransporter.name]),{optional:true}),text('vehicleNo','Vehicle No.',true),number('tolerance','Lower transit tolerance (%)',true),pick('terms','Payment terms',['Advance','Credit'],true),
     // Single-page purchase order. Optional here so earlier KL orders stay valid; purchase-order.mjs requires them on new orders.
     {...date('deliveryDate','Expected Delivery Date'),optional:true},text('undersigned','Undersigned (employee)',true),
     pick('transactionType','Transaction type',['Inter State','Intra State'],true),pick('supplyNature','Supply nature',['Non-GST Supplies','Taxable Supplies','GST Supplies'],true),

@@ -301,3 +301,5 @@ dialog.po-preview .po-preview-body :is(dt, dd) { border: 0; padding: 0; min-heig
 @media (max-width:1100px) { .po-layout .po-detail-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media (max-width:900px) { .po-layout .po-parties { grid-template-columns:minmax(0,1fr); grid-template-areas:"indent" "vendor" "tax"; } }
 @media (max-width:520px) { .po-layout .po-detail-grid, .po-layout .po-vendor-grid { grid-template-columns:minmax(0,1fr); } }
+/* To Pay (In House): the transporter is fixed to the company. */
+.po-layout select.is-fixed { background: var(--surface-2, #f1f4f9); pointer-events: none; color: var(--ink, #1f2a44); font-weight: 600; }
