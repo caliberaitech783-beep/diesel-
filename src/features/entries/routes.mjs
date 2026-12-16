@@ -740,6 +740,11 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
         store.remove(doc.id,{...actor,site:doc.site},{admin:actor.admin===true});
         return res.json({url:'/entries/type/E4'});
       }
+      // A schedule made from its PO is changed on its page with Update Route, so Edit opens that page.
+      if (doc.result?.auto) {
+        if (doc.site!==actor.site) req.activateEntryContext?.({site:doc.site,role:actor.profile});
+        return res.json({url:'/entries/record/'+doc.id});
+      }
       // A schedule is edited from the site it is filed under, in the role that makes schedules.
       const writer=deliveryScheduleActor(actor,doc.site)??{...actor,site:doc.site};
       if (doc.status==='Posted') store.write(doc.id,writer,{action:'Edit',rev:doc.rev});

@@ -159,7 +159,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
   }
   function checkMaker(doc,actor) {
     const role=entryRole(actor);
-    check(doc.site===actor.site && doc.maker===actor.id,'Only the original maker can edit this entry.');
+    check(doc.site===actor.site && (doc.maker===actor.id || (doc.type==='E4'&&role==='Procurement Executive')),'Only the original maker can edit this entry.');
     check(byId[doc.type].maker && (doc.type==='E16'||byId[doc.type].maker===role||(doc.type==='E15'&&role==='Site Store')),'Switch to the entry’s initiator role.');
   }
   function openIndent(actor) {
@@ -642,8 +642,10 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
   // be changed: an entry another entry was made from is changed only after that later entry is deleted.
   function changeRefusal(doc,actor,{admin=false,verb='changed'}={}) {
     const name=doc.number?'The '+byId[doc.type].name+' '+formatIndentNumber(doc.number):'This draft '+byId[doc.type].name;
-    const madeBySystem=!doc.maker || /^pulse/i.test(String(doc.createdBy??'')) || doc.data?.auto===true;
-    if (!(admin || doc.maker===actor.id || (madeBySystem && byId[doc.type].maker===entryRole(actor))))
+    const madeBySystem=!doc.maker || doc.maker==='Pulse' || /^pulse/i.test(String(doc.createdBy??'')) || doc.data?.auto===true || doc.result?.auto===true;
+    // Every Procurement Executive of the site may edit or delete its Delivery Schedules, whoever made them.
+    const anyBuyer=doc.type==='E4' && entryRole(actor)==='Procurement Executive';
+    if (!(admin || doc.maker===actor.id || anyBuyer || (madeBySystem && byId[doc.type].maker===entryRole(actor))))
       return name+' was not '+verb+' because only the person who made it, or a Diesel administrator, can do that. Ask '+(doc.createdBy||'that person')+' or an administrator.';
     const user=usedBy(doc);
     if (user) return name+' was not '+verb+' because '+named(user)+' was made from it. Delete that later entry first, then come back to this one.';
