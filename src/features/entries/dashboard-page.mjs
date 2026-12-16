@@ -31,7 +31,7 @@ function change(now, was) {
   if (typeof now !== 'number' || typeof was !== 'number' || now === was) return '';
   if (!was) return `<span class="kpi-change up" title="Nothing in the previous period">▲ new</span>`;
   const percent = Math.round((now - was) / was * 100);
-  return `<span class="kpi-change ${percent >= 0 ? 'up' : 'down'}" title="Against the period just before">${percent >= 0 ? '▲' : '▼'} ${Math.abs(percent)}% vs previous period</span>`;
+  return `<span class="kpi-change ${percent >= 0 ? 'up' : 'down'}" title="Against the period just before">${percent >= 0 ? '▲' : '▼'} ${Math.abs(percent)}% vs last period</span>`;
 }
 // A figure card: label and its own icon, value and unit, a one-line note, amber when something needs a look; it opens its records.
 const card = link => ({ label, icon: name, value, unit = '', note, warn, type, now, was }) => {
