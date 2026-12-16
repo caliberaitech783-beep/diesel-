@@ -260,7 +260,7 @@ test('the administrator page says exactly why the bot is not connected, without 
   const waiting = await (await start({ DIESEL_INDENT_BOT_TOKEN: token }))();
   assert.match(waiting, /Telegram has not accepted the connection yet. Details: Telegram refused setWebhook \(429\): Too Many Requests: retry after 32. Diesel has called Telegram 1 time since it started and retries by itself/);
   reply = method => Response.json({ ok: true, result: method === 'getMe' ? { username: 'dieselindent_bot' } : true });
-  assert.match(await (await start({ DIESEL_INDENT_BOT_TOKEN: token }))(), /Telegram bot connected: <strong>@dieselindent_bot<\/strong><\/p>/);
+  assert.match(await (await start({ DIESEL_INDENT_BOT_TOKEN: token }))(), /Telegram bot connected: <strong>@dieselindent_bot<\/strong> · Link to send: <a class=\"bot-link\" href=\"https:\/\/t\.me\/dieselindent_bot\?start=diesel\"/);
 });
 
 test('an approver at a computer decides inside Diesel, and only a listed Pulse username can', async () => {

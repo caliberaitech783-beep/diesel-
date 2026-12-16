@@ -205,7 +205,7 @@ export function registerSignIn(app, { env, fetcher, itemSubmissions, entryReview
     paymentApproval = sharedMasterDb ? registerIndentApproval(app, { db: sharedMasterDb, ...signedIn }, paymentKind) : undefined;
     // Inter Unit Transfer requests are approved by the people an administrator lists for the site that gives the diesel.
     transferApprovers = sharedMasterDb ? registerTransferApprovers(app, { db: sharedMasterDb, publicOrigin: publicUrl.origin, startSignIn,
-      getProfile: signedIn.getProfile, isAdmin: signedIn.isAdmin, contactChat: phone => orderApproval?.contactChat(phone) }) : undefined;
+      getProfile: signedIn.getProfile, isAdmin: signedIn.isAdmin, contactChat: phone => orderApproval?.contactChat(phone), botName: () => orderApproval?.status().bot.username ?? '' }) : undefined;
     transferOtp = sharedMasterDb ? registerIndentApproval(app, { db: sharedMasterDb, ...signedIn }, { ...transferKind,
       approversFor: doc => (transferApprovers?.people(doc.data?.toSite) ?? []).map(row => ({ key: 'l' + row.pulse_login, name: row.name, pulse_login: row.pulse_login, phone: row.phone })) }) : undefined;
     const otpApprovals = { payment: paymentApproval, transfer: transferOtp };

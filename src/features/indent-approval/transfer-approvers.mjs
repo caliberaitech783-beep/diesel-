@@ -4,6 +4,7 @@ import express from 'express';
 import { canonicalSite } from '../pulse-masters/site-names.mjs';
 import { entrySites } from '../entries/entry-sites.mjs';
 import { approverShell } from './approver-page.mjs';
+import { botLink, inviteTools } from './invite.mjs';
 
 export const transferApproversPath = '/iut-approvers';
 const kind = { approversPath: '/indent-approvers', register: ['/entries/type/E19', 'Inter Unit Transfers'] };
@@ -37,12 +38,12 @@ export function createTransferApprovers(db) {
   };
 }
 
-export function transferApproversPage({ name, approvers, sites, error, contactChat }) {
-  const rows = approvers.map(person => `<tr><td>${escape(person.site)}</td><td>${escape(person.name)}</td><td>${escape(person.pulse_login)}</td><td>${escape(person.phone ? person.phone + (contactChat?.(person.phone) ? ' · Telegram linked' : ' · Telegram not linked') : '—')}</td>
+export function transferApproversPage({ name, approvers, sites, error, contactChat, botName = '' }) {
+  const rows = approvers.map(person => `<tr><td>${escape(person.site)}</td><td>${escape(person.name)}</td><td>${escape(person.pulse_login)}</td><td>${person.phone ? escape(person.phone) + (contactChat?.(person.phone) ? ' · <span class="linked">Telegram linked</span>' : inviteTools({ username: botName, name: person.name, phone: person.phone, purpose: 'Inter Unit Transfer requests for your approval' })) : '—'}</td>
     <td><form method="post" action="${transferApproversPath}/remove"><input type="hidden" name="id" value="${person.id}"><button aria-label="Remove ${escape(person.name)} from ${escape(person.site)}">Remove</button></form></td></tr>`).join('');
   return approverShell(name, `<h1>Inter Unit Transfer approvers</h1>
     <p>When a site sends an Inter Unit Transfer request, the people listed below for the site that gives the diesel get a notification in Diesel, on the bell at the top of the page. Only they can open <strong>Approve &amp; Dispatch</strong> for that request.</p>
-    <p>With a mobile number, the person also gets each request on Telegram from the PO bot with their own OTP, to give to the person who asked. They link once by sending /start to the PO bot and sharing their number. Reject on Telegram asks for a reason, which goes back to the requester.</p>
+    <p>With a mobile number, the person also gets each request on Telegram from the PO bot with their own OTP, to give to the person who asked. They link once by sending /start to the PO bot and sharing their number; send them the link beside their name.${botLink(botName) ? ` PO bot link: <a class="bot-link" href="${escape(botLink(botName))}" target="_blank" rel="noopener">${escape(botLink(botName))}</a>` : ''} Reject on Telegram asks for a reason, which goes back to the requester.</p>
     <p>A site with nobody listed is not stuck: anyone who works at that site in Diesel can approve its requests until you add a name for it.</p>
     <h2>Add a person</h2>
     ${error ? `<p role="alert">${escape(error)}</p>` : ''}
@@ -59,7 +60,7 @@ export function transferApproversPage({ name, approvers, sites, error, contactCh
 }
 
 // Registers the administrator's page and returns the list for Entry to consult.
-export function registerTransferApprovers(app, { db, publicOrigin, getProfile, isAdmin, startSignIn, now = () => new Date().toISOString(), contactChat }) {
+export function registerTransferApprovers(app, { db, publicOrigin, getProfile, isAdmin, startSignIn, now = () => new Date().toISOString(), contactChat, botName = () => '' }) {
   const store = createTransferApprovers(db), sites = entrySites.map(site => site.name);
   const admin = handler => async (request, response, next) => {
     try {
@@ -73,7 +74,7 @@ export function registerTransferApprovers(app, { db, publicOrigin, getProfile, i
       await handler(request, response, { name, login: profile.login.trim().toLowerCase() });
     } catch (error) { next(error); }
   };
-  const show = (response, person, error) => response.status(error ? 422 : 200).type('html').send(transferApproversPage({ name: person.name, approvers: store.all(), sites, error, contactChat }));
+  const show = (response, person, error) => response.status(error ? 422 : 200).type('html').send(transferApproversPage({ name: person.name, approvers: store.all(), sites, error, contactChat, botName: botName() }));
   const form = express.urlencoded({ extended: false, limit: '2kb' });
   app.get(transferApproversPath, admin((_request, response, person) => show(response, person)));
   app.post(transferApproversPath, form, admin((request, response, person) => {
