@@ -176,7 +176,7 @@ if(sheet?.dataset.editable==='true'&&form) {
       if(!source||source.supplier!==party.value||!Number.isFinite(value)||value<=0||value>source.balance||Math.abs(value*100-Math.round(value*100))>1e-6){text('[data-payment-empty]','Enter a valid amount within each selected reference’s available balance.');return;}
     }
     if(pending.size>50){text('[data-payment-empty]','Select up to 50 references.');return;}
-    if(new Set([...pending.keys()].map(id=>metadata(id)?.site)).size>1){text('[data-payment-empty]','One payment advice can hold references of one site only. Make a separate advice for each site.');return;}
+    if(new Set([...pending.keys()].map(id=>metadata(id)?.supplier)).size>1){text('[data-payment-empty]','One payment advice pays one vendor. Its references may be at several sites. Make a separate advice for each vendor.');return;}
     selected=new Map([...pending].map(([id,row])=>[id,{...row,amount:Number(row.amount)}]));followLocation();renderSelected();dialog.close();schedule();
   });
   form.elements.namedItem('day').addEventListener('change',()=>refresh());

@@ -1,5 +1,5 @@
 // Payment advice › To pay: the advance purchase orders and the passed bills still to be paid, across every site this
-// person prepares payments for. Rows of one vendor at one site are ticked together and open a new payment advice
+// person prepares payments for. Rows of one vendor, at any of its sites, are ticked together and open a new payment advice
 // with them already chosen. What can be paid, and how much, comes from the same rules the advice itself uses.
 import { paymentActor, paymentSites } from './payment-sites.mjs';
 import { paymentAllocations } from './payment-references.mjs';
@@ -21,6 +21,8 @@ const age = (from, to) => Math.max(0, Math.round((Date.parse(to + 'T00:00:00Z') 
 // advice an item already sits in. listFor(site) gives the site's entries; referencesFor(writer, day) the payable references.
 export function toPayRows(actor, { listFor, referencesFor, dayFor }) {
   const rows = [];
+  // An advice filed under one site may hold the vendor's items of another, so open advices are read across every site.
+  const openAdvices = [...new Map(paymentSites(actor).flatMap(place => listFor(place.site)).filter(open).map(doc => [doc.id, doc])).values()];
   for (const place of paymentSites(actor)) {
     const writer = paymentActor(actor, place.site);
     if (!writer) continue;
@@ -28,12 +30,11 @@ export function toPayRows(actor, { listFor, referencesFor, dayFor }) {
     let references;
     try { references = referencesFor(writer, day); } catch { continue; }
     const byId = new Map(entries.map(row => [row.id, row]));
-    const advices = entries.filter(open);
     for (const ref of references) {
       const order = byId.get(ref.po), source = byId.get(ref.id);
       const terms = order?.data?.terms ?? '';
       if (ref.kind === 'Order' && terms === 'Credit') continue;
-      const advice = advices.find(doc => paymentAllocations(doc).some(row => row.reference === ref.id) || (doc.data?.references ?? []).some?.(row => row.reference === ref.id));
+      const advice = openAdvices.find(doc => paymentAllocations(doc).some(row => row.reference === ref.id) || (doc.data?.references ?? []).some?.(row => row.reference === ref.id));
       if (!(ref.balance > 0) && !advice) continue;
       const receipt = byId.get(ref.receipt);
       rows.push({ tab: ref.kind === 'Order' ? 'advance' : 'bills', id: ref.id, kind: ref.kind, site: place.site, siteName: place.name, location: place.location,
@@ -82,7 +83,7 @@ export function toPayPage(rows, { tab = 'advance', advices = 0 } = {}) {
     <div class="filters to-pay-filters"><label class="search-field"><span>Search</span><input type="search" data-to-pay-search placeholder="${tab === 'advance' ? 'PO number, vendor or site' : 'Bill, PO, GRN, vendor or site'}"></label>
       <label><span>Vendor</span><select data-to-pay-vendor><option value="">All vendors</option>${vendors.map(([key, name]) => `<option value="${esc(key)}">${esc(name)}</option>`).join('')}</select></label>
       <label><span>Location</span><select data-to-pay-location><option value="">All locations</option>${places.map(place => `<option>${esc(place)}</option>`).join('')}</select></label></div>
-    <div class="scroll" role="region" aria-label="Items to pay" tabindex="0">${shown.length ? `<table class="register-table to-pay-table"><thead><tr><th class="to-pay-tick"><span class="sr-only">Select</span></th>${head}</tr></thead><tbody>${body}</tbody></table>`
+    <div class="scroll" role="region" aria-label="Items to pay" tabindex="0">${shown.length ? `<table class="register-table to-pay-table" data-own-ticks><thead><tr><th class="to-pay-tick"><span class="sr-only">Select</span></th>${head}</tr></thead><tbody>${body}</tbody></table>`
       : `<p class="empty">${tab === 'advance' ? 'No advance purchase order is waiting for payment.' : 'No passed bill is waiting for payment.'}</p>`}</div>
     <p class="to-pay-message" data-to-pay-message role="status"></p>
     <div class="to-pay-bar" data-to-pay-bar hidden><span data-to-pay-summary></span><button type="button" class="secondary" data-to-pay-clear>Clear</button><a class="primary" data-to-pay-create href="#">Create payment advice →</a></div>

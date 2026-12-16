@@ -87,3 +87,25 @@ test('payment groups connect by /connect, take a location and are found for it',
   assert.equal(groups.forLocation('anything').length, 1);
   assert.throws(() => groups.place('-100184', 'Nowhere'), /Choose a location from the list/);
 });
+
+test('one advice pays a vendor at two sites: one approval and UTR, a payment voucher for each site', t => {
+  const w = setup(t);
+  const majri = w.put('E2', { supplier, terms: 'Advance' }, { value: 4130011, vat: 10, litres: 35000 });
+  const sastiDoc = { id: randomUUID(), type: 'E2', site: 'Sasti', day, status: 'Posted', number: 'E2-sasti', data: { supplier, terms: 'Advance' }, result: { value: 4130011, vat: 10, litres: 35000 } };
+  w.db.prepare('INSERT INTO entry_review_docs VALUES(?,?)').run(sastiDoc.id, JSON.stringify(sastiDoc));
+  let advice = w.store.write(randomUUID(), actor(), { type: 'E3', action: 'Submit', rev: 0, day, data: { references: [{ reference: majri.id, kind: 'Order', amount: 4130011 }, { reference: sastiDoc.id, kind: 'Order', amount: 4130011 }] } });
+  assert.equal(advice.site, 'Jayant'); assert.equal(advice.result.amount, 8260022);
+  assert.deepEqual(advice.result.allocations.map(row => row.site), ['Jayant', 'Sasti']);
+  // To pay no longer offers the Sasti PO: it sits in the Jayant advice.
+  const listed = toPayRows(actor(), w.sources).find(row => row.id === sastiDoc.id);
+  assert.match(listed.advice, /Awaiting approval/);
+  while (advice.status === 'Awaiting approval') advice = w.store.write(advice.id, actor(advice.result.approvals[advice.stage]), { action: 'Approve', rev: advice.rev });
+  const paid = w.store.write(advice.id, actor('Treasury'), { action: 'Confirm UTR', rev: advice.rev, utr: 'TWOSITES12345', paymentDate: day, paymentMode: 'RTGS', paymentBank: 'SBI NAGPUR CA', bankCharges: '10' });
+  const vouchers = [...w.store.list('Jayant'), ...w.store.list('Sasti')].filter(row => row.type === 'E21' && row.data.paymentAdvice === paid.id && row.data.voucherType === 'Payment');
+  assert.deepEqual(vouchers.map(row => row.site).sort(), ['Jayant', 'Sasti']);
+  const total = vouchers.reduce((sum, row) => sum + row.data.lines.filter(line => line.side === 'Dr' && line.account === supplier).reduce((a, line) => a + line.amount, 0), 0);
+  assert.equal(Math.round(total * 100) / 100, paid.result.net, 'the shares add up to the one bank payment');
+  assert.ok(vouchers.every(row => /UTR TWOSITES12345/.test(row.data.narration) && /part of one payment/.test(row.data.narration)));
+  assert.equal(vouchers.find(row => row.site === 'Jayant').data.lines.find(line => line.account === 'BANK CHARGES').amount, 10, 'bank charges on the advice\'s own site');
+  assert.equal(paid.result.paymentVouchers.length, 2);
+});

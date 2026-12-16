@@ -1,4 +1,4 @@
-// Payment advice › To pay: tick items of one vendor at one site, see their total, and open a new advice with them.
+// Payment advice › To pay: tick items of one vendor (at any of its sites), see their total, and open a new advice with them.
 {
   const panel = document.querySelector('[data-to-pay]');
   if (panel) {
@@ -7,19 +7,20 @@
     const search = panel.querySelector('[data-to-pay-search]'), vendor = panel.querySelector('[data-to-pay-vendor]'), place = panel.querySelector('[data-to-pay-location]');
     const rupees = value => '₹ ' + value.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const chosen = () => picks.filter(box => box.checked);
-    // The first tick fixes the vendor and the site; rows of any other vendor or site cannot be ticked until it is cleared.
+    // The first tick fixes the vendor; rows of any other vendor cannot be ticked until it is cleared. Its sites may differ.
     function lock() {
       const first = chosen()[0];
       for (const box of picks) {
         const lockNote = box.parentElement.querySelector('[data-lock]');
-        const other = first && (box.dataset.supplier !== first.dataset.supplier ? 'other vendor' : box.dataset.site !== first.dataset.site ? 'other site' : '');
+        const other = first && box.dataset.supplier !== first.dataset.supplier ? 'other vendor' : '';
         box.disabled = Boolean(other); box.closest('tr').classList.toggle('locked', Boolean(other));
         lockNote.hidden = !other; lockNote.textContent = other ? '🔒 ' + other : '';
       }
       const list = chosen(), total = list.reduce((sum, box) => sum + Number(box.dataset.balance), 0);
       bar.hidden = !list.length;
       if (list.length) {
-        summary.textContent = list.length + ' selected · Vendor: ' + first.dataset.vendor + ' · Total balance ' + rupees(total);
+        const sites = new Set(list.map(box => box.dataset.site)).size;
+        summary.textContent = list.length + ' selected · Vendor: ' + first.dataset.vendor + (sites > 1 ? ' · ' + sites + ' sites' : '') + ' · Total balance ' + rupees(total);
         const refs = list.map(box => ({ reference: box.dataset.ref, kind: box.dataset.kind, amount: Number(box.dataset.balance) }));
         create.href = '/entries/new/E3?' + new URLSearchParams({ site: first.dataset.site, refs: JSON.stringify(refs) });
       }
@@ -28,7 +29,7 @@
       const row = event.target.closest('tr.locked');
       if (row && message) {
         const first = chosen()[0];
-        message.textContent = '🔒 This advice is for ' + first.dataset.vendor + ' at one site. Clear the selection to start an advice for another vendor or site.';
+        message.textContent = '🔒 Vendor differs. This advice is for ' + first.dataset.vendor + '. Clear the selection to start an advice for another vendor.';
       }
     });
     for (const box of picks) box.addEventListener('change', () => { if (message) message.textContent = ''; lock(); });

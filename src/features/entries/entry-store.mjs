@@ -15,11 +15,12 @@ import { migrateHistoricalDocumentNumbers } from './historical-document-numberin
 import { transferTarget } from './transfer-destination.mjs';
 import { readingMoment } from './entry-calendar.mjs';
 import { entryReasons, reasonError } from './entry-reasons.mjs';
-import { paymentReferences } from '../payment-advice/payment-references.mjs';
+import { paymentReferences, adviceSites } from '../payment-advice/payment-references.mjs';
+import { paymentActor } from '../payment-advice/payment-sites.mjs';
 import { bankOf } from '../payment-advice/bank-check.mjs';
 import { transferVoucher } from './branch-vouchers.mjs';
 import { grnVoucher } from './grn-voucher.mjs';
-import { billVouchers, advanceTdsVoucher, paymentVoucher } from './bill-vouchers.mjs';
+import { billVouchers, advanceTdsVoucher, paymentVouchers } from './bill-vouchers.mjs';
 import { stockJournalVoucher } from './journal-voucher.mjs';
 import { consumptionVoucher } from './consumption-voucher.mjs';
 import { siteTransferStep, transferSeenAt, transferOpenTo, transferNotices } from './site-transfer.mjs';
@@ -212,9 +213,14 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     siteConfig('E3',actor.site,day);
     return {...doc,day};
   }
+  // A payment advice may pay its vendor's references at other sites, but only those where its maker prepares payments.
+  function checkPaymentSites(doc,actor) {
+    for (const site of adviceSites(doc,all())) if (site!==doc.site) check(paymentActor(actor,site),'You do not prepare payments at '+site+', so its bills and purchase orders cannot go on this advice. Choose a posted bill or purchase order of a site where you prepare payments.');
+  }
   function previewPayment(actor,body) {
     const doc=paymentContext(actor,body);
     doc.data=validateFields(definition('E3',actor.site),body.data??{});
+    checkPaymentSites(doc,actor);
     return calculate(doc);
   }
   function stampReading(doc,body,now) {
@@ -478,6 +484,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
           if (siteFor && doc.type==='E11') doc.vehicleChecksVersion=1;
           if (siteFor && doc.type==='E8') doc.billChecksVersion=1;
           if (doc.type==='E1' && config && !doc.indentItem) doc.indentItem={...config.item};
+          if (doc.type==='E3') checkPaymentSites(doc,actor);
           doc.result=calculate(doc);assignNumber(doc);doc.stage=0;
           if (saveIndent) {
             doc.result={...doc.result,approvals:[],telegramAllowed:false};
@@ -542,13 +549,17 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
           assignNumber(voucher); persist(voucher,'Pulse','TDS voucher for the advance Payment Advice '+formatIndentNumber(doc.number||''));
           doc.result.tdsVoucher={id:voucher.id,number:formatIndentNumber(voucher.number)};
         }
-        // The bank payment goes into the books as a Payment voucher: the supplier Dr, the paying bank Cr.
-        const paid=paymentVoucher(doc);
-        if (paid&&!doc.result.paymentVoucher) {
-          const voucher={id:randomUUID(),type:'E21',site:paid.site,maker:'Pulse',role:'System',createdBy:'Pulse',createdByRole:'Auto · Payment Advice',day:paid.day,created:now.toISOString(),rev:0,status:'Posted',number:'',data:paid.data,result:paid.result,stage:0};
-          assignNumber(voucher); persist(voucher,'Pulse','Payment voucher for the Payment Advice '+formatIndentNumber(doc.number||''));
-          doc.result.paymentVoucher={id:voucher.id,number:formatIndentNumber(voucher.number)};
-        } else if (!paid) doc.result.paymentVoucherMissing='No paying bank was entered, so no payment voucher was posted; book it from the bank statement.';
+        // The bank payment goes into the books as Payment vouchers: the supplier Dr, the paying bank Cr, one per site paid.
+        const paid=paymentVouchers(doc);
+        if (paid.length&&!doc.result.paymentVoucher) {
+          const made=paid.map(part=>{
+            const voucher={id:randomUUID(),type:'E21',site:part.site,maker:'Pulse',role:'System',createdBy:'Pulse',createdByRole:'Auto · Payment Advice',day:part.day,created:now.toISOString(),rev:0,status:'Posted',number:'',data:part.data,result:part.result,stage:0};
+            assignNumber(voucher); persist(voucher,'Pulse','Payment voucher for the Payment Advice '+formatIndentNumber(doc.number||''));
+            return {id:voucher.id,number:formatIndentNumber(voucher.number),site:part.site};
+          });
+          doc.result.paymentVoucher={...made[0],number:made.map(row=>row.number).join(', ')};
+          if (made.length>1) doc.result.paymentVouchers=made;
+        } else if (!paid.length) doc.result.paymentVoucherMissing='No paying bank was entered, so no payment voucher was posted; book it from the bank statement.';
       } else if (action==='Record credit note') {
         // The post-sale discount stays outstanding on the bill match until its credit notes add up to it.
         check(doc.type==='E8' && doc.status==='Posted' && doc.site===actor.site && ['Accounts Executive','Head – Accounts'].includes(role),

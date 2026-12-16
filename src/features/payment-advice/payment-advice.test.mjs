@@ -66,8 +66,13 @@ test('multiple PO and bill references save, approve, confirm UTR and reopen as o
 
 test('server rejects mixed parties, sites, repeated references, future sources and excess allocations',t=>{
   const w=setup(t),first=w.order(),other=w.order(500,'Other party'),elsewhere=w.order(500,supplier,{site:'Sasti'}),future=w.order(500,supplier,{day:'2099-01-01'}),bill=w.bill(first);
-  assert.throws(()=>w.submit([w.choose(first,100),w.choose(other,100)]),/same party/);
-  for(const source of [elsewhere,future])assert.throws(()=>w.submit([w.choose(source,100)]),/posted bill or purchase order/);
+  assert.throws(()=>w.submit([w.choose(first,100),w.choose(other,100)]),/same party: this advice is for/);
+  // One advice pays the vendor's items at several sites; each allocation keeps its site.
+  const across=w.submit([w.choose(w.order(),100),w.choose(elsewhere,100)]);
+  assert.deepEqual(across.result.allocations.map(row=>row.site),['Jayant','Sasti']);
+  const limited={...actor(),assignments:[{site:'Jayant',profile:roleKey('Accounts Executive')}]};
+  assert.throws(()=>w.store.write(randomUUID(),limited,{type:'E3',action:'Submit',rev:0,day,data:{references:[w.choose(elsewhere,100)]}}),/You do not prepare payments at Sasti/,'another site only where the maker prepares payments');
+  assert.throws(()=>w.submit([w.choose(future,100)]),/posted bill or purchase order/);
   assert.throws(()=>w.submit([w.choose(first,100),w.choose(first,100)]),/only once/);
   assert.throws(()=>w.submit([w.choose(first,1001)]),/available balance/);
   assert.throws(()=>w.submit([w.choose(first,700),w.choose(bill,400)]),/Combined bill and order/);
@@ -140,7 +145,7 @@ test('preview validates and never writes a document, file, history entry or numb
   const result=w.store.previewPayment(actor(),{day,data:{references:[w.choose(order,100)]}});
   assert.equal(result.amount,100);assert.deepEqual(tables.map(count),before);
   assert.throws(()=>w.store.previewPayment(actor('Treasury'),{day,data:{references:[w.choose(order,100)]}}),/initiator role/);
-  assert.throws(()=>w.store.previewPayment(actor('Accounts Executive','Sasti'),{day,data:{references:[w.choose(order,100)]}}),/posted bill or purchase order/);
+  assert.throws(()=>w.store.previewPayment({...actor('Accounts Executive','Sasti'),assignments:[{site:'Sasti',profile:roleKey('Accounts Executive')}]},{day,data:{references:[w.choose(order,100)]}}),/You do not prepare payments at Jayant/);
 });
 
 test('50 references persist without truncation and invalid UTR evidence rolls back the confirmation',t=>{
@@ -220,7 +225,11 @@ test('references are listed by location across its sites, and one advice is file
   assert.deepEqual(paymentSites(person,'CMPL Madhya Pradesh').map(row=>row.site),['Jayant','Dudhichua OC']);
   const siteOf=id=>({[order.id]:'Jayant',[other.id]:'Dudhichua OC'})[id];
   assert.equal(paymentWriter(person,{location:'CMPL Madhya Pradesh',references:JSON.stringify([w.choose(order,100)]),siteOf}).writer.site,'Jayant');
-  assert.throws(()=>paymentWriter(person,{location:'CMPL Madhya Pradesh',references:[w.choose(order,100),w.choose(other,100)],siteOf}),/one site only/);
+  // One vendor's references at two sites go on one advice, filed under the first; a site the person cannot pay at is refused.
+  const both=paymentWriter(person,{location:'CMPL Madhya Pradesh',references:[w.choose(order,100),w.choose(other,100)],siteOf});
+  assert.deepEqual([both.writer.site,both.sites],['Jayant',['Jayant','Dudhichua OC']]);
+  assert.equal(paymentWriter(person,{references:[w.choose(order,100),w.choose(other,100)],siteOf,saved:'Dudhichua OC'}).writer.site,'Dudhichua OC','a saved advice stays filed where it was');
+  assert.throws(()=>paymentWriter({...actor('Accounts Executive','Jayant'),assignments:[{site:'Jayant',profile:roleKey('Accounts Executive')}]},{references:[w.choose(order,100),w.choose(other,100)],siteOf}),/You do not prepare payments at Dudhichua OC/);
   // References of any location may be paid: the advice is filed under their site and takes its location.
   const moved=paymentWriter(person,{location:'CMPL Nagpur',references:[w.choose(order,100)],siteOf});
   assert.deepEqual([moved.writer.site,moved.location],['Jayant','CMPL Madhya Pradesh']);

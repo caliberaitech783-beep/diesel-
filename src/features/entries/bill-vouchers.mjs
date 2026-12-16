@@ -12,6 +12,7 @@ import { storeSite } from './branch-vouchers.mjs';
 import { grirCostAccount, grnVoucher } from './grn-voucher.mjs';
 import { formatIndentNumber } from './indent-details.mjs';
 import { voucherAccounts } from './voucher.mjs';
+import { locationName } from './site-locations.mjs';
 
 export const priceDifferenceAccount = 'PRICE DIFFERENCE A/C', roundOffAccount = 'ROUND OFF ACCOUNT';
 const money = value => Math.round((Number(value) + Number.EPSILON) * 100) / 100;
@@ -80,20 +81,34 @@ export function advanceTdsVoucher(advice, accounts = voucherAccounts()) {
     result: { voucherType: 'Journal', location, lines, total: tds, paymentAdvice: advice.id, approvals: [] } };
 }
 
-// The bank payment of a Payment Advice, posted by Pulse when Treasury confirms the UTR, as a Payment voucher:
+// The bank payment of a Payment Advice, posted by Pulse when Treasury confirms the UTR, as Payment vouchers:
 //   Supplier Dr net paid · the paying bank Cr net paid, and bank charges, when entered: BANK CHARGES Dr · the bank Cr.
-// With the advance TDS journal (Supplier Dr TDS · TDS payable Cr) the supplier is debited the gross amount of the advice.
-export function paymentVoucher(advice, accounts = voucherAccounts()) {
+// An advice paying the vendor at several sites posts one voucher per site, each for its share of the net paid, all with
+// the same UTR; bank charges go on the voucher of the advice's own site. With the advance TDS journal (Supplier Dr TDS ·
+// TDS payable Cr) the supplier is debited the gross amount of the advice.
+export function paymentVouchers(advice, accounts = voucherAccounts()) {
   const r = advice.result ?? {}, supplier = r.supplier ?? advice.data?.party, bank = String(r.paymentBank ?? advice.data?.bank ?? '').trim();
-  const net = money(r.net ?? r.amount ?? 0), charges = money(r.bankCharges ?? 0);
-  if (!supplier || !bank || !(net > 0)) return null;
+  const net = money(r.net ?? r.amount ?? 0), charges = money(r.bankCharges ?? 0), gross = money(r.amount ?? net);
+  if (!supplier || !bank || !(net > 0)) return [];
   const chargeAccount = accounts.find(row => /bank charge/i.test(row.name))?.name ?? 'BANK CHARGES';
-  const lines = [{ side: 'Dr', account: supplier, amount: net }, ...(charges > 0 ? [{ side: 'Dr', account: chargeAccount, amount: charges }] : []),
-    { side: 'Cr', account: bank, amount: money(net + charges), bank: true }];
-  const site = storeSite(advice.site), location = advice.data?.location ?? advice.site, number = formatIndentNumber(advice.number || '');
-  const refs = (r.allocations ?? []).map(row => formatIndentNumber(row.number ?? '')).filter(Boolean).join(', ');
-  const narration = 'Being payment made vide ' + number + (refs ? ' against ' + refs : '') + (r.paymentMode ? ' · ' + r.paymentMode : '') + (r.utr ? ' UTR ' + r.utr : '')
-    + (charges > 0 ? ' · bank charges ₹ ' + rate2(charges) : '');
-  return { site, day: r.paymentDate ?? advice.day, data: { location, voucherType: 'Payment', bank, mode: r.paymentMode ?? '', autoRef: number, narration, lines, paymentAdvice: advice.id },
-    result: { voucherType: 'Payment', location, bank, lines, total: money(net + charges), paymentAdvice: advice.id, approvals: [] } };
+  const allocations = r.allocations ?? [];
+  const bySite = new Map();
+  for (const row of allocations) { const site = row.site ?? advice.site; bySite.set(site, money((bySite.get(site) ?? 0) + Number(row.amount))); }
+  if (!bySite.size) bySite.set(advice.site, gross);
+  const sites = [advice.site, ...[...bySite.keys()].filter(site => site !== advice.site)].filter(site => bySite.has(site));
+  let left = net;
+  const number = formatIndentNumber(advice.number || '');
+  return sites.map((site, index) => {
+    const share = index === sites.length - 1 ? money(left) : money(net * bySite.get(site) / (gross || 1));
+    left = money(left - share);
+    const extra = site === advice.site ? charges : 0, location = site === advice.site ? advice.data?.location ?? advice.site : locationName(site) || site;
+    const lines = [{ side: 'Dr', account: supplier, amount: share }, ...(extra > 0 ? [{ side: 'Dr', account: chargeAccount, amount: extra }] : []),
+      { side: 'Cr', account: bank, amount: money(share + extra), bank: true }];
+    const refs = allocations.filter(row => (row.site ?? advice.site) === site).map(row => formatIndentNumber(row.number ?? '')).filter(Boolean).join(', ');
+    const narration = 'Being payment made vide ' + number + (refs ? ' against ' + refs : '') + (r.paymentMode ? ' · ' + r.paymentMode : '') + (r.utr ? ' UTR ' + r.utr : '')
+      + (sites.length > 1 ? ' · part of one payment of ₹ ' + rate2(net + charges) + ' for ' + sites.length + ' sites' : '') + (extra > 0 ? ' · bank charges ₹ ' + rate2(extra) : '');
+    return { site: storeSite(site), day: r.paymentDate ?? advice.day, data: { location, voucherType: 'Payment', bank, mode: r.paymentMode ?? '', autoRef: number, narration, lines, paymentAdvice: advice.id },
+      result: { voucherType: 'Payment', location, bank, lines, total: money(share + extra), paymentAdvice: advice.id, approvals: [] } };
+  });
 }
+export const paymentVoucher = (advice, accounts) => paymentVouchers(advice, accounts)[0] ?? null;
