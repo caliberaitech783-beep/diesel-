@@ -23,6 +23,9 @@ export function createIndentApprovalStore(db, prefix = 'indent', options = {}) {
   // A person's Telegram chat, per bot, from the number they shared with it. Lists that share a bot find their people here.
   db.exec(`CREATE TABLE IF NOT EXISTS telegram_contacts (bot TEXT NOT NULL, phone TEXT NOT NULL, chat_id TEXT NOT NULL, linked_at TEXT NOT NULL, PRIMARY KEY (bot, phone))`);
   const bot = options.bot ?? prefix;
+  // People linked to this list before the shared contacts table existed count for every list on the same bot (payment
+  // advices on the PO bot), matched by their mobile number.
+  db.prepare(named(`INSERT OR IGNORE INTO telegram_contacts (bot, phone, chat_id, linked_at) SELECT ?, phone, chat_id, COALESCE(linked_at, '') FROM indent_approvers WHERE chat_id IS NOT NULL`)).run(bot);
   const contactChat = phone => db.prepare('SELECT chat_id FROM telegram_contacts WHERE bot=? AND phone=?').get(bot, phoneKey(phone))?.chat_id ?? null;
   const withChat = row => row && { ...row, chat_id: row.chat_id ?? contactChat(row.phone) };
   const hashOf = (salt, code) => createHash('sha256').update(salt + ':' + code).digest('hex');
