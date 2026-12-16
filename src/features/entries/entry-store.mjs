@@ -17,6 +17,7 @@ import { readingMoment } from './entry-calendar.mjs';
 import { entryReasons, reasonError } from './entry-reasons.mjs';
 import { paymentReferences, adviceSites } from '../payment-advice/payment-references.mjs';
 import { paymentActor } from '../payment-advice/payment-sites.mjs';
+import { diversionSites, scheduleLocation } from './delivery-schedule-auto.mjs';
 import { bankOf } from '../payment-advice/bank-check.mjs';
 import { transferVoucher } from './branch-vouchers.mjs';
 import { grnVoucher } from './grn-voucher.mjs';
@@ -735,6 +736,9 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     check(!all().some(row=>row.type==='E18'&&row.data?.ds===doc.id&&!['Draft','Returned','Superseded'].includes(row.status)),'Material In is already made for this schedule, so its route cannot change.');
     const from=doc.data.deliveryLocation;
     if (from===to) return doc;
+    // A diversion stays within the purchase order's location.
+    const allowed=diversionSites(doc), home=scheduleLocation(doc)?.name??'its location';
+    check(allowed.includes(to),'A diversion stays within the purchase order\'s location ('+home+'). '+(allowed.length?'Choose '+allowed.join(', ').replace(/, ([^,]*)$/,' or $1')+', or send it with an Inter Unit Transfer after receiving it.':home+' has no other site to divert to.'));
     const by=personOf(actor)||actor.id, at=new Date().toISOString();
     doc.data={...doc.data,deliveryLocation:to};
     doc.result={...doc.result,route:to===doc.data.orderSite?null:{to,by,at},routeHistory:[...(doc.result.routeHistory??[]),{at,from,to,by}]};

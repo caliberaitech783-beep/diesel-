@@ -2,6 +2,7 @@
 // to the PO's site, with the PO's expected delivery date, item, vehicle and transporter. The buyer may then divert it
 // (Update Route) to another site; Material In receives it at the site it is routed to.
 import { entrySites } from './entry-sites.mjs';
+import { locationOf } from './site-locations.mjs';
 import { formatIndentNumber } from './indent-details.mjs';
 
 export const autoScheduleTypes = ['E4'];
@@ -20,5 +21,16 @@ export function scheduleFromOrder(po) {
   };
 }
 
-// The sites a schedule may be routed to: every site of the directory other than where it now goes.
-export const diversionSites = (doc, sites = entrySites.map(row => row.name)) => [...new Set(sites)].filter(name => name && name !== doc.data?.deliveryLocation);
+// The sites a schedule may be routed to: the other sites of its purchase order's location, never a site of another
+// location (its GST, billing and books belong to the PO's location) and never a location name itself.
+export const scheduleLocation = doc => locationOf(doc.data?.orderSite ?? doc.data?.deliveryLocation ?? doc.site) ?? locationOf(doc.site);
+export const diversionSites = doc => {
+  const home = scheduleLocation(doc);
+  return home ? home.sites.filter(name => name !== doc.data?.deliveryLocation) : [];
+};
+// Why a schedule cannot be routed elsewhere, or '' when it can.
+export function diversionRefusal(doc) {
+  const home = scheduleLocation(doc);
+  if (!home) return 'Its site is not placed under a location, so there is no site to divert to. Ask an administrator to place it.';
+  return diversionSites(doc).length ? '' : home.name + ' has no other site to divert to. Send it on with an Inter Unit Transfer after receiving it.';
+}

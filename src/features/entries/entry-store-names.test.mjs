@@ -71,6 +71,12 @@ test('an approved PO gets its Delivery Schedule from Pulse; Update Route diverts
   const routed = store.routeSchedule(ds.id, { id: 'suyog', site: 'Sasti', requestedBy: 'SUYOG SUBHASH PATIL' }, 'Majri OC');
   assert.deepEqual([routed.data.deliveryLocation, routed.result.route.to, routed.result.route.by], ['Majri OC', 'Majri OC', 'SUYOG SUBHASH PATIL']);
   assert.deepEqual(routed.result.routeHistory.map(step => [step.from, step.to]), [['Sasti OC', 'Majri OC']]);
+  // A diversion stays within the PO's location: only the other CMPL Nagpur sites are offered, and another location is refused.
+  const { diversionSites } = await import('./delivery-schedule-auto.mjs');
+  assert.deepEqual(diversionSites(routed), ['Sasti OC', 'Dhoptala OC (2nd)', 'Gauri Pauni OC (2nd)', 'Lalpeth OC']);
+  assert.throws(() => store.routeSchedule(ds.id, { id: 'suyog', site: 'Sasti', requestedBy: 'SUYOG SUBHASH PATIL' }, 'Jayant OC'),
+    /A diversion stays within the purchase order's location \(CMPL Nagpur\)\. Choose Sasti OC, Dhoptala OC \(2nd\), Gauri Pauni OC \(2nd\) or Lalpeth OC, or send it with an Inter Unit Transfer/);
+  assert.throws(() => store.routeSchedule(ds.id, { id: 'suyog', site: 'Sasti', requestedBy: 'SUYOG SUBHASH PATIL' }, 'CMPL Nagpur'), /stays within/);
   createEntryStore(db);
   assert.equal(store.everyEntry().filter(row => row.type === 'E4').length, 1, 'made only once');
 });
