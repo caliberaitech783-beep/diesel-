@@ -16,11 +16,15 @@ test('indent registers include saved and earlier submitted indents while excludi
   }));
   const purchaseDraft={...rows[0],id:'purchase',type:'E2'};
   assert.deepEqual(filterRegister([...rows,purchaseDraft],undefined,registerFilters({})).map(row=>row.id).toSorted(),[...rows.slice(1,4),purchaseDraft].map(row=>row.id).toSorted());
-  assert.deepEqual(filterRegister(rows,'E1',registerFilters({status:'Draft'})),[]);
+  // The indent register filters by Draft, Saved and Approved: Draft lists the drafts, Saved those sent for sanction,
+  // Approved the sanctioned ones.
+  assert.deepEqual(filterRegister(rows,'E1',registerFilters({status:'Draft'})).map(row=>row.status),['Draft']);
+  assert.deepEqual(filterRegister(rows,'E1',registerFilters({status:'Saved'})).map(row=>row.status).toSorted(),['Awaiting approval','Saved']);
+  assert.deepEqual(filterRegister(rows,'E1',registerFilters({status:'Approved'})).map(row=>row.status),['Posted']);
   assert.deepEqual(filterRegister(rows,'E1',registerFilters({q:'IND-0'})),[]);
 });
 
-test('saved-only indent records, totals and exports hide drafts until Save indent completes',async t=>{
+test('indent records, totals and exports leave drafts out unless the Draft filter is chosen',async t=>{
   const db=openDieselDatabase(':memory:');
   const server=createLocalWorkspace(db).listen(0,'127.0.0.1');await once(server,'listening');
   t.after(async()=>{await new Promise(resolve=>server.close(resolve));db.close();});
@@ -34,12 +38,15 @@ test('saved-only indent records, totals and exports hide drafts until Save inden
   const saved=store.write(randomUUID(),actor,{type:'E1',day,action:'Save indent',rev:0,data:{litres:200,requiredBy:2}});
   for(const path of ['/entries/type/E1','/entries/type/E1?status=Draft','/entries','/entries?status=Draft']) {
     const html=await (await fetch(origin+path,{headers})).text();
+    // A draft indent shows only when the Draft filter is chosen; otherwise the register lists saved indents.
+    if (path.includes('status=Draft')) { assert.match(html,new RegExp(draft.id)); continue; }
     assert.doesNotMatch(html,new RegExp(draft.id));
     assert.doesNotMatch(html,new RegExp(draft.number));
     if(path.startsWith('/entries/type/E1')) {
       assert.match(html,new RegExp(saved.number));
       assert.match(html,/Records <small>1<\/small>/);
-      assert.doesNotMatch(html,/<option value="Draft"|<option value="Returned"/);
+      assert.match(html,/<option value="Draft">Draft<\/option><option value="Saved">Saved<\/option><option value="Approved">Approved<\/option>/,"the indent register filters by Draft, Saved and Approved");
+      assert.doesNotMatch(html,/<option value="Returned"/);
     }
     if(path==='/entries') assert.match(html,/<h1>All entries<\/h1>/);
   }

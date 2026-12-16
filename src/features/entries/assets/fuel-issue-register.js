@@ -288,7 +288,9 @@ function mDocs() {
   // The same three as every form; Created By stays blank until the entry is saved.
   $('docs').innerHTML = `<div class="${mLastNo ? '' : 'pend'}"><span>Entry No.</span><b>${mLastNo ? esc(mLastNo.no) : 'Auto-generated'}</b><small>${mLastNo ? 'Saved' : 'On save'}</small></div>`
    + `<div class="${mLastNo ? '' : 'pend'}"><span>Created On</span><b>${mLastNo ? esc(mLastNo.at.split(' ')[0]) : '—'}</b><small>${mLastNo ? esc(mLastNo.at.split(' ').slice(1).join(' ')) : '&nbsp;'}</small></div>`
-   + `<div class="${mLastNo ? '' : 'pend'}"><span>Created By</span><b>${mLastNo ? esc(ME.name) : '—'}</b><small>${mLastNo ? esc([ME.code, D.role].filter(Boolean).join(' · ')) : '&nbsp;'}</small></div>`;
+   + `<div class="${mLastNo ? '' : 'pend'}"><span>Created By</span><b>${mLastNo ? esc(ME.name) : '—'}</b><small>${mLastNo ? esc([ME.code, D.role].filter(Boolean).join(' · ')) : '&nbsp;'}</small></div>`
+   // The Consumption voucher Pulse posted with the saved issue, as on the saved record.
+   + (mLastNo?.voucher ? `<div><span>Consumption Voucher No.</span><b><a href="/entries/record/${esc(mLastNo.voucher.id)}" target="_blank" rel="noopener">${esc(mLastNo.voucher.no)}</a></b><small>Consumption · Inventory Cr</small></div>` : '');
 }
 $('m_loc').innerHTML = '<option value="">Select</option>' + LOCS.map(l => `<option>${esc(l)}</option>`).join('');
 /* Type-ahead lists: as letters or numbers are typed, the list under the box shows only the matching entries.
@@ -478,7 +480,7 @@ async function mSave(andNew) {
     const e = done.entry;
     sto.stock = +(sto.stock - q).toFixed(2); takeFifo(sto, q);
     const L = (LAST[plate(v.no)] ??= {}); if (data.kmr != null) { L.kmr = data.kmr; L.kmrAt = $('m_date').value; } if (data.hmr != null) { L.hmr = data.hmr; L.hmrAt = $('m_date').value; }
-    ENTRIES.unshift(e); mLastNo = { no: e.no, at: stamp(e.at) }; renderList(e.no); mDocs();
+    ENTRIES.unshift(e); mLastNo = { no: e.no, at: stamp(e.at), voucher: e.voucher }; renderList(e.no); mDocs();
     // Saved quietly: the entry appears at the top of Entries This Shift, with no pop-up.
     if (andNew) { mClear(true); mLastNo = null; mDocs(); $('m_veh').focus(); } else showSto();
   } catch (error) {
