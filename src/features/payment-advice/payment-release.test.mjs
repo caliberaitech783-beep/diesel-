@@ -154,3 +154,10 @@ test('a payment advice needs Head – Accounts only, or just the OTP when the Pa
   assert.ok(held.decidePayment(otp.id, { status: 'approved', by: 'Suyog (OTP)' }));
   assert.equal(held.list('Jayant').find(row => row.id === otp.id).status, 'Awaiting Treasury');
 });
+
+test('Inter Unit Transfer approvers are told approval is in Diesel only, with no OTP', async () => {
+  const { transferApproversPage } = await import('../indent-approval/transfer-approvers.mjs');
+  const page = transferApproversPage({ name: 'Admin', approvers: [{ id: 1, site: 'Majri', name: 'Store Head', pulse_login: 'store.head', phone: '9000000001' }], sites: ['Majri'] });
+  assert.match(page, /there is no OTP for Inter Unit Transfers/);
+  assert.doesNotMatch(page, /for Telegram OTP|invite-copy/);
+});

@@ -13,7 +13,7 @@ import { recordMasters } from '../masters/records-fields.mjs';
 import { createApprovalDelivery } from '../entries/approval-delivery.mjs';
 import { registerIndentApproval } from '../indent-approval/approval-routes.mjs';
 import { registerTransferApprovers } from '../indent-approval/transfer-approvers.mjs';
-import { orderKind, paymentKind, transferKind } from '../indent-approval/approval-kinds.mjs';
+import { orderKind, paymentKind } from '../indent-approval/approval-kinds.mjs';
 import { phoneKey } from '../indent-approval/approval-store.mjs';
 import { registerSummaryBot } from '../diesel-summary/summary-bot.mjs';
 import { registerPaymentGroups } from '../payment-advice/payment-groups.mjs';
@@ -202,13 +202,12 @@ export function registerSignIn(app, { env, fetcher, itemSubmissions, entryReview
       async getProfile(request) { return (await verifySession(request))?.profile ?? null; },
       isAdmin: profile => typeof profile?.login === 'string' && allowedLogins.has(profile.login.trim().toLowerCase()) };
     const orderApproval = sharedMasterDb ? registerIndentApproval(app, { db: sharedMasterDb, ...signedIn, alsoOnBot: () => [paymentGroups, paymentApproval, transferOtp].filter(Boolean) }, {
-      ...orderKind, alsoListed: phone => [paymentApproval?.listed(phone) && 'Payment advices', transferApprovers?.all().some(row => row.phone && row.phone === phoneKey(phone)) && 'Inter Unit Transfer requests'].filter(Boolean) }) : undefined;
+      ...orderKind, alsoListed: phone => [paymentApproval?.listed(phone) && 'Payment advices'].filter(Boolean) }) : undefined;
     paymentApproval = sharedMasterDb ? registerIndentApproval(app, { db: sharedMasterDb, ...signedIn }, paymentKind) : undefined;
     // Inter Unit Transfer requests are approved by the people an administrator lists for the site that gives the diesel.
     transferApprovers = sharedMasterDb ? registerTransferApprovers(app, { db: sharedMasterDb, publicOrigin: publicUrl.origin, startSignIn,
       getProfile: signedIn.getProfile, isAdmin: signedIn.isAdmin, contactChat: phone => orderApproval?.contactChat(phone), botName: () => orderApproval?.status().bot.username ?? '' }) : undefined;
-    transferOtp = sharedMasterDb ? registerIndentApproval(app, { db: sharedMasterDb, ...signedIn }, { ...transferKind,
-      approversFor: doc => (transferApprovers?.people(doc.data?.toSite) ?? []).map(row => ({ key: 'l' + row.pulse_login, name: row.name, pulse_login: row.pulse_login, phone: row.phone })) }) : undefined;
+    // Inter Unit Transfer requests are no longer approved by OTP: the listed approvers use Approve & Dispatch in Diesel.
     // Telegram groups told when a payment advice is paid, on the PO bot.
     paymentGroups = sharedMasterDb ? registerPaymentGroups(app, { db: sharedMasterDb, publicOrigin: publicUrl.origin, startSignIn, getProfile: signedIn.getProfile, isAdmin: signedIn.isAdmin,
       telegram: () => orderApproval?.telegram }) : undefined;
