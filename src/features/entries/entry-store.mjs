@@ -489,7 +489,11 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
           if (saveIndent) {
             doc.result={...doc.result,approvals:[],telegramAllowed:false};
             doc.status='Saved';
-          } else if (doc.result.approvals.length) doc.status='Awaiting approval'; else finish(doc);
+          } else {
+            // With people on the Payment approver list, their OTP is the one approval of a payment advice: no role steps first.
+            if (doc.type==='E3' && holdPayment(doc)) doc.result={...doc.result,approvals:[],otpOnly:true};
+            if (doc.result.approvals.length) doc.status='Awaiting approval'; else finish(doc);
+          }
         }
         if (doc.type==='E1') assignNumber(doc);
       } else if (action==='Edit' && doc.type!=='E2') {

@@ -51,6 +51,7 @@ import { masterRows } from './live-masters.mjs';
 import { createRemoteApproval } from './remote-approval.mjs';
 import { registerRemoteApproval } from './remote-approval-routes.mjs';
 import { registerPaymentAdvice } from '../payment-advice/payment-routes.mjs';
+import { ownPayment } from './approval-roles.mjs';
 import { paymentActor, paymentSites, paymentWriter, paymentLocation } from '../payment-advice/payment-sites.mjs';
 import { startingReferences } from '../payment-advice/to-pay.mjs';
 import { paymentAdviceCsvRows } from '../payment-advice/payment-export.mjs';
@@ -93,12 +94,18 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
       const engine=doc.type==='E3'?paymentApproval:doc.type==='E19'?transferOtp:null;
       const waiting=engine&&((doc.type==='E3'&&doc.status==='Awaiting approval')||(doc.type==='E19'&&doc.status==='Requested'&&!doc.result?.otpApproval))?engine.decision(doc.id):null;
       if (waiting) doc.approval=waiting;
+      // A payment advice says whom it waits for and where they act; an approver on the list decides on the advice itself.
+      if (doc.type==='E3'&&waiting?.status==='pending') {
+        if (doc.stage<(doc.result.approvals?.length??0)) waiting.detail='Waiting for '+doc.result.approvals[doc.stage]+' to approve in Diesel, then an OTP from the Payment approver list';
+        else waiting.detail+=' · An approver can press Approve on this page, or give their OTP to '+(doc.createdBy||'the person who saved it')+', who types it here';
+        if (doc.stage>=(doc.result.approvals?.length??0)&&!ownPayment(doc,actor)&&paymentApproval?.mayDecide?.(actor.login)) doc.decide=paymentApproval.waiting(doc.id);
+      }
     }
     // The person who saved an entry waiting for OTPs types them on its page.
     for (const doc of docs) {
       const engine=doc.type==='E2'?orderApproval:doc.type==='E3'?paymentApproval:doc.type==='E19'?transferOtp:null;
       const waiting=(doc.type==='E2'||doc.type==='E3')?doc.status==='Awaiting approval':doc.type==='E19'&&doc.status==='Requested'&&!doc.result?.otpApproval;
-      if (engine?.otpView && waiting && doc.maker===actor.id) { const view=engine.otpView(doc.id); if (view?.status==='pending'&&view.approvers.length) doc.otp=view; }
+      if (engine?.otpView && waiting && (doc.maker===actor.id||(doc.type==='E3'&&ownPayment(doc,actor)))) { const view=engine.otpView(doc.id); if (view?.status==='pending'&&view.approvers.length) doc.otp=view; }
     }
     if (!indentApproval) return docs;
     // Only a person on the approver list sees the sanction quantity and the Approve and Decline controls.

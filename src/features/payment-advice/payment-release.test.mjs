@@ -131,3 +131,26 @@ test('an advice opened from To pay at another site is saved by the person who op
   assert.equal(save.status, 200, JSON.stringify(body));
   assert.equal(w.store.list('Jayant').find(row => body.url.endsWith(row.id))?.site, 'Jayant', 'filed under the site of its references');
 });
+
+test('a payment advice needs Head – Accounts only, or just the OTP when the Payment approver list has people; its maker never approves it', async t => {
+  const { mayApproveEntry } = await import('../entries/approval-roles.mjs');
+  const w = setup(t);
+  const order = w.put('E2', { supplier, terms: 'Advance' }, { value: 1000, vat: 10, litres: 10 });
+  const maker = { ...actor(), login: 'siddharth' };
+  const plain = w.store.write(randomUUID(), maker, { type: 'E3', action: 'Submit', rev: 0, day, data: { references: [{ reference: order.id, kind: 'Order', amount: 500 }] } });
+  assert.deepEqual(plain.result.approvals, ['Head – Accounts'], 'no CFO step');
+  assert.equal(plain.makerLogin, 'siddharth');
+  const head = { ...actor('Head – Accounts'), login: 'siddharth' };
+  assert.equal(mayApproveEntry(plain, head), false, 'the maker cannot approve after switching to Head – Accounts');
+  assert.equal(mayApproveEntry(plain, { ...actor('Head – Accounts'), login: 'ashish' }), true);
+  assert.throws(() => w.store.write(plain.id, head, { action: 'Approve', rev: plain.rev }), /another reviewer or stage/);
+  // With people on the Payment approver list, the OTP is the one approval: no role steps.
+  const db = openDieselDatabase(':memory:'); t.after(() => db.close());
+  const held = createEntryStore(db, { holdPayment: () => true });
+  const again = { id: randomUUID(), type: 'E2', site: 'Jayant', day, status: 'Posted', number: 'E2-held', data: { supplier, terms: 'Advance' }, result: { value: 1000, vat: 10, litres: 10 } };
+  db.prepare('INSERT INTO entry_review_docs VALUES(?,?)').run(again.id, JSON.stringify(again));
+  const otp = held.write(randomUUID(), maker, { type: 'E3', action: 'Submit', rev: 0, day, data: { references: [{ reference: again.id, kind: 'Order', amount: 1000 }] } });
+  assert.deepEqual([otp.status, otp.result.approvals, otp.result.otpOnly], ['Awaiting approval', [], true]);
+  assert.ok(held.decidePayment(otp.id, { status: 'approved', by: 'Suyog (OTP)' }));
+  assert.equal(held.list('Jayant').find(row => row.id === otp.id).status, 'Awaiting Treasury');
+});
