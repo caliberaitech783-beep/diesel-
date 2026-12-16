@@ -154,7 +154,7 @@ export const purchasing = {
       const valueBeforeVat=selection?.valueBeforeVat??(onAccount?amount:money(amount/(1+(po.result.vat??0)/100)));
       const deduction=accountDeduction(c,supplier,'purchase',valueBeforeVat,amount,d.tds);
       return once({ ...carried,supplier:supplier.code,bank:'Verified supplier account',amount,valueBeforeVat,...deduction,...onTds(deduction.tds),
-        approvals:['Head – Accounts','CFO'] });
+        approvals:['Head – Accounts'] });
     }
     const yearStart=Number(c.doc.day.slice(0,4))-(c.doc.day.slice(5,7)<'04'?1:0)+'-04-01';
     const paid=c.all.filter(r=>r.id!==c.doc.id&&r.type==='E3'&&r.status==='Posted'&&r.day>=yearStart&&r.day<=c.doc.day&&r.result.supplier===supplierCode)
@@ -165,6 +165,6 @@ export const purchasing = {
     const tds=d.tds===undefined?worked:money(d.tds);
     const rateGiven=Number(d.tdsPercent);
     return once({ ...carried,supplier:supplierCode, bank:review.bank, amount,...(selection?{valueBeforeVat:selection.valueBeforeVat}:{}),tds,...(d.tds===undefined?{}:{tdsWorked:worked}),
-      tdsRate:rateGiven>0?rateGiven:review.purchaseTdsEligible?review.purchaseTdsPercent:0,tdsBase:money(taxable),...onTds(tds),approvals:['Head – Accounts','CFO'] });
+      tdsRate:rateGiven>0?rateGiven:review.purchaseTdsEligible?review.purchaseTdsPercent:0,tdsBase:money(taxable),...onTds(tds),approvals:['Head – Accounts'] });
   },
 };

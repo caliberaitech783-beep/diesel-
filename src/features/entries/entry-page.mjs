@@ -10,6 +10,7 @@ import { canChooseRole, pilotEntry } from './entry-access.mjs';
 import { mayApproveEntry } from './approval-roles.mjs';
 import { approvalCard } from './approval-inbox.mjs';
 import { decisionForm } from '../indent-approval/approver-page.mjs';
+import { paymentKind } from '../indent-approval/approval-kinds.mjs';
 import { orderKind } from '../indent-approval/approval-kinds.mjs';
 import { waiting, waitingStates, filterRegister, registerFilters, traceEntries, isRegisterRecord } from './entry-register.mjs';
 import { locations, locationName } from './site-locations.mjs';
@@ -393,6 +394,7 @@ export function detailPage(actor,d,rows,history,picture,meta=byId[d.type],remote
     ${payment&&d.status==='Awaiting Treasury'&&role==='Treasury'?'<div class="actions"><button type="submit" value="Return to Accounts" formnovalidate>Return to Accounts</button></div>':''}
     <output id="entry-message" role="status"></output></form>${d.type==='E4'&&d.rev>0&&!editable?`<div class="actions ds-record-actions" data-record="${esc(d.id)}" data-number="${esc(formatIndentNumber(d.number||'Draft'))}">${scheduleButtons}</div>${scheduleActions}`:''}${switchForm}
     ${d.otp?otpPanel(d):''}
+    ${d.type==='E3'&&d.decide?`<section class="indent-decision-panel" id="indent-decision"><h2>Approve this payment advice</h2><p>You are on the Payment approver list. Approve here counts as your OTP and sends the advice to Treasury. Decline, with a reason, returns it to the person who saved it.</p>${decisionForm(d.decide,recordPath(d),paymentKind)}</section>`:''}
     ${d.type==='E2'&&d.decide?`<section class="indent-decision-panel" id="indent-decision"><h2>Approve this purchase order</h2><p>Approve here counts as your OTP and approves the order at once. Decline, with a reason, returns it to the person who saved it.</p>${decisionForm(d.decide,recordPath(d),orderKind)}</section>`:''}
     ${indent&&d.decide?`<section class="indent-decision-panel" id="indent-decision"><h2>Approve this indent</h2><p>Requested ${esc(d.data.litres??'')} litres. Enter the sanction quantity and select Approve, or select Decline.</p>${decisionForm(d.decide,recordPath(d))}</section>`:''}
     ${remoteApproval?'<div class="actions"><button type="button" id="send-telegram-approval">Review via Telegram</button><output id="telegram-approval-status" role="status"></output></div>':''}
