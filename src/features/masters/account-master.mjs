@@ -4,6 +4,7 @@ export const accountMaster = [
     fields: [
       { label: 'A/C Code', required: true },
       { label: 'A/C Name', required: true },
+      { label: 'Vendor Type', required: false, options: ['BULK', 'RETAIL', 'TRANSPORTER', 'FABRICATOR', 'LAB'], hint: 'Only accounts with a Vendor Type are offered as vendors; a Bulk PO offers BULK vendors, a Retail PO RETAIL vendors.' },
       { label: 'Short Name', required: false },
       { label: 'A/C Under', required: true },
       { label: 'Parent Group', required: true },

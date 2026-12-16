@@ -250,6 +250,22 @@ if (form?.querySelector('[name="litres"]')) {
   el('day').addEventListener('change', () => { lifting(false); rates(true); });
   for (const type of ['change', 'input']) el('depot').addEventListener(type, () => { rates(true); dates(); });
   el('supplier').addEventListener('change', dates);
+  // Vendors follow the PO type: a Bulk PO lists only BULK vendors and a Retail PO only RETAIL vendors. A chosen vendor of
+  // the other type is cleared when the type changes.
+  const vendorList = form.querySelector('#order-supplier-list'), vendorOptions = vendorList ? [...vendorList.options] : [];
+  const vendorBox = form.querySelector('[data-search-for=supplier]');
+  function vendorsForType() {
+    const type = el('type')?.value, kind = /^retail$/i.test(type) ? 'RETAIL' : /^bulk$/i.test(type) ? 'BULK' : '';
+    const shown = vendorOptions.filter(option => !kind || option.dataset.kind === kind);
+    vendorList?.replaceChildren(...shown);
+    const chosen = vendorOptions.find(option => option.dataset.value === el('supplier').value);
+    if (kind && chosen && chosen.dataset.kind && chosen.dataset.kind !== kind && vendorBox) {
+      vendorBox.value = ''; el('supplier').value = ''; vendorBox.dispatchEvent(new Event('input', { bubbles: true })); el('supplier').dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    if (vendorBox) vendorBox.placeholder = kind ? 'Search ' + kind.toLowerCase() + ' vendors' : 'Search the Account Master';
+  }
+  el('type')?.addEventListener('change', vendorsForType);
+  vendorsForType();
   el('day').addEventListener('change', dates);
   form.querySelector('[data-lifting-pick]')?.addEventListener('change', dates);
   el('basis').addEventListener('change', () => freight(true));
