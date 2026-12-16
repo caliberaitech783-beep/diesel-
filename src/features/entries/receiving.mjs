@@ -9,6 +9,9 @@ export function gateContext(d,c) {
 export const receiving = {
   // What came in against one Delivery Schedule. It books no stock; the goods receipt note does that.
   E18(d,c) {
+    // Invoice quantity is in litres. A tanker carries at most about 40,000 L, so a far larger figure was typed in another unit.
+    check(d.invoiceQty===undefined||d.invoiceQty===''||(Number(d.invoiceQty)>0&&Number(d.invoiceQty)<=100000),
+      'Invoice Quantity is in litres and '+Number(d.invoiceQty).toLocaleString('en-IN')+' L is more than a tanker carries. Enter the litres on the invoice, for example 35000 for 35 KL.');
     const schedule=c.linked('ds','E4');
     check(!c.reserved('E18').some(row=>row.data.ds===schedule.id),'Material In is already recorded for this Delivery Schedule.');
     const vehicle=d.vehicleNo?String(d.vehicleNo).toUpperCase().replace(/[\s-]/g,''):schedule.result.vehicle;

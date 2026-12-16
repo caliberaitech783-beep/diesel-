@@ -17,7 +17,8 @@ export function materialInHeading(doc) {
 }
 
 export function materialInFields(actor, doc, _meta, rows) {
-  const d = doc.data, saved = rows.find(row => row.id === d.ds && row.type === 'E4');
+  // Invoice quantity is in litres. A Material In saved earlier in kilolitres shows its quantity in litres.
+  const d = { ...doc.data, ...(doc.data.invoiceQty === undefined && Number(doc.data.invoiceKl) > 0 ? { invoiceQty: Math.round(Number(doc.data.invoiceKl) * 100000) / 100 } : {}) }, saved = rows.find(row => row.id === d.ds && row.type === 'E4');
   const ds = saved ? scheduleDetails(saved, rows) : null;
   const places = materialInSiteNames(actor), location = d.receivingSite ?? (saved ? receivingSite(saved, actor) : '');
   const head = (number, title, note = '') => `<h2 class="ds-head mi-head"><span class="mi-num">${number}</span>${title}${note ? `<small class="mi-head-note">${note}</small>` : ''}</h2>`;
@@ -59,7 +60,7 @@ export function materialInFields(actor, doc, _meta, rows) {
         ${text('invoiceNo', 'Invoice No.', 'Enter or scan the invoice number', 'maxlength="60"')}${day('invoiceDate', 'Invoice Date')}
         <label><span>Invoice Amount (₹)</span><input name="invoiceAmount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" value="${esc(d.invoiceAmount ?? '')}"></label>
         ${text('supplierName', 'Supplier Name on the Invoice', 'As printed on the invoice', 'maxlength="160"')}${text('dcpiNo', 'DCPI No.', 'Enter DCPI number', 'maxlength="40"')}
-        ${amount('invoiceKl', 'Invoice Quantity (KL)', '0.001', '<small class="ds-helper" data-mi-litres></small>')}${text('dispatchAt', 'Dispatch date and time', 'DD-MM-YYYY HH:MM', 'maxlength="40"')}
+        ${amount('invoiceQty', 'Invoice Quantity (L)', '0.01')}${text('dispatchAt', 'Dispatch date and time', 'DD-MM-YYYY HH:MM', 'maxlength="40"')}
         ${text('deliveryNo', 'Delivery No.', 'Enter delivery number', 'maxlength="40"')}${text('shipmentNo', 'Shipment No.', 'Enter shipment number', 'maxlength="40"')}
       </div></section>
     <section class="ds-section">${head('03', 'Transport details')}<div class="order-grid mi-five">
@@ -100,7 +101,7 @@ export function materialInView(doc, link) {
     <section class="ds-section"><h2 class="ds-head">Delivery reference</h2>${list([['Site', shown(d.receivingSite ?? r.site ?? d.location ?? doc.site)], ['Posting Date', shown(date(doc.day))], ['Gate Entry Time (IST)', shown(d.gateTime ? d.gateTime + ' ' + (d.gateAmPm ?? '') : '')],
       ['Delivery Schedule No.', link(d.ds) || shown(r.schedule)], ['Dispatched Quantity (L)', shown(r.scheduled)], ['Party Name', shown(r.party)], ['Purchase Order No.', link(r.orderId) || shown(r.order)], ['Material Name', shown(r.material)]])}</section>
     <section class="ds-section"><h2 class="ds-head">Invoice details</h2>${list([['Invoice No.', shown(d.invoiceNo)], ['Invoice Date', shown(date(d.invoiceDate))], ['Invoice Amount (₹)', shown(d.invoiceAmount)],
-      ['Supplier Name on the Invoice', shown(d.supplierName)], ['DCPI No.', shown(d.dcpiNo)], ['Invoice Quantity (KL)', shown(d.invoiceKl)], ['Dispatch date and time', shown(d.dispatchAt)], ['Delivery No.', shown(d.deliveryNo)], ['Shipment No.', shown(d.shipmentNo)]])}</section>
+      ['Supplier Name on the Invoice', shown(d.supplierName)], ['DCPI No.', shown(d.dcpiNo)], ['Invoice Quantity (L)', shown(d.invoiceQty)], ['Dispatch date and time', shown(d.dispatchAt)], ['Delivery No.', shown(d.deliveryNo)], ['Shipment No.', shown(d.shipmentNo)]])}</section>
     <section class="ds-section"><h2 class="ds-head">Transport details</h2>${list([['Vehicle No.', shown(r.vehicle ?? d.vehicleNo)], ['Freight Type', shown(d.freightType)], ['Transporter', shown(d.transporter)], ['LR No.', shown(d.lrNo)], ['LR Date', shown(date(d.lrDate))],
       ['Seal numbers', shown(d.sealNos)], ['Driver name', shown(d.driverName)], ['Driver licence No.', shown(d.driverLicence)]])}</section>
     <section class="ds-section"><h2 class="ds-head">Quality and rates on the invoice</h2>${list([['Density at 15 °C', shown(d.loadingDensity)], ['Loading temperature (°C)', shown(d.loadingTemperature)], ['Basic rate (₹/L)', shown(d.rateBasic)], ['Excise duty (₹/L)', shown(d.rateExcise)],

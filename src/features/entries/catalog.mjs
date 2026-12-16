@@ -69,7 +69,7 @@ export const entries = [
     text('vehicleNo','Vehicle No.',true),pick('freightType','Freight type',['To Pay','Paid','To Be Billed','Included in Invoice'],true),
     text('transporter','Transporter',true),text('lrNo','LR No.',true),{...date('lrDate','LR date'),optional:true},
     // What the supplier's invoice states beyond its number, date and amount; rates are per litre.
-    text('supplierName','Supplier Name on the Invoice',true),text('dcpiNo','DCPI No.',true),number('invoiceKl','Invoice quantity (KL)',true),text('dispatchAt','Dispatch date and time',true),
+    text('supplierName','Supplier Name on the Invoice',true),text('dcpiNo','DCPI No.',true),number('invoiceQty','Invoice quantity (L)',true),text('dispatchAt','Dispatch date and time',true),
     text('deliveryNo','Delivery No.',true),text('shipmentNo','Shipment No.',true),text('sealNos','Seal numbers',true),text('driverName','Driver name',true),text('driverLicence','Driver licence No.',true),
     number('loadingDensity','Density at 15 °C',true),number('loadingTemperature','Loading temperature (°C)',true),
     number('rateBasic','Basic rate (₹/L)',true),number('rateExcise','Excise duty (₹/L)',true),number('rateAddlExcise','Additional excise duty (₹/L)',true),
