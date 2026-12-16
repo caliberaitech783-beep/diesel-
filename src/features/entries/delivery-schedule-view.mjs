@@ -3,7 +3,7 @@ import { esc } from './entry-shell.mjs';
 import { formatIndentNumber } from './indent-details.mjs';
 import { dmy, istDateTime } from '../date-format/date-format.mjs';
 import { withDocStrip } from './doc-strip.mjs';
-import { diversionSites } from './delivery-schedule-auto.mjs';
+import { diversionSites, diversionRefusal } from './delivery-schedule-auto.mjs';
 
 const truck = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2M15 18H9M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.62l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg>';
 const litres = value => Number(value || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
@@ -17,8 +17,9 @@ export function scheduleView(doc, { po, mayRoute, routeRefusal, sites }) {
   const poLink = d.po ? `<a href="/entries/record/${esc(d.po)}" title="Open the purchase order">${esc(r.order || 'Purchase order')}</a>` : esc(r.order || '—');
   const history = r.routeHistory ?? [];
   const status = doc.status === 'Superseded' ? '<span class="ds-tag old">Replaced</span>' : diverted ? '<span class="ds-tag div">Diverted</span>' : '<span class="ds-tag auto">Auto-generated</span>';
-  const choices = diversionSites(doc, sites);
+  const choices = diversionSites(doc), nowhere = diversionRefusal(doc);
   const button = doc.status !== 'Posted' ? ''
+    : mayRoute && nowhere ? `<span class="ds-route-note">${esc(nowhere)}</span>`
     : mayRoute ? `<button type="button" class="primary ds-route-open" data-route-open>⇄ ${diverted ? 'Change Route' : 'Update Route'} <kbd>Alt+R</kbd></button>`
     : routeRefusal ? `<span class="ds-route-note">${esc(routeRefusal)}</span>` : '';
   return `<div class="ds-auto" data-schedule="${esc(doc.id)}">
