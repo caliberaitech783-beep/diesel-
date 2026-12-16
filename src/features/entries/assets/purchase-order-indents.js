@@ -25,6 +25,9 @@ if (picker) {
   const selected = () => rows.find(row => row.value === hidden.value);
   const summary = () => {
     const row = selected();
+    const detail = form.querySelector('[data-indent-detail]');
+    if (detail) detail.textContent = scoped() && row ? 'Approved · ' + figure(row.litres) + ' L sanctioned · ' + figure(row.remaining) + ' L available'
+      + (row.day ? ' · Indent date ' + row.day.split('-').reverse().join('-') : '') : 'Select an indent to see its sanctioned quantity.';
     status.textContent = !scoped() ? 'Select a site to see its approved indents.' : row
       ? 'Approved · ' + figure(row.litres) + ' L sanctioned · ' + figure(row.remaining) + ' L available' + late
       : rows.length ? rows.length + ' approved indent' + (rows.length === 1 ? '' : 's') + ' for ' + picker.dataset.indentSite + ' only'

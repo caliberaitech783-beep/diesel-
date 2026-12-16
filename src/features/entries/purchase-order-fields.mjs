@@ -99,13 +99,19 @@ export function purchaseOrderFields(actor, doc, meta, rows) {
       <label><span>Site${star}</span><select data-order-site data-required="true" data-role="${esc(actor.profile)}"><option value="">Select site</option>${directory.map(row =>
         `<option value="${esc(row.site)}" data-location="${esc(locationName(row.site))}"${row.site === selectedSite ? ' selected' : ''}>${esc(row.name)}</option>`).join('')}</select></label>`;
 
+  // Vehicles each transporter has carried for before (delivery schedules, Material In, purchase orders), for the Vehicle No. list.
+  const vehicles = {};
+  for (const row of rows ?? []) {
+    const who = String(row.data?.transporter ?? '').trim().toLowerCase(), plate = String(row.data?.vehicleNo ?? row.data?.vehicle ?? row.result?.vehicle ?? '').toUpperCase().replace(/\s+/g, '');
+    if (who && plate && /^[A-Z0-9-]{4,20}$/.test(plate)) (vehicles[who] ??= []).includes(plate) || vehicles[who].push(plate);
+  }
   // The delivery date may be at most a few days after the PO date, by location; the page keeps it to that window.
   const savedDays = doc.rev ? deliveryDays(locationName(doc.site)) : null;
   return `<div class="po-layout">
     ${card('details', 'Purchase Order Details', `<div class="order-grid po-detail-grid">
       ${placeFields}
       <label><span>PO Posting Date${star}</span><input name="day" type="date" data-required="true" min="${esc(entryDayMin(actor.businessDay ?? doc.day, doc))}" max="${esc(actor.businessDay ?? doc.day)}" value="${esc(doc.day)}"></label>
-      <label><span>Expected Delivery Date</span><input name="deliveryDate" type="date" readonly tabindex="-1" class="from-master" title="PO Date plus the Expected delivery days of the chosen supplier and lifting depot in the Depot Master" value="${esc(d.deliveryDate || (savedDays ? addDays(doc.day, savedDays) : ''))}" data-delivery-window="${esc(JSON.stringify(deliveryWindow))}" data-saved-location="${esc(doc.rev ? locationName(doc.site) : '')}"><small class="po-delivery-note" data-delivery-note>${savedDays ? 'PO Date + ' + savedDays + ' days' : 'Fills from the PO Date and location'}</small></label>
+      ${select('type', 'PO Type', { required: true })}
       <input name="undersigned" type="hidden" value="${esc(employee)}">
     </div>`, 'order')}
     <div class="po-parties">
@@ -116,14 +122,17 @@ export function purchaseOrderFields(actor, doc, meta, rows) {
       <input type="hidden" name="indent" value="${esc(selectedIndent?.value ?? '')}" data-remaining="${esc(selectedIndent?.remaining ?? '')}">
       <ul id="order-indent-options" role="listbox" aria-label="Approved indents" hidden></ul>
       <p class="po-indent-status" data-indent-status role="status">${selectedSite ? 'Approved indents for ' + esc(directory.find(row => row.site === selectedSite)?.name ?? selectedSite) + ' only' : 'Choose a site in Purchase Order Details to see its approved indents.'}</p>
-      ${field('depot').options ? '' : `<label class="po-lifting"><span>Lifting Location${star}</span>
-        <select data-lifting-pick data-required="true" data-fill-after="[data-search-for=supplier]" aria-label="Lifting Location" data-depots="${esc(JSON.stringify(actor.supplierDepots ?? []))}"><option value="">Select a vendor first</option></select>
-        <input type="text" data-lifting-type data-fill-after="[data-search-for=supplier]" maxlength="200" autocomplete="off" aria-label="Lifting Location" placeholder="Enter lifting location" hidden></label>`}</div>`, 'layers')}
+      <div class="vendor-contact po-indent-box">${icon('<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4h6v3H9z"/>')}
+        <div><strong>Indent Details</strong><p data-indent-detail>Select an indent to see its sanctioned quantity.</p></div></div></div>`, 'layers')}
     ${card('vendor', 'Vendor Details', `${search('supplier', 'Party / Vendor Name', vendorChoices, d.supplier, 'Search the Account Master')}
       <div class="vendor-contact" data-accounts="${esc(JSON.stringify(vendorDetails))}">${icon('<path d="M12 21s7-6.2 7-11a7 7 0 0 0-14 0c0 4.800 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/>')}
-        <div><strong>Vendor's Address &amp; Contact</strong><p data-vendor-address>Select a vendor to see its address.</p><p data-vendor-contact></p></div></div>`)}
+        <div><strong>Vendor's Address &amp; Contact</strong><p data-vendor-address>Select a vendor to see its address.</p><p data-vendor-contact></p></div></div>
+      <div class="order-grid two po-vendor-grid">${field('depot').options ? select('depot', 'Lifting Location', { required: !field('depot').optional }) : `<label class="po-lifting"><span>Lifting Location${star}</span>
+        <select data-lifting-pick data-required="true" data-fill-after="[data-search-for=supplier]" aria-label="Lifting Location" data-depots="${esc(JSON.stringify(actor.supplierDepots ?? []))}"><option value="">Select a vendor first</option></select>
+        <input type="text" data-lifting-type data-fill-after="[data-search-for=supplier]" maxlength="200" autocomplete="off" aria-label="Lifting Location" placeholder="Enter lifting location" hidden></label>`}
+      <label><span>Expected Delivery Date</span><input name="deliveryDate" type="date" readonly tabindex="-1" class="from-master" title="PO Date plus the Expected delivery days of the chosen supplier and lifting depot in the Depot Master" value="${esc(d.deliveryDate || (savedDays ? addDays(doc.day, savedDays) : ''))}" data-delivery-window="${esc(JSON.stringify(deliveryWindow))}" data-saved-location="${esc(doc.rev ? locationName(doc.site) : '')}"><small class="po-delivery-note" data-delivery-note>${savedDays ? 'PO Date + ' + savedDays + ' days' : 'Fills from the PO Date and location'}</small></label></div>`)}
+    ${card('tax', 'Tax &amp; Supply', `<div class="order-grid two">${select('transactionType', 'Transaction Type', { required: true })}${select('supplyNature', 'Supply Nature', { required: true, offer: ['Non-GST Supplies', 'Taxable Supplies'] })}</div>`)}
     </div>
-    ${card('tax', 'Tax &amp; Supply', `<div class="order-grid three">${select('transactionType', 'Transaction Type', { required: true })}${select('supplyNature', 'Supply Nature', { required: true, offer: ['Non-GST Supplies', 'Taxable Supplies'] })}${select('type', 'PO Type', { required: true })}</div>`)}
     ${card('material', 'Material Details', `<div class="order-table"><table><thead><tr><th>#</th><th>Particular (Material Name)</th><th>HSN Code</th><th>Diesel Qty (L)${star}</th>
       <th>Basic Rate</th><th>Basic Amount</th><th>GRN No.</th></tr></thead>
       <tbody><tr><td>1</td><td><input type="text" readonly tabindex="-1" aria-label="Particular" value="${esc(itemName)}"></td>
@@ -143,7 +152,10 @@ export function purchaseOrderFields(actor, doc, meta, rows) {
       <div class="words"><span>PO Amount in Words</span><output data-order="words">${esc(rupeesInWords(totals.total))}</output></div></div>
     </div>
     <div class="po-commercial">
-    ${card('freight', 'Freight &amp; Logistics', `<div class="order-grid two">${field('depot').options ? select('depot', 'Lifting Location', { required: !field('depot').optional }) : input('depot', 'Lifting Location', { required: true, type: 'text', attrs: 'maxlength="200" readonly tabindex="-1" placeholder="Chosen under the indent"', value: d.depot === review.depot ? '' : d.depot })}
+    ${card('freight', 'Freight &amp; Logistics', `<div class="order-grid two">${field('depot').options ? '' : `<input type="hidden" name="depot" value="${esc(d.depot === review.depot ? '' : d.depot ?? '')}">`}
+      ${select('transporter', 'Transporter Name', { required: true })}
+      <label><span>Vehicle No.${star}</span><input name="vehicleNo" type="text" data-required="true" maxlength="20" autocomplete="off" list="order-vehicle-list" placeholder="Type or pick vehicle no." value="${esc(d.vehicleNo ?? '')}" data-vehicles="${esc(JSON.stringify(vehicles))}">
+        <datalist id="order-vehicle-list"></datalist><small class="po-field-note">Shows the selected transporter’s vehicles</small></label>
       ${select('basis', 'Freight Type', { required: true, labels: { Delivered: 'FOR', 'Ex-depot': 'To Pay' } })}
       ${input('freightRate', 'Freight Rate (₹/L)')}
       <label class="order-check"><input type="checkbox" data-loading-gross${d.loadingOnGross === 'No' ? '' : ' checked'}><input type="hidden" name="loadingOnGross" value="${d.loadingOnGross === 'No' ? 'No' : 'Yes'}">Landing on Gross</label></div>`)}

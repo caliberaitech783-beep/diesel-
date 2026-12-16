@@ -256,6 +256,17 @@ if (form?.querySelector('[name="litres"]')) {
   el('indent').addEventListener('change', indent);
   el('day').addEventListener('change', dates);
   dates();
+  // Vehicle No. offers the vehicles the chosen transporter has carried for before; any other number can be typed.
+  const vehicleBox = el('vehicleNo'), vehicleList = form.querySelector('#order-vehicle-list');
+  function vehicles() {
+    if (!vehicleBox || !vehicleList || !el('transporter')) return;
+    const known = (() => { try { return JSON.parse(vehicleBox.dataset.vehicles || '{}'); } catch { return {}; } })();
+    const pick = el('transporter'), keys = [pick.value, pick.selectedOptions?.[0]?.textContent ?? ''].map(value => value.trim().toLowerCase());
+    const plates = [...new Set(keys.flatMap(key => known[key] ?? []))];
+    vehicleList.replaceChildren(...plates.map(plate => new Option(plate, plate)));
+  }
+  el('transporter')?.addEventListener('change', vehicles);
+  vehicles();
   showVendor(); lifting(false); rates(false); freight(); indent(); calculate();
 }
 
