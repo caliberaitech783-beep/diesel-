@@ -160,10 +160,10 @@ export function purchaseOrderFields(actor, doc, meta, rows) {
     </div>
     <div class="po-commercial">
     ${card('freight', 'Freight &amp; Logistics', `<div class="order-grid two">${field('depot').options ? '' : `<input type="hidden" name="depot" value="${esc(d.depot === review.depot ? '' : d.depot ?? '')}">`}
+      ${select('basis', 'Freight Type', { required: true, labels: { Delivered: 'FOR', 'Ex-depot': 'To Pay' } })}
       ${select('transporter', 'Transporter Name', { required: true, offer: transporterOffer })}
       <label><span>Vehicle No.${star}</span><input name="vehicleNo" type="text" data-required="true" maxlength="20" autocomplete="off" list="order-vehicle-list" placeholder="Type or pick vehicle no." value="${esc(d.vehicleNo ?? '')}" data-vehicles="${esc(JSON.stringify(vehicles))}">
         <datalist id="order-vehicle-list"></datalist><small class="po-field-note">Shows the selected transporter’s vehicles</small></label>
-      ${select('basis', 'Freight Type', { required: true, labels: { Delivered: 'FOR', 'Ex-depot': 'To Pay' } })}
       ${input('freightRate', 'Freight Rate (₹/L)')}
       <label class="order-check"><input type="checkbox" data-loading-gross${d.loadingOnGross === 'No' ? '' : ' checked'}><input type="hidden" name="loadingOnGross" value="${d.loadingOnGross === 'No' ? 'No' : 'Yes'}">Landing on Gross</label></div>`)}
     </div>
