@@ -69,11 +69,11 @@ export function freightAdviceFields(actor, doc, meta, rows) {
       ${field('GST on Freight', select('gstMode', gstModes, 'FCM18'))}
       ${field('TDS Nature', '<div class="pb-ro">TRANSPORTATION (194C)</div>')}
       ${field('TDS Rate', select('tdsRate', tdsRates, '2'))}
-      ${field('TDS Calculated On', select('tdsOn', tdsBases, 'BILLED'))}
+      ${field('TDS Calculated On', select('tdsOn', tdsBases, 'PASS'))}
       ${field('Pass On Qty', select('passOn', passOnChoices, 'LEAST'))}
       ${field('Rate Rule', select('rateRule', rateRules, 'BILL'), 'Lower Rate caps each trip at its PO freight rate')}
       ${check('itemFooter', 'Item wise Footer', false)}
-      ${check('roundTds', 'Round TDS (per trip, ₹1)', true)}
+      <p class="fa-note">TDS is rounded to the nearest ₹ 1 on every trip.</p>
       ${field('Remark', `<input name="remark" maxlength="500" placeholder="Optional" value="${value('remark')}">`, '', ' fa-wide')}
     </div></div>`)}
     ${panel(2, 'Trip-wise Freight (LR / GRN)', `<div class="fa-side"><span data-fa-count></span>

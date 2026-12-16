@@ -117,12 +117,15 @@ test('multi-reference allocations keep legacy PO payments and gate choices withi
   assert.equal(sourceChoices({source:'E2'},{id:'gate',type:'E5',day},w.store.list('Jayant'),actor('Site Store')).some(row=>row.id===order.id),true);
 });
 
-test('live deductions use the approved account and rule on the combined before-VAT value',t=>{
-  const w=setup(t),first=w.order(10000),second=w.order(10000),doc={id:'preview',type:'E3',site:'Jayant',day,data:{references:[w.choose(first,1100),w.choose(second,2200)]}};
+test('an advance deducts TDS on the Basic amount for TDS typed for it, once, to the nearest rupee',t=>{
+  const w=setup(t),first=w.order(10000),second=w.order(10000),doc={id:'preview',type:'E3',site:'Jayant',day,data:{references:[w.choose(first,1100),w.choose(second,2200)],tdsBasic:3000}};
   const config={accounts:[{code:supplier,tds:true,tdsNature:'194Q',tdsPayee:'Company',bankVerified:true,pan:true,tdsFromFirstDay:true}],
     tdsRules:[{id:'tax',revision:3,kinds:['purchase'],single:0,aggregate:0,withPan:0.1,withoutPan:5,section:'194Q',names:['194q'],payee:'company',from:'2026-01-01'}]};
   const result=evaluate(doc,w.store.list('Jayant'),[],undefined,config);
-  assert.deepEqual([result.amount,result.valueBeforeVat,result.tdsBase,result.tdsRate,result.tds,result.net],[3300,3000,3000,0.1,3,3297]);
+  assert.deepEqual([result.amount,result.valueBeforeVat,result.tdsBase,result.tdsRate,result.tds,result.net,result.tdsBasic],[3300,3000,3000,0.1,3,3297,3000]);
+  assert.throws(()=>evaluate({...doc,data:{...doc.data,tdsBasic:undefined}},w.store.list('Jayant'),[],undefined,config),/Enter the Basic amount for TDS/);
+  assert.throws(()=>evaluate({...doc,data:{...doc.data,tdsBasic:4000}},w.store.list('Jayant'),[],undefined,config),/cannot be more than the advance/);
+  assert.equal(evaluate({...doc,data:{...doc.data,tdsBasic:2500}},w.store.list('Jayant'),[],undefined,config).tds,3,'₹ 2.50 rounds to ₹ 3');
   // Accounts may type the TDS amount; surcharge and cess on TDS come off the bank payment as well.
   const typed=evaluate({...doc,data:{...doc.data,tds:10,surcharge:2,cess:1}},w.store.list('Jayant'),[],undefined,config);
   assert.deepEqual([typed.tds,typed.tdsWorked,typed.surcharge,typed.cess,typed.net],[10,3,2,1,3287]);
@@ -251,11 +254,11 @@ test('each party carries its TDS rate from the Tax Master (TDS), and a saved adv
   const picker=detailPage(listed,{...fresh,data:{location:'CMPL Madhya Pradesh',tdsNature:'Transporter · Sec 194C'}},w.store.list('Jayant'),[],null,w.store.definition('E3','Jayant'));
   assert.match(picker,/<select name="tdsNature" data-payment-nature-pick><option value="" data-rate="">Select…<\/option><option value="Purchase of Goods · Sec 194Q" data-rate="0\.1">Purchase of Goods · Sec 194Q · 0\.1%<\/option><option value="Transporter · Sec 194C" data-rate="2" selected>Transporter · Sec 194C · 2%<\/option><\/select>/);
   assert.match(form,/<input type="hidden" name="tdsPercent" value=""><input type="hidden" name="tdsBase" value="">/);
-  const saved=w.submit([w.choose(order,1100)],{location:'CMPL Madhya Pradesh',tds:1,tdsPercent:0.1,tdsBase:1000,tdsNature:'Purchase of Goods · Sec 194Q'});
+  const saved=w.submit([w.choose(order,1100)],{location:'CMPL Madhya Pradesh',tds:1,tdsPercent:0.1,tdsBase:1000,tdsBasic:1000,tdsNature:'Purchase of Goods · Sec 194Q'});
   assert.deepEqual([saved.result.valueBeforeVat,saved.result.tds,saved.result.net],[1000,1,1099]);
   const view=detailPage(actor(),saved,w.store.list('Jayant'),[],null,w.store.definition('E3','Jayant'));
   assert.match(view,/<span>TDS nature<\/span><strong data-payment-nature>Purchase of Goods · Sec 194Q<\/strong>/);
-  assert.match(view,/<strong data-payment-rate>0\.1%<\/strong><\/div>\s*<div class="advice-field"><span>TDS deductible amount \(₹\)<\/span><strong data-payment-base>1,000\.00<\/strong>/);assert.match(view,/TDS at 0\.1% from the Tax Master \(TDS\)\./);
+  assert.match(view,/<strong data-payment-rate>0\.1%<\/strong><\/div>[^]*?Basic amount for TDS \(₹\) · advance[^]*?<div class="advice-field"><span>TDS deductible amount \(₹\)<\/span><strong data-payment-base>1,000\.00<\/strong>/);assert.match(view,/TDS at 0\.1% from the Tax Master \(TDS\)\./);
 });
 
 test('the party’s bank details come from the Account Master, and the form no longer shows the value before VAT',async t=>{

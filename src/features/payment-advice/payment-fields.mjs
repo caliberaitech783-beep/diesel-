@@ -75,6 +75,8 @@ export function paymentAdviceFields(actor,doc,meta,rows,{editable=false,treasury
   const deduction=`<div class="advice-grid advice-amounts">
     ${editable?`<label>Amount to debit (₹)<input name="amount" type="number" step="0.01" min="0.01" data-payment-amount value="${esc(initial.length?'':doc.data.amount??'')}"></label>`:read('Amount to debit (₹)',money(amount))}
     <div class="advice-field"><span>TDS %</span><strong data-payment-rate>${(doc.data.tdsPercent??r.tdsRate)===undefined?'—':esc(doc.data.tdsPercent??r.tdsRate)+'%'}</strong></div>
+    ${editable?`<label title="For an advance against a purchase order: its basic value, without excise and VAT. TDS 194Q is worked on it once; the PO's bills then deduct TDS only on the basic left over.">Basic amount for TDS (₹) · advance<input type="number" name="tdsBasic" min="0" step="0.01" value="${esc(doc.data.tdsBasic??'')}" placeholder="Basic value of the advance" aria-label="Basic amount for TDS"></label>`
+      :r.tdsBasic!==undefined?read('Basic amount for TDS (₹) · advance',money(Number(r.tdsBasic))):''}
     <div class="advice-field"><span>TDS deductible amount (₹)</span><strong data-payment-base>${money(Number(doc.data.tdsBase??r.tdsBase))}</strong></div>
     ${editable?`<label>TDS amount (₹)${typed('tds','TDS amount')}</label>`:read('TDS amount (₹)',typed('tds','TDS amount'))}
     <div class="advice-field advice-net"><span>Net amount</span><strong data-payment-net aria-live="polite">₹ ${money(r.net)}</strong></div></div>
