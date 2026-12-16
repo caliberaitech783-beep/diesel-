@@ -150,7 +150,6 @@
     document.querySelector('[data-dash-reset]').addEventListener('click', () => { layout = { order: {}, hidden: [] }; write(layout); location.reload(); });
     // A removed card's link must not open while customising.
     document.addEventListener('click', event => { if (event.target.closest('a.kpi.dash-removed')) event.preventDefault(); }, true);
-    // The layout arrows are shown as soon as the page loads, on every laptop and phone; Done hides them until the next load.
-    customise(true);
+    apply();
   }
 }
