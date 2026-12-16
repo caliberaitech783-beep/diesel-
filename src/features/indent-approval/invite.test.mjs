@@ -26,3 +26,18 @@ test('approver list shows the invite beside people who have not linked and the b
   assert.match(page, /<script src="\/po-approvers\/assets\/invite\.js" defer><\/script>/);
   assert.match(page, /Linked<\/span> · 16-12-2026/);
 });
+
+test('a person linked to the PO bot before payment approvals existed counts for the payment list by their number', async () => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const { createIndentApprovalStore } = await import('./approval-store.mjs');
+  const db = new DatabaseSync(':memory:');
+  const orders = createIndentApprovalStore(db, 'po', { bot: 'DIESEL_PO_BOT_TOKEN' });
+  orders.addApprover({ name: 'Siddharth', phone: '9755562298', pulseLogin: 'siddharthhoonka' }, 'Admin', '2026-12-01T00:00:00Z');
+  orders.link('9755562298', '5551', '2026-12-01T00:00:00Z');
+  db.exec('DELETE FROM telegram_contacts');
+  // Linked only on the PO list (as before the contacts table): the next start of Diesel records the number for the bot.
+  createIndentApprovalStore(db, 'po', { bot: 'DIESEL_PO_BOT_TOKEN' });
+  const payments = createIndentApprovalStore(db, 'pay', { bot: 'DIESEL_PO_BOT_TOKEN' });
+  payments.addApprover({ name: 'Siddharth', phone: '9755562298', pulseLogin: 'siddharthhoonka' }, 'Admin', '2026-12-16T00:00:00Z');
+  assert.equal(payments.approvers()[0].chat_id, '5551');
+});

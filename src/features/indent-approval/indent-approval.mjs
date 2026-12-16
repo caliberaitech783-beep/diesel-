@@ -218,7 +218,12 @@ export function createIndentApproval({ store, telegram, now = () => new Date().t
       const request = store.answerReason(chatId, replied, message.text.trim().slice(0, 500));
       if (request) { await close(request.doc, request, decisionLine(request)); return say('Reason recorded.'); }
     }
-    if (store.approverByChat(chatId)) return say('You are linked as ' + store.approverByChat(chatId).name + '. ' + kind.label + 's will come here for your approval.');
+    const linked = store.approverByChat(chatId);
+    if (linked) {
+      // Recorded again, so lists sharing this bot (payment advices) find this person by their number.
+      if (linked.phone) store.linkContact(linked.phone, chatId, now());
+      return say('You are linked as ' + linked.name + '. ' + [kind.label + 's', ...(kind.alsoListed?.(linked.phone) ?? [])].join(', ') + ' will come here for your approval.');
+    }
     return say('To approve ' + kind.label.toLowerCase() + 's here, share your mobile number. It must match the number on the approver list.',
       { reply_markup: { keyboard: [[{ text: 'Share my mobile number', request_contact: true }]], resize_keyboard: true, one_time_keyboard: true } });
   }
