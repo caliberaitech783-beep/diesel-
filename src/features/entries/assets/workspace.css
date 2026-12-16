@@ -441,7 +441,7 @@ section.dash-card { position: relative; } .chart[data-tip] { cursor: crosshair; 
 .ledger-table .ledger-edge td { background: var(--readonly-bg); font-weight: 700; } .ledger-empty { padding: 40px 0; }
 /* Dashboard filter: period, dates and site on one line on a laptop or wider screen. The date boxes are sized to a date,
    and the site box takes what is left; narrower screens still wrap. */
-@media (min-width: 1340px) {
+@media (min-width: 1420px) {
   .dash-filter { flex-wrap: nowrap; gap: 8px; }
   .dash-presets { flex: none; flex-wrap: nowrap; }
   .dash-presets a { padding: 7px 7px; font-size: 12.5px; }
@@ -472,3 +472,27 @@ section.dash-card { position: relative; } .chart[data-tip] { cursor: crosshair; 
 .dash-seg a:first-of-type { border-radius: 8px 0 0 8px; margin-left: 0; } .dash-seg a:last-of-type { border-radius: 0 8px 8px 0; }
 .dash-seg a[aria-current] { background: #185fa5; border-color: #185fa5; color: #fff; font-weight: 600; }
 .dash-card .chart-download { float: right; margin: -4px 0 0 8px; padding: 4px 10px; font-size: 12px; }
+/* Dashboard customise mode: arrows and remove on each card, a bar with the removed cards and Reset. */
+.dash-customise { height: 38px; padding: 0 12px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); font-weight: 600; font-size: 13px; cursor: pointer; }
+.dash-customise.on { background: var(--blue); color: #fff; border-color: var(--blue); }
+.dash-custom-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: -6px 0 14px; padding: 10px 14px; border: 1px dashed var(--blue); border-radius: 10px; background: #eef4ff; font-size: 13px; }
+:root[data-theme="dark"] .dash-custom-bar { background: #1c283a; }
+.dash-custom-bar > span:first-child { flex: 1 1 320px; color: var(--ink); }
+.dash-custom-bar .dash-hidden { display: flex; flex-wrap: wrap; gap: 6px; }
+.dash-custom-bar .dash-restore { height: 28px; padding: 0 10px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); font-size: 12px; cursor: pointer; }
+.dash-custom-bar button.primary, .dash-custom-bar button.secondary { height: 32px; padding: 0 14px; }
+.dash-customising .kpi, .dash-customising .dash-card { outline: 2px dashed #94a3b8; outline-offset: 2px; position: relative; }
+.dash-customising .dash-removed { opacity: .4; }
+.dash-tools { position: absolute; top: 6px; right: 6px; z-index: 3; display: inline-flex; gap: 2px; padding: 2px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border); box-shadow: 0 2px 8px #0b1f3a1f; }
+.dash-tools button { width: 26px; height: 24px; border: 0; border-radius: 6px; background: transparent; color: var(--ink); font-size: 12px; cursor: pointer; line-height: 1; }
+.dash-tools button:hover { background: #eef4ff; color: var(--blue); }
+.dash-tools button:last-child { color: #b91c1c; } .dash-tools button:last-child:hover { background: #fee2e2; }
+.dash-customising .kpi .kpi-ic { visibility: hidden; }
+@media print { .dash-customise, .dash-custom-bar, .dash-tools { display: none !important; } }
+.dash-customising .kpi { padding-top: 42px; } .dash-customising .dash-card > header { padding-right: 160px; }
+.dash-customising .kpi .kpi-ic { visibility: visible; }
+/* The site picker and the two buttons share the end of the filter row without pushing the buttons out of view. */
+.dash-site .ticks { min-width: 0; width: 100%; flex: 1 1 auto; }
+.dash-site .ticks-button { min-height: 34px; }
+.dash-show, .dash-customise { flex: none; }
+@media (min-width: 1420px) { .dash-site { flex: 1 1 150px; min-width: 0; max-width: 230px; } }

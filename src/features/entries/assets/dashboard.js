@@ -93,3 +93,63 @@
     header.prepend(button);
   }
 }
+
+// Customise: each card and panel can be moved with arrows or removed, per person and per tab, kept in this browser.
+{
+  const button = document.querySelector('[data-dash-customise]'), bar = document.querySelector('[data-dash-custom-bar]');
+  const tab = document.querySelector('[data-dash-filter] input[name=tab]')?.value || 'overview';
+  const key = 'diesel-dash-layout:' + (document.body.dataset.actor || 'me') + ':' + tab;
+  const groups = () => [...document.querySelectorAll('.kpi-grid, .dash-grid')];
+  const items = group => [...group.querySelectorAll(':scope > [data-dash-item]')];
+  const read = () => { try { return JSON.parse(localStorage.getItem(key) || '{}'); } catch { return {}; } };
+  const write = layout => { try { localStorage.setItem(key, JSON.stringify(layout)); } catch { /* private browsing */ } };
+  let layout = read(); layout.order ??= {}; layout.hidden ??= [];
+  const nameOf = item => item.dataset.dashItem;
+  function apply() {
+    for (const group of groups()) {
+      const order = layout.order[group.className.split(' ')[0]] ?? [];
+      const sorted = items(group).sort((a, b) => { const ia = order.indexOf(nameOf(a)), ib = order.indexOf(nameOf(b)); return (ia < 0 ? 1e9 : ia) - (ib < 0 ? 1e9 : ib); });
+      sorted.forEach(item => { group.append(item); item.hidden = layout.hidden.includes(nameOf(item)) && !button.classList.contains('on'); item.classList.toggle('dash-removed', layout.hidden.includes(nameOf(item))); });
+    }
+    hiddenList();
+  }
+  function save() {
+    for (const group of groups()) layout.order[group.className.split(' ')[0]] = items(group).map(nameOf);
+    write(layout); apply();
+  }
+  function hiddenList() {
+    const box = document.querySelector('[data-dash-hidden]'); if (!box) return;
+    box.replaceChildren(...layout.hidden.map(name => { const b = document.createElement('button'); b.type = 'button'; b.className = 'dash-restore'; b.textContent = '+ ' + name; b.title = 'Bring this card back';
+      b.addEventListener('click', () => { layout.hidden = layout.hidden.filter(other => other !== name); save(); }); return b; }));
+    box.hidden = !layout.hidden.length;
+  }
+  const columns = group => getComputedStyle(group).gridTemplateColumns.split(' ').length || 1;
+  function move(item, step) {
+    const group = item.parentElement, list = items(group), at = list.indexOf(item), to = at + step;
+    if (to < 0 || to >= list.length) return;
+    if (step > 0) list[to].after(item); else list[to].before(item);
+    save(); item.focus?.();
+  }
+  function tools(item) {
+    if (item.querySelector(':scope > .dash-tools')) return;
+    const box = document.createElement('span'); box.className = 'dash-tools';
+    const make = (mark, title, act) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = mark; b.title = title; b.addEventListener('click', event => { event.preventDefault(); event.stopPropagation(); act(); }); return b; };
+    const group = item.parentElement;
+    box.append(make('◀', 'Move left', () => move(item, -1)), make('▲', 'Move up', () => move(item, -columns(group))), make('▼', 'Move down', () => move(item, columns(group))), make('▶', 'Move right', () => move(item, 1)),
+      make('✕', 'Remove from this page', () => { if (!layout.hidden.includes(nameOf(item))) layout.hidden.push(nameOf(item)); save(); }));
+    item.prepend(box);
+  }
+  function customise(on) {
+    button.classList.toggle('on', on); button.setAttribute('aria-pressed', String(on)); bar.hidden = !on; document.body.classList.toggle('dash-customising', on);
+    for (const group of groups()) for (const item of items(group)) { if (on) tools(item); else item.querySelector(':scope > .dash-tools')?.remove(); }
+    apply();
+  }
+  if (button && bar) {
+    button.addEventListener('click', () => customise(!button.classList.contains('on')));
+    document.querySelector('[data-dash-done]').addEventListener('click', () => customise(false));
+    document.querySelector('[data-dash-reset]').addEventListener('click', () => { layout = { order: {}, hidden: [] }; write(layout); location.reload(); });
+    // A removed card's link must not open while customising.
+    document.addEventListener('click', event => { if (document.body.classList.contains('dash-customising') && event.target.closest('a.kpi')) event.preventDefault(); }, true);
+    apply();
+  }
+}
