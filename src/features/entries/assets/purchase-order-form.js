@@ -223,10 +223,21 @@ if (form?.querySelector('[name="litres"]')) {
   const later = (day, days) => { const date = new Date(day + 'T00:00:00Z'); date.setUTCDate(date.getUTCDate() + days); return date.toISOString().slice(0, 10); };
   // The Delivery Date is worked out, never chosen: the PO date plus 4 days (Chandrapur, Nagpur) or 6 days (Madhya Pradesh).
   const deliveryNote = form.querySelector('[data-delivery-note]');
+  // The Depot Master gives each supplier's depot its Expected delivery days; the location's window is used only when the
+  // chosen depot has none.
+  const depotRows = (() => { try { return JSON.parse(form.querySelector('[data-depots]')?.dataset.depots || form.querySelector('[data-depot-map]')?.value || '[]'); } catch { return []; } })();
+  const norm = value => String(value ?? '').trim().toUpperCase();
+  function depotDays() {
+    const supplier = norm(el('supplier')?.value), depot = norm(el('depot')?.value || form.querySelector('[data-lifting-pick]')?.value);
+    if (!supplier || !depot) return null;
+    const row = depotRows.find(item => norm(item.depot) === depot && (norm(item.supplier) === supplier || supplier.includes(norm(item.supplier)) || norm(item.supplier).includes(supplier)));
+    return row?.days > 0 ? row.days : null;
+  }
   function dates() {
-    const day = el('day').value, place = form.querySelector('[data-order-location]')?.value || delivery.dataset.savedLocation || '', days = windows[place];
+    const day = el('day').value, place = form.querySelector('[data-order-location]')?.value || delivery.dataset.savedLocation || '';
+    const fromDepot = depotDays(), days = fromDepot ?? windows[place];
     delivery.value = day && days ? later(day, days) : '';
-    if (deliveryNote) deliveryNote.textContent = days ? 'PO Date + ' + days + ' days' : 'Fills from the PO Date and location';
+    if (deliveryNote) deliveryNote.textContent = fromDepot ? 'PO Date + ' + days + ' days (Depot Master)' : days ? 'PO Date + ' + days + ' days' : 'Fills from the PO Date and the depot';
   }
   form.querySelector('[data-order-location]')?.addEventListener('change', dates);
   form.querySelector('[data-order-site]')?.addEventListener('change', dates);
@@ -237,7 +248,10 @@ if (form?.querySelector('[name="litres"]')) {
   el('shortageMethod').addEventListener('change', () => shortage(true));
   el('supplier').addEventListener('change', () => { lifting(true); rates(true); });
   el('day').addEventListener('change', () => { lifting(false); rates(true); });
-  for (const type of ['change', 'input']) el('depot').addEventListener(type, () => rates(true));
+  for (const type of ['change', 'input']) el('depot').addEventListener(type, () => { rates(true); dates(); });
+  el('supplier').addEventListener('change', dates);
+  el('day').addEventListener('change', dates);
+  form.querySelector('[data-lifting-pick]')?.addEventListener('change', dates);
   el('basis').addEventListener('change', () => freight(true));
   el('indent').addEventListener('change', indent);
   el('day').addEventListener('change', dates);

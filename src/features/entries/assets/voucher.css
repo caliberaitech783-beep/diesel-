@@ -103,10 +103,5 @@ html[data-theme=dark] .vch-table tbody tr > td,html[data-theme=dark] .vch-table 
 
 /* Location of each account line: the voucher's Location. */
 .vch-table td.loc{width:170px;padding-top:10px;color:var(--v-label);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-/* Voucher Details on one row on a laptop, as in the ERP voucher: Location, Voucher Date, Doc Type, Voucher No, Auto Ref. */
-@media(min-width:1001px){.vch-details{grid-template-columns:repeat(5,minmax(0,1fr))}}
-.vch-no{font-weight:700;letter-spacing:.2px;background:var(--surface-2,#f4f6fa);color:var(--ink,#1f2a44)}
-/* Saved voucher: the status sits beside "All Vouchers", and every cell of an entry row lines up. */
-.record-bar:has(+ * .vch), main:has(.vch) .record-bar{justify-content:flex-start;gap:10px}
 .vch-table td{vertical-align:middle}
 .vch-table td.c,.vch-table td.loc,.vch-table td.bal,.vch-table td.del{padding-top:4px;vertical-align:middle}
