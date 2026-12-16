@@ -88,7 +88,8 @@ import { billFigures, passFigures } from './supplier-bill-figures.js';
     }
     function refresh() {
       const rows = chosen?.lines ?? [], bill = billFigures(rows, { bedRate: box('bedRate').value, vatPercent: box('vat').value, roundOff: box('roundOff').value });
-      const pass = passFigures(bill, { tdsPercent: box('tdsPercent').value });
+      // TDS once per PO: the basic already taxed on the PO's advances comes off this bill's TDS base.
+      const pass = passFigures(bill, { tdsPercent: box('tdsPercent').value, taxed: chosen?.advanceTaxed?.left ?? 0 });
       put('chq', rows.length ? whole(bill.qty) : '—'); put('rec', rows.length ? whole(bill.received) : '—'); put('lineAmount', rows.length ? two(bill.base) : '—');
       put('base', two(bill.base)); put('bed', two(bill.bed)); put('vat', two(bill.vat)); put('pb', two(bill.pb));
       const round = sheet.querySelector('[data-pb="roundOff"]');
@@ -96,6 +97,9 @@ import { billFigures, passFigures } from './supplier-bill-figures.js';
       round.classList.toggle('man', bill.typedRoundOff);
       round.title = bill.typedRoundOff ? 'Edited · auto ' + two(bill.auto) + ' · double-click to change' : 'Double-click to edit';
       put('pass', two(pass.pass)); put('tdsOn', two(pass.tdsOn)); put('tds', two(pass.tds)); put('net', two(pass.net));
+      // Where the PO's advances already carried TDS, the base says so: bill basic less what was taxed on the advances.
+      const on = sheet.querySelector('[data-pb="tdsOn"]');
+      if (on && pass.taxedBefore) { on.textContent = two(pass.tdsOn) + ' (basic ' + two(bill.base) + ' − ' + two(pass.taxedBefore) + ' taxed on advance ' + chosen.advanceTaxed.advances.map(item => item.number).join(', ') + ')'; }
       return { bill, pass };
     }
 

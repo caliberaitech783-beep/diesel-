@@ -57,13 +57,15 @@ test('passing checks every trip against its GRN and works the advice out from th
   assert.throws(() => freightAdvicePass(advice([{ grn: 'g2', billRate: 4 }], { bill: 'NEW' }), context([...rows, passed])), /already on another freight advice/);
 });
 
-test('a passed advice makes the freight voucher and a debit note for the shortage', () => {
+test('a passed advice makes one transport voucher: the full bill, each deduction on its own line, the shortage to Price Difference', () => {
   const result = freightAdvicePass(advice([{ grn: 'g1', billRate: 4.25 }, { grn: 'g2', billRate: 4.25 }]), context());
   const made = freightAdviceVouchers({ id: 'fa1', site: 'Jayant', day, number: 'FA1', data: advice([]), result }, []);
   const lines = made.freight.data.lines, side = s => lines.filter(row => row.side === s).reduce((sum, row) => sum + row.amount, 0);
   assert.equal(Math.round(side('Dr') * 100), Math.round(side('Cr') * 100), 'the voucher balances');
-  assert.deepEqual(lines.map(row => row.account), ['GR/IR ACCOUNT FREIGHT', 'INPUT IGST', 'ASHOK ROADWAYS', 'TDS 194C PAYABLE']);
-  assert.deepEqual(made.debitNote.data.lines.map(row => [row.side, row.account, row.amount]), [['Dr', 'ASHOK ROADWAYS', 9445], ['Cr', 'DIESEL SHORTAGE RECOVERY', 9445]]);
+  assert.equal(made.debitNote, undefined, 'no separate debit note');
+  assert.deepEqual(lines.slice(0, 3).map(row => [row.side, row.account]), [['Dr', 'GR/IR ACCOUNT FREIGHT'], ['Cr', 'ASHOK ROADWAYS'], ['Dr', 'INPUT IGST']]);
+  assert.deepEqual(lines.slice(-2).map(row => [row.side, row.account, row.amount]), [['Dr', 'ASHOK ROADWAYS', 9445], ['Cr', 'PRICE DIFFERENCE A/C', 9445]]);
+  assert.ok(lines.some(row => row.side === 'Cr' && row.account === 'TDS 194C PAYABLE') && lines.some(row => row.side === 'Dr' && row.account === 'ASHOK ROADWAYS' && row.amount === result.tds));
   assert.match(made.freight.data.narration, /Party bill no\. AR\/P\/0442\/26-27 party bill date 30-11-2026/);
 });
 
@@ -120,4 +122,13 @@ test('every Diesel page shows the person signed in, with Log out', async () => {
   const html = profileMenu({ hosted: true, site: 'Majri', profile: 'entry-5', person: { name: 'Ashish Kumar Thakur', email: 'ashish@cmll.in' }, employee: { empId: 'CMLL0123' } });
   for (const text of ['Ashish Kumar Thakur', '>AK<', 'CMLL0123', 'Accounts Executive', 'Majri', 'action="/api/sign-out"', 'Log out']) assert.ok(html.includes(text), text);
   assert.equal(profileMenu({ site: 'Jayant', profile: 'entry-5' }), '', 'no menu on the local review, which has no sign-in');
+});
+
+test('the LOGIC_FOR_DIESEL example: 35,000 L dispatched, 34,500 L received, freight ₹7/L with 18% GST, TDS 2%, shortage at ₹118/L', () => {
+  const result = { party: 'RADHA', billed: 245000, freight: 241500, gst: 43470, gstMode: 'FCM18', tds: 4830, debit: 59000, passQty: 34500, shortageQty: 500 };
+  const made = freightAdviceVouchers({ id: 'fa9', site: 'Jayant', day, number: 'FA9', data: { party: 'RADHA', bill: 'R1', billDate: day, transType: 'INTER' }, result }, []);
+  assert.deepEqual(made.freight.data.lines.map(row => [row.side, row.account, row.amount]), [
+    ['Dr', 'GR/IR ACCOUNT FREIGHT', 241500], ['Cr', 'RADHA', 289100], ['Dr', 'INPUT IGST', 43470], ['Dr', 'RADHA', 630],
+    ['Cr', 'TDS 194C PAYABLE', 4830], ['Dr', 'RADHA', 4830], ['Dr', 'RADHA', 3500], ['Dr', 'RADHA', 59000], ['Cr', 'PRICE DIFFERENCE A/C', 59000]]);
+  assert.equal(made.freight.result.total, 352930, 'Dr and Cr both ₹ 3,52,930');
 });

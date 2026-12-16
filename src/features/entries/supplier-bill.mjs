@@ -10,7 +10,7 @@ const financialYear = day => Number(day.slice(0,4))-Number(day.slice(5,7)<'04');
 const shown = day => String(day ?? '').replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$3-$2-$1');
 
 export function supplierBillPass(d, c) {
-  const grn = c.linked('grn','E7'), bill = grnBill(grn, c.all), which = 'the GRN ' + formatIndentNumber(grn.number || '');
+  const grn = c.linked('grn','E7'), bill = grnBill(grn, c.all, grn.site, c.doc.id), which = 'the GRN ' + formatIndentNumber(grn.number || '');
   const location = locationName(grn.site) || grn.site;
   check(d.location === location, 'The bill ' + bill.bill + ' belongs to ' + location + ', not ' + d.location + '. Choose ' + location + ' as the location.');
   check(d.party === bill.party, 'The party on ' + which + ' is ' + bill.party + '. Choose that party for its bill.');
@@ -37,11 +37,14 @@ export function supplierBillPass(d, c) {
   check(Array.isArray(d.invoiceFile) && d.invoiceFile.length, 'Attach the supplier invoice before passing the bill. None was attached on ' + which + ' or its Material In.');
   const figures = billFigures(bill.lines, { bedRate: d.bedRate, vatPercent: d.vat, roundOff: d.roundOff });
   check(Math.abs(figures.roundOff) <= 100, 'The round off of ₹ ' + figures.roundOff + ' is more than ₹ 100. Enter a round off of ₹ 100 or less, or leave it to work out.');
-  const pass = passFigures(figures, { tdsPercent: d.tdsPercent });
+  // TDS once per purchase order: the basic already taxed on its advances comes off this bill's TDS base.
+  const taxed = bill.advanceTaxed?.left ?? 0;
+  const pass = passFigures(figures, { tdsPercent: d.tdsPercent, taxed });
   check(pass.net >= 0, 'The TDS of ₹ ' + pass.deducted + ' is more than the P.B. amount of ₹ ' + figures.pb + '. Check the TDS percent.');
   return { supplier: bill.party, location, companyGstin: d.companyGstin || '', order: bill.po, grnNumber: bill.grn.no, challanQty: figures.qty, receivedQty: figures.received, passLitres: figures.qty,
     materialTotal: figures.base, exciseDuty: figures.bed, vatAmount: figures.vat, roundOff: figures.roundOff, pbAmount: figures.pb,
-    tdsOn: pass.tdsOn, tds: pass.tds, netBalance: pass.net,
+    tdsOn: pass.tdsOn, tds: pass.tds, netBalance: pass.net, tdsPo: bill.orderId || undefined, taxedBefore: pass.taxedBefore || undefined,
+    ...(pass.taxedBefore ? { tdsAdvances: bill.advanceTaxed.advances.map(item => item.number).join(', ') } : {}),
     // The payment advice pays the P.B. amount and works its own TDS out, as for every bill.
     amount: figures.pb, payable: figures.pb, match: 'Passed', approvals: [] };
 }

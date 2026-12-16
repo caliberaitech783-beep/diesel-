@@ -122,6 +122,26 @@ export const purchasing = {
     else if (!onAccount) check(amount>0 && amount<=money(po.result.value-allocatedToOrder(c.reserved('E3'),po.id)),'Amount exceeds the unpaid PO balance.');
     check(d.utrNo===undefined||/^[A-Za-z0-9-]{5,40}$/.test(String(d.utrNo)),'Check the UTR number: 5 to 40 letters, digits or hyphens.');
     const carried=selection?{allocations:selection.allocations,sources:selection.sources}:onAccount?{onAccount:true,allocations:[],sources:[]}:{};
+    // TDS 194Q is deducted once on every rupee of basic value, at whichever comes first: an advance or the bill.
+    //  · An advance (a purchase order paid before its bill): TDS on the "Basic amount for TDS" Accounts types for it
+    //    (the advance's basic value, without excise and VAT), to the nearest rupee. It is counted against the PO, so the
+    //    PO's bills deduct TDS only on the basic left over.
+    //  · A passed bill: its TDS was deducted when the bill was passed, so paying it deducts none.
+    const orderShare=selection?money(selection.allocations.filter(row=>row.kind==='Order').reduce((sum,row)=>sum+row.amount,0)):onAccount?0:amount;
+    const once=result=>{
+      if (onAccount) return result;
+      const rate=Number(result.tdsRate??d.tdsPercent??(result.tds>0&&result.tdsBase>0?result.tds/result.tdsBase*100:0));
+      if (!(rate>0)&&!(result.tds>0)) return result;
+      let basic=0;
+      if (orderShare>0) {
+        check(d.tdsBasic!==undefined&&d.tdsBasic!==null&&d.tdsBasic!=='','Enter the Basic amount for TDS: the basic value of this advance of ₹ '+orderShare.toLocaleString('en-IN',{minimumFractionDigits:2})+', without excise and VAT. TDS is worked on it.');
+        basic=money(d.tdsBasic);
+        check(basic>=0&&basic<=orderShare,'The Basic amount for TDS cannot be more than the advance of ₹ '+orderShare.toLocaleString('en-IN',{minimumFractionDigits:2})+'.');
+      }
+      const worked=Math.round(basic*rate/100), tds=d.tds===undefined?worked:Math.round(Number(d.tds));
+      const { tdsWorked: _drop, ...rest } = result;
+      return { ...rest,tds,tdsBase:basic,tdsRate:rate,...(orderShare>0?{tdsBasic:basic,tdsAdvance:true}:{}),...(d.tds===undefined?{}:{tdsWorked:worked}),...onTds(tds) };
+    };
     // Surcharge and cess on TDS are typed by Accounts and come off the bank payment with the TDS.
     const onTds=tds=>{
       const surcharge=money(d.surcharge??0),cess=money(d.cess??0);
@@ -133,8 +153,8 @@ export const purchasing = {
       check(supplier?.bankVerified,'Verify the supplier bank record in the approved Account Master.');
       const valueBeforeVat=selection?.valueBeforeVat??(onAccount?amount:money(amount/(1+(po.result.vat??0)/100)));
       const deduction=accountDeduction(c,supplier,'purchase',valueBeforeVat,amount,d.tds);
-      return { ...carried,supplier:supplier.code,bank:'Verified supplier account',amount,valueBeforeVat,...deduction,...onTds(deduction.tds),
-        approvals:['Head – Accounts','CFO'] };
+      return once({ ...carried,supplier:supplier.code,bank:'Verified supplier account',amount,valueBeforeVat,...deduction,...onTds(deduction.tds),
+        approvals:['Head – Accounts','CFO'] });
     }
     const yearStart=Number(c.doc.day.slice(0,4))-(c.doc.day.slice(5,7)<'04'?1:0)+'-04-01';
     const paid=c.all.filter(r=>r.id!==c.doc.id&&r.type==='E3'&&r.status==='Posted'&&r.day>=yearStart&&r.day<=c.doc.day&&r.result.supplier===supplierCode)
@@ -143,7 +163,8 @@ export const purchasing = {
     const worked=review.purchaseTdsEligible?money(taxable*review.purchaseTdsPercent/100):0;
     if (d.tds!==undefined) check(d.tds>=0&&d.tds<=amount,'The TDS amount cannot be more than the amount to pay.');
     const tds=d.tds===undefined?worked:money(d.tds);
-    return { ...carried,supplier:supplierCode, bank:review.bank, amount,...(selection?{valueBeforeVat:selection.valueBeforeVat}:{}),tds,...(d.tds===undefined?{}:{tdsWorked:worked}),
-      tdsRate:review.purchaseTdsEligible?review.purchaseTdsPercent:0,tdsBase:money(taxable),...onTds(tds),approvals:['Head – Accounts','CFO'] };
+    const rateGiven=Number(d.tdsPercent);
+    return once({ ...carried,supplier:supplierCode, bank:review.bank, amount,...(selection?{valueBeforeVat:selection.valueBeforeVat}:{}),tds,...(d.tds===undefined?{}:{tdsWorked:worked}),
+      tdsRate:rateGiven>0?rateGiven:review.purchaseTdsEligible?review.purchaseTdsPercent:0,tdsBase:money(taxable),...onTds(tds),approvals:['Head – Accounts','CFO'] });
   },
 };

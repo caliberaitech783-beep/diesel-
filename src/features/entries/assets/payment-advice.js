@@ -28,7 +28,8 @@ if(sheet?.dataset.editable==='true'&&form) {
       if(box&&result&&box.dataset.auto==='true'){box.value='';delete box.dataset.auto;schedule();}
       return null;
     }
-    const base=Number(result.valueBeforeVat??result.amount),worked=Math.round(base*rate/100);
+    // TDS is worked on the base the rules settled: the Basic amount for TDS typed for an advance, nil for passed bills.
+    const base=Number(result.tdsBase??result.valueBeforeVat??result.amount),worked=Math.round(base*rate/100);
     field('tdsPercent').value=String(rate);field('tdsBase').value=String(base);
     if(!box.value||box.dataset.auto==='true'){
       const changed=box.value!==String(worked);box.value=String(worked);box.dataset.auto='true';
@@ -59,7 +60,7 @@ if(sheet?.dataset.editable==='true'&&form) {
     const request=new AbortController();previewRequest=request;
     // The remark is compulsory on account; the preview only works the figures out, so it does not wait for one.
     const data=onAccount?{amount:typedAmount,party:party.value,remarks:field('remarks')?.value.trim()||'On account'}:{references:serialized(),amount:total(selected)};
-    for(const name of ['tds','surcharge','cess'])if(field(name)?.value)data[name]=field(name).value;
+    for(const name of ['tds','surcharge','cess','tdsBasic'])if(field(name)?.value)data[name]=field(name).value;
     const site=metadata([...selected.keys()][0])?.site;
     summary(null);notice('Checking reference balances and calculating deductions…');
     try {
@@ -173,7 +174,9 @@ if(sheet?.dataset.editable==='true'&&form) {
   });
   form.elements.namedItem('day').addEventListener('change',()=>refresh());
   field('tds')?.addEventListener('input',()=>{delete field('tds').dataset.auto;});
-  for(const name of ['tds','surcharge','cess'])field(name)?.addEventListener('input',schedule);
+  for(const name of ['tds','surcharge','cess','tdsBasic'])field(name)?.addEventListener('input',schedule);
+  // A new Basic amount for TDS works the TDS out again from it.
+  field('tdsBasic')?.addEventListener('input',()=>{if(field('tds')?.dataset.auto==='true'||!field('tds')?.value){field('tds').value='';field('tds').dataset.auto='true';}});
   // Choosing the location lists the references of every site under it.
   // The advice takes the location of the references it pays: picking references of another location moves the Location box there.
   const locationBox=sheet.querySelector('[data-payment-location]'),locationNote=sheet.querySelector('[data-payment-location-note]');

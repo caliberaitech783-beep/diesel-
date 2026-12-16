@@ -65,3 +65,17 @@ export function billVouchers(bill, grn, vouchers = []) {
   const withTds = [...lines, { side: 'Dr', account: supplier, amount: deducted }, { side: 'Cr', account, amount: deducted }];
   return { purchase: one(withTds, ' · Being amount debited towards TDS ₹ ' + rate2(deducted) + ' on Bill No ' + d.bill) };
 }
+
+// The TDS of an advance Payment Advice, posted by Pulse when Treasury confirms the payment, as a Journal voucher:
+//   Supplier Dr TDS · the TDS payable account Cr TDS (TDS 194Q, to the nearest rupee, on the advance's Basic amount for TDS).
+// The bank payment itself is booked from the bank statement; this voucher puts the TDS deducted on the advance in the books.
+export function advanceTdsVoucher(advice, accounts = voucherAccounts()) {
+  const r = advice.result ?? {}, tds = money(r.tds ?? 0), supplier = r.supplier ?? advice.data?.party;
+  if (!r.tdsAdvance || !(tds > 0) || !supplier) return null;
+  const account = tdsAccount(advice.data?.tdsNature || 'TDS ON PURCHASE 194Q', accounts) ?? 'TDS 194Q PURCHASE OF GOODS PAYABLE';
+  const lines = [{ side: 'Dr', account: supplier, amount: tds }, { side: 'Cr', account, amount: tds }];
+  const site = storeSite(advice.site), location = advice.data?.location ?? advice.site, number = formatIndentNumber(advice.number || '');
+  const narration = 'Being TDS deducted on advance payment ' + number + ' on basic ₹ ' + rate2(r.tdsBasic ?? r.tdsBase ?? 0) + (r.utr ? ' · UTR ' + r.utr : '');
+  return { site, day: r.paymentDate ?? advice.day, data: { location, voucherType: 'Journal', autoRef: number, narration, lines, paymentAdvice: advice.id },
+    result: { voucherType: 'Journal', location, lines, total: tds, paymentAdvice: advice.id, approvals: [] } };
+}

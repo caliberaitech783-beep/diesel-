@@ -51,14 +51,32 @@ export function earlierInvoice(grn, rows) {
 }
 
 // What the bill takes from its GRN and the GRN's purchase order: party, bill number and date, and the material lines.
-export function grnBill(grn, rows, siteName = grn.site) {
+// The basic value of a purchase order already taxed on its advances and not yet used by its passed bills: the PO's
+// Payment Advices paid in advance (each advance's Basic amount for TDS, shared by its PO allocations), less what its
+// earlier bills used. A bill deducts TDS only on its basic above this, so TDS 194Q is deducted once per rupee.
+const live = row => !['Draft', 'Returned', 'Rejected', 'Cancelled', 'Superseded'].includes(row.status);
+export function advanceTaxed(order, rows, exceptBill) {
+  if (!order) return { left: 0, advances: [] };
+  const advances = rows.filter(row => row.type === 'E3' && live(row) && Number(row.result?.tdsBasic) > 0).flatMap(row => {
+    const allocations = (row.result.allocations ?? []).filter(item => item.kind === 'Order'), whole = allocations.reduce((sum, item) => sum + Number(item.amount || 0), 0)
+      || (row.data?.po === order.id ? Number(row.result.amount || 0) : 0);
+    const share = allocations.length ? allocations.filter(item => item.po === order.id).reduce((sum, item) => sum + Number(item.amount || 0), 0) : row.data?.po === order.id ? whole : 0;
+    return share > 0 && whole > 0 ? [{ number: formatIndentNumber(row.number || ''), basic: Math.round(Number(row.result.tdsBasic) * share / whole * 100) / 100 }] : [];
+  });
+  const used = rows.filter(row => row.type === 'E8' && row.id !== exceptBill && row.status === 'Posted' && row.result?.tdsPo === order.id)
+    .reduce((sum, row) => sum + Number(row.result.taxedBefore || 0), 0);
+  const total = advances.reduce((sum, item) => sum + item.basic, 0);
+  return { left: Math.max(0, Math.round((total - used) * 100) / 100), advances };
+}
+
+export function grnBill(grn, rows, siteName = grn.site, exceptBill) {
   const order = rows.find(row => row.id === grn.data?.po && row.type === 'E2');
   const d = grn.data ?? {}, party = d.supplier ?? grn.result?.supplier ?? '', vendor = accountVendor(party), basic = basicRate(order);
   return { id: grn.id, site: grn.site, siteName, location: locationName(grn.site) || grn.site, party,
     city: vendor?.city ?? '', gstin: vendor?.gstin ?? '', pan: vendor?.pan ?? '', tdsNature: vendor?.tdsNature ?? '', tdsPayee: vendor?.tdsPayee ?? '',
     bill: String(d.refDocNo ?? grn.result?.invoice ?? ''), billDate: d.refDocDate ?? '', day: grn.day,
     po: order ? formatIndentNumber(order.number) : formatIndentNumber(grn.result?.order ?? ''), transactionType: order?.data?.transactionType ?? '',
-    ...orderDuties(order), invoice: earlierInvoice(grn, rows),
+    ...orderDuties(order), invoice: earlierInvoice(grn, rows), orderId: order?.id ?? '', advanceTaxed: advanceTaxed(order, rows, exceptBill),
     grn: { no: formatIndentNumber(grn.number || ''), day: grn.day, challan: String(d.refDocNo ?? ''), vehicle: d.vehicleNo ?? grn.result?.vehicle ?? '' },
     lines: rowsOf(d.materials).map(line => ({ po: order ? formatIndentNumber(order.number) : '', material: materialName(line.material), hsn: hsnOf(line.material), unit: 'Litre',
       rate: basic ?? (Number(line.rate) || 0), rateSource: basic ? 'Basic rate' : 'GRN rate', chq: Number(line.invoiceQty) || 0, rec: Number(line.receivedQty) || 0 })) };

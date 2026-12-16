@@ -5,7 +5,7 @@
 //   Ded. qty        shortage − tolerance; deducted at the trip's deduction rate, rounded to ₹ 1
 //   Billed freight  chalan × rate; Pass freight = pass × rate; Freight ded. = billed − pass
 //   GST             on the pass freight under FCM (the transporter charges it); nil under RCM and Nil
-//   TDS             on the billed or the pass freight at the TDS rate, rounded to ₹ 1 per trip when asked
+//   TDS             on the billed or the pass freight at the TDS rate, to the nearest ₹ 1 per trip
 //   Net payable     pass freight + GST − TDS − shortage deduction
 export const gstModes = [
   { code: 'FCM18', label: 'FCM @ 18% (transporter charges, ITC)', percent: 18, charged: true },
@@ -36,7 +36,8 @@ export const tripRate = (trip, rule) => {
 export function freightFigures(trips, options = {}) {
   const mode = gstModes.find(row => row.code === options.gstMode) ?? gstModes[0];
   const tdsPercent = num(options.tdsRate), passOn = options.passOn || 'LEAST', tdsOnBilled = (options.tdsOn || 'BILLED') === 'BILLED';
-  const roundTds = options.roundTds !== false && options.roundTds !== 'No', intra = options.transType === 'INTRA';
+  // TDS is always to the nearest rupee (section 288B: 50 paise and above go up), per trip.
+  const intra = options.transType === 'INTRA';
   const total = { chalan: 0, reached: 0, pass: 0, shortage: 0, dedQty: 0, billed: 0, passAmt: 0, freightDed: 0, gst: 0, gross: 0, tdsOn: 0, tds: 0, shortageDed: 0, net: 0 };
   const rows = (trips ?? []).map(trip => {
     const chalan = num(trip.chalan), reached = num(trip.reached), rate = tripRate(trip, options.rateRule);
@@ -47,7 +48,7 @@ export function freightFigures(trips, options = {}) {
     const billed = money(chalan * rate), passAmt = money(pass * rate), freightDed = money(billed - passAmt);
     const gst = mode.charged ? money(passAmt * mode.percent / 100) : 0, gross = money(passAmt + gst);
     const tdsOn = tdsOnBilled ? billed : passAmt, worked = tdsOn * tdsPercent / 100;
-    const tds = roundTds ? Math.round(worked) : money(worked);
+    const tds = Math.round(worked);
     const shortageDed = Math.round(dedQty * num(trip.dedRate)), net = money(gross - tds - shortageDed);
     const row = { chalan, reached, pass: qty(pass), shortage, dedQty, rate, billed, passAmt, freightDed, gst, gross, tdsOn, tds, shortageDed, net };
     for (const key of Object.keys(total)) total[key] += row[key];

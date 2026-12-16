@@ -6,7 +6,7 @@ import { formatIndentNumber } from './indent-details.mjs';
 import { locationName } from './site-locations.mjs';
 import { accountVendor } from './account-vendors.mjs';
 import { grirFreightAccount } from './grn-voucher.mjs';
-import { tdsAccount } from './bill-vouchers.mjs';
+import { tdsAccount, priceDifferenceAccount } from './bill-vouchers.mjs';
 import { storeSite } from './branch-vouchers.mjs';
 import { voucherAccounts } from './voucher.mjs';
 import { paymentActor, paymentSites } from '../payment-advice/payment-sites.mjs';
@@ -124,10 +124,18 @@ export function freightAdvicePass(d, c) {
 // An Account Master account whose name matches, or the name the ERP uses for it.
 const accountLike = (pattern, fallback, accounts) => accounts.find(row => pattern.test(row.name))?.name ?? fallback;
 
-// The vouchers of a passed Freight Advice, posted by Pulse on its posting date at its site:
-//  1. Freight voucher (Journal):  GR/IR ACCOUNT FREIGHT Dr pass freight · input GST Dr (FCM only)
-//                                 Transporter Cr gross − TDS · TDS 194C payable Cr TDS
-//  2. Debit note (Journal), when a shortage is deducted:  Transporter Dr · shortage recovery Cr.
+// The voucher of a passed Freight Advice (the Transport entry booking), posted by Pulse on its posting date at its site,
+// as in LOGIC_FOR_DIESEL: one Journal voucher holding the transporter's full bill and each deduction on its own line.
+//   GR/IR ACCOUNT FREIGHT  Dr  pass freight (received qty × rate)
+//   Transporter            Cr  billed freight (chalan qty × rate) + GST on it          — the transporter's final bill
+//   INPUT GST              Dr  GST on the pass freight (FCM only; CGST + SGST within the state, else IGST)
+//   Transporter            Dr  GST on the short quantity (GST on billed − GST on pass)
+//   TDS 194C payable       Cr  TDS, to the nearest rupee
+//   Transporter            Dr  TDS
+//   Transporter            Dr  freight on the short quantity (billed − pass freight)
+//   Transporter            Dr  material shortage recovered (deducted qty × deduction rate)
+//   PRICE DIFFERENCE A/C   Cr  the same, reversing the Price Difference the Purchase Bill debited
+// The transporter's ledger then holds the net payable. Older advices keep their freight voucher and debit note.
 export function freightAdviceVouchers(advice, accounts = voucherAccounts()) {
   const d = advice.data ?? {}, r = advice.result ?? {}, party = d.party ?? r.party;
   if (!party) return { missing: 'the advice has no transporter' };
@@ -136,24 +144,20 @@ export function freightAdviceVouchers(advice, accounts = voucherAccounts()) {
     const total = money(lines.filter(row => row.side === 'Dr').reduce((sum, row) => sum + row.amount, 0));
     return { site, day, data: { location, voucherType: 'Journal', ...data, lines, freightAdvice: advice.id }, result: { voucherType: 'Journal', location, lines, total, freightAdvice: advice.id, approvals: [] } };
   };
-  const out = {};
-  const freight = money(r.freight), gst = money(r.gst ?? 0), tds = money(r.tds ?? 0);
-  if (freight > 0) {
-    const intra = d.transType === 'INTRA', half = money(gst / 2);
-    const gstLines = !(gst > 0) ? [] : intra
-      ? [{ side: 'Dr', account: accountLike(/INPUT.*CGST|CGST.*INPUT/i, 'INPUT CGST', accounts), amount: half }, { side: 'Dr', account: accountLike(/INPUT.*SGST|SGST.*INPUT/i, 'INPUT SGST', accounts), amount: money(gst - half) }]
-      : [{ side: 'Dr', account: accountLike(/INPUT.*IGST|IGST.*INPUT/i, 'INPUT IGST', accounts), amount: gst }];
-    const lines = [{ side: 'Dr', account: grirFreightAccount, amount: freight }, ...gstLines, { side: 'Cr', account: party, amount: money(freight + gst - tds) },
-      ...(tds > 0 ? [{ side: 'Cr', account: tdsAccount('194C', accounts), amount: tds }] : [])];
-    const narration = 'Being amount credited towards Freight. Party bill no. ' + d.bill + ' party bill date ' + shown(d.billDate) + ' total quantity '
-      + Number(r.passQty ?? 0).toLocaleString('en-IN') + (d.fromDate && d.toDate ? ' from ' + shown(d.fromDate) + ' to ' + shown(d.toDate) : '') + ' · Freight Advice ' + number;
-    out.freight = made({ autoRef: number, narration }, lines);
-  }
-  const debit = money(r.debit ?? 0);
-  if (debit > 0) {
-    const lines = [{ side: 'Dr', account: party, amount: debit }, { side: 'Cr', account: accountLike(/SHORTAGE/i, 'DIESEL SHORTAGE RECOVERY', accounts), amount: debit }];
-    out.debitNote = made({ autoRef: number, narration: 'Being amount debited towards shortage of ' + Number(r.shortageQty ?? 0).toLocaleString('en-IN') + ' L in transit · Party bill no. ' + d.bill + ' · Freight Advice ' + number, debitNote: true }, lines);
-  }
-  if (!out.freight && !out.debitNote) return { missing: 'the advice has no freight and no shortage deduction' };
-  return out;
+  const freight = money(r.freight), gst = money(r.gst ?? 0), tds = money(r.tds ?? 0), debit = money(r.debit ?? 0);
+  const billed = money(r.billed ?? r.freight), mode = gstModes.find(row => row.code === r.gstMode), gstBilled = mode?.charged ? money(billed * mode.percent / 100) : gst;
+  const shortFreight = money(Math.max(0, billed - freight)), shortGst = money(Math.max(0, gstBilled - gst));
+  if (!(freight > 0) && !(debit > 0)) return { missing: 'the advice has no freight and no shortage deduction' };
+  const intra = d.transType === 'INTRA', half = money(gst / 2);
+  const gstLines = !(gst > 0) ? [] : intra
+    ? [{ side: 'Dr', account: accountLike(/INPUT.*CGST|CGST.*INPUT/i, 'INPUT CGST', accounts), amount: half }, { side: 'Dr', account: accountLike(/INPUT.*SGST|SGST.*INPUT/i, 'INPUT SGST', accounts), amount: money(gst - half) }]
+    : [{ side: 'Dr', account: accountLike(/INPUT.*IGST|IGST.*INPUT/i, 'INPUT IGST', accounts), amount: gst }];
+  const line = (side, account, amount) => amount > 0 ? [{ side, account, amount: money(amount) }] : [];
+  const lines = [...line('Dr', grirFreightAccount, freight), ...line('Cr', party, billed + gstBilled), ...gstLines, ...line('Dr', party, shortGst),
+    ...line('Cr', tdsAccount('194C', accounts), tds), ...line('Dr', party, tds), ...line('Dr', party, shortFreight),
+    ...line('Dr', party, debit), ...line('Cr', priceDifferenceAccount, debit)];
+  const narration = 'Being amount credited towards Freight. Party bill no. ' + d.bill + ' party bill date ' + shown(d.billDate) + ' total quantity '
+    + Number(r.passQty ?? 0).toLocaleString('en-IN') + (d.fromDate && d.toDate ? ' from ' + shown(d.fromDate) + ' to ' + shown(d.toDate) : '')
+    + (debit > 0 ? ' · shortage of ' + Number(r.shortageQty ?? 0).toLocaleString('en-IN') + ' L recovered ₹ ' + debit.toLocaleString('en-IN', { minimumFractionDigits: 2 }) : '') + ' · Freight Advice ' + number;
+  return { freight: made({ autoRef: number, narration }, lines) };
 }

@@ -18,7 +18,7 @@ import { entryReasons, reasonError } from './entry-reasons.mjs';
 import { paymentReferences } from '../payment-advice/payment-references.mjs';
 import { transferVoucher } from './branch-vouchers.mjs';
 import { grnVoucher } from './grn-voucher.mjs';
-import { billVouchers } from './bill-vouchers.mjs';
+import { billVouchers, advanceTdsVoucher } from './bill-vouchers.mjs';
 import { stockJournalVoucher } from './journal-voucher.mjs';
 import { siteTransferStep, transferSeenAt, transferOpenTo, transferNotices } from './site-transfer.mjs';
 import { transferStock } from './transfer-stock.mjs';
@@ -490,6 +490,13 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
         if (body.utrEvidence?.length) doc.data.utrEvidence=files(doc,'utrEvidence',body.utrEvidence);
         Object.assign(doc.result,{utr,paymentDate:body.paymentDate,confirmedBy:actor.employee?.name??actor.requestedBy??actor.name??actor.id,confirmedAt:now.toISOString(),
           ...(paymentMode?{paymentMode}:{}),...(paymentBank?{paymentBank}:{}),...(paymentNotes?{paymentNotes}:{})});doc.status='Posted';
+        // An advance's TDS goes into the books when the payment is confirmed.
+        const tdsMade=advanceTdsVoucher(doc);
+        if (tdsMade&&!doc.result.tdsVoucher) {
+          const voucher={id:randomUUID(),type:'E21',site:tdsMade.site,maker:'Pulse',role:'System',createdBy:'Pulse',createdByRole:'Auto · Payment Advice',day:tdsMade.day,created:now.toISOString(),rev:0,status:'Posted',number:'',data:tdsMade.data,result:tdsMade.result,stage:0};
+          assignNumber(voucher); persist(voucher,'Pulse','TDS voucher for the advance Payment Advice '+formatIndentNumber(doc.number||''));
+          doc.result.tdsVoucher={id:voucher.id,number:formatIndentNumber(voucher.number)};
+        }
       } else if (action==='Record credit note') {
         // The post-sale discount stays outstanding on the bill match until its credit notes add up to it.
         check(doc.type==='E8' && doc.status==='Posted' && doc.site===actor.site && ['Accounts Executive','Head – Accounts'].includes(role),

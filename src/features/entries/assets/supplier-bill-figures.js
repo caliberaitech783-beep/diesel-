@@ -24,9 +24,12 @@ export function billFigures(lines, { bedRate, vatPercent, roundOff } = {}) {
 }
 
 // The pass: TDS on the material total, to the whole rupee; net balance is the P.B. amount less the TDS.
-export function passFigures(bill, { tdsPercent } = {}) {
-  const tds = Math.round(bill.base * figure(tdsPercent) / 100);
-  return { pass: bill.pb, tdsOn: bill.base, tds, deducted: tds, net: r2(bill.pb - tds) };
+// taxed: basic value of this bill's purchase order already taxed on its advances; TDS is deducted only on the rest,
+// to the nearest rupee, so no rupee of basic carries TDS twice.
+export function passFigures(bill, { tdsPercent, taxed = 0 } = {}) {
+  const used = Math.min(bill.base, Math.max(0, figure(taxed))), tdsOn = r2(bill.base - used);
+  const tds = Math.round(tdsOn * figure(tdsPercent) / 100);
+  return { pass: bill.pb, tdsOn, taxedBefore: r2(used), tds, deducted: tds, net: r2(bill.pb - tds) };
 }
 
 // The last three characters of a GSTIN, as typed on the bill.
