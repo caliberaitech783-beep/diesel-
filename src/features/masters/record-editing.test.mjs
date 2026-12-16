@@ -234,10 +234,10 @@ test('an account saved in the Account Master is offered at once in the master fo
   const { setSavedMaster } = await import('../entries/live-masters.mjs');
   const actor = { id: 'm', name: 'Maker', site: 'S', canEditMasters: true };
   const draw = slug => recordsPage({ master: masterDefinition(slug), actor, rows: [], creating: true, editingAllowed: true, submissionsOnly: true, dialog: true });
-  const shell = /<option value="SHELL INDIA MARKETS PRIVATE LIMITED \(DIESEL\)" label="A\/C 2882"><\/option>/;
+  const shell = /<option value="SAMPLE FUELS PRIVATE LIMITED \(TEST\)" label="A\/C 9901"><\/option>/;
   assert.doesNotMatch(draw('diesel-rate-master'), shell, 'it is not in the built-in list');
   setSavedMaster('account-master', [
-    { id: '2882', code: '2882', status: 'saved', values: { 'A/C Code': '2882', 'A/C Name': 'SHELL INDIA MARKETS PRIVATE LIMITED (DIESEL)', Status: 'Active' } },
+    { id: '9901', code: '9901', status: 'saved', values: { 'A/C Code': '9901', 'A/C Name': 'SAMPLE FUELS PRIVATE LIMITED (TEST)', Status: 'Active' } },
     { id: '9001', code: '9001', status: 'saved', values: { 'A/C Code': '9001', 'A/C Name': 'CLOSED PARTY', Status: 'Inactive' } },
   ]);
   try {

@@ -66,7 +66,7 @@ if (form?.querySelector('[name="litres"]')) {
   }
 
   // Vendor address and contact from the approved Account Master.
-  const vendor = form.querySelector('.vendor-contact'), accounts = JSON.parse(vendor.dataset.accounts || '{}');
+  const vendor = form.querySelector('.vendor-contact[data-accounts]'), accounts = JSON.parse(vendor.dataset.accounts || '{}');
   function showVendor() {
     const details = accounts[el('supplier').value];
     vendor.querySelector('[data-vendor-address]').textContent = !el('supplier').value ? 'Select a vendor to see its address.'
@@ -176,7 +176,7 @@ if (form?.querySelector('[name="litres"]')) {
     const row = JSON.parse(liftPick?.dataset.depots || '[]').find(item => String(item.depot ?? '').trim().toLowerCase() === depot);
     let where = stateOf(row?.place) || stateOf(depot);
     if (!where) {
-      const accounts = JSON.parse(form.querySelector('.vendor-contact')?.dataset.accounts || '{}');
+      const accounts = JSON.parse(form.querySelector('.vendor-contact[data-accounts]')?.dataset.accounts || '{}');
       const label = form.querySelector('[data-search-for=supplier]')?.value;
       const gstin = (accounts[supplier] ?? accounts[label] ?? {}).gstin ?? '';
       if (/^\d{2}/.test(gstin)) where = gstin.startsWith('27') ? 'inside' : 'outside';
