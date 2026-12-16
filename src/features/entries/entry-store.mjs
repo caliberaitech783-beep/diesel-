@@ -37,6 +37,9 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     CREATE TABLE IF NOT EXISTS entry_review_moves(seq INTEGER PRIMARY KEY,doc TEXT,site TEXT,day TEXT,storage TEXT,litres REAL);
     CREATE TABLE IF NOT EXISTS entry_review_numbers(site TEXT,type TEXT,year TEXT,n INTEGER,PRIMARY KEY(site,type,year));
     CREATE TABLE IF NOT EXISTS entry_review_files(id TEXT PRIMARY KEY,doc TEXT,name TEXT,mime TEXT,bytes BLOB);`);
+  // The person behind each account ID: learned from every record's Created By (the name saved with the ID that made it),
+  // and from each signed-in visit. Steps saved before names were kept on the step itself read their name from here.
+  db.exec('CREATE TABLE IF NOT EXISTS entry_review_people(actor TEXT PRIMARY KEY,name TEXT NOT NULL)');
   // Each history step keeps the name of the person who did it (added later; older steps have none).
   if (!db.prepare('PRAGMA table_info(entry_review_history)').all().some(column=>column.name==='person')) db.exec('ALTER TABLE entry_review_history ADD COLUMN person TEXT');
   const all = () => db.prepare('SELECT document FROM entry_review_docs ORDER BY rowid DESC').all().map(unpack);
@@ -399,7 +402,18 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
   const personOf=actor=>{ const name=String(actor?.employee?.name??actor?.requestedBy??actor?.person?.name??'').trim().slice(0,200); return name||null; };
   // A step saved before names were kept shows its site role ("Site In-charge · Sasti") instead of the role's ID.
   const roleName=id=>{ const m=/^(.+)-entry-(\d+)$/.exec(String(id??'')); return m&&roles[Number(m[2])]?roles[Number(m[2])]+' · '+m[1]:id; };
+  const keepName=(id,name)=>{ id=String(id??'').trim(); name=String(name??'').trim().slice(0,200);
+    if (id && name && name!==id && name!=='Pulse' && id!=='Pulse') db.prepare('INSERT INTO entry_review_people VALUES(?,?) ON CONFLICT(actor) DO UPDATE SET name=excluded.name').run(id,name); };
+  const rememberName=actor=>keepName(actor?.id,personOf(actor));
+  const knownName=id=>db.prepare('SELECT name FROM entry_review_people WHERE actor=?').get(String(id??''))?.name;
+  // Learn names from the records already saved: each maker ID with the Created By name saved with it, oldest first.
+  function learnNames() {
+    const rows=db.prepare('SELECT document FROM entry_review_docs ORDER BY rowid').all().map(unpack);
+    for (const doc of rows) if (doc?.maker && doc.createdBy) keepName(doc.maker,doc.createdBy);
+    for (const row of db.prepare('SELECT actor,person FROM entry_review_history WHERE person IS NOT NULL ORDER BY seq').all()) keepName(row.actor,row.person);
+  }
   function write(id,actor,body,channel='Pulse web') {
+    rememberName(actor);
     const nested = db.isTransaction;
     db.exec(nested ? 'SAVEPOINT entry_write' : 'BEGIN IMMEDIATE');
     const commit = () => db.exec(nested ? 'RELEASE entry_write' : 'COMMIT');
@@ -732,8 +746,26 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
       catch (error) { console.error('Diesel could not delete '+number+':',error?.message??error); }
     }
   }
+  // Vehicle fuel issues posted before their Consumption vouchers were made automatically get them once, dated on the issue
+  // date, oldest issue first. An issue whose voucher cannot be made keeps the reason and is tried again at the next start.
+  function backfillIssueVouchers() {
+    const waiting=all().filter(row=>row.type==='E11'&&row.status==='Posted'&&isFuelIssue(row)&&!row.result?.voucher)
+      .sort((a,b)=>String(a.day).localeCompare(String(b.day))||String(a.created??'').localeCompare(String(b.created??'')));
+    for (const issue of waiting) {
+      try {
+        db.exec('BEGIN IMMEDIATE');
+        const before=issue.result.voucherNote;
+        issueVoucher(issue);
+        if (issue.result.voucher) persist(issue,'Pulse','Consumption voucher '+issue.result.voucher.number+' made for this earlier fuel issue');
+        else if (issue.result.voucherNote!==before) persist(issue,'Pulse',issue.result.voucherNote);
+        db.exec('COMMIT');
+      } catch (error) { try { db.exec('ROLLBACK'); } catch { /* nothing open */ } console.error('Diesel could not make the Consumption voucher of '+(issue.number??issue.id)+':',error?.message??error); }
+    }
+  }
+  learnNames();
   backfillGrnVouchers();
   backfillBillVouchers();
+  backfillIssueVouchers();
   mergeBillTdsVouchers();
   retireFreightAdvices(['CMLL/DNF/MOB/26-27/00001']);
   return {read,write,remove,removeFreightAdvice,fresh,openIndent,definition,stockPicture,storageBalances,dayFor,approveIndent,decideOrder,decidePayment,decideTransfer,savePayment,previewPayment,
@@ -760,9 +792,9 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     currentShift:(site,now=new Date())=>calendarFor?.(site).shift(now)?.name,list:site=>all().filter(r=>visible(r,site)),history:id=>
     db.prepare('SELECT actor,action,stamp,snapshot,person FROM entry_review_history WHERE doc=? ORDER BY seq').all(id)
       .map(({snapshot,actor,person,...row})=>{
-        const {lastAction,shift}=JSON.parse(snapshot), named={...row,login:actor,actor:person||roleName(actor)};
+        const {lastAction,shift}=JSON.parse(snapshot), named={...row,login:actor,actor:person||knownName(actor)||roleName(actor)};
         return lastAction ? {...named,meta:{...lastAction,...(shift ? {shift:shift.name} : {})}} : named;
       }),
-    roleName,
+    roleName,rememberName,knownName,learnNames,
     file(id,site) { const f=db.prepare('SELECT * FROM entry_review_files WHERE id=?').get(id);check(f,'Attachment unavailable.');read(f.doc,site);return f; }};
 }
