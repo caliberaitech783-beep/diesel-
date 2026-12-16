@@ -529,3 +529,12 @@ section.dash-card { position: relative; } .chart[data-tip] { cursor: crosshair; 
 .export-columns .export-page { display: grid; gap: 8px; margin: 10px 0 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; }
 .export-columns .export-page[hidden] { display: none; }
 .export-columns .export-page legend { font-weight: 700; padding: 0 4px; }
+
+/* Date range: each date sits next to its own calendar button, the two dates evenly either side of "to", on every width. */
+.dash-range { justify-content: center; gap: 6px; }
+.dash-range .dmy-box, .dash-range .dmy-box.dmy-block { display: inline-flex; align-items: center; width: auto; flex: none; }
+.dash-range .dmy-box > .dmy-text, .dash-range .dmy-box.dmy-block > .dmy-text { width: calc(6.3em + 24px); box-sizing: border-box; padding: 0 24px 0 0; border: 0; background: transparent; box-shadow: none;
+  color: var(--ink); font: inherit; font-weight: 600; font-variant-numeric: tabular-nums; min-height: 0; height: 30px; text-align: left; }
+.dash-range .dmy-box > .dmy-pick { right: 0; }
+.dash-range > span:not(.dmy-box) { color: var(--muted); padding: 0 2px; }
+@media (max-width: 720px) { .dash-range > svg { display: none; } }

@@ -157,8 +157,6 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
   });
   // The forms and the bell ask who approves an Inter Unit Transfer for a site.
   router.use((req,_res,next)=>{ if(req.dieselActor) req.dieselActor.approverLogins=approverLogins; next(); });
-  // Every signed-in visit records the account's person name, so history written under a login ID reads as a name.
-  router.use((req,_res,next)=>{ try { if(req.dieselActor) store.rememberName?.(req.dieselActor); } catch { /* names are best effort */ } next(); });
   router.get('/',(req,res)=>{
     const actor=req.dieselActor, sources=registerSources(actor,req.query);
     res.send(registerPage(actor,sources.filter(doc=>canRead(doc,{...actor,site:doc.site??actor.site})),null,req.query,sources));
@@ -535,9 +533,6 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
         // Historical records remain readable if their date predates the site's opening stock.
         try {picture=store.stockPicture(a.site,doc.day);} catch { /* Show the stock availability message. */ }
       }
-      store.rememberName?.(a);
-      // A record made before names were kept shows its maker's name when the maker's account is known.
-      if (!doc.createdBy && doc.maker && store.nameFor && store.nameFor(doc.maker)!==doc.maker) doc.createdBy=store.nameFor(doc.maker);
       res.send(detailPage(a,doc,store.list(a.site),store.history(doc.id),picture,store.definition(doc.type,a.site),
         remoteApproval?.enabled(doc,a)));
     }

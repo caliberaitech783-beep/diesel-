@@ -3,15 +3,15 @@ import { esc } from './entry-shell.mjs';
 import { entryDayMin } from './entry-rules.mjs';
 import { voucherTypes, voucherModes, voucherLines, voucherTotals } from './voucher.mjs';
 import { withQuantities } from './grn-voucher.mjs';
+import { formatIndentNumber } from './indent-details.mjs';
 
 const star = '<span class="req" aria-hidden="true">*</span>';
 const json = value => JSON.stringify(value).replace(/</g, '\\u003c');
 const money = value => Number(value || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 export function voucherHeading(doc) {
-  const posted = doc.status === 'Posted';
   return `<div class="order-heading vch-heading"><span class="vch-mark" aria-hidden="true">VCH</span><div><p class="vch-eyebrow">Accounts · Diesel Department</p>
-    <h1>Voucher <span class="vch-status${posted ? ' saved' : ''}">${posted ? 'Posted' : doc.rev ? esc(doc.status) : 'Draft'}</span></h1></div></div>`;
+    <h1>Voucher${doc.rev ? '' : ' <span class="vch-status">Draft</span>'}</h1></div></div>`;
 }
 
 export function voucherFields(actor, doc, rows = []) {
@@ -31,10 +31,11 @@ export function voucherFields(actor, doc, rows = []) {
   return `<div class="vch" data-vch data-saved="${doc.rev > 0 ? 'true' : 'false'}">
   <script type="application/json" data-vch-data>${json({ accounts: choices.accounts, banks: choices.banks, refs: choices.refs, lines })}</script>
   <section class="vch-panel"><div class="vch-panel-head"><h2>Voucher Entry</h2><span class="vch-sub">Fields marked <b class="req">*</b> are required · Enter moves to the next field</span></div>
-   <section class="vch-sec"><div class="vch-mh"><i>1</i>Voucher Details</div><div class="vch-grid">
+   <section class="vch-sec"><div class="vch-mh"><i>1</i>Voucher Details</div><div class="vch-grid vch-details">
     ${field('Location' + star, `<select name="location" data-required="true">${option(sites, d.location ?? '')}</select>`)}
     ${field('Voucher Date' + star, `<input name="day" type="date" data-required="true" min="${esc(entryDayMin(actor.businessDay ?? doc.day, doc))}" max="${esc(actor.businessDay ?? doc.day)}" value="${esc(doc.day)}">`)}
     ${field('Doc Type' + star, `<select name="voucherType" data-required="true" data-vch-type>${option(voucherTypes, type, false)}</select>`)}
+    ${field('Voucher No', `<input readonly tabindex="-1" class="vch-no" value="${esc(doc.number ? formatIndentNumber(doc.number) : '')}" placeholder="Given on save">`)}
     ${field('Auto Ref', `<input form="vch-ref-search" data-vch-ref-search placeholder="Pass / GRN / PO no." autocomplete="off" value="${value('autoRef')}"><div class="vch-cbl" data-vch-ref-list hidden></div><input type="hidden" name="autoRef" value="${value('autoRef')}">`, ' vch-cb')}
     ${field('Mode' + star, `<select name="mode" data-vch-mode>${option(voucherModes, d.mode ?? '')}</select>`, pay)}
     ${field('Bank' + star, `<input name="bank" list="vch-banks" data-vch-bank placeholder="Type or pick bank" autocomplete="off" maxlength="160" value="${value('bank')}"><datalist id="vch-banks">${choices.banks.map(bank => `<option value="${esc(bank.name)}">`).join('')}</datalist>`, pay)}
