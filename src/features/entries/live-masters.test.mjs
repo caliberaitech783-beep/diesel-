@@ -11,15 +11,15 @@ const record = (code, values, status = 'saved') => ({ id: code, code, name: valu
 
 test('an account saved in the Account Master is offered in every form that lists parties, at once', () => {
   const before = accountVendors.length, known = accountVendors[0];
-  assert.equal(accountVendor('SHELL INDIA MARKETS PRIVATE LIMITED (DIESEL)'), undefined, 'it is not in the built-in list');
+  assert.equal(accountVendor('SAMPLE FUELS PRIVATE LIMITED (TEST)'), undefined, 'it is not in the built-in list');
   setSavedMaster('account-master', [
-    record('2882', { 'A/C Code': '2882', 'A/C Name': 'SHELL INDIA MARKETS PRIVATE LIMITED (DIESEL)', 'Office Address 1': ['12 Fuel Road'], 'Office City': 'Nagpur', 'Contact No.': '9000000001', Status: 'Active' }),
+    record('9901', { 'A/C Code': '9901', 'A/C Name': 'SAMPLE FUELS PRIVATE LIMITED (TEST)', 'Office Address 1': ['12 Fuel Road'], 'Office City': 'Nagpur', 'Contact No.': '9000000001', Status: 'Active' }),
     record('9001', { 'A/C Code': '9001', 'A/C Name': 'CLOSED PARTY', Status: 'Inactive' }),
     record('9002', { 'A/C Code': '9002', 'A/C Name': 'REMOVED PARTY' }, 'deleted'),
     record(known.code, { 'A/C Code': known.code, 'A/C Name': known.name, 'Contact No.': '9111111111', Status: 'Active' }),
   ]);
-  const shell = accountVendor('SHELL INDIA MARKETS PRIVATE LIMITED (DIESEL)');
-  assert.deepEqual([shell.code, shell.address, shell.contact], ['2882', '12 Fuel Road, Nagpur', '9000000001']);
+  const shell = accountVendor('SAMPLE FUELS PRIVATE LIMITED (TEST)');
+  assert.deepEqual([shell.code, shell.address, shell.contact], ['9901', '12 Fuel Road, Nagpur', '9000000001']);
   assert.equal(accountVendors.length, before + 1, 'the inactive and the deleted account are not offered, and a saved account replaces its built-in copy');
   assert.equal(accountVendor(known.name).contact, '9111111111', 'what is saved stands over the built-in record');
   for (const [type, key] of [['E2', 'supplier'], ['E4', 'transporter'], ['E7', 'supplier'], ['E7', 'transporter']]) {
