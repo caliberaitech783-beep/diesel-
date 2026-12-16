@@ -100,7 +100,7 @@ export function materialInNumbers(actor, rows, {site,recordId}={}) {
       orderId:r.orderId??'',order:r.order??'',transporter:d.transporter??order?.data?.transporter??'',driverName:d.driverName??'',lrNo:d.lrNo??'',lrDate:d.lrDate??'',
       freightType:({'To Pay':'To Pay',Paid:'FOR','To Be Billed':'To Bill'})[d.freightType]??({'Ex-depot':'To Pay',Delivered:'FOR','To Bill':'To Bill'})[order?.data?.basis]??'',
       freightRate:order?.data?.freightRate??'',landedRate:orderLandedRate(order),invoiceNo:d.invoiceNo??'',invoiceDate:d.invoiceDate??'',invoiceAmount:d.invoiceAmount??'',
-      invoiceLitres:d.invoiceKl?Math.round(d.invoiceKl*100000)/100:r.litres??'',loadingDensity:d.loadingDensity??'',loadingTemperature:d.loadingTemperature??''};
+      invoiceLitres:Number(d.invoiceQty)>0?Number(d.invoiceQty):d.invoiceKl?Math.round(d.invoiceKl*100000)/100:r.litres??'',loadingDensity:d.loadingDensity??'',loadingTemperature:d.loadingTemperature??''};
   })
     .sort((a,b)=>b.number.localeCompare(a.number));
 }

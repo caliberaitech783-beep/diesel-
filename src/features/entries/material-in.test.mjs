@@ -176,13 +176,18 @@ test('a new Material In starts with upload, scan or manual entry, matches the sc
   const fresh=detailPage(actor,store.fresh('E18',actor),rows,[],null,store.definition('E18','Jayant'));
   assert.match(fresh,/data-mi-stage="start"/);
   for(const part of ['data-mi-start-upload','data-mi-start-camera','capture="environment"','data-mi-start-manual','Upload invoice','Scan live','(Mobile scanning)','Enter manually','name="sealNos"','name="driverLicence"','name="rateCst"','data-mi-po="rateBasic"'])assert.ok(fresh.includes(part),part);
-  const saved=store.write(randomUUID(),actor,{type:'E18',action:'Submit',day,rev:0,data:{ds:jay.schedule.id,receivingSite:site,invoiceNo:'184756',supplierName:'SAMPLE ENERGY LIMITED',dcpiNo:'606189756',invoiceKl:40,
+  const saved=store.write(randomUUID(),actor,{type:'E18',action:'Submit',day,rev:0,data:{ds:jay.schedule.id,receivingSite:site,invoiceNo:'184756',supplierName:'SAMPLE ENERGY LIMITED',dcpiNo:'606189756',invoiceQty:40000,
     sealNos:'NG00421X2,NG00425X8',driverName:'TEST DRIVER',loadingDensity:831.5,rateBasic:112.92775,rateSpecial:0,rateCst:17.98843}});
-  assert.deepEqual([saved.data.dcpiNo,saved.data.invoiceKl,saved.data.rateSpecial,saved.data.rateCst],['606189756',40,0,17.98843]);
+  assert.deepEqual([saved.data.dcpiNo,saved.data.invoiceQty,saved.data.rateSpecial,saved.data.rateCst],['606189756',40000,0,17.98843]);
   const view=detailPage(actor,saved,rows,[],null,store.definition('E18','Jayant'));
   for(const part of ['Quality and rates on the invoice','SAMPLE ENERGY LIMITED','NG00421X2,NG00425X8','TEST DRIVER'])assert.ok(view.includes(part),part);
   assert.doesNotMatch(detailPage(actor,{...saved,status:'Draft'},rows,[],null,store.definition('E18','Jayant')),/data-mi-stage="start"/,'a saved entry opens on its form');
   assert.ok(dudh.schedule.id);
+  // The invoice quantity is in litres everywhere; one saved earlier in kilolitres opens in litres.
+  assert.match(view,/Invoice Quantity \(L\)/); assert.doesNotMatch(view,/\(KL\)/);
+  const older=detailPage(actor,{...saved,status:'Draft',data:{...saved.data,invoiceQty:undefined,invoiceKl:35}},rows,[],null,store.definition('E18','Jayant'));
+  assert.match(older,/name="invoiceQty" type="number"[^>]*value="35000"/);
+  assert.throws(()=>store.write(randomUUID(),actor,{type:'E18',action:'Submit',day,rev:0,data:{ds:jay.schedule.id,receivingSite:site,invoiceQty:35000000}}),/Invoice Quantity is in litres and 3,50,00,000 L is more than a tanker carries/);
 });
 
 test('the built-in reader comes first; Gemini is asked only for what it cannot read, and only sound values are kept',async t=>{

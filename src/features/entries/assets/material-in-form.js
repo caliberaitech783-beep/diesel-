@@ -148,9 +148,6 @@
 
     // A new entry starts from the invoice: uploaded, photographed, or left for typing by hand.
     const stage=form.querySelector('[data-mi-stage]'), startNote=form.querySelector('[data-mi-start-note]'), readNote=form.querySelector('[data-mi-read-note]');
-    const litres=form.querySelector('[data-mi-litres]'), kl=named('invoiceKl');
-    const showLitres=()=>{ litres.textContent=Number(kl.value)>0?'= '+figure(Number(kl.value)*1000)+' L':''; };
-    kl.addEventListener('input',showLitres); showLitres();
     for(const hint of form.querySelectorAll('[data-mi-po]')) named(hint.dataset.miPo).addEventListener('input',compareRates);
     compareRates();
     // A box filled from the invoice stays marked until the person changes it.
@@ -190,8 +187,10 @@
       try { if(result.details.vehicleNo) matched=' '+await matchSchedule(result.details.vehicleNo); } catch { /* the person picks the schedule */ }
       // The invoice's own details stand over what the schedule suggested.
       let count=0;
+      // The invoice prints its quantity in kilolitres; the form takes litres.
+      if(Number(result.details.invoiceKl)>0) { result.details.invoiceQty=Math.round(Number(result.details.invoiceKl)*100000)/100; delete result.details.invoiceKl; }
       for(const [key,value] of Object.entries(result.details)) { const box=named(key); if(box) { fill(box,String(value)); box.classList.add('mi-filled'); delete box.dataset.fromOrder; count++; } }
-      showLitres(); compareRates();
+      compareRates();
       reveal(count+' details filled from the invoice and highlighted. Read by '+(result.by==='gemini'?'Gemini':'the built-in reader')+'. Check each one before saving.'+matched);
       return true;
     }
