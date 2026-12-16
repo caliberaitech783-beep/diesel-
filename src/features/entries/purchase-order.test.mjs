@@ -598,12 +598,15 @@ test('a purchase order is approved or declined by its listed approvers, and an a
   const forApprover=detailPage(actor('Head – Procurement'),{...waiting,approval:pending,decide:request},store.list('Jayant'),[]);
   assert.match(forApprover,/<h2>Approve this purchase order<\/h2>[^]*<form class="indent-decision no-quantity" method="post" action="\/po-approvals\/decide">/);
   assert.doesNotMatch(forApprover,/name="sanctioned"|value="Approve"|value="Return"|Review as /);
-  assert.match(forApprover,/<span class="indent-approval is-pending"><strong>Awaiting approval<\/strong> Sent to 1 approver on Telegram<\/span>/);
+  // The approval state shows once, in the banner, not again in the bar above it.
+  assert.doesNotMatch(forApprover,/class="indent-approval/);
+  assert.match(forApprover,/class="approval-banner is-pending"[\s\S]*Waiting for approval · Sent to 1 approver on Telegram/);
   const forOthers=detailPage(actor('Head – Procurement'),{...waiting,approval:pending},store.list('Jayant'),[]);
   assert.doesNotMatch(forOthers,/Approve this purchase order|value="Approve"/);
   assert.match(detailPage(maker,{...waiting,approval:pending},store.list('Jayant'),[]),/value="Edit">Edit PO<\/button>/,'the maker may still take it back while it waits');
   const done=detailPage(maker,{...store.read(po.id,'Jayant'),approval:{status:'approved',label:'Approved',detail:'by Asha Rao · 25 Nov 2026'}},store.list('Jayant'),[]);
-  assert.match(done,/· <span class="status-pill posted">Approved<\/span><\/strong><span class="indent-approval is-approved"><strong>Approved<\/strong> by Asha Rao/);
+  assert.match(done,/· <span class="status-pill posted">Approved<\/span><\/strong>/);
+  assert.match(done,/class="approval-banner is-approved"[\s\S]*Approved by Asha Rao/);
 });
 
 test('an entry dated before the entry it is made against says which one and from which date', t => {
@@ -652,4 +655,13 @@ test('a PO lists only vendors with a Vendor Type, each tagged so Bulk shows BULK
   assert.equal(vendorTypeOf({ 'A/C Code': '2708' }), '', 'INVENTORY DIESEL is a ledger account, not a vendor');
   assert.equal(vendorTypeOf({ 'A/C Code': '2708', 'Vendor Type': 'retail' }), 'RETAIL', 'a type saved in the Account Master wins');
   assert.deepEqual([vendorTypeForOrder('Bulk'), vendorTypeForOrder('Retail')], ['BULK', 'RETAIL']);
+});
+
+test('the PO script finds the vendor box, so it runs to the end and the preview gate locks Save PO', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const script = await readFile(new URL('./assets/purchase-order-form.js', import.meta.url), 'utf8');
+  // The Indent Details box shares the vendor-contact style; only the vendor box carries the accounts.
+  assert.doesNotMatch(script, /querySelector\('\.vendor-contact'\)/);
+  assert.match(script, /querySelector\('\.vendor-contact\[data-accounts\]'\)/);
+  assert.match(script, /ready\(false\);/, 'Save PO starts off until the order is previewed');
 });
