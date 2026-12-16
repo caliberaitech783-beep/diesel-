@@ -20,6 +20,7 @@ import { transferVoucher } from './branch-vouchers.mjs';
 import { grnVoucher } from './grn-voucher.mjs';
 import { billVouchers, advanceTdsVoucher } from './bill-vouchers.mjs';
 import { stockJournalVoucher } from './journal-voucher.mjs';
+import { consumptionVoucher } from './consumption-voucher.mjs';
 import { siteTransferStep, transferSeenAt, transferOpenTo, transferNotices } from './site-transfer.mjs';
 import { transferStock } from './transfer-stock.mjs';
 import { fuelIssueDefinition, isFuelIssueData, isFuelIssue } from './fuel-issue-masters.mjs';
@@ -324,6 +325,16 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     persist(doc,'Pulse','Voucher for the Stock Journal '+formatIndentNumber(journal.number));
     journal.result.voucher={id:doc.id,number:formatIndentNumber(doc.number)};
   }
+  // The accounting entry of a posted Vehicle fuel issue: a Consumption voucher made by Pulse at the issue's site.
+  function issueVoucher(issue) {
+    if (issue.result?.voucher) return;
+    const made=consumptionVoucher(issue);
+    if (made.missing) { issue.result.voucherNote='Consumption voucher not made: '+made.missing+'.'; return; }
+    const doc={id:randomUUID(),type:'E21',site:made.site,maker:'Pulse',role:'System',createdBy:'Pulse',createdByRole:'Auto · Vehicle fuel issue',day:made.day,created:new Date().toISOString(),rev:0,status:'Posted',number:'',data:made.data,result:made.result,stage:0};
+    assignNumber(doc);
+    persist(doc,'Pulse','Consumption voucher for the Vehicle fuel issue '+formatIndentNumber(issue.number));
+    issue.result.voucher={id:doc.id,number:formatIndentNumber(doc.number)}; delete issue.result.voucherNote;
+  }
   // The vouchers of a passed Freight Advice: the freight Journal voucher and, for a shortage, the debit note. Posted by
   // Pulse on the advice's posting date at its site; their numbers are kept on the advice.
   function freightVouchers(advice) {
@@ -374,6 +385,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     doc.status='Posted';
     if (doc.type==='E7') purchaseVoucher(doc);
     if (doc.type==='E22') journalVoucher(doc);
+    if (doc.type==='E11' && isFuelIssue(doc)) issueVoucher(doc);
     if (doc.type==='E9' && isFreightAdvice(doc)) freightVouchers(doc);
     if (doc.type==='E8' && doc.data.location!==undefined) { const note=purchaseBillVouchers(doc); if (!doc.result.voucher) doc.result.voucherNote=note; }
     if (doc.result.generateGRN) autoGrn(doc);
