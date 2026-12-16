@@ -93,6 +93,14 @@ if(sheet?.dataset.editable==='true'&&form) {
       const action=document.createElement('td');action.append(button);row.append(action);body.append(row);
     }
     if(!selected.size){const row=document.createElement('tr'),empty=cell(row,'No bill or purchase order selected. Type the amount to debit to pay on account.');empty.colSpan=5;body.append(row);}
+    // Basic amount and TDS of each reference: a bill's was taken when it was passed; an advance's is worked on this advice.
+    const basicBody=sheet.querySelector('[data-payment-basic-rows]');
+    if(basicBody){basicBody.replaceChildren();
+      for(const [id,saved] of selected){const source=metadata(id)??saved,row=document.createElement('tr'),bill=(source.kind??saved.kind)==='Bill';
+        cell(row,source.number??id);cell(row,money(bill?source.billAmount??source.total:source.total),'number');cell(row,source.basic>0?money(source.basic):'—','number');
+        cell(row,bill?money(source.billTds??0):'On this advice','number');cell(row,bill?'When the bill was passed':'On this advance');cell(row,money(saved.amount),'number');basicBody.append(row);}
+      if(!selected.size){const row=document.createElement('tr'),empty=cell(row,'Select references to see their basic amount and TDS.');empty.colSpan=6;basicBody.append(row);}
+    }
     form.elements.namedItem('references').value=selected.size?JSON.stringify(serialized()):'';
     field('party').value=party.value;
     // The amount follows the references while there are any; with none, what the person typed stays.

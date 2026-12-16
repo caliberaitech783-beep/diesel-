@@ -161,3 +161,22 @@ test('Inter Unit Transfer approvers are told approval is in Diesel only, with no
   assert.match(page, /there is no OTP for Inter Unit Transfers/);
   assert.doesNotMatch(page, /for Telegram OTP|invite-copy/);
 });
+
+test('a passed bill is paid at its amount less the TDS taken on its basic: ₹1,30,000 − ₹100 = ₹1,29,900', t => {
+  const w = setup(t);
+  const credit = w.put('E2', { supplier, terms: 'Credit' }, { value: 130000, vat: 10, litres: 1000 });
+  const receipt = w.put('E7', { po: credit.id }, { supplier });
+  const bill = w.put('E8', { grn: receipt.id, bill: 'B-130', billDate: day, tdsPercent: 0.1 },
+    { supplier, amount: 130000, payable: 130000, pbAmount: 130000, materialTotal: 100000, exciseDuty: 20000, vatAmount: 10000, tdsOn: 100000, tds: 100, netBalance: 129900, match: 'Passed' });
+  const listed = w.store.paymentReferences(actor(), { day }).find(row => row.id === bill.id);
+  assert.deepEqual([listed.total, listed.balance, listed.billAmount, listed.basic, listed.billTds], [129900, 129900, 130000, 100000, 100]);
+  const preview = w.store.previewPayment(actor(), { day, data: { references: [{ reference: bill.id, kind: 'Bill', amount: 129900 }], tdsPercent: 0.1 } });
+  assert.deepEqual([preview.amount, preview.tds, preview.net], [129900, 0, 129900], 'no second TDS, and the outflow is ₹1,29,900');
+  assert.throws(() => w.store.previewPayment(actor(), { day, data: { references: [{ reference: bill.id, kind: 'Bill', amount: 130000 }] } }), /exceeds the available balance/);
+  // An advance already paid on the PO comes off the bill as well.
+  const advance = w.put('E2', { supplier, terms: 'Advance' }, { value: 130000, vat: 10, litres: 1000 });
+  w.put('E3', { references: [] }, { supplier, amount: 50000, net: 49950, tds: 50, allocations: [{ reference: advance.id, kind: 'Order', po: advance.id, amount: 50000 }] });
+  const grn2 = w.put('E7', { po: advance.id }, { supplier });
+  const bill2 = w.put('E8', { grn: grn2.id, bill: 'B-131', billDate: day }, { supplier, amount: 130000, payable: 130000, tdsOn: 50000, tds: 50, netBalance: 129950, match: 'Passed' });
+  assert.equal(w.store.paymentReferences(actor(), { day }).find(row => row.id === bill2.id).balance, 79950);
+});

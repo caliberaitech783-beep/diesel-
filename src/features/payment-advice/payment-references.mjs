@@ -58,9 +58,13 @@ export function paymentReferences(doc, rows, sites = adviceSites(doc, rows)) {
     if (order && supplier !== order.data.supplier) return [];
     // The approved match stores the accepted value before VAT. Recorded credit
     // notes reduce the amount still payable, using the source's saved values.
-    const gross = passed ? cents(row.result.payable) : cents(row.result.amount * (1 + Number(row.data.vat) / 100));
+    // A passed bill's TDS was taken when it was passed, on its basic value: what is left to pay the vendor is the P.B.
+    // amount less that TDS (bill ₹1,30,000, TDS ₹100 on basic ₹1,00,000 → ₹1,29,900).
+    const billTds = passed ? cents(Number(row.result.tds ?? 0)) : 0;
+    const gross = passed ? cents(Number.isFinite(Number(row.result.netBalance)) ? Number(row.result.netBalance) : row.result.payable - billTds) : cents(row.result.amount * (1 + Number(row.data.vat) / 100));
     const amount = cents(Math.max(0, gross - Number(row.result.creditReceived ?? 0)));
     return [{ id: row.id, kind: 'Bill', module: 'Supplier bill', number: row.data.bill || row.number, entryNumber: row.number, site: row.site,
+      ...(passed ? { billAmount: cents(row.result.payable), basic: cents(Number(row.result.tdsOn ?? row.result.materialTotal ?? 0)), billTds } : {}),
       day: row.data.billDate || row.day, po: order?.id ?? null, receipt: receipt.id, supplier, total: amount, vat: Number(row.data.vat ?? 0),
       paid: total(item => item.reference === row.id, true), reserved: total(item => item.reference === row.id, false) }];
   }).sort((first, second) => first.day.localeCompare(second.day) || first.id.localeCompare(second.id));
