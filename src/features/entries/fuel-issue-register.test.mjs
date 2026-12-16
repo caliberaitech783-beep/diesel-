@@ -58,6 +58,13 @@ test('Vehicle fuel issue opens the Diesel Issue Register and saves against the m
   const first=await manual();
   assert.equal(first.code,200,first.error);
   assert.match(first.number,/VFI/); assert.deepEqual([first.entry.veh,first.entry.qty,first.entry.store,first.entry.rate,first.entry.amount],['V-335',100,'B13',95,9500]);
+  // Posting the issue posts its Consumption voucher: CONSUMPTION DIESEL Dr, INVENTORY DIESEL Cr, for the FIFO value.
+  const issued=JSON.parse(db.prepare('SELECT document FROM entry_review_docs WHERE id=?').get(first.url.split('/').pop()).document);
+  assert.match(issued.result.voucher?.number ?? '',/./,'the issue keeps its voucher number');
+  const voucher=JSON.parse(db.prepare('SELECT document FROM entry_review_docs WHERE id=?').get(issued.result.voucher.id).document);
+  assert.deepEqual([voucher.type,voucher.status,voucher.data.voucherType,voucher.data.autoRef,voucher.createdByRole],['E21','Posted','Consumption',first.number,'Auto · Vehicle fuel issue']);
+  assert.deepEqual(voucher.data.lines,[{side:'Dr',account:'CONSUMPTION DIESEL',amount:9500},{side:'Cr',account:'INVENTORY DIESEL',amount:9500}]);
+  assert.equal(voucher.data.narration,'Being Towards CONSUMPTION issue of DIESEL (HSD BS VI) . Qty 100.000 @ Rate 95.00 per Issue Slip No. '+first.number+' Dt '+day.split('-').reverse().join('-')+' · Vehicle V-335');
   // The meter must move forward, the vehicle must be in the Equipment Master, and the stock must cover the issue.
   assert.match((await manual({hmr:990})).error,/HMR 990 of V-335 must be above its last closing HMR 1,000/);
   assert.match((await manual({vehicle:'X-1'})).error,/X-1 is not in the Equipment Master from Pulse/);

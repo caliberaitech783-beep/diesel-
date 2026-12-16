@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { paymentData } from './purchase-order-payment.mjs';
 import { byId } from './catalog.mjs';
 import { businessDay,evaluate,validateFields,validDate,requireValue as check,round,money,earliestEntryDay,entryDateWindow } from './entry-rules.mjs';
-import { entryRole, review, roleKey } from './review-masters.mjs';
+import { entryRole, review, roleKey, roles } from './review-masters.mjs';
 import { mayApproveEntry } from './approval-roles.mjs';
 import { entryPolicy } from './entry-policy.mjs';
 import { siteDefinition, siteEntryTypes } from './site-masters.mjs';
@@ -20,6 +20,7 @@ import { transferVoucher } from './branch-vouchers.mjs';
 import { grnVoucher } from './grn-voucher.mjs';
 import { billVouchers, advanceTdsVoucher } from './bill-vouchers.mjs';
 import { stockJournalVoucher } from './journal-voucher.mjs';
+import { consumptionVoucher } from './consumption-voucher.mjs';
 import { siteTransferStep, transferSeenAt, transferOpenTo, transferNotices } from './site-transfer.mjs';
 import { transferStock } from './transfer-stock.mjs';
 import { fuelIssueDefinition, isFuelIssueData, isFuelIssue } from './fuel-issue-masters.mjs';
@@ -32,10 +33,12 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
   db.exec(`CREATE TABLE IF NOT EXISTS entry_review_docs(id TEXT PRIMARY KEY,document TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS entry_review_requests(token TEXT PRIMARY KEY,doc TEXT,actor TEXT);
     CREATE TABLE IF NOT EXISTS entry_review_history(seq INTEGER PRIMARY KEY,doc TEXT,actor TEXT,action TEXT,stamp TEXT,snapshot TEXT);
-    CREATE TABLE IF NOT EXISTS entry_review_people(actor TEXT PRIMARY KEY,name TEXT NOT NULL);
+
     CREATE TABLE IF NOT EXISTS entry_review_moves(seq INTEGER PRIMARY KEY,doc TEXT,site TEXT,day TEXT,storage TEXT,litres REAL);
     CREATE TABLE IF NOT EXISTS entry_review_numbers(site TEXT,type TEXT,year TEXT,n INTEGER,PRIMARY KEY(site,type,year));
     CREATE TABLE IF NOT EXISTS entry_review_files(id TEXT PRIMARY KEY,doc TEXT,name TEXT,mime TEXT,bytes BLOB);`);
+  // Each history step keeps the name of the person who did it (added later; older steps have none).
+  if (!db.prepare('PRAGMA table_info(entry_review_history)').all().some(column=>column.name==='person')) db.exec('ALTER TABLE entry_review_history ADD COLUMN person TEXT');
   const all = () => db.prepare('SELECT document FROM entry_review_docs ORDER BY rowid DESC').all().map(unpack);
   const moves = () => db.prepare('SELECT * FROM entry_review_moves ORDER BY seq').all();
   const get = id => unpack(db.prepare('SELECT document FROM entry_review_docs WHERE id=?').get(id));
@@ -63,11 +66,13 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     check(doc && (visible(doc,site) || (actor && transferOpenTo(doc,actor,approverLogins))),'Entry unavailable for this site.');
     return doc;
   }
-  function persist(doc,actor,action) {
+  // person: the name of the person signed in under the site role that did this, kept with the step itself, because a
+  // site role (for example Sasti, Site In-charge) is shared by everyone who holds it.
+  function persist(doc,actor,action,person=null) {
     doc.rev++; doc.updated=new Date().toISOString();
     const json=JSON.stringify(doc);
     db.prepare('INSERT INTO entry_review_docs VALUES(?,?) ON CONFLICT(id) DO UPDATE SET document=excluded.document').run(doc.id,json);
-    db.prepare('INSERT INTO entry_review_history(doc,actor,action,stamp,snapshot) VALUES(?,?,?,?,?)').run(doc.id,actor,action,doc.updated,json);
+    db.prepare('INSERT INTO entry_review_history(doc,actor,action,stamp,snapshot,person) VALUES(?,?,?,?,?,?)').run(doc.id,actor,action,doc.updated,json,person);
   }
   function assignNumber(doc) {
     if (doc.number) return;
@@ -324,6 +329,16 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     persist(doc,'Pulse','Voucher for the Stock Journal '+formatIndentNumber(journal.number));
     journal.result.voucher={id:doc.id,number:formatIndentNumber(doc.number)};
   }
+  // The accounting entry of a posted Vehicle fuel issue: a Consumption voucher made by Pulse at the issue's site.
+  function issueVoucher(issue) {
+    if (issue.result?.voucher) return;
+    const made=consumptionVoucher(issue);
+    if (made.missing) { issue.result.voucherNote='Consumption voucher not made: '+made.missing+'.'; return; }
+    const doc={id:randomUUID(),type:'E21',site:made.site,maker:'Pulse',role:'System',createdBy:'Pulse',createdByRole:'Auto · Vehicle fuel issue',day:made.day,created:new Date().toISOString(),rev:0,status:'Posted',number:'',data:made.data,result:made.result,stage:0};
+    assignNumber(doc);
+    persist(doc,'Pulse','Consumption voucher for the Vehicle fuel issue '+formatIndentNumber(issue.number));
+    issue.result.voucher={id:doc.id,number:formatIndentNumber(doc.number)}; delete issue.result.voucherNote;
+  }
   // The vouchers of a passed Freight Advice: the freight Journal voucher and, for a shortage, the debit note. Posted by
   // Pulse on the advice's posting date at its site; their numbers are kept on the advice.
   function freightVouchers(advice) {
@@ -374,19 +389,17 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     doc.status='Posted';
     if (doc.type==='E7') purchaseVoucher(doc);
     if (doc.type==='E22') journalVoucher(doc);
+    if (doc.type==='E11' && isFuelIssue(doc)) issueVoucher(doc);
     if (doc.type==='E9' && isFreightAdvice(doc)) freightVouchers(doc);
     if (doc.type==='E8' && doc.data.location!==undefined) { const note=purchaseBillVouchers(doc); if (!doc.result.voucher) doc.result.voucherNote=note; }
     if (doc.result.generateGRN) autoGrn(doc);
     if (doc.type==='E16') correct(doc);
   }
-  // Each signed-in account's person name, so history and approval lines show who did it rather than the login ID.
-  function rememberName(actor) {
-    const id=String(actor?.id??'').trim(), name=String(actor?.employee?.name??actor?.requestedBy??actor?.person?.name??actor?.name??'').trim().slice(0,200);
-    if (id && name && name!==id) db.prepare('INSERT INTO entry_review_people VALUES(?,?) ON CONFLICT(actor) DO UPDATE SET name=excluded.name').run(id,name);
-  }
-  const nameFor=id=>db.prepare('SELECT name FROM entry_review_people WHERE actor=?').get(String(id??''))?.name??id;
+  // The person behind a signed-in site role: the Employee Master name Pulse gives, else the account's name.
+  const personOf=actor=>{ const name=String(actor?.employee?.name??actor?.requestedBy??actor?.person?.name??'').trim().slice(0,200); return name||null; };
+  // A step saved before names were kept shows its site role ("Site In-charge · Sasti") instead of the role's ID.
+  const roleName=id=>{ const m=/^(.+)-entry-(\d+)$/.exec(String(id??'')); return m&&roles[Number(m[2])]?roles[Number(m[2])]+' · '+m[1]:id; };
   function write(id,actor,body,channel='Pulse web') {
-    rememberName(actor);
     const nested = db.isTransaction;
     db.exec(nested ? 'SAVEPOINT entry_write' : 'BEGIN IMMEDIATE');
     const commit = () => db.exec(nested ? 'RELEASE entry_write' : 'COMMIT');
@@ -549,7 +562,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
         doc.lastAction.position={latitude:body.position.latitude,longitude:body.position.longitude};
         if (Number.isFinite(body.position.accuracy) && body.position.accuracy>=0) doc.lastAction.position.accuracy=Math.round(body.position.accuracy);
       }
-      persist(doc,actor.id,log);
+      persist(doc,actor.id,log,personOf(actor));
       if (body.token) db.prepare('INSERT INTO entry_review_requests VALUES(?,?,?)').run(body.token,id,actor.id);
       commit();return doc;
     } catch(e) { db.exec(nested ? 'ROLLBACK TO entry_write; RELEASE entry_write' : 'ROLLBACK');throw e; }
@@ -660,7 +673,6 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
   // The payment section of a saved purchase order, kept apart from the order: it may be filled before or after approval
   // and never changes the order's status, quantity or amount.
   function savePayment(id,actor,body) {
-    rememberName(actor);
     const doc=get(id);
     check(doc && doc.type==='E2' && visible(doc,actor.site),'Entry unavailable for this site.');
     check(doc.rev>0 && !['Superseded'].includes(doc.status),'Save the purchase order before entering its payment.');
@@ -669,7 +681,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     const payment=paymentData(doc,definition('E2',doc.site),body.data);
     doc.data=payment.data;
     doc.result={...doc.result,...payment.result};
-    persist(doc,actor.id,'Payment details saved');
+    persist(doc,actor.id,'Payment details saved',personOf(actor));
     return doc;
   }
   // A Freight Advice is deleted with the freight voucher and debit note Pulse made for it. Its numbers are given again
@@ -746,11 +758,11 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     },
     whereIs:id=>{ const doc=get(id); return doc?{site:doc.site,type:doc.type,status:doc.status,maker:doc.maker}:undefined; },
     currentShift:(site,now=new Date())=>calendarFor?.(site).shift(now)?.name,list:site=>all().filter(r=>visible(r,site)),history:id=>
-    db.prepare('SELECT actor,action,stamp,snapshot FROM entry_review_history WHERE doc=? ORDER BY seq').all(id)
-      .map(({snapshot,actor,...row})=>{
-        const {lastAction,shift}=JSON.parse(snapshot), named={...row,login:actor,actor:nameFor(actor)};
+    db.prepare('SELECT actor,action,stamp,snapshot,person FROM entry_review_history WHERE doc=? ORDER BY seq').all(id)
+      .map(({snapshot,actor,person,...row})=>{
+        const {lastAction,shift}=JSON.parse(snapshot), named={...row,login:actor,actor:person||roleName(actor)};
         return lastAction ? {...named,meta:{...lastAction,...(shift ? {shift:shift.name} : {})}} : named;
       }),
-    rememberName,nameFor,
+    roleName,
     file(id,site) { const f=db.prepare('SELECT * FROM entry_review_files WHERE id=?').get(id);check(f,'Attachment unavailable.');read(f.doc,site);return f; }};
 }

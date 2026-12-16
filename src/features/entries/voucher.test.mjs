@@ -73,7 +73,9 @@ test('the form offers the Account Master, banks used before and passed documents
   const journal = voucherFields({ ...actor, businessDay: day, voucherChoices: choices }, { id: 'j', day, rev: 1, status: 'Posted', data: { voucherType: 'Journal' } });
   assert.equal((journal.match(/class="vch-field vch-pay" hidden/g) ?? []).length, 4, 'a journal voucher has no Mode, Bank or instrument boxes');
   assert.doesNotMatch(html, /vch-pay" hidden/, 'a payment voucher keeps them');
-  assert.match(voucherHeading({ status: 'Posted', rev: 1 }), /Voucher <span class="vch-status saved">Posted/);
+  // A saved voucher's status shows once, in the bar under the heading, as on the other forms; the number sits in Voucher Details.
+  assert.doesNotMatch(voucherHeading({ status: 'Posted', rev: 1 }), /vch-status/);
+  assert.match(voucherHeading({ status: 'Draft', rev: 0 }), /<span class="vch-status">Draft<\/span>/);
   assert.match(voucherHeading({ status: 'Draft', rev: 0 }), /Draft/);
 });
 
