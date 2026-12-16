@@ -72,6 +72,10 @@ export function purchaseOrderFields(actor, doc, meta, rows) {
   const supplierField = field('supplier');
   // Each vendor carries its Vendor Type, so a Bulk PO lists only BULK vendors and a Retail PO only RETAIL vendors.
   const typeOf = value => (accountVendors.find(vendor => vendor.name === value || vendor.code === value || vendor.name === supplierField.optionLabels?.get(value))?.vendorType) ?? '';
+  // Transporter Name offers only the accounts whose Vendor Type is TRANSPORTER.
+  const transporterField = field('transporter');
+  const kindOf = (value, labels) => (accountVendors.find(vendor => vendor.name === value || vendor.code === value || vendor.name === labels?.get(value))?.vendorType) ?? '';
+  const transporterOffer = transporterField.options.filter(value => kindOf(value, transporterField.optionLabels) === 'TRANSPORTER');
   const vendorChoices = supplierField.options.map(value => ({ value, label: supplierField.optionLabels?.get(value) ?? value, kind: typeOf(value) }))
     .filter(choice => choice.kind || choice.value === d.supplier);
   const vendorDetails = meta.accountDetails ?? Object.fromEntries(accountVendors.map(vendor => [vendor.name, { address: vendor.address, contact: vendor.contact, gstin: vendor.gstin, tdsNature: vendor.tdsNature, tdsPayee: vendor.tdsPayee }]));
@@ -156,7 +160,7 @@ export function purchaseOrderFields(actor, doc, meta, rows) {
     </div>
     <div class="po-commercial">
     ${card('freight', 'Freight &amp; Logistics', `<div class="order-grid two">${field('depot').options ? '' : `<input type="hidden" name="depot" value="${esc(d.depot === review.depot ? '' : d.depot ?? '')}">`}
-      ${select('transporter', 'Transporter Name', { required: true })}
+      ${select('transporter', 'Transporter Name', { required: true, offer: transporterOffer })}
       <label><span>Vehicle No.${star}</span><input name="vehicleNo" type="text" data-required="true" maxlength="20" autocomplete="off" list="order-vehicle-list" placeholder="Type or pick vehicle no." value="${esc(d.vehicleNo ?? '')}" data-vehicles="${esc(JSON.stringify(vehicles))}">
         <datalist id="order-vehicle-list"></datalist><small class="po-field-note">Shows the selected transporter’s vehicles</small></label>
       ${select('basis', 'Freight Type', { required: true, labels: { Delivered: 'FOR', 'Ex-depot': 'To Pay' } })}

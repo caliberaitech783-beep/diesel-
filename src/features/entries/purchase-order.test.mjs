@@ -110,6 +110,10 @@ test('New entry on Purchase order opens the one-page form', t => {
   assert.match(html,/aria-label="Show approved indents"/);
   assert.match(html,/data-search-for="supplier"/);
   assert.match(html,/<option value="SANDEEP GASOLENES" data-value="SANDEEP GASOLENES" data-kind="RETAIL">/);
+  // Transporter Name lists only the TRANSPORTER accounts of the Account Master.
+  const transporters=[...(html.match(/<select name="transporter"[\s\S]*?<\/select>/)?.[0]??'').matchAll(/<option value="([^"]+)"/g)].map(match=>match[1]);
+  assert.ok(transporters.includes('ASHOK ROADWAYS') && transporters.includes('VIP TRANSPORT'));
+  assert.ok(!transporters.includes('NAYARA ENERGY LIMITED') && !transporters.includes('SANDEEP GASOLENES'),'suppliers and pumps are not transporters');
   assert.match(html,/SANDEEP GASOLENES&quot;:\{&quot;address&quot;:&quot;2, AT-GHUGGUS PHATA, GHUGGUS ROAD, CHANDRAPUR, MAHARASHTRA, 442401&quot;/);
   // A new order starts blank: the browser is told not to bring back earlier text, and nothing is preselected.
   assert.match(html,/<form id="entry-form"[^>]*autocomplete="off">/);
