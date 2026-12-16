@@ -285,3 +285,19 @@ dialog.po-preview .po-preview-body :is(dt, dd) { border: 0; padding: 0; min-heig
 .po-layout .po-detail-grid > label > span:first-child { display:block; min-height:20px; }
 .po-layout .po-detail-grid label:has(.po-delivery-note) { position:relative; }
 .po-layout .po-delivery-note { position:absolute !important; left:0; right:0; top:100%; margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+
+/* Layout as in the PO design: Location, Site, Date and PO Type on one row; Indent and Tax stacked beside Vendor;
+   Lifting Location and Expected Delivery Date under the vendor; Transporter and Vehicle in Freight. */
+.po-layout .po-detail-grid { grid-template-columns:repeat(4,minmax(0,1fr)); }
+.po-layout .po-parties { grid-template-areas:"indent vendor" "tax vendor"; align-items:start; }
+.po-layout .po-parties > .order-indent { grid-area:indent; } .po-layout .po-parties > .order-vendor { grid-area:vendor; align-self:stretch; } .po-layout .po-parties > .order-tax { grid-area:tax; }
+.po-layout .po-field-note { display:block; margin-top:4px; font-size:12px; color:var(--muted); }
+.po-layout .po-indent-box { margin-top:8px; }
+.po-layout .po-vendor-grid { margin-top:12px; align-items:start; }
+.po-layout .po-vendor-grid .po-lifting { margin-top:0; }
+.po-layout .po-vendor-grid label { position:relative; }
+.po-commercial .order-freight .order-grid { align-items:start; }
+.po-commercial .order-freight .order-check { align-self:center; margin-top:22px; }
+@media (max-width:1100px) { .po-layout .po-detail-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media (max-width:900px) { .po-layout .po-parties { grid-template-columns:minmax(0,1fr); grid-template-areas:"indent" "vendor" "tax"; } }
+@media (max-width:520px) { .po-layout .po-detail-grid, .po-layout .po-vendor-grid { grid-template-columns:minmax(0,1fr); } }

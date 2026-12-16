@@ -120,7 +120,7 @@ test('New entry on Purchase order opens the one-page form', t => {
   assert.match(html,/<select name="shortageMethod"[^>]*><option value="" selected>Select…<\/option><option value="None">None<\/option><option value="Fixed">Fixed<\/option><\/select>/);
   assert.match(detailPage(buyer,{...draft,data:{...draft.data,shortageMethod:'Percent'}},[indent],[],null,store.definition('E2','Jayant')),/<option value="Percent" selected>Percent<\/option>/);
   for (const gone of ['Final Calculation','Add footer row','data-foot=','Net Rate','Landed Rate (per Litre)','Total Footer Heads']) assert.ok(!html.includes(gone),gone);
-  for (const gone of ['data-deliveries','Add delivery row','name="transporter"','>Paid<','GST Supplies<','Loading on Gross']) assert.ok(!html.includes(gone)||gone==='GST Supplies<'&&!html.includes('>GST Supplies<'),gone);
+  for (const gone of ['data-deliveries','Add delivery row','>Paid<','GST Supplies<','Loading on Gross']) assert.ok(!html.includes(gone)||gone==='GST Supplies<'&&!html.includes('>GST Supplies<'),gone);
   assert.match(html,/<option value="Taxable Supplies">Taxable Supplies<\/option>/);
   assert.match(html,/<option value="Delivered">FOR<\/option><option value="Ex-depot">To Pay<\/option><option value="To Bill">To Bill<\/option>/);
   assert.match(html,/data-loading-gross checked><input type="hidden" name="loadingOnGross" value="Yes">Landing on Gross/);
@@ -185,10 +185,10 @@ test('footer heads and legends chosen on the order decide how each amount is wor
   assert.deepEqual([po.status,po.data.depot,po.result.vat,po.result.excise,po.result.vatAmount,po.data.footerRows.length],['Awaiting approval','IOCL Tadali depot',10,80000,396629.86,5]);
   const buyer={...actor('Procurement Executive'),businessDay:day};
   const html=detailPage(buyer,store.fresh('E2',buyer),[],[],null,store.definition('E2','Jayant'));
-  // Lifting Location is chosen under the indent; the box in Freight & Logistics shows the choice and is locked.
-  assert.match(html,/name="depot" type="text" data-required="true"[^>]*readonly tabindex="-1"[^>]*value="">/);
+  // Lifting Location is chosen under the vendor; the order keeps the choice in a hidden field.
+  assert.match(html,/<input type="hidden" name="depot" value="">/);
   assert.match(html,/<label class="po-lifting"><span>Lifting Location<b class="req" aria-hidden="true">\*<\/b><\/span>\s*<select data-lifting-pick data-required="true"/);
-  assert.ok(html.indexOf('data-lifting-pick')<html.indexOf('Vendor Details'),'the choice sits in the Indent card');
+  assert.ok(html.indexOf('data-lifting-pick')>html.indexOf('Vendor Details')&&html.indexOf('data-lifting-pick')<html.indexOf('Material Details'),'the choice sits in the Vendor card');
   assert.doesNotMatch(html,/Freight Contract No\.|name="freightContract"/);
   // Footer heads are no longer entered on the form; an order saved earlier with them keeps them.
   assert.doesNotMatch(html,/data-foot=|Add footer row|Final Calculation/);
