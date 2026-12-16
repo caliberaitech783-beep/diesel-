@@ -396,8 +396,7 @@ function price() {
   if (!s || !(q > 0)) { $('m_rate').value = ''; $('m_amt').value = ''; $('m_rateH').innerHTML = s && s.lots?.[0] ? `Next lot <b>${fmt(s.lots[0].rate)}</b>` : '&nbsp;'; return; }
   const p = fifo(s.lots, q);
   $('m_rate').value = p.qty ? fmt(p.rate) : ''; $('m_amt').value = p.qty ? fmt(p.value) : '';
-  const refs = new Set(); let left = q; for (const lot of s.lots ?? []) { if (left <= 0) break; refs.add(lot.ref); left -= lot.qty; }
-  $('m_rateH').innerHTML = p.qty ? (refs.size > 1 ? `FIFO · ${refs.size} GRN lots` : `FIFO · ${esc([...refs][0])}`) : 'No GRN stock';
+  $('m_rateH').innerHTML = p.qty ? '' : 'No GRN stock';
 }
 function stockInfo() { const s = mStore, q = num($('m_qty').value) || 0; price();
   if (!s) { ['m_stk', 'm_aft', 'm_shi'].forEach(k => setInfo(k, '')); return; }

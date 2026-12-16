@@ -111,7 +111,7 @@ export function fuelIssuePage(actor, data) {
 
 <div id="manPage">
  <div class="panel mform">
-  <div class="panel-head"><h2>Diesel Issue Entry</h2><span class="sub">Fields marked <span class="req">*</span> are required · Enter moves to the next field</span></div>
+  <div class="panel-head"><h2>Diesel Issue Entry</h2><span class="sub">Fields marked <span class="req">*</span> are required</span></div>
   <div class="panel-body mlayout"><div class="mfields">
    <div class="msec">
     <div class="mh"><i>1</i>Entry Details</div>
