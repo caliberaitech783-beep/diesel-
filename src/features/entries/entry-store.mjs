@@ -43,7 +43,17 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
   db.exec('CREATE TABLE IF NOT EXISTS entry_review_people(actor TEXT PRIMARY KEY,name TEXT NOT NULL)');
   // Each history step keeps the name of the person who did it (added later; older steps have none).
   if (!db.prepare('PRAGMA table_info(entry_review_history)').all().some(column=>column.name==='person')) db.exec('ALTER TABLE entry_review_history ADD COLUMN person TEXT');
-  const all = () => db.prepare('SELECT document FROM entry_review_docs ORDER BY rowid DESC').all().map(unpack);
+  // Every record, newest first. One page load reads them several times, so the read is kept for the rest of that turn of
+  // the server and reused; any change to the database (a save, a delete, a history step) starts a fresh read at once.
+  let readAll=null;
+  const changes=db.prepare('SELECT total_changes() AS n');
+  const all = () => {
+    const key=changes.get().n;
+    if (readAll?.key===key) return readAll.rows;
+    const rows=db.prepare('SELECT document FROM entry_review_docs ORDER BY rowid DESC').all().map(unpack);
+    readAll={key,rows}; setImmediate(()=>{ if (readAll?.rows===rows) readAll=null; });
+    return rows;
+  };
   const moves = () => db.prepare('SELECT * FROM entry_review_moves ORDER BY seq').all();
   const get = id => unpack(db.prepare('SELECT document FROM entry_review_docs WHERE id=?').get(id));
   migrateHistoricalDocumentNumbers(db);
@@ -404,10 +414,14 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
   const personOf=actor=>{ const name=String(actor?.employee?.name??actor?.requestedBy??actor?.person?.name??'').trim().slice(0,200); return name||null; };
   // A step saved before names were kept shows its site role ("Site In-charge · Sasti") instead of the role's ID.
   const roleName=id=>{ const m=/^(.+)-entry-(\d+)$/.exec(String(id??'')); return m&&roles[Number(m[2])]?roles[Number(m[2])]+' · '+m[1]:id; };
+  // Names already written are remembered, so a visit writes to the database only when a name is new or has changed.
+  const namesKept=new Map(), saveName=db.prepare('INSERT INTO entry_review_people VALUES(?,?) ON CONFLICT(actor) DO UPDATE SET name=excluded.name');
   const keepName=(id,name)=>{ id=String(id??'').trim(); name=String(name??'').trim().slice(0,200);
-    if (id && name && name!==id && name!=='Pulse' && id!=='Pulse') db.prepare('INSERT INTO entry_review_people VALUES(?,?) ON CONFLICT(actor) DO UPDATE SET name=excluded.name').run(id,name); };
+    if (!id || !name || name===id || name==='Pulse' || id==='Pulse' || namesKept.get(id)===name) return;
+    saveName.run(id,name); namesKept.set(id,name); };
   const rememberName=actor=>keepName(actor?.id,personOf(actor));
-  const knownName=id=>db.prepare('SELECT name FROM entry_review_people WHERE actor=?').get(String(id??''))?.name;
+  const findName=db.prepare('SELECT name FROM entry_review_people WHERE actor=?');
+  const knownName=id=>namesKept.get(String(id??'')) ?? findName.get(String(id??''))?.name;
   // Learn names from the records already saved: each maker ID with the Created By name saved with it, oldest first.
   function learnNames() {
     const rows=db.prepare('SELECT document FROM entry_review_docs ORDER BY rowid').all().map(unpack);
@@ -786,7 +800,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     stockMovements:()=>{ const log=[]; transferStock(all(),{log}); return log; },
     // Every posted Vehicle fuel issue made on the Diesel Issue Register form, whichever site it is filed under.
     // Every saved entry of every site, for the Document Reference strip; opening one still checks access.
-    everyEntry:()=>all(),
+    everyEntry:()=>[...all()],
     // Why an entry cannot be edited or deleted by this person now; empty when it can.
     changeRefusal:(id,actor,options)=>{ const doc=get(id); return doc?changeRefusal(doc,actor,options):'This entry is no longer there.'; },
     fuelIssues:()=>all().filter(row=>row.status==='Posted'&&isFuelIssue(row)),
