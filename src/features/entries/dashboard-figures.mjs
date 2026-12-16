@@ -100,6 +100,8 @@ export function dashboardFigures(rows, { from, to, group = '' }, { movements = [
     return sites;
   };
   const closingSites = stockOn(to), closing = movements.length ? round2([...closingSites.values()].reduce((sum, qty) => sum + qty, 0)) : null;
+  // Opening stock: what every storage location held at the start of the period, the day before it begins.
+  const opening = movements.length ? round2([...stockOn(addDays(from, -1)).values()].reduce((sum, qty) => sum + qty, 0)) : null;
   const daily = issued / days, daysOfCover = closing !== null && daily > 0 ? Math.round(closing / daily * 10) / 10 : null;
 
   // A GRN is pending a bill until a posted purchase bill points to it.
@@ -109,7 +111,7 @@ export function dashboardFigures(rows, { from, to, group = '' }, { movements = [
 
   return {
     per, days,
-    overview: { received, grns: grns.length, issued, fuelEntries: issues.length, closing, purchaseValue: receivedValue,
+    overview: { opening, received, grns: grns.length, issued, fuelEntries: issues.length, closing, purchaseValue: receivedValue,
       averageRate: rate(receivedValue, received), shortage, shortagePercent: invoiced ? round2(shortage / invoiced * 100) : null, daysOfCover },
     buy: { indents: of('E1').length, orders: orders.length, ordered, orderValue, averageRate: rate(orderValue, ordered), payments: of('E3').length,
       paid: total(posted('E3'), row => row.result?.amount) },

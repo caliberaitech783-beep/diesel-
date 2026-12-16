@@ -58,10 +58,11 @@ function cards(tab, f, p, link) {
   const o = f.overview, b = f.buy, r = f.receive, s = f.stock, v = f.issue, a = f.accounts;
   const cover = { label: 'Days of Cover', icon: 'gauge', value: o.daysOfCover === null ? null : one(o.daysOfCover), unit: 'days', note: 'Closing stock ÷ avg daily issue', warn: o.daysOfCover !== null && o.daysOfCover < 5 };
   const closing = { label: 'Closing Stock', icon: 'warehouse', value: kl(o.closing), unit: LU(), note: 'All storage locations · as on ' + dayText(f.to) };
+  const opening = { label: 'Diesel Opening', icon: 'warehouse', value: kl(o.opening), unit: LU(), note: 'All storage locations · at start of ' + dayText(f.from) };
   const shortage = { label: 'Shortage', icon: 'alert', value: o.shortage === null ? null : whole(o.shortage), unit: 'L', note: o.shortagePercent === null ? 'Against invoice qty' : two(o.shortagePercent) + '% of invoice qty',
     warn: o.shortagePercent > 0.3, type: 'E7', now: o.shortage, was: p.overview.shortage };
   const list = {
-    overview: [{ label: 'Diesel Received', icon: 'droplets', value: kl(o.received), unit: LU(), note: o.grns + ' GRNs posted', type: 'E7', now: o.received, was: p.overview.received },
+    overview: [opening, { label: 'Diesel Received', icon: 'droplets', value: kl(o.received), unit: LU(), note: o.grns + ' GRNs posted', type: 'E7', now: o.received, was: p.overview.received },
       { label: 'Diesel Issued', icon: 'activity', value: kl(o.issued), unit: LU(), note: whole(o.fuelEntries) + ' fuel entries', type: 'E11', now: o.issued, was: p.overview.issued },
       closing,
       moneyCard(o.purchaseValue, { label: 'Purchase Value', icon: 'rupee', note: o.averageRate === null ? 'Diesel received' : 'Avg rate ₹ ' + two(o.averageRate) + ' / L', type: 'E7', now: o.purchaseValue, was: p.overview.purchaseValue }),
@@ -256,7 +257,7 @@ function drawDashboard(actor, rows, query, { sites, site, today, movements = [],
   const range = period(query, today), tab = tabs.some(([id]) => id === query.tab) ? query.tab : query.tab === 'vehicle' ? 'issue' : 'overview';
   const all = !site || site === 'all', names = new Map([...keyNames, ...sites]), siteNameOf = value => names.get(value) ?? value;
   const ticked = all ? [] : String(site).split(','), shownSites = all ? 'All sites' : ticked.length > 2 ? ticked.length + ' sites' : ticked.map(siteNameOf).join(', ');
-  const figures = { ...dashboardFigures(rows, range, { movements, siteName: siteNameOf, vehicleType }), to: range.to };
+  const figures = { ...dashboardFigures(rows, range, { movements, siteName: siteNameOf, vehicleType }), from: range.from, to: range.to };
   const before = dashboardFigures(rows, previousPeriod(range), { movements, siteName: siteNameOf, vehicleType });
   // A card opens that entry's register for the same dates and the same site or sites the Dashboard is showing.
   const register = (type, from = range.from, to = range.to) => '/entries/type/' + type + '?' + new URLSearchParams({ from, to, ...(site === actor.site ? {} : { sites: site || 'all' }) });
@@ -266,8 +267,7 @@ function drawDashboard(actor, rows, query, { sites, site, today, movements = [],
   const link = change => '/entries/dashboard?' + new URLSearchParams(Object.fromEntries(Object.entries({ tab, site, ...(range.preset ? { preset: range.preset } : { from: range.from, to: range.to }), ...kept, ...change }).filter(([, value]) => value !== '')));
   const per = figures.per, segment = (label, items) => `<span class="dash-seg" role="group" aria-label="${esc(label)}"><span>${esc(label)}</span>${items.map(([text, href, on]) => `<a href="${esc(href)}"${on ? ' aria-current="true"' : ''}>${esc(text)}</a>`).join('')}</span>`;
   const controls = `<div class="dash-units">${segment('Money', [['₹', link({ money: 'rs' }), chosen.money === 'rs'], ['Lakh', link({ money: 'lakh' }), chosen.money === 'lakh' || chosen.money === 'auto'], ['Crore', link({ money: 'cr' }), chosen.money === 'cr']])}
-    ${segment('Litres', [['L', link({ lit: 'l' }), chosen.litres === 'l'], ['KL', link({ lit: '' }), chosen.litres === 'kl']])}
-    ${segment('Charts', [['Daily', link({ group: 'day' }), per === 'daily'], ['Weekly', link({ group: 'week' }), per === 'weekly'], ['Monthly', link({ group: 'month' }), per === 'monthly']])}</div>`;
+    ${segment('Litres', [['L', link({ lit: 'l' }), chosen.litres === 'l'], ['KL', link({ lit: '' }), chosen.litres === 'kl']])}</div>`;
   const heading = `<div class="ws-heading dash-head"><h1>Diesel Dashboard</h1><p>${esc(dayText(range.from))} to ${esc(dayText(range.to))} · ${esc(shownSites)}</p></div>`;
   const body = `<form class="dash-filter" method="get" action="/entries/dashboard" data-dash-filter><input type="hidden" name="tab" value="${esc(tab)}">
       <div class="dash-presets" role="group" aria-label="Period">${presets(today).map(preset => `<a href="${esc(link({ preset: preset.id, from: '', to: '' }))}"${preset.id === range.preset ? ' aria-current="true"' : ''}>${esc(preset.label)}</a>`).join('')}</div>
@@ -275,7 +275,7 @@ function drawDashboard(actor, rows, query, { sites, site, today, movements = [],
       <label class="dash-site">${icon('pin', 15)}<span>Site</span><select name="site" multiple data-ticks="All sites" aria-label="Sites">${sites.map(([value, name]) => option(value, name, ticked.includes(value))).join('')}</select></label>
       ${Object.entries(kept).map(([name, value]) => `<input type="hidden" name="${esc(name)}" value="${esc(value)}">`).join('')}<button class="primary dash-show">Show</button>
       <button type="button" class="dash-customise" data-dash-customise aria-pressed="false" title="Move or remove the cards on this page; your layout is kept on this computer">Customise</button></form>${controls}
-    <div class="dash-custom-bar" data-dash-custom-bar hidden><span>Use the arrows on each card to move it, ✕ to remove it. Your layout is kept on this computer only.</span><span class="dash-hidden" data-dash-hidden></span><button type="button" class="secondary" data-dash-reset>Reset layout</button><button type="button" class="primary" data-dash-done>Done</button></div>
+    <div class="dash-custom-bar" data-dash-custom-bar hidden><span class="dash-hidden" data-dash-hidden></span><button type="button" class="secondary" data-dash-reset>Reset layout</button><button type="button" class="primary" data-dash-done>Done</button></div>
     <nav class="dash-tabs" aria-label="Dashboard sections">${tabs.map(([id, label, icon]) => `<a href="${esc(link({ tab: id }))}"${id === tab ? ' aria-current="page"' : ''}>${icons[icon]}<span>${esc(label)}</span></a>`).join('')}</nav>
     ${tab === 'overview' ? attention(figures, register, id => link({ tab: id })) : ''}${cards(tab, figures, before, register)}
     <div class="dash-grid">${charts(tab, figures, range, siteNameOf)}</div>`;

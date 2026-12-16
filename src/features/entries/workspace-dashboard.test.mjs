@@ -66,7 +66,8 @@ test('dashboard figures come only from saved entries in the period, and closing 
   const names = { Jayant: 'Jayant OC', Sasti: 'Sasti OC' }, type = { 'V-335': 'Dumper', 'T-10': 'Excavator' };
   const figures = dashboardFigures(rows, { from: '2026-11-18', to: '2026-11-27' }, { movements, siteName: site => names[site], vehicleType: vehicle => type[vehicle] });
   assert.deepEqual(figures.stockBySite, [{ name: 'Sasti OC', litres: 21700 }, { name: 'Jayant OC', litres: 19100 }], 'a site is the total of its storage locations, as on the To date');
-  assert.deepEqual(figures.overview, { received: 29850, grns: 2, issued: 800, fuelEntries: 2, closing: 40800, purchaseValue: 2706400, averageRate: 90.67, shortage: 150, shortagePercent: 0.5, daysOfCover: 510 });
+  // Opening stock is what every storage held the day before the period: nothing had moved before 18 Nov.
+  assert.deepEqual(figures.overview, { opening: 0, received: 29850, grns: 2, issued: 800, fuelEntries: 2, closing: 40800, purchaseValue: 2706400, averageRate: 90.67, shortage: 150, shortagePercent: 0.5, daysOfCover: 510 });
   assert.deepEqual(figures.buy, { indents: 1, orders: 2, ordered: 30000, orderValue: 2720000, averageRate: 90.67, payments: 1, paid: 1000000 });
   assert.deepEqual(figures.accounts, { bills: 1, billValue: 1791000, pending: 1, pendingValue: 915400, payments: 1 });
   assert.deepEqual(figures.pendingBySite, [{ name: 'Sasti OC', count: 1, value: 915400 }]);
@@ -81,7 +82,7 @@ test('dashboard figures come only from saved entries in the period, and closing 
   const sites = [['Jayant', 'Jayant OC'], ['Sasti', 'Sasti OC']], base = { sites, site: 'all', today: '2026-11-27', movements, vehicleType: vehicle => type[vehicle] };
   const page = tab => dashboardPage(actor, rows, { tab, from: '2026-11-18', to: '2026-11-27' }, base);
   const expect = {
-    overview: ['Diesel Received', 'Diesel Issued', 'Closing Stock', 'Purchase Value', 'Shortage', 'Days of Cover', 'Diesel Received vs Issued', 'Average Purchase Rate', '40.8<small>KL</small>', '<strong>21.7</strong> KL · all storage locations', '<em>53%</em>', 'class="chart-line accent"', '₹ 27.06<small>lakh</small>', 'class="chart-cursor"', '&quot;l&quot;:&quot;22-11-2026&quot;,&quot;v&quot;:[[&quot;Received&quot;,&quot;19.9 KL&quot;,&quot;series-0&quot;]', '[&quot;Issued&quot;,&quot;0 KL&quot;,&quot;accent&quot;]]', 'class="chart-value"', 'class="chart-axis chart-date"', '>22-11</text>', 'Nov 2026'],
+    overview: ['Diesel Opening', 'Diesel Received', 'Diesel Issued', 'Closing Stock', 'Purchase Value', 'Shortage', 'Days of Cover', 'Diesel Received vs Issued', 'Average Purchase Rate', '40.8<small>KL</small>', '<strong>21.7</strong> KL · all storage locations', '<em>53%</em>', 'class="chart-line accent"', '₹ 27.06<small>lakh</small>', 'class="chart-cursor"', '&quot;l&quot;:&quot;22-11-2026&quot;,&quot;v&quot;:[[&quot;Received&quot;,&quot;19.9 KL&quot;,&quot;series-0&quot;]', '[&quot;Issued&quot;,&quot;0 KL&quot;,&quot;accent&quot;]]', 'class="chart-value"', 'class="chart-axis chart-date"', '>22-11</text>', 'Nov 2026'],
     buy: ['Indents Raised', 'Purchase Orders', 'Ordered Qty', 'PO Value', 'Average Rate', 'Payment Advices', 'PO Qty and Value by Supplier', 'Average Rate by Supplier', 'Average Purchase Rate Trend', 'Recent PO Records'],
     receive: ['GRNs Made', 'Qty Received', 'Invoice Qty', 'Received Value', 'Diesel Received', 'Shortage % by Supplier', 'GRNs Made by Site', 'Recent GRNs'],
     stock: ['Closing Stock', 'Days of Cover', 'Site to Site Transfers', 'Internal Transfers', 'Closing Stock by Site', 'Closing Stock Trend', 'Recent Transfers'],
@@ -96,7 +97,7 @@ test('dashboard figures come only from saved entries in the period, and closing 
   const removed = { overview: ['Issue by Equipment Type', 'Recently opened', 'Recent GRNs', 'Recent Goods Receipts', '<h2>Waiting for you'], buy: ['Purchase Value', 'Delivery Schedules'],
     stock: ['Storage Capacity', 'Utilisation', 'Retail Pump'], issue: ['Avg per Entry'], accounts: ['Debit Notes', 'Contractor Recoveries', 'Receipt → Bill'] };
   for (const [tab, parts] of Object.entries(removed)) for (const part of parts) assert.ok(!page(tab).includes(part), tab + ' no longer shows ' + part);
-  assert.match(page('overview'), /<div class="kpi-grid n6">/);
+  assert.match(page('overview'), /<div class="kpi-grid n7">/);
   // Needs attention comes first on the Overview: shortage above 0.30% and the GRN not yet billed, each opening what is behind it.
   const overview = page('overview');
   assert.ok(overview.indexOf('<section class="attention"') < overview.indexOf('<div class="kpi-grid'), 'Needs attention sits above the cards');
@@ -337,6 +338,15 @@ test('the Dashboard reads money in ₹, lakh or crore and litres in L or KL as c
   const page = draw({});
   assert.match(page, /class="chart-bar shade-0"[^]*class="chart-bar shade-1"/, 'bars stack by site');
   assert.match(page, /<a href="\/entries\/type\/E7\?from=2026-12-01&amp;to=2026-12-01&amp;sites=all"/, 'a bar opens that day’s GRNs');
-  assert.match(page, /aria-label="Charts"><span>Charts<\/span><a href="[^"]*group=day"[^>]*aria-current/);
-  assert.match(draw({ group: 'week' }), /Weekly<\/a>/);
+  // The Charts (Daily / Weekly / Monthly) switch is gone from the bar; the group still works from the address.
+  assert.doesNotMatch(page, /aria-label="Charts"/);
+  assert.match(draw({ tab: 'stock', group: 'week' }), /end of each week/);
+});
+
+test('Diesel Opening is the stock at the start of the period and comes first on the Overview', () => {
+  const movements = [{ site: 'Jayant', storage: 'JCS 1', qty: 20000, date: '2026-11-10' }, { site: 'Jayant', storage: 'JCS 1', qty: -800, date: '2026-11-17' },
+    { site: 'Sasti', storage: 'T9', qty: 1200, date: '2026-11-20' }];
+  const figures = dashboardFigures([], { from: '2026-11-18', to: '2026-11-27' }, { movements });
+  assert.equal(figures.overview.opening, 19200);
+  assert.equal(figures.overview.closing, 20400);
 });
