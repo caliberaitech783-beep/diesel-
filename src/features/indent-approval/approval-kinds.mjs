@@ -34,7 +34,7 @@ export const orderKind = {
 
 // Payment Advice: approved with OTPs from the people on its own list, sent on the PO bot. Approval sends it to Treasury.
 export const paymentKind = {
-  key: 'payment', tables: 'pay', callback: 'pay', quantity: false, otp: true, shared: true,
+  key: 'payment', tables: 'pay', callback: 'pay', quantity: false, otp: true, shared: true, makerMayNotApprove: true,
   noun: 'payment advice', title: 'Payment advice', plural: 'payment advices', label: 'Payment advice', saveAction: 'Save', register: ['/entries/type/E3', 'Payment advices'],
   tokenName: 'DIESEL_PO_BOT_TOKEN', webhookPath: null, approversPath: '/payment-approvers', approvalsPath: '/payment-approvals',
   summary(doc) {

@@ -39,3 +39,21 @@ html[data-theme=dark] .payment-workspace{--advice-navy:#bed5ee;--advice-blue:#9e
 .advice-two{gap:14px;margin-top:8px}.advice-two textarea{min-height:52px}.advice-sheet input[type=file]{padding:4px 6px}
 .payment-workspace #entry-form>.actions{padding-block:10px}
 @media(min-width:900px){.advice-grid.advice-amounts{grid-template-columns:repeat(5,minmax(0,1fr))}}
+
+/* Payment advice › To pay */
+.to-pay-tabs { margin-bottom: 8px; }
+.to-pay-note { margin: 0 0 10px; color: var(--muted); font-size: 13px; }
+.to-pay-filters { margin-bottom: 10px; }
+.to-pay-table .to-pay-tick { width: 120px; }
+.to-pay-table input[data-pick] { width: 18px; height: 18px; accent-color: #1f5fd1; cursor: pointer; }
+.to-pay-lock { display: inline-block; margin-inline-start: 6px; font-size: 11px; color: var(--muted); white-space: nowrap; }
+.to-pay-table tr.locked td { opacity: .45; }
+.to-pay-table tr.locked td.to-pay-tick { opacity: 1; }
+.to-pay-table tr.in-advice td { background: var(--surface-2, #f6f7fb); }
+.to-pay-message { min-height: 18px; margin: 8px 0 0; color: #9a5b00; font-weight: 600; font-size: 13px; }
+.to-pay-bar { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: flex-end; margin-top: 10px; padding: 10px 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); box-shadow: 0 -4px 14px rgba(15, 23, 42, .08); }
+.to-pay-bar span { margin-inline-end: auto; font-weight: 600; }
+.to-pay-bar a.primary { padding: 9px 16px; border-radius: 8px; background: #1f5fd1; color: #fff; font-weight: 700; text-decoration: none; }
+.to-pay-link { margin-inline-start: 8px; }
+.to-pay-bank { display: block; color: #b42318; font-weight: 600; font-size: 11px; }
+.advice-bank-warning { margin: 10px 0 0; padding: 10px 12px; border: 1px solid #f3a79f; border-radius: 8px; background: #fdecea; color: #8a1c12; font-weight: 600; }

@@ -2,6 +2,8 @@ import express from 'express';
 import { byId } from '../entries/catalog.mjs';
 import { mayStartEntry } from '../entries/entry-creation.mjs';
 import { paymentActor, paymentSites } from './payment-sites.mjs';
+import { toPayPage, toPayRows } from './to-pay.mjs';
+import { page } from '../entries/entry-shell.mjs';
 
 export function registerPaymentAdvice(router, { store, enabled }) {
   const gate = (request, response, next) => {
@@ -10,6 +12,18 @@ export function registerPaymentAdvice(router, { store, enabled }) {
     if (!mayStartEntry(request.dieselActor, byId.E3)) return response.sendStatus(403);
     next();
   };
+  // Advance POs and passed bills to pay, across every site this person prepares payments for.
+  router.get('/payment-advice/to-pay', (request, response) => {
+    response.set('Cache-Control', 'no-store');
+    if (!enabled) return response.sendStatus(404);
+    const actor = request.dieselActor;
+    if (!paymentSites(actor).length) return response.status(403).send('Only Accounts can prepare payment advices. Ask a Diesel administrator for the Accounts role at a site.');
+    const rows = toPayRows(actor, { listFor: site => store.list(site), dayFor: site => store.dayFor(site), referencesFor: (writer, day) => store.paymentReferences(writer, { day }) });
+    const tab = request.query.tab === 'bills' ? 'bills' : 'advance';
+    const advices = new Set(paymentSites(actor).flatMap(place => store.list(place.site).filter(row => row.type === 'E3').map(row => row.id))).size;
+    const heading = '<div class="register-heading"><div><p class="heading-meta">Buy</p><h1>Payment advice · To pay</h1></div></div>';
+    response.send(page('Payment advice · To pay', actor, 'E3', '/entries/type/E3', toPayPage(rows, { tab, advices }), heading));
+  });
   router.get('/payment-advice/references', gate, (request, response) => {
     try {
       const actor = request.dieselActor, { location, ...query } = request.query;

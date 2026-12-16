@@ -60,6 +60,13 @@ if(sheet?.dataset.editable==='true'&&form) {
     const request=new AbortController();previewRequest=request;
     // The remark is compulsory on account; the preview only works the figures out, so it does not wait for one.
     const data=onAccount?{amount:typedAmount,party:party.value,remarks:field('remarks')?.value.trim()||'On account'}:{references:serialized(),amount:total(selected)};
+    // Basic amount for TDS: suggested from each advance PO's basic value (basic rate × litres), in proportion to what is paid now. Accounts can change it.
+    const basicBox=field('tdsBasic');
+    if(basicBox&&(!basicBox.value||basicBox.dataset.suggested==='true')&&!onAccount){
+      let basic=0,known=true;
+      for(const [id,chosen] of selected){const row=metadata(id);if(row?.kind!=='Order')continue;if(!(row.basic>0&&row.total>0)){known=false;break;}basic+=row.basic*Math.min(1,Number(chosen.amount)/row.total);}
+      if(known&&basic>0){basicBox.value=(Math.round(basic*100)/100).toFixed(2);basicBox.dataset.suggested='true';basicBox.title='Suggested from the PO basic rate × litres. Change it if the basic value differs.';}
+    }
     for(const name of ['tds','surcharge','cess','tdsBasic'])if(field(name)?.value)data[name]=field(name).value;
     const site=metadata([...selected.keys()][0])?.site;
     summary(null);notice('Checking reference balances and calculating deductions…');
@@ -176,6 +183,7 @@ if(sheet?.dataset.editable==='true'&&form) {
   field('tds')?.addEventListener('input',()=>{delete field('tds').dataset.auto;});
   for(const name of ['tds','surcharge','cess','tdsBasic'])field(name)?.addEventListener('input',schedule);
   // A new Basic amount for TDS works the TDS out again from it.
+  field('tdsBasic')?.addEventListener('input',event=>{if(event.isTrusted)delete field('tdsBasic').dataset.suggested;});
   field('tdsBasic')?.addEventListener('input',()=>{if(field('tds')?.dataset.auto==='true'||!field('tds')?.value){field('tds').value='';field('tds').dataset.auto='true';}});
   // Choosing the location lists the references of every site under it.
   // The advice takes the location of the references it pays: picking references of another location moves the Location box there.

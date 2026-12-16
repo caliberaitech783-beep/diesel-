@@ -1,0 +1,89 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import test from 'node:test';
+import { openDieselDatabase } from '../../data/database.mjs';
+import { createEntryStore } from '../entries/entry-store.mjs';
+import { roleKey, review } from '../entries/review-masters.mjs';
+import { businessDay } from '../entries/entry-rules.mjs';
+import { toPayPage, toPayRows, startingReferences } from './to-pay.mjs';
+import { paymentVoucher } from '../entries/bill-vouchers.mjs';
+import { bankWarning } from './bank-check.mjs';
+import { createPaymentGroups, paidMessage } from './payment-groups.mjs';
+import { registerPage } from '../entries/entry-page.mjs';
+
+const day = businessDay(), supplier = review.supplier;
+const actor = (role = 'Accounts Executive', site = 'Jayant') => ({ id: site + '-' + roleKey(role), profile: roleKey(role), site, requestedBy: role + ' User', businessDay: day });
+function setup(t) {
+  const db = openDieselDatabase(':memory:'), store = createEntryStore(db); t.after(() => db.close());
+  const put = (type, data, result) => { const doc = { id: randomUUID(), type, site: 'Jayant', day, status: 'Posted', number: type + '-' + randomUUID().slice(0, 8), data, result };
+    db.prepare('INSERT INTO entry_review_docs VALUES(?,?)').run(doc.id, JSON.stringify(doc)); return doc; };
+  const sources = { listFor: site => store.list(site), dayFor: site => store.dayFor(site), referencesFor: (writer, when) => store.paymentReferences(writer, { day: when }) };
+  return { db, store, put, sources };
+}
+
+test('To pay lists advance POs and passed bills, leaves Credit POs to their bill, and tags items already in an advice', t => {
+  const w = setup(t);
+  const advance = w.put('E2', { supplier, terms: 'Advance', rateBreakup: JSON.stringify([{ label: 'Basic rate', rate: 80 }]) }, { value: 100000, vat: 10, litres: 1000 });
+  const credit = w.put('E2', { supplier, terms: 'Credit' }, { value: 50000, vat: 10, litres: 500 });
+  const receipt = w.put('E7', { po: credit.id }, { supplier, accepted: 498 });
+  const bill = w.put('E8', { grn: receipt.id, bill: 'B-77', billDate: day, vat: 10 }, { amount: 40000, supplier });
+  const rows = toPayRows(actor(), w.sources);
+  const advances = rows.filter(row => row.tab === 'advance'), bills = rows.filter(row => row.tab === 'bills');
+  assert.deepEqual(advances.map(row => row.id), [advance.id], 'a Credit PO is paid against its bill, not listed as an advance');
+  assert.equal(advances[0].balance, 100000);
+  assert.deepEqual(bills.map(row => [row.id, row.bill, row.balance]), [[bill.id, 'B-77', 44000]]);
+  const references = w.store.paymentReferences(actor(), { day });
+  assert.equal(references.find(row => row.id === advance.id).basic, 80000, 'the basic value is offered as the Basic amount for TDS');
+  const html = toPayPage(rows, { tab: 'advance' });
+  assert.match(html, /Advance POs to pay<small>1<\/small>/); assert.match(html, /Passed bills to pay<small>1<\/small>/);
+  assert.match(html, new RegExp('data-pick aria-label="Pay [^"]+" data-ref="' + advance.id + '" data-kind="Order" data-site="Jayant"'));
+  assert.doesNotMatch(html, /style=|onclick/);
+  // Once in an advice waiting for approval, the PO cannot be ticked again.
+  w.store.write(randomUUID(), actor(), { type: 'E3', action: 'Submit', rev: 0, day, data: { references: [{ reference: advance.id, kind: 'Order', amount: 100000 }], tdsBasic: 80000 } });
+  const again = toPayRows(actor(), w.sources).find(row => row.id === advance.id);
+  assert.match(again.advice, /\(Awaiting approval\)/);
+  assert.match(toPayPage([again]), /In advice/);
+  assert.doesNotMatch(toPayPage([again]), /data-pick/);
+});
+
+test('a new advice opens only with valid ticked items', () => {
+  assert.deepEqual(startingReferences(JSON.stringify([{ reference: 'a1', kind: 'Order', amount: 10.005 }])), [{ reference: 'a1', kind: 'Order', amount: 10.01 }]);
+  for (const bad of ['', 'x', '[]', JSON.stringify([{ reference: 'a1', kind: 'Cash', amount: 1 }]), JSON.stringify([{ reference: '<b>', kind: 'Order', amount: 1 }]), JSON.stringify([{ reference: 'a1', kind: 'Order', amount: 0 }])])
+    assert.equal(startingReferences(bad), null, bad);
+});
+
+test('Treasury confirming the UTR posts the payment voucher and keeps the bank details paid to', t => {
+  const w = setup(t);
+  const order = w.put('E2', { supplier, terms: 'Advance' }, { value: 1000, vat: 10, litres: 10 });
+  let advice = w.store.write(randomUUID(), actor(), { type: 'E3', action: 'Submit', rev: 0, day, data: { references: [{ reference: order.id, kind: 'Order', amount: 1000 }] } });
+  while (advice.status === 'Awaiting approval') advice = w.store.write(advice.id, actor(advice.result.approvals[advice.stage]), { action: 'Approve', rev: advice.rev });
+  const paid = w.store.write(advice.id, actor('Treasury'), { action: 'Confirm UTR', rev: advice.rev, utr: 'SBINR52026121600418873', paymentDate: day, paymentMode: 'RTGS',
+    paymentBank: 'SBI NAGPUR CA', bankCharges: '29.5', bankDetails: { accountNo: '0012 3456 7788', ifsc: 'hdfc0000123', bankName: 'HDFC' } });
+  assert.equal(paid.result.bankCharges, 29.5);
+  assert.deepEqual(paid.result.bankAccount, { bankName: 'HDFC', ifsc: 'HDFC0000123', accountNo: '001234567788' });
+  const voucher = w.store.list('Jayant').find(row => row.id === paid.result.paymentVoucher.id);
+  assert.equal(voucher.type, 'E21'); assert.equal(voucher.data.voucherType, 'Payment');
+  assert.deepEqual(voucher.data.lines.map(line => [line.side, line.account, line.amount]), [['Dr', supplier, paid.result.net], ['Dr', 'BANK CHARGES', 29.5], ['Cr', 'SBI NAGPUR CA', paid.result.net + 29.5]]);
+  assert.match(voucher.data.narration, /UTR SBINR52026121600418873/);
+  assert.equal(paymentVoucher({ result: { supplier, net: 10 } }), null, 'no bank, no voucher');
+  // The next payment warns when the vendor's account changed; the same account gives no warning.
+  const docs = w.store.list('Jayant');
+  assert.equal(bankWarning(supplier, { accountNo: '001234567788', ifsc: 'HDFC0000123' }, docs), '');
+  assert.match(bankWarning(supplier, { accountNo: '999988887777', ifsc: 'SBIN0001' }, docs), /⚠ Bank details changed since the last payment to .*••••7788 · IFSC HDFC0000123 is now account ••••7777 · IFSC SBIN0001\. Confirm the new account/);
+  // The purchase order register shows how far each order is paid.
+  const register = registerPage(actor(), w.store.list('Jayant').filter(row => row.type === 'E2'), 'E2', {}, w.store.list('Jayant'));
+  assert.match(register, /<th>Payment<\/th>/); assert.match(register, /status-pill posted">Paid</);
+  // The group message says what was paid and never carries an OTP.
+  const message = paidMessage(paid);
+  assert.match(message, /✅ Diesel payment done/); assert.match(message, /UTR: SBINR52026121600418873/); assert.doesNotMatch(message, /OTP/);
+});
+
+test('payment groups connect by /connect, take a location and are found for it', t => {
+  const db = openDieselDatabase(':memory:'); t.after(() => db.close());
+  const groups = createPaymentGroups(db);
+  groups.connect(-100184, 'Diesel Payments – Majri', '2026-12-16T09:00:00Z');
+  assert.deepEqual(groups.forLocation('CMPL Nagpur'), [], 'a group with no location chosen gets nothing');
+  groups.place('-100184', 'All locations');
+  assert.equal(groups.forLocation('anything').length, 1);
+  assert.throws(() => groups.place('-100184', 'Nowhere'), /Choose a location from the list/);
+});

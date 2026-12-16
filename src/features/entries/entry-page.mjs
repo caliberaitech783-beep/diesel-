@@ -1,3 +1,4 @@
+import { orderPaymentSummary } from '../payment-advice/payment-references.mjs';
 import { page, esc, option } from './entry-shell.mjs';
 import { newEntryLink, indentEntryActions } from './entry-actions.mjs';
 import { letterheadHtml } from './letterhead.mjs';
@@ -60,6 +61,14 @@ function statusCell(r) {
   return `<span class="status-pill ${approvalTones[r.approval.status]}">${esc(r.approval.label)}</span>
     <small class="approval-detail">${esc(r.approval.detail)}</small>${r.decide?` <a class="approval-edit" href="${recordPath(r)}#indent-decision">Approve / decline</a>`:''}${r.canEdit?` <a class="approval-edit" href="${recordPath(r)}">Edit</a>`:''}`;
 }
+// How far a posted purchase order is paid, from the payment advices against it.
+function paymentCell(order, sources) {
+  if (order.status !== 'Posted') return '—';
+  const total = Number(order.result?.value) || 0, summary = orderPaymentSummary(order, sources, total);
+  const [label, tone] = summary.paid >= total - 0.005 && total > 0 ? ['Paid', 'posted'] : summary.pending > 0 ? ['In advice', 'waiting']
+    : summary.paid > 0 ? ['Part paid', 'waiting'] : ['Unpaid', 'draft'];
+  return `<span class="status-pill ${tone}">${label}</span>${summary.paid > 0 && label !== 'Paid' ? `<small class="approval-detail">₹ ${figure(summary.paid)} paid</small>` : ''}`;
+}
 // Quantity and amount as saved on the entry, where it has them.
 const quantityOf = r => [r.result?.accepted, r.result?.litres, r.data?.litres].find(value => typeof value === 'number');
 const amountOf = r => [r.result?.value, r.result?.amount].find(value => typeof value === 'number');
@@ -70,11 +79,13 @@ function table(rows, sources = rows, transport = true, figures = false, listed =
   // A register of one entry type also shows quantity and amount, with a total of the records listed.
   // listed: the records drawn on this page. The total always covers every record that matches, drawn or not.
   const quantity = figures && rows.some(r => quantityOf(r) !== undefined), amount = figures && rows.some(r => amountOf(r) !== undefined);
+  // A purchase order register says how far each order is paid: Unpaid, In advice, Part paid or Paid.
+  const payments = figures && rows.every(r => r.type === 'E2');
   const sum = pick => rows.filter(r => !['Draft', 'Returned'].includes(r.status)).reduce((total, r) => total + (pick(r) ?? 0), 0);
-  const totals = quantity || amount ? `<tfoot><tr><th scope="row" colspan="${(transport ? 3 : 2) + (sites ? 1 : 0)}">Total · ${rows.length} record${rows.length === 1 ? '' : 's'} <small>drafts and returned entries not added</small></th>${quantity ? `<td class="number">${figure(sum(quantityOf))}</td>` : ''}${amount ? `<td class="number">${figure(sum(amountOf))}</td>` : ''}<td colspan="${actions ? 3 : 2}"></td></tr></tfoot>` : '';
-  return `<div class="scroll" role="region" aria-label="Entry records" tabindex="0"><table class="register-table"><thead><tr><th>Entry</th><th>Document</th>${sites?'<th>Site</th>':''}${transport?'<th>Truck / vehicle</th>':''}${quantity?'<th class="number">Quantity (L)</th>':''}${amount?'<th class="number">Amount (₹)</th>':''}<th>Posting Date</th><th>Status</th>${actions?'<th class="row-actions-head">Actions</th>':''}</tr></thead>${totals}<tbody>${listed.map(r=>
+  const totals = quantity || amount ? `<tfoot><tr><th scope="row" colspan="${(transport ? 3 : 2) + (sites ? 1 : 0)}">Total · ${rows.length} record${rows.length === 1 ? '' : 's'} <small>drafts and returned entries not added</small></th>${quantity ? `<td class="number">${figure(sum(quantityOf))}</td>` : ''}${amount ? `<td class="number">${figure(sum(amountOf))}</td>` : ''}<td colspan="${(actions ? 3 : 2) + (payments ? 1 : 0)}"></td></tr></tfoot>` : '';
+  return `<div class="scroll" role="region" aria-label="Entry records" tabindex="0"><table class="register-table"><thead><tr><th>Entry</th><th>Document</th>${sites?'<th>Site</th>':''}${transport?'<th>Truck / vehicle</th>':''}${quantity?'<th class="number">Quantity (L)</th>':''}${amount?'<th class="number">Amount (₹)</th>':''}<th>Posting Date</th><th>Status</th>${payments?'<th>Payment</th>':''}${actions?'<th class="row-actions-head">Actions</th>':''}</tr></thead>${totals}<tbody>${listed.map(r=>
     `<tr data-record="${esc(r.id)}" data-kind="${esc(r.type)}" data-number="${esc(formatIndentNumber(r.number||'Draft'))}"><td><a class="record-link" href="${recordPath(r)}">${figures?`<span>Open</span><span class="sr-only"> ${esc(byId[r.type].name)} ${esc(formatIndentNumber(r.number||'Draft'))}</span>`:`<span>${esc(byId[r.type].name)}</span>`}</a></td>
-    <td class="doc-number">${esc(formatIndentNumber(r.number||'Draft'))}${r.legacyNumbers?.length?`<small>Former: ${r.legacyNumbers.map(number=>esc(formatIndentNumber(number))).join(', ')}</small>`:''}</td>${sites?`<td>${esc(r.site)}</td>`:''}${transport?`<td>${traceLinks(trace(r)) || '—'}</td>`:''}${quantity?`<td class="number">${figure(quantityOf(r))}</td>`:''}${amount?`<td class="number">${figure(amountOf(r))}</td>`:''}<td><time datetime="${esc(r.day)}">${formatDay.format(new Date(r.day+'T00:00:00Z'))}</time></td><td>${statusCell(r)}</td>${actions?`<td class="row-actions">${scheduleButtons}</td>`:''}</tr>`).join('')}</tbody></table></div>`;
+    <td class="doc-number">${esc(formatIndentNumber(r.number||'Draft'))}${r.legacyNumbers?.length?`<small>Former: ${r.legacyNumbers.map(number=>esc(formatIndentNumber(number))).join(', ')}</small>`:''}</td>${sites?`<td>${esc(r.site)}</td>`:''}${transport?`<td>${traceLinks(trace(r)) || '—'}</td>`:''}${quantity?`<td class="number">${figure(quantityOf(r))}</td>`:''}${amount?`<td class="number">${figure(amountOf(r))}</td>`:''}<td><time datetime="${esc(r.day)}">${formatDay.format(new Date(r.day+'T00:00:00Z'))}</time></td><td>${statusCell(r)}</td>${payments?`<td>${paymentCell(r, sources)}</td>`:''}${actions?`<td class="row-actions">${scheduleButtons}</td>`:''}</tr>`).join('')}</tbody></table></div>`;
 }
 // Edit and Delete sit at the end of each Delivery Schedule row, and at the foot of a saved schedule.
 // Delete asks once in a small window over the page; that window also says why an edit or delete was refused.
@@ -177,7 +188,7 @@ export function registerPage(actor,rows,type,query={},sources=rows) {
       return `<p aria-label="${label} by entry">${found.map(([entry,count])=>`<a href="${cardLink(value,entry.id)}">${esc(entry.name)} <b>${count}</b></a>`).join('')}</p>`;
     }).join('')}</div>`}`;
   return page(title,actor,type,path,`${meta?`<div class="bar register-bar">
-    ${meta.maker ? (type==='E1'?indentEntryActions(actor,meta):newEntryLink(actor,meta))
+    ${meta.maker ? (type==='E1'?indentEntryActions(actor,meta):newEntryLink(actor,meta)+(type==='E3'?' <a class="secondary-link to-pay-link" href="/entries/payment-advice/to-pay">Advance POs &amp; bills to pay →</a>':''))
       : '<span>Generated after an accepted tank inspection or approved empty confirmation.</span>'}</div>`:''}
     ${!meta?counts:''}
     <section class="register-panel"><div class="panel-head"><h2>Records <small>${relevant.length}</small></h2><div class="actions">

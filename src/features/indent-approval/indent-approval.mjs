@@ -77,7 +77,9 @@ export function createIndentApproval({ store, telegram, now = () => new Date().t
     const people = (kind.approversFor ? await kind.approversFor(doc, store) : store.approvers()).map(person => ({
       key: person.key ?? 'p' + (person.phone || person.pulse_login || person.login), name: person.name, login: String(person.pulse_login ?? person.login ?? '').toLowerCase(),
       chat: person.chat_id ?? (person.phone ? store.contactChat(person.phone) : null) }));
-    const unique = [...new Map(people.map(person => [person.key, person])).values()];
+    // Maker and checker: the person who saved a payment advice is never asked for its OTP, so they cannot approve it.
+    const makerLogin = kind.makerMayNotApprove ? String(doc.makerLogin ?? '').toLowerCase() : '';
+    const unique = [...new Map(people.filter(person => !makerLogin || person.login !== makerLogin).map(person => [person.key, person])).values()];
     const issued = store.issueOtps(doc.id, unique, now(), kind.otpMinutes ?? 60);
     if (!telegram) return 0;
     const reachable = issued.filter(person => person.chat);
