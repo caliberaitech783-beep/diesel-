@@ -74,3 +74,19 @@ test('an approved PO gets its Delivery Schedule from Pulse; Update Route diverts
   createEntryStore(db);
   assert.equal(store.everyEntry().filter(row => row.type === 'E4').length, 1, 'made only once');
 });
+
+test('any Procurement Executive of the site may change a Delivery Schedule; the register names its PO', async t => {
+  const db = openDieselDatabase(':memory:'); t.after(() => db.close());
+  createEntryStore(db);
+  db.prepare('INSERT INTO entry_review_docs VALUES(?,?)').run('po-2', JSON.stringify({ id: 'po-2', type: 'E2', site: 'Sasti', status: 'Posted', number: 'CMLL/POD/SCO/26-27/00010', day: '2026-12-16', rev: 2,
+    data: { location: 'CMPL Nagpur', supplier: 'NAYARA ENERGY LIMITED', litres: 1000, deliveryDate: '2026-12-18' }, result: { litres: 1000 } }));
+  const store = createEntryStore(db);
+  const ds = store.everyEntry().find(row => row.type === 'E4');
+  const { roleKey } = await import('./review-masters.mjs');
+  const otherBuyer = { id: 'another.buyer', site: 'Sasti', profile: roleKey('Procurement Executive') };
+  assert.equal(store.changeRefusal(ds.id, otherBuyer), '', 'another buyer is not refused');
+  const { registerPage } = await import('./entry-page.mjs');
+  const html = registerPage({ ...otherBuyer, businessDay: '2026-12-16' }, store.list('Sasti'), 'E4');
+  assert.match(html, /<th>Purchase Order<\/th>/);
+  assert.match(html, /<a href="\/entries\/record\/po-2" title="Open the purchase order">CMLL\/POD\/SCO\/26-27\/00010<\/a>/);
+});
