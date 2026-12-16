@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { timingSafeEqual } from 'node:crypto';
 import { createTelegram, validBotToken } from '../indent-approval/telegram.mjs';
 import { approverShell } from '../indent-approval/approver-page.mjs';
+import { botLink, inviteTools } from '../indent-approval/invite.mjs';
 import { phoneKey } from '../indent-approval/approval-store.mjs';
 import { indentPdf } from '../indent-approval/indent-pdf.mjs';
 import { entrySites } from '../entries/entry-sites.mjs';
@@ -84,7 +85,7 @@ export function buildSummary(store, person, name, today, settings) {
 export function registerSummaryBot(app, { db, env, fetcher, publicOrigin, getProfile, isAdmin, startSignIn, liveStore, now = () => new Date(), every = 60_000 }) {
   const store = createSummaryStore(db), token = env[tokenName]?.trim();
   const telegram = validBotToken(token) ? createTelegram(token, fetcher) : null;
-  const status = { configured: Boolean(token), webhook: false, last: '', problem: token && !telegram ? 'The token saved in Azure is not in the form BotFather gives.' : '' };
+  const status = { configured: Boolean(token), webhook: false, last: '', username: '', problem: token && !telegram ? 'The token saved in Azure is not in the form BotFather gives.' : '' };
   const quietly = promise => promise.catch(error => { status.problem = String(error?.message ?? error).slice(0, 160); });
 
   async function send(person, name, today, settings) {
@@ -109,8 +110,11 @@ export function registerSummaryBot(app, { db, env, fetcher, publicOrigin, getPro
       await quietly(send(person, name, at.day, settings).then(() => { status.last = name + ' · ' + at.day + ' ' + at.time; }));
     }
   }
+  const learnName = () => telegram && !status.username ? telegram.send('getMe', {}).then(me => { status.username = me?.username ?? ''; }).catch(() => {}) : Promise.resolve();
   if (telegram) {
     if (publicOrigin.startsWith('https:')) quietly(telegram.send('setWebhook', { url: publicOrigin + summaryWebhookPath, secret_token: telegram.webhookSecret, allowed_updates: ['message'] }).then(() => { status.webhook = true; }));
+    // The bot's name, for the link sent to each person; asked again when the page opens without it.
+    learnName();
     const timer = setInterval(() => { tick().catch(() => {}); }, every); timer.unref?.();
     app.post(summaryWebhookPath, express.json({ limit: '64kb' }), async (request, response) => {
       const given = Buffer.from(String(request.get('x-telegram-bot-api-secret-token') ?? '')), expected = Buffer.from(telegram.webhookSecret);
@@ -149,11 +153,11 @@ export function registerSummaryBot(app, { db, env, fetcher, publicOrigin, getPro
     const settings = store.settings(), people = store.all();
     const rows = people.map(row => `<tr><td><b>${escape(row.name)}</b>${row.pulse_login ? `<small>${escape(row.pulse_login)}</small>` : ''}</td><td>${escape(row.phone)}</td><td>${escape(row.scope)}</td>
       <td>${row.kinds.map(item => `<span class="sum-chip">${periodTitle[item]}</span>`).join('')}</td>
-      <td>${row.chat ? '<span class="linked">Connected ✓</span>' : '<span class="waiting">Not connected</span>'}</td>
+      <td>${row.chat ? '<span class="linked">Connected ✓</span>' : inviteTools({ username: status.username, name: row.name, phone: row.phone, purpose: 'the diesel summaries', waiting: 'Not connected' })}</td>
       <td class="sum-actions"><form method="post" action="${summaryPath}/test"><input type="hidden" name="id" value="${row.id}"><button${row.chat && telegram ? '' : ' disabled title="Connects after the person presses Start in the bot"'}>Send test</button></form>
       <form method="post" action="${summaryPath}/remove"><input type="hidden" name="id" value="${row.id}"><button class="sum-remove" aria-label="Remove ${escape(row.name)}">Remove</button></form></td></tr>`).join('');
     const bot = !status.configured ? '<p class="bot off">The summary bot is not set up: add <code>DIESEL_SUMMARY_BOT_TOKEN</code> in Azure (App Service → Environment variables) and restart.</p>'
-      : status.problem ? `<p class="bot off">${escape(status.problem)}</p>` : `<p class="bot"><span class="linked">● Summary bot connected</span>${status.last ? ' · Last sent: ' + escape(status.last) : ''}</p>`;
+      : status.problem ? `<p class="bot off">${escape(status.problem)}</p>` : `<p class="bot"><span class="linked">● Summary bot connected</span>${status.username ? ' · <strong>@' + escape(status.username) + '</strong> · Link to send: <a class="bot-link" href="' + escape(botLink(status.username)) + '" target="_blank" rel="noopener">' + escape(botLink(status.username)) + '</a>' : ''}${status.last ? ' · Last sent: ' + escape(status.last) : ''}</p>`;
     const field = (label, control, wide = '') => `<label class="sum-field${wide}"><span>${label}</span>${control}</label>`;
     response.status(bad ? 422 : 200).type('html').send(approverShell(person.name, `<div class="summary-page"><h1>Summary recipients</h1>${bot}
       <p>Each person gets the summaries ticked for them, for their sites, on Telegram with a PDF. They link once: open the summary bot, press <b>Start</b> and share their mobile number.</p>
@@ -177,7 +181,7 @@ export function registerSummaryBot(app, { db, env, fetcher, publicOrigin, getPro
   };
   const form = express.urlencoded({ extended: false, limit: '4kb' });
   app.use(summaryPath + '/assets', express.static(assets, { index: false }));
-  app.get(summaryPath, admin((_request, response, person) => show(response, person)));
+  app.get(summaryPath, admin(async (_request, response, person) => { await learnName(); show(response, person); }));
   app.post(summaryPath, form, admin((request, response, person) => {
     try { store.add(request.body ?? {}, person.login, now().toISOString()); } catch (error) { return show(response, person, error.message, true); }
     response.redirect(303, summaryPath);

@@ -68,3 +68,10 @@ html[data-theme=dark] .sum-check:has(input:checked) { background: #1b2a4a; color
 html[data-theme=dark] .sum-notice { background: #16392a; } html[data-theme=dark] .sum-notice.bad { background: #3d1d1d; }
 @media (max-width: 860px) { .sum-form, .sum-settings { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 560px) { .sum-form, .sum-settings { grid-template-columns: 1fr; } }
+
+/* Telegram invite beside a person who has not linked yet */
+.approvers .invite { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
+.approvers .invite-link { flex: 1 1 200px; min-width: 0; min-height: 34px; padding: 6px 8px; border: 1px solid var(--control-border); border-radius: 6px; background: var(--surface); color: var(--ink); font: inherit; font-size: 12px; }
+.approvers .invite button, .approvers .invite-wa { min-height: 34px; padding: 6px 10px; font-size: 13px; }
+.approvers .invite-wa { display: inline-flex; align-items: center; border-radius: 6px; background: #1a7f4b; color: #fff; font-weight: 600; text-decoration: none; }
+.approvers .bot-link { font-weight: 600; }

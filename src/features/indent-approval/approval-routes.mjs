@@ -47,7 +47,8 @@ export function registerIndentApproval(app, { db, env, fetcher, publicOrigin, ge
   const connect = () => connecting ??= (async () => {
     try {
       // Telegram delivers only to a public HTTPS address; without one the bot can still send.
-      if (bot.webhook !== true && publicOrigin.startsWith('https:')) {
+      // A list that shares another list's bot only learns the bot's name: the webhook belongs to that other list.
+      if (webhookPath && bot.webhook !== true && publicOrigin.startsWith('https:')) {
         const set = await attempt('setWebhook', { url: publicOrigin + webhookPath, secret_token: telegram.webhookSecret, allowed_updates: ['message', 'callback_query'] },
           () => { bot.webhook = true; });
         if (!set) return;
