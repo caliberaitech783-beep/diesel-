@@ -127,7 +127,7 @@ test('New entry on Purchase order opens the one-page form', t => {
   for (const gone of ['data-deliveries','Add delivery row','>Paid<','GST Supplies<','Loading on Gross']) assert.ok(!html.includes(gone)||gone==='GST Supplies<'&&!html.includes('>GST Supplies<'),gone);
   assert.match(html,/<option value="Taxable Supplies">Taxable Supplies<\/option>/);
   // Freight Type offers FOR, To Pay (In House) and To Pay (Outsourced); Freight by records who carries a To Pay load.
-  assert.match(html,/<option value="Delivered" data-by="">FOR<\/option><option value="Ex-depot" data-by="In House">To Pay \(In House\)<\/option><option value="Ex-depot" data-by="Outsourced">To Pay \(Outsourced\)<\/option><\/select><input type="hidden" name="freightBy" value="">/);
+  assert.match(html,/<option value="Delivered" data-by="">FOR \(Delivered\)<\/option><option value="Ex-depot" data-by="In House">To Pay \(In House\)<\/option><option value="Ex-depot" data-by="Outsourced">To Pay \(Outsourced\)<\/option><\/select><input type="hidden" name="freightBy" value="">/);
   assert.match(html,/data-in-house="CALIBER MINING AND LOGISTICS LIMITED"/);
   assert.match(html,/<option value="CALIBER MINING AND LOGISTICS LIMITED">CALIBER MINING AND LOGISTICS LIMITED<\/option>/,'the in-house transporter is on the list for To Pay (In House)');
   assert.match(html,/data-loading-gross checked><input type="hidden" name="loadingOnGross" value="Yes">Landing on Gross/);
@@ -676,7 +676,7 @@ test('the PO script finds the vendor box, so it runs to the end and the preview 
 
 test('Freight Type names: FOR, To Pay (In House), To Pay (Outsourced); an older To Pay order reads as Outsourced', async () => {
   const { freightTypeName } = await import('./freight-modes.mjs');
-  assert.equal(freightTypeName({ basis: 'Delivered' }), 'FOR');
+  assert.equal(freightTypeName({ basis: 'Delivered' }), 'FOR (Delivered)');
   assert.equal(freightTypeName({ basis: 'Ex-depot', freightBy: 'In House' }), 'To Pay (In House)');
   assert.equal(freightTypeName({ basis: 'Ex-depot', freightBy: 'Outsourced' }), 'To Pay (Outsourced)');
   assert.equal(freightTypeName({ basis: 'Ex-depot' }), 'To Pay (Outsourced)');
