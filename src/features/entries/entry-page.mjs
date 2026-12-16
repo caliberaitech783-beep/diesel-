@@ -157,9 +157,9 @@ function emptyRegister(actor,meta,path,filtered) {
   return `<div class="empty empty-state"><p><strong>${esc(headline)}</strong><span>${esc(next)}</span></p>${actions?`<div class="empty-actions">${actions}</div>`:''}</div>`;
 }
 export function registerPage(actor,rows,type,query={},sources=rows) {
-  rows=rows.filter(isRegisterRecord);
+  rows=rows.filter(row=>isRegisterRecord(row,{status:typeof query.status==='string'?query.status:''}));
   const meta=byId[type], path=meta?'/entries/type/'+type:'/entries';
-  const filters=registerFilters(type==='E1'?{...query,status:'Saved'}:query);
+  const filters=registerFilters(query);
   const { q: text, status, from, to, truck, vehicle } = filters, location = [filters.location, filters.site].filter(Boolean).join(',');
   // All entries carries a tab for each kind of entry that has records; kind is the tab chosen.
   const matching=filterRegister(rows, type, filters,sources);
@@ -199,7 +199,7 @@ export function registerPage(actor,rows,type,query={},sources=rows) {
     <a class="export" href="${esc('/entries/export.xlsx?'+exportQuery)}">Export Excel</a>
     <a class="export" href="${esc('/entries/export.csv?'+exportQuery)}">Export CSV</a>
     <a class="export" href="${esc('/entries/export.pdf?'+exportQuery)}">Export PDF</a></div></div>
-    ${tabs}<form class="filters"><label class="search-field"><span>Search</span><input type="search" name="q" value="${esc(text)}" placeholder="${type==='E1'?'Search indent number':'Search number, party or vehicle'}"></label><label><span>Status</span><select name="status">${(type==='E1'?['Saved']:['','Draft',waiting,'Saved','Awaiting approval','Awaiting Treasury','In transit','Receipt review','Requested','Rejected','Returned','Posted','Superseded']).map(s=>option(s,s===waiting?'Waiting (all kinds)':s||'All statuses',s===status)).join('')}</select></label>
+    ${tabs}<form class="filters"><label class="search-field"><span>Search</span><input type="search" name="q" value="${esc(text)}" placeholder="${type==='E1'?'Search indent number':'Search number, party or vehicle'}"></label><label><span>Status</span><select name="status">${(type==='E1'?['','Draft','Saved','Approved']:['','Draft',waiting,'Saved','Awaiting approval','Awaiting Treasury','In transit','Receipt review','Requested','Rejected','Returned','Posted','Superseded']).map(s=>option(s,s===waiting?'Waiting (all kinds)':s||'All statuses',s===status)).join('')}</select></label>
     <label><span>Location</span><select name="location" aria-label="Location" multiple data-ticks="All locations">${locationChoices(actor,location)}</select></label>
     <label>From <input name="from" type="date" value="${esc(from)}"></label><label>To <input name="to" type="date" value="${esc(to)}"></label>
     ${truck ? `<input type="hidden" name="truck" value="${esc(truck)}"><span>Truck · ${esc(truck)}</span>` : ''}
@@ -330,7 +330,7 @@ export function detailPage(actor,d,rows,history,picture,meta=byId[d.type],remote
   const freightAdvice=d.type==='E9'&&(!d.rev||isFreightAdvice(d));
   const order=(['E2','E4','E7','E8','E18','E21'].includes(d.type)||freightAdvice)&&editable;
   const orderLabels=freightAdvice?{'Save draft':'Save',Submit:'✓ Save &amp; Pass'}:{'Save draft':d.type==='E8'?'Save Bill':'Save as Draft',Submit:['E4','E18','E21'].includes(d.type)?'Save':d.type==='E7'?'✓ Save &amp; Submit':d.type==='E8'?(d.rev>0?'✓ Pass Bill':'Save &amp; Pass'):'Save PO',Edit:'Edit PO'};
-  // A saved indent's button reads Update indent, so it is plain the indent is already saved and this changes it.
+  // A saved indent shows no Update indent button: it is kept as saved and goes on for sanction.
   const submitButton=name=>`<button class="${(indent||order)&&name==='Save draft'?'secondary':'primary'}" type="submit" value="${name}"${indent&&name==='Save draft'?' formnovalidate':''}>${order||name==='Edit'?orderLabels[name]??name:name==='Save indent'&&d.rev>0&&d.status==='Saved'?'Update indent':name}</button>`;
   const displayValue=v=>{
     const source = typeof v==='string' && rows.find(row=>row.id===v);
@@ -400,7 +400,7 @@ export function detailPage(actor,d,rows,history,picture,meta=byId[d.type],remote
     ${creditOpen?`<section><h2>Post-sale discount credit note</h2><p>₹${esc(money(pending))} of ₹${esc(money(d.result.expectedPostSaleDiscount))} is still awaiting a credit note.</p>
       <div class="fields"><label>Credit note number<input name="creditNote" autocomplete="off"></label><label>Amount (₹)<input type="number" step="0.01" min="0.01" name="creditAmount"></label><label>Credit note date<input type="date" name="creditDate"></label></div></section>`:''}
     ${receipt&&d.status==='In transit'&&role==='Site Store'?`<div class="fields"><label>Received litres<input type="number" step="any" name="received"></label><label>Receipt evidence<input type="file" name="evidence" multiple accept="image/jpeg,image/png,application/pdf"></label><label>Variance reason<select name="reason">${option('','Select…',true)}${(meta.receiptReasons??review.reasons.map(value=>[value,value])).map(([value,label])=>option(value,label,false)).join('')}</select></label></div>`:''}
-    <div class="actions form-actions${order||transfer?' order-actions':''}">${order||transfer&&transferButtons(actor,d,editable)?`<a class="order-cancel" href="/entries/type/${d.type}">${transfer?'Cancel':['E4','E18'].includes(d.type)?'Cancel':'✕ Cancel'}</a>`:''}${transfer?transferButtons(actor,d,editable):editable?(['Draft','Returned'].includes(d.status)&&!['E4','E18'].includes(d.type)?submitButton('Save draft'):'')+(d.type==='E2'?'<button class="secondary" type="button" data-po-preview>Preview</button>':'')+submitButton(indent?'Save indent':'Submit'):''}${mayReopen?submitButton('Edit'):''}${reviewable?submitButton('Approve')+submitButton('Return'):''}${d.status==='Awaiting Treasury'&&role==='Treasury'?submitButton('Confirm UTR'):''}${creditOpen?submitButton('Record credit note'):''}${receipt&&d.status==='In transit'&&role==='Site Store'?submitButton('Confirm receipt'):''}${receipt&&d.status==='Receipt review'&&role==='Project Manager'?submitButton('Approve transfer variance'):''}</div>
+    <div class="actions form-actions${order||transfer?' order-actions':''}">${order||transfer&&transferButtons(actor,d,editable)?`<a class="order-cancel" href="/entries/type/${d.type}">${transfer?'Cancel':['E4','E18'].includes(d.type)?'Cancel':'✕ Cancel'}</a>`:''}${transfer?transferButtons(actor,d,editable):editable?(['Draft','Returned'].includes(d.status)&&!['E4','E18'].includes(d.type)?submitButton('Save draft'):'')+(d.type==='E2'?'<button class="secondary" type="button" data-po-preview>Preview</button>':'')+(indent&&d.rev>0&&d.status==='Saved'?'':submitButton(indent?'Save indent':'Submit')):''}${mayReopen?submitButton('Edit'):''}${reviewable?submitButton('Approve')+submitButton('Return'):''}${d.status==='Awaiting Treasury'&&role==='Treasury'?submitButton('Confirm UTR'):''}${creditOpen?submitButton('Record credit note'):''}${receipt&&d.status==='In transit'&&role==='Site Store'?submitButton('Confirm receipt'):''}${receipt&&d.status==='Receipt review'&&role==='Project Manager'?submitButton('Approve transfer variance'):''}</div>
     ${payment&&d.status==='Awaiting Treasury'&&role==='Treasury'?'<div class="actions"><button type="submit" value="Return to Accounts" formnovalidate>Return to Accounts</button></div>':''}
     <output id="entry-message" role="status"></output></form>${d.type==='E4'&&d.rev>0&&!editable?`<div class="actions ds-record-actions" data-record="${esc(d.id)}" data-number="${esc(formatIndentNumber(d.number||'Draft'))}">${scheduleButtons}</div>${scheduleActions}`:''}${switchForm}
     ${d.otp?otpPanel(d):''}

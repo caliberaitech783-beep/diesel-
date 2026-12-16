@@ -16,7 +16,10 @@ import { dmy, isoDay, istDate } from '../date-format/date-format.mjs';
 const text = value => typeof value === 'string' ? value.trim().slice(0, 100) : '';
 const date = value => validDate(value) ? value : '';
 
-export const isRegisterRecord = row => row.type!=='E1' || indentStatus(row)==='Saved';
+// Indents are listed once saved (Saved, then Approved when sanctioned); drafts only when the Draft filter is chosen.
+export const isRegisterRecord = (row, filters) => row.type!=='E1' || indentStatus(row)==='Saved' || (filters?.status==='Draft' && row.status==='Draft');
+// The three states an indent register filters by.
+export const indentState = row => row.status==='Draft'?'Draft':row.status==='Posted'?'Approved':'Saved';
 
 // "Waiting" gathers everything that waits on someone: an indent saved for sanction, an entry awaiting approval, a
 // payment awaiting Treasury.
@@ -75,8 +78,8 @@ export function filterRegister(rows, type, filters, sources=rows) {
   const newest = (a, b) => String(b.day ?? '').localeCompare(String(a.day ?? '')) || String(b.created ?? '').localeCompare(String(a.created ?? ''))
     || String(b.number ?? '').localeCompare(String(a.number ?? ''));
   return rows.filter(row => {
-    if (!isRegisterRecord(row)) return false;
-    if ((type && row.type !== type) || (filters.status && (filters.status===waiting ? !waitingStates.includes(row.status) : (filters.status==='Saved'?indentStatus(row):row.status) !== filters.status))
+    if (!isRegisterRecord(row, filters)) return false;
+    if ((type && row.type !== type) || (filters.status && (filters.status===waiting ? !waitingStates.includes(row.status) : (row.type==='E1'&&['Draft','Saved','Approved'].includes(filters.status)?indentState(row):filters.status==='Saved'?indentStatus(row):row.status) !== filters.status))
       || (filters.from && row.day < filters.from) || (filters.to && row.day > filters.to)) return false;
     if (filters.location || filters.site) {
       const locations = filters.location ? filters.location.split(',') : [], sites = filters.site ? filters.site.split(',') : [];
