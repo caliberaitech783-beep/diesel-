@@ -351,7 +351,7 @@ html[data-theme=dark] .record-locked :disabled { background-color: #1c2a3a; }
 /* Diesel Dashboard, as the Diesel Department prototype: icon on each figure card, cards in one row, line charts,
    ranked bars by supplier or site, and recent-record tables. */
 .kpi-grid.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } .kpi-grid.n4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.kpi-grid.n5 { grid-template-columns: repeat(5, minmax(0, 1fr)); } .kpi-grid.n6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.kpi-grid.n5 { grid-template-columns: repeat(5, minmax(0, 1fr)); } .kpi-grid.n6 { grid-template-columns: repeat(6, minmax(0, 1fr)); } .kpi-grid.n7 { grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .kpi-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .kpi-ic { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 8px; background: #eef4ff; color: var(--blue); }
 .kpi-ic svg { width: 17px; height: 17px; } .kpi.warn .kpi-ic { background: #fdf1e3; color: #b45309; }
@@ -375,8 +375,9 @@ html[data-theme=dark] .record-locked :disabled { background-color: #1c2a3a; }
 .dash-table td { padding: 11px 12px; border-top: 1px solid var(--border); white-space: nowrap; } .dash-table .number { text-align: right; font-variant-numeric: tabular-nums; }
 .dash-table tbody tr:hover { background: #f6f9ff; } :root[data-theme="dark"] .dash-table tbody tr:hover { background: #1c2a3d; }
 .dash-hint { margin: 14px 0 0; color: var(--muted); font-size: 13px; }
-@media (max-width: 1200px) { .kpi-grid.n5, .kpi-grid.n6 { grid-template-columns: repeat(3, minmax(0, 1fr)); } .kpi-grid.n4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 720px) { .kpi-grid:is(.n3, .n4, .n5, .n6) { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 1400px) { .kpi-grid.n7 { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 1200px) { .kpi-grid.n5, .kpi-grid.n6, .kpi-grid.n7 { grid-template-columns: repeat(3, minmax(0, 1fr)); } .kpi-grid.n4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 720px) { .kpi-grid:is(.n3, .n4, .n5, .n6, .n7) { grid-template-columns: 1fr 1fr; } }
 .dash-site { display: inline-flex; } .dash-site > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* Diesel Dashboard: the Diesel Department prototype's look. */
@@ -472,27 +473,27 @@ section.dash-card { position: relative; } .chart[data-tip] { cursor: crosshair; 
 .dash-seg a:first-of-type { border-radius: 8px 0 0 8px; margin-left: 0; } .dash-seg a:last-of-type { border-radius: 0 8px 8px 0; }
 .dash-seg a[aria-current] { background: #185fa5; border-color: #185fa5; color: #fff; font-weight: 600; }
 .dash-card .chart-download { float: right; margin: -4px 0 0 8px; padding: 4px 10px; font-size: 12px; }
-/* Dashboard customise mode: arrows and remove on each card, a bar with the removed cards and Reset. */
+/* Dashboard customise mode: small arrows and a remove mark on each card, a bar with the removed cards, Reset and Done. */
 .dash-customise { height: 38px; padding: 0 12px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); font-weight: 600; font-size: 13px; cursor: pointer; }
 .dash-customise.on { background: var(--blue); color: #fff; border-color: var(--blue); }
-.dash-custom-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: -6px 0 14px; padding: 10px 14px; border: 1px dashed var(--blue); border-radius: 10px; background: #eef4ff; font-size: 13px; }
+.dash-custom-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin: -6px 0 12px; padding: 8px 10px; border: 1px dashed var(--blue); border-radius: 10px; background: #eef4ff; }
+.dash-custom-bar[hidden] { display: none; }
 :root[data-theme="dark"] .dash-custom-bar { background: #1c283a; }
-.dash-custom-bar > span:first-child { flex: 1 1 320px; color: var(--ink); }
-.dash-custom-bar .dash-hidden { display: flex; flex-wrap: wrap; gap: 6px; }
-.dash-custom-bar .dash-restore { height: 28px; padding: 0 10px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); font-size: 12px; cursor: pointer; }
-.dash-custom-bar button.primary, .dash-custom-bar button.secondary { height: 32px; padding: 0 14px; }
-.dash-customising .kpi, .dash-customising .dash-card { outline: 2px dashed #94a3b8; outline-offset: 2px; position: relative; }
+.dash-custom-bar .dash-hidden { display: flex; flex-wrap: wrap; gap: 6px; margin-right: auto; }
+.dash-custom-bar .dash-restore { height: 26px; padding: 0 10px; border: 1px solid var(--border); border-radius: 13px; background: var(--surface); font-size: 12px; cursor: pointer; }
+.dash-custom-bar button.primary, .dash-custom-bar button.secondary { height: 30px; padding: 0 12px; font-size: 13px; }
+.dash-customising .kpi, .dash-customising .dash-card { outline: 1.5px dashed #94a3b8; outline-offset: 2px; position: relative; }
 .dash-customising .dash-removed { opacity: .4; }
-.dash-tools { position: absolute; top: 6px; right: 6px; z-index: 3; display: inline-flex; gap: 2px; padding: 2px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border); box-shadow: 0 2px 8px #0b1f3a1f; }
-.dash-tools button { width: 26px; height: 24px; border: 0; border-radius: 6px; background: transparent; color: var(--ink); font-size: 12px; cursor: pointer; line-height: 1; }
+.dash-customising .kpi { padding-top: 30px; } .dash-customising .dash-card > header { padding-right: 112px; }
+.dash-tools { position: absolute; top: 4px; right: 4px; z-index: 3; display: inline-flex; gap: 1px; padding: 1px; border-radius: 6px; background: var(--surface); border: 1px solid var(--border); box-shadow: 0 1px 4px #0b1f3a1a; }
+.dash-tools button { width: 20px; height: 18px; border: 0; border-radius: 4px; background: transparent; color: var(--muted, #64748b); font-size: 9px; line-height: 1; cursor: pointer; padding: 0; }
 .dash-tools button:hover { background: #eef4ff; color: var(--blue); }
-.dash-tools button:last-child { color: #b91c1c; } .dash-tools button:last-child:hover { background: #fee2e2; }
-.dash-customising .kpi .kpi-ic { visibility: hidden; }
+.dash-tools button:last-child { color: #b91c1c; font-size: 10px; } .dash-tools button:last-child:hover { background: #fee2e2; }
+@media (max-width: 720px) {
+  .dash-customise { flex: 1 0 100%; }
+  .dash-custom-bar { margin-top: 0; }
+  .dash-custom-bar button.primary, .dash-custom-bar button.secondary { flex: 1 1 45%; }
+  .dash-tools button { width: 24px; height: 22px; font-size: 10px; }
+  .dash-customising .kpi { padding-top: 34px; } .dash-customising .dash-card > header { padding-right: 0; padding-top: 26px; }
+}
 @media print { .dash-customise, .dash-custom-bar, .dash-tools { display: none !important; } }
-.dash-customising .kpi { padding-top: 42px; } .dash-customising .dash-card > header { padding-right: 160px; }
-.dash-customising .kpi .kpi-ic { visibility: visible; }
-/* The site picker and the two buttons share the end of the filter row without pushing the buttons out of view. */
-.dash-site .ticks { min-width: 0; width: 100%; flex: 1 1 auto; }
-.dash-site .ticks-button { min-height: 34px; }
-.dash-show, .dash-customise { flex: none; }
-@media (min-width: 1420px) { .dash-site { flex: 1 1 150px; min-width: 0; max-width: 230px; } }
