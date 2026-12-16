@@ -1,5 +1,6 @@
 // A purchase order as a PDF, section by section in the order of the form.
 import { breakupAmounts } from './assets/purchase-order-rates.js';
+import { freightTypeName } from './freight-modes.mjs';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import { purchaseOrderTotals, rupeesInWords } from './assets/purchase-order-totals.js';
 import { accountVendor } from './account-vendors.mjs';
@@ -15,7 +16,6 @@ const latin = value => String(value ?? '').replace(/[‘’]/g, "'").replace(/[�
 const money = value => Number(value ?? 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const date = value => value ? String(value).split('-').reverse().join('-') : '';
 const ist = (value, options) => value ? new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', ...options }).format(new Date(value)) : '';
-const freightTypes = { Delivered: 'FOR', 'Ex-depot': 'To Pay' };
 
 // The figures of an order in today's layout: one Landed Rate, the P.O. Amount and its breakup by rate component.
 // An order saved with footer heads (excise, VAT, round off) keeps its amount; its heads become rows of the breakup.
@@ -51,7 +51,7 @@ export function purchaseOrderSheet(doc, sources = []) {
     // The rate components: label, rate per litre and amount for the order's quantity.
     breakup: figures.breakup.map(row => [row.label, row.rate.toFixed(4), money(row.amount)]),
     closing: [
-      ['Freight & Logistics', [['Lifting Location', d.depot], ['Freight Type', freightTypes[d.basis] ?? d.basis], ['Freight Rate (Rs./L)', d.freightRate], ['Landing on Gross', d.loadingOnGross]]],
+      ['Freight & Logistics', [['Lifting Location', d.depot], ['Freight Type', freightTypeName(d)], ['Freight Rate (Rs./L)', d.freightRate], ['Landing on Gross', d.loadingOnGross]]],
       ['Tolerance & Shortage', [['Tolerance (%)', d.tolerance], ['Shortage Deduction From', d.shortageFrom], ['Shortage Deduction Method', d.shortageMethod], ['Freight Deduction Rate', d.freightDeductionRate]]],
       ['Record Information', [['Creation Date', istDate(doc.created)],
         ['Creation Time', ist(doc.created, { hour: '2-digit', minute: '2-digit', hour12: true }).toUpperCase()], ['Created By', doc.createdBy]]],

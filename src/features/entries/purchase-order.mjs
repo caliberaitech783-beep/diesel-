@@ -1,6 +1,7 @@
 // Rules for the single-page Diesel Purchase Order (E2): entered rates, footer heads, delivery schedule,
 // tolerance, shortage and payment. Older orders entered in KL keep the earlier rules in purchasing.mjs.
 import { paymentAmounts } from './assets/purchase-order-rates.js';
+import { inHouseTransporter } from './freight-modes.mjs';
 import { requireValue as check, round, money } from './entry-rules.mjs';
 import { effectiveRecord } from './site-commercial.mjs';
 import { review } from './review-masters.mjs';
@@ -51,6 +52,11 @@ export function singlePageOrder(d,c,indent,allocated) {
   }
   const vatRow=footerRowsOf(d).find(row=>row.head==='VAT'&&String(row.legend).startsWith('P'));
   const exDepot=d.basis==='Ex-depot';
+  // To Pay (In House) is carried by the company's own fleet; an outside transporter is To Pay (Outsourced).
+  check(!d.freightBy || exDepot,'Freight by is only for a To Pay purchase.');
+  const ownFleet=[inHouseTransporter.code,inHouseTransporter.name].includes(d.transporter);
+  check(d.freightBy!=='In House' || ownFleet,'For To Pay (In House) the transporter is '+inHouseTransporter.name+'.');
+  check(d.freightBy==='In House' || !ownFleet,'Choose To Pay (In House) for '+inHouseTransporter.name+', or pick an outside transporter.');
   check(!exDepot || d.freightRate!==undefined,'Enter the freight rate for a To Pay purchase.');
   check(exDepot || !(d.freightRate>0),'The freight rate is 0 for a FOR or To Bill purchase.');
   check(d.tolerance!==undefined,'Enter the tolerance (%).');

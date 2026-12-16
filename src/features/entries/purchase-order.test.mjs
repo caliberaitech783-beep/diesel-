@@ -126,7 +126,10 @@ test('New entry on Purchase order opens the one-page form', t => {
   for (const gone of ['Final Calculation','Add footer row','data-foot=','Net Rate','Landed Rate (per Litre)','Total Footer Heads']) assert.ok(!html.includes(gone),gone);
   for (const gone of ['data-deliveries','Add delivery row','>Paid<','GST Supplies<','Loading on Gross']) assert.ok(!html.includes(gone)||gone==='GST Supplies<'&&!html.includes('>GST Supplies<'),gone);
   assert.match(html,/<option value="Taxable Supplies">Taxable Supplies<\/option>/);
-  assert.match(html,/<option value="Delivered">FOR<\/option><option value="Ex-depot">To Pay<\/option><option value="To Bill">To Bill<\/option>/);
+  // Freight Type offers FOR, To Pay (In House) and To Pay (Outsourced); Freight by records who carries a To Pay load.
+  assert.match(html,/<option value="Delivered" data-by="">FOR<\/option><option value="Ex-depot" data-by="In House">To Pay \(In House\)<\/option><option value="Ex-depot" data-by="Outsourced">To Pay \(Outsourced\)<\/option><\/select><input type="hidden" name="freightBy" value="">/);
+  assert.match(html,/data-in-house="CALIBER MINING AND LOGISTICS LIMITED"/);
+  assert.match(html,/<option value="CALIBER MINING AND LOGISTICS LIMITED">CALIBER MINING AND LOGISTICS LIMITED<\/option>/,'the in-house transporter is on the list for To Pay (In House)');
   assert.match(html,/data-loading-gross checked><input type="hidden" name="loadingOnGross" value="Yes">Landing on Gross/);
   assert.match(html,/<label><span>Expected Delivery Date<\/span><input name="deliveryDate" type="date" readonly tabindex="-1"/);
   assert.ok(!html.includes('Record Information'),'record information is in the top-right strip only');
@@ -135,7 +138,7 @@ test('New entry on Purchase order opens the one-page form', t => {
   assert.ok(html.indexOf('class="po-employee"') < html.indexOf('<form id="entry-form"'), 'employee is outside the form');
   const {employee:_none,...unmatched}=buyer;
   assert.match(detailPage({...unmatched,requestedBy:'SIDDHARTH HOONKA'},draft,[indent],[],null,store.definition('E2','Jayant')),/name="undersigned" type="hidden"[^>]*value="SIDDHARTH HOONKA"/);
-  assert.match(html,/<option value="Ex-depot">To Pay<\/option>/);
+  assert.match(html,/<option value="Ex-depot" data-by="Outsourced">To Pay \(Outsourced\)<\/option>/);
   assert.doesNotMatch(html,/name="kl"/);
   assert.doesNotMatch(html,/data-step/);
 });
@@ -224,7 +227,7 @@ test('a purchase order download has a column for every field, its totals, and wh
   // An order saved with footer heads keeps its amount; its heads read as rate components.
   assert.deepEqual(['PO No.','Indent No.','Party / Vendor Name','Lifting Location','Freight Type','Freight Rate (₹/L)','Diesel Qty (L)','Landed Rate','P.O. Amount',
     'Basic rate (₹/L)','Basic Excise Duty (₹/L)','VAT (₹/L)','Round Off (₹/L)','Created By'].map(cell),
-    [po.number,cell('Indent No.'),order.supplier,'IOCL Tadali','To Pay',1.5,40000,132.9999,5319996,107.95274,7.8,17.2472,0,'SIDDHARTH HOONKA']);
+    [po.number,cell('Indent No.'),order.supplier,'IOCL Tadali','To Pay (Outsourced)',1.5,40000,132.9999,5319996,107.95274,7.8,17.2472,0,'SIDDHARTH HOONKA']);
   for (const gone of ['Footer Head 1','Legend 1','Total Footer Heads','Total (Before Footer Heads)','Is Full Payment as Advance?','Advance Amount (₹)']) assert.ok(!head.includes(gone),gone);
   assert.ok(head.indexOf('Transaction Type')<head.indexOf('Diesel Qty (L)')&&head.indexOf('P.O. Amount')<head.indexOf('Freight Type'),'tax comes before the material, freight after the amount');
   assert.match(cell('Indent No.'),/IND|E1-/);
@@ -668,4 +671,13 @@ test('the PO script finds the vendor box, so it runs to the end and the preview 
   assert.doesNotMatch(script, /querySelector\('\.vendor-contact'\)/);
   assert.match(script, /querySelector\('\.vendor-contact\[data-accounts\]'\)/);
   assert.match(script, /ready\(false\);/, 'Save PO starts off until the order is previewed');
+  assert.match(script, /save\.hidden = true/, 'the footer shows no Save PO; it is pressed in the preview');
+});
+
+test('Freight Type names: FOR, To Pay (In House), To Pay (Outsourced); an older To Pay order reads as Outsourced', async () => {
+  const { freightTypeName } = await import('./freight-modes.mjs');
+  assert.equal(freightTypeName({ basis: 'Delivered' }), 'FOR');
+  assert.equal(freightTypeName({ basis: 'Ex-depot', freightBy: 'In House' }), 'To Pay (In House)');
+  assert.equal(freightTypeName({ basis: 'Ex-depot', freightBy: 'Outsourced' }), 'To Pay (Outsourced)');
+  assert.equal(freightTypeName({ basis: 'Ex-depot' }), 'To Pay (Outsourced)');
 });

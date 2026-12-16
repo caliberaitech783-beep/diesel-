@@ -1,6 +1,7 @@
 // The Diesel Purchase Order form (E2): one page with order details, vendor, tax, material, freight,
 // tolerance and shortage, a link to the payment section and, last, the record information.
 import { entryDayMin } from './entry-rules.mjs';
+import { freightModes, inHouseTransporter } from './freight-modes.mjs';
 import { esc } from './entry-shell.mjs';
 import { purchaseOrderIndents } from './purchase-order-indents.mjs';
 import { formatIndentNumber } from './indent-details.mjs';
@@ -75,7 +76,16 @@ export function purchaseOrderFields(actor, doc, meta, rows) {
   // Transporter Name offers only the accounts whose Vendor Type is TRANSPORTER.
   const transporterField = field('transporter');
   const kindOf = (value, labels) => (accountVendors.find(vendor => vendor.name === value || vendor.code === value || vendor.name === labels?.get(value))?.vendorType) ?? '';
-  const transporterOffer = transporterField.options.filter(value => kindOf(value, transporterField.optionLabels) === 'TRANSPORTER');
+  const inHouseValue = transporterField.options.find(value => value === inHouseTransporter.code || value === inHouseTransporter.name);
+  const transporterOffer = transporterField.options.filter(value => value === inHouseValue || kindOf(value, transporterField.optionLabels) === 'TRANSPORTER');
+  // Freight Type: FOR, To Pay (In House) or To Pay (Outsourced). The basis stays Delivered / Ex-depot; Freight by says
+  // who carries a To Pay load. An older To Pay order with no carrier kind opens as Outsourced.
+  function freightTypeBox() {
+    const by = d.basis === 'Ex-depot' ? (d.freightBy || 'Outsourced') : '';
+    return `<label><span>Freight Type${star}</span><select name="basis" data-required="true" data-freight-mode data-in-house="${esc(inHouseValue ?? '')}"><option value=""${d.basis ? '' : ' selected'}>Select…</option>${
+      freightModes.map(mode => `<option value="${mode.basis}" data-by="${mode.by}"${d.basis === mode.basis && by === mode.by ? ' selected' : ''}>${esc(mode.label)}</option>`).join('')}${
+      d.basis === 'To Bill' ? '<option value="To Bill" data-by="" selected>To Bill</option>' : ''}</select><input type="hidden" name="freightBy" value="${esc(by)}"></label>`;
+  }
   const vendorChoices = supplierField.options.map(value => ({ value, label: supplierField.optionLabels?.get(value) ?? value, kind: typeOf(value) }))
     .filter(choice => choice.kind || choice.value === d.supplier);
   const vendorDetails = meta.accountDetails ?? Object.fromEntries(accountVendors.map(vendor => [vendor.name, { address: vendor.address, contact: vendor.contact, gstin: vendor.gstin, tdsNature: vendor.tdsNature, tdsPayee: vendor.tdsPayee }]));
@@ -160,7 +170,7 @@ export function purchaseOrderFields(actor, doc, meta, rows) {
     </div>
     <div class="po-commercial">
     ${card('freight', 'Freight &amp; Logistics', `<div class="order-grid two">${field('depot').options ? '' : `<input type="hidden" name="depot" value="${esc(d.depot === review.depot ? '' : d.depot ?? '')}">`}
-      ${select('basis', 'Freight Type', { required: true, labels: { Delivered: 'FOR', 'Ex-depot': 'To Pay' } })}
+      ${freightTypeBox()}
       ${select('transporter', 'Transporter Name', { required: true, offer: transporterOffer })}
       <label><span>Vehicle No.${star}</span><input name="vehicleNo" type="text" data-required="true" maxlength="20" autocomplete="off" list="order-vehicle-list" placeholder="Type or pick vehicle no." value="${esc(d.vehicleNo ?? '')}" data-vehicles="${esc(JSON.stringify(vehicles))}">
         <datalist id="order-vehicle-list"></datalist><small class="po-field-note">Shows the selected transporter’s vehicles</small></label>

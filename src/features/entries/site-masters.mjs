@@ -1,5 +1,6 @@
 import { readActiveMasters } from '../masters/records.mjs';
 import { byId, entries } from './catalog.mjs';
+import { inHouseTransporter } from './freight-modes.mjs';
 import { commercialMasters, commercialMastersFor } from './site-commercial.mjs';
 import { transferOptions } from './transfer-destination.mjs';
 import { entryCalendar } from './entry-calendar.mjs';
@@ -58,7 +59,7 @@ export function siteDefinition(type, config) {
   }
   const unique = list => [...new Map(list.map(item=>[item.code,item])).values()];
   const lists = { tank:storage('UG tank'), bowser:storage('Bowser'), vehicle:config.vehicles, driver:config.drivers, reason:entryReasons(type,config.reasons),
-    supplier:config.accounts, depot:unique(config.depots), transporter:config.accounts.filter(account=>!account.pump),
+    supplier:config.accounts, depot:unique(config.depots), transporter:[...config.accounts.filter(account=>!account.pump),inHouseTransporter],
     instrument:config.instruments, pump:config.accounts.filter(account=>account.pump),
     from:config.storage,
     party:config.accounts.filter(account=>account.recovery), clearingAccount:config.accounts,

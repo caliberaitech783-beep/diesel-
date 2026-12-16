@@ -268,7 +268,27 @@ if (form?.querySelector('[name="litres"]')) {
   vendorsForType();
   el('day').addEventListener('change', dates);
   form.querySelector('[data-lifting-pick]')?.addEventListener('change', dates);
-  el('basis').addEventListener('change', () => freight(true));
+  el('basis').addEventListener('change', () => { carrier(true); freight(true); });
+  // To Pay (In House): the company's own fleet carries the load, so the transporter is Caliber Mining and Logistics and is
+  // fixed. FOR or To Pay (Outsourced): the in-house choice is not offered and an outside transporter is chosen.
+  function carrier(changed) {
+    const mode = el('basis'), choice = mode.selectedOptions[0], by = choice?.dataset.by ?? '', own = mode.dataset.inHouse, pick = el('transporter');
+    if (el('freightBy')) el('freightBy').value = by;
+    if (!pick || !own) return;
+    const ownOption = [...pick.options].find(option => option.value === own);
+    if (by === 'In House') {
+      if (ownOption) { ownOption.hidden = false; pick.value = own; }
+      pick.classList.add('is-fixed'); pick.setAttribute('aria-readonly', 'true'); pick.dataset.fixed = own;
+    } else {
+      if (ownOption) ownOption.hidden = true;
+      if (pick.value === own && changed) pick.value = '';
+      pick.classList.remove('is-fixed'); pick.removeAttribute('aria-readonly'); delete pick.dataset.fixed;
+    }
+    if (changed) pick.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  // A fixed transporter cannot be changed by hand.
+  el('transporter')?.addEventListener('change', event => { const pick = event.target; if (pick.dataset.fixed && pick.value !== pick.dataset.fixed) pick.value = pick.dataset.fixed; });
+  carrier(false);
   el('indent').addEventListener('change', indent);
   el('day').addEventListener('change', dates);
   dates();
@@ -291,6 +311,9 @@ const previewForm = document.querySelector('#entry-form[data-type="E2"]');
 const previewDialog = previewForm?.querySelector('[data-po-preview-dialog]');
 if (previewDialog) {
   const body = previewDialog.querySelector('[data-po-preview-body]'), save = previewForm.querySelector('button[type="submit"][value="Submit"]');
+  // Save PO is pressed in the preview, so the footer shows only Save as Draft and Preview. The footer button stays in the
+  // form, hidden, because the preview's Save PO presses it.
+  if (save) { save.hidden = true; save.setAttribute('aria-hidden', 'true'); }
   const text = (tag, value, className) => Object.assign(document.createElement(tag), { textContent: value, ...(className ? { className } : {}) });
   const shown = control => control.tagName === 'SELECT' ? (control.selectedIndex >= 0 && control.value ? control.options[control.selectedIndex].textContent.trim() : '')
     : control.type === 'checkbox' ? (control.checked ? 'Yes' : 'No') : control.type === 'date' && control.value ? control.value.split('-').reverse().join('-') : String(control.value ?? '').trim();

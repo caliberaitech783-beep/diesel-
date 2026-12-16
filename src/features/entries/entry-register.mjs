@@ -1,4 +1,5 @@
 import { entrySites } from './entry-sites.mjs';
+import { freightTypeName } from './freight-modes.mjs';
 import { canonicalSite } from '../pulse-masters/site-names.mjs';
 import { byId } from './catalog.mjs';
 import { locations } from './site-locations.mjs';
@@ -159,7 +160,6 @@ export function entryExportRows(rows, sources = rows) {
 
 // A purchase order download has one column for every field on the form, its totals and its record information.
 const ist = (value, options) => value ? new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', ...options }).format(new Date(value)) : '';
-const freightTypes = { Delivered: 'FOR', 'Ex-depot': 'To Pay' };
 export function purchaseOrderExportRows(rows, sources = rows) {
   const numberOf = id => formatIndentNumber(sources.find(row => row.id === id)?.number ?? '');
   const hasLegacy = rows.some(row => row.legacyNumbers?.length);
@@ -175,7 +175,7 @@ export function purchaseOrderExportRows(rows, sources = rows) {
     const d = row.data ?? {}, figure = figures[index], rates = new Map(figure.breakup.slice(0, -1).map(part => [part.label, part.rate]));
     return [formatIndentNumber(row.number), ...(hasLegacy?[(row.legacyNumbers??[]).join(' | ')]:[]), dmy(row.day), row.status, locationName(row.site), row.site, dmy(d.deliveryDate), d.undersigned, numberOf(d.indent), d.depot, d.supplier,
       d.transactionType, d.supplyNature, d.type, review.item, figure.litres || '', figure.landed || '', figure.total, rupeesInWords(figure.total),
-      ...components.map(label => rates.get(label) ?? ''), freightTypes[d.basis] ?? d.basis, d.freightRate, d.loadingOnGross, d.tolerance, d.shortageFrom, d.shortageMethod,
+      ...components.map(label => rates.get(label) ?? ''), freightTypeName(d), d.freightRate, d.loadingOnGross, d.tolerance, d.shortageFrom, d.shortageMethod,
       d.freightDeductionRate,
       istDate(row.created), ist(row.created, { hour: '2-digit', minute: '2-digit', hour12: true }).toUpperCase(), row.createdBy ?? ''];
   })];
