@@ -1,4 +1,5 @@
 import { themeHead, themeToggle } from '../theme/theme-toggle.mjs';
+import release from '../../../package.json' with { type: 'json' };
 import { byId } from './catalog.mjs';
 import { entryRole } from './review-masters.mjs';
 import { indentSiteForm } from './indent-fields.mjs';
@@ -129,7 +130,11 @@ export function profileMenu(actor) {
       <form method="post" action="/api/sign-out"><button type="submit" class="profile-logout">Log out</button></form></div></details>`;
 }
 
-export function page(title, actor, active, back, body, heading, remoteApproval = false,indentSiteInForm=false) {
+// Each deploy's styles and scripts load under the release's own address, so a browser never keeps last release's copy.
+const releaseTag = release.releaseCommit ? String(release.releaseCommit).slice(0, 12) : '';
+const versioned = html => releaseTag ? html.replace(/((?:href|src)="\/(?:entries|theme|masters|app-install)\/assets\/[\w./-]+\.(?:css|js))"/g, '$1?v=' + releaseTag + '"') : html;
+export function page(...args) { return versioned(pageHtml(...args)); }
+function pageHtml(title, actor, active, back, body, heading, remoteApproval = false,indentSiteInForm=false) {
   // Print is offered on a saved record, the one page people print.
   const printable = String(back).startsWith('/entries/record/');
   const menuDefault=['dashboard','workspace'].includes(active)?'shown':'hidden';
