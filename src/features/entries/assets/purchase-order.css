@@ -280,3 +280,7 @@ dialog.po-preview .po-preview-body :is(dt, dd) { border: 0; padding: 0; min-heig
 .po-layout .order-totals .po-landed input { width:12em; text-align:right; }
 .order-table .po-basic { display:block; text-align:right; font-variant-numeric:tabular-nums; }
 .po-breakup { margin-top:0; }
+/* The note under Expected Delivery Date hangs below its box, so the box lines up with PO Posting Date and the other fields. */
+.po-layout .po-detail-grid { padding-bottom:16px; }
+.po-layout .po-detail-grid label:has(.po-delivery-note) { position:relative; }
+.po-layout .po-delivery-note { position:absolute; left:0; right:0; top:100%; margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
