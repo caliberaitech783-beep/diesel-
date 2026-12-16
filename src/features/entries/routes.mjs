@@ -53,6 +53,7 @@ import { registerRemoteApproval } from './remote-approval-routes.mjs';
 import { registerPaymentAdvice } from '../payment-advice/payment-routes.mjs';
 import { paymentActor, paymentSites, paymentWriter } from '../payment-advice/payment-sites.mjs';
 import { paymentAdviceCsvRows } from '../payment-advice/payment-export.mjs';
+import { registerWorkbook } from './register-workbook.mjs';
 
 let readingInvoice = false;
 
@@ -573,16 +574,20 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     const keep=table[0].map((name,index)=>wanted.has(String(name))?index:-1).filter(index=>index>=0);
     return keep.length?table.map(row=>keep.map(index=>row[index])):table;
   };
+  // The filters an export was made with, for its Filters sheet and the PDF's first line.
+  const exportFilters = query => [['Entry',query.type?byId[query.type]?.name??query.type:'All entries'],['Search',query.q],['Status',query.status],
+    ['Location',[].concat(query.location??[]).join(', ')||(query.sites&&query.sites!=='all'?String(query.sites):'')],['From',query.from?String(query.from).split('-').reverse().join('-'):''],['To',query.to?String(query.to).split('-').reverse().join('-'):'']]
+    .filter(([,value])=>value);
   const exportedRows = (req) => {
     const actor=req.dieselActor,sources=registerSources(actor,req.query);
     return [picked(filterRegister(sources.filter(doc=>canRead(doc,{...actor,site:doc.site??actor.site})),req.query.type,registerFilters(req.query),sources),req.query.ids),sources];
   };
   for (const [extension,mime,serialize] of [
     ['csv','text/csv',(rows,sources,cols)=>entryCsv(chosenColumns(purchaseOrdersOnly(rows)?purchaseOrderExportRows(rows,sources):entryCsvRows(rows,sources),cols))],
-    ['xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',(rows,sources,cols)=>entryExcel(chosenColumns(purchaseOrdersOnly(rows)?purchaseOrderExportRows(rows,sources):entryExportRows(rows,sources),cols))],
+    ['xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',(rows,sources,cols,filters)=>registerWorkbook(chosenColumns(purchaseOrdersOnly(rows)?purchaseOrderExportRows(rows,sources):entryExportRows(rows,sources),cols),{sheetName:purchaseOrdersOnly(rows)?'Purchase Orders':'Diesel Entries',filters})],
   ]) router.get('/export.'+extension,(req,res)=>{
     const [rows,sources]=exportedRows(req);
-    res.attachment((purchaseOrdersOnly(rows)?'diesel-purchase-orders.':'diesel-entries.')+extension).type(mime).send(serialize(rows,sources,req.query.cols));
+    res.attachment((purchaseOrdersOnly(rows)?'diesel-purchase-orders.':'diesel-entries.')+extension).type(mime).send(serialize(rows,sources,req.query.cols,exportFilters(req.query)));
   });
   // The columns an export of this register would have, for the Export window's tick boxes.
   router.get('/export-columns.json',(req,res)=>{
@@ -596,9 +601,11 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     try {
       const orders=purchaseOrdersOnly(rows)&&!req.query.cols;
       const list=chosenColumns(entryExportRows(rows,sources),req.query.cols);
+      // A3 or A4, landscape or portrait, as chosen in Export PDF; A3 landscape otherwise. Every column is printed.
+      const layout={size:req.query.size==='a4'?'a4':'a3',orientation:req.query.orient==='portrait'?'portrait':'landscape',filters:exportFilters(req.query).map(([name,value])=>name+': '+value).join(' · ')};
+      const title=req.query.type&&byId[req.query.type]?byId[req.query.type].name+' register':'Diesel entries';
       const bytes=orders ? await purchaseOrdersPdf(rows.slice(0,200),sources)
-        : req.query.cols ? await registerPdf('Diesel entries',list[0].map(String),list.slice(1).map(row=>row.map(cell=>String(cell??''))))
-        : await registerPdf('Diesel entries',['Document','Entry','Site','Posting Date','Status','Created'],rows.map(row=>[formatIndentNumber(row.number),byId[row.type].name,row.site,row.day,row.status,createdCells(row).slice(0,2).join(' ')]));
+        : await registerPdf(title,list[0].map(String),list.slice(1).map(row=>row.map(cell=>String(cell??''))),layout);
       res.attachment(orders?'diesel-purchase-orders.pdf':'diesel-entries.pdf').type('application/pdf').send(Buffer.from(bytes));
     } catch(error) { next(error); }
   });

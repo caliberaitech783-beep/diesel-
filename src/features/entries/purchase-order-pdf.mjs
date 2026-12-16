@@ -157,29 +157,76 @@ export async function purchaseOrdersPdf(docs, sources) {
   return pdf.save();
 }
 
-// Any other register as a PDF list: one line per record.
-export async function registerPdf(title, head, rows) {
+// Any other register as a PDF table, on A3 or A4, landscape or portrait (A3 landscape unless chosen otherwise).
+// Every column is printed: widths follow each column's contents and long text wraps inside its cell. The column headings
+// repeat on every page; the first page carries the letterhead, the title, the filters used and when it was printed.
+export async function registerPdf(title, head, rows, { size = 'a3', orientation = 'landscape', filters = '' } = {}) {
   const pdf = await PDFDocument.create();
   pdf.setTitle(latin(title));
   const regular = await pdf.embedFont(StandardFonts.Helvetica), bold = await pdf.embedFont(StandardFonts.HelveticaBold);
-  const left = 40, right = 555, ink = rgb(0.1, 0.12, 0.16), muted = rgb(0.38, 0.42, 0.48), line = rgb(0.8, 0.83, 0.87);
+  const sheet = size === 'a4' ? [595, 842] : [842, 1191], [pw, ph] = orientation === 'portrait' ? sheet : [sheet[1], sheet[0]];
+  const left = 28, right = pw - 28, ink = rgb(0.1, 0.12, 0.16), muted = rgb(0.38, 0.42, 0.48), line = rgb(0.82, 0.85, 0.89);
+  const blue = rgb(0.094, 0.373, 0.647), pale = rgb(0.902, 0.945, 0.984), stripe = rgb(0.975, 0.98, 0.99);
   const letterhead = await letterheadPainter(pdf, { regular, bold, ink, line });
-  const width = (right - left) / head.length;
-  let page, y;
-  const cut = (value, font) => { let shown = latin(value); while (shown.length > 1 && font.widthOfTextAtSize(shown, 9) > width - 6) shown = shown.slice(0, -2) + '.'; return shown; };
-  const draw = (cells, font, color) => {
-    cells.forEach((cell, index) => page.drawText(cut(cell, font), { x: left + index * width, y, size: 9, font, color }));
-    y -= 5; page.drawLine({ start: { x: left, y }, end: { x: right, y }, thickness: 0.5, color: line }); y -= 12;
+  // Column widths: each column at least as wide as its longest word (a date, a number, a vehicle) so those never break,
+  // the rest of the page shared by how long each column's text runs. When even the words do not fit, the text is smaller.
+  const sample = rows.slice(0, 400), available = right - left, pad = 3;
+  const word = index => Math.min(16, Math.max(4, ...String(head[index]).split(/\s+/).map(part => part.length), ...sample.map(row => Math.max(0, ...String(row[index] ?? '').split(/\s+/).map(part => part.length)))));
+  const longest = head.map((name, index) => Math.min(42, Math.max(word(index), ...sample.map(row => String(row[index] ?? '').length))));
+  let fontSize = head.length > 18 ? 7 : head.length > 12 ? 7.5 : 8.5;
+  const charWidth = size => size * 0.56;
+  const minimum = () => head.map((_, index) => word(index) * charWidth(fontSize) + pad * 2);
+  while (fontSize > 5.5 && minimum().reduce((a, b) => a + b, 0) > available) fontSize -= 0.25;
+  const floor = minimum(), spare = Math.max(0, available - floor.reduce((a, b) => a + b, 0));
+  const extra = longest.map((length, index) => Math.max(0, length - word(index))), extraTotal = extra.reduce((a, b) => a + b, 0) || 1;
+  const widths = floor.map((width, index) => width + spare * extra[index] / extraTotal);
+  const lineGap = fontSize + 2.4;
+  const wrap = (value, font, width) => {
+    const words = latin(String(value ?? '')).split(/\s+/).filter(Boolean), out = [];
+    let current = '';
+    for (const word of words) {
+      let piece = word;
+      while (font.widthOfTextAtSize(piece, fontSize) > width - pad * 2 && piece.length > 1) {
+        let cut = piece.length - 1; while (cut > 1 && font.widthOfTextAtSize(piece.slice(0, cut), fontSize) > width - pad * 2) cut--;
+        if (current) { out.push(current); current = ''; }
+        out.push(piece.slice(0, cut)); piece = piece.slice(cut);
+      }
+      const next = current ? current + ' ' + piece : piece;
+      if (font.widthOfTextAtSize(next, fontSize) > width - pad * 2 && current) { out.push(current); current = piece; } else current = next;
+    }
+    if (current) out.push(current);
+    return out.length ? out : [''];
   };
+  let page, y, odd = false;
+  const drawRow = (cells, font, color, fill) => {
+    const lines = cells.map((cell, index) => wrap(cell, font, widths[index]));
+    const height = Math.max(...lines.map(list => list.length)) * lineGap + pad * 2;
+    if (y - height < 40) { start(); }
+    if (fill) page.drawRectangle({ x: left, y: y - height, width: right - left, height, color: fill });
+    let x = left;
+    lines.forEach((list, index) => {
+      list.forEach((text, n) => page.drawText(text, { x: x + pad, y: y - pad - fontSize - n * lineGap + 1.5, size: fontSize, font, color }));
+      x += widths[index];
+    });
+    page.drawLine({ start: { x: left, y: y - height }, end: { x: right, y: y - height }, thickness: 0.4, color: line });
+    y -= height;
+  };
+  const headings = () => drawRow(head, bold, rgb(1, 1, 1), blue);
   const start = () => {
-    page = pdf.addPage([595, 842]); y = pdf.getPageCount() === 1 ? letterhead(page, 816) - 4 : 800;
-    page.drawText(latin(title), { x: left, y, size: 16, font: bold, color: ink }); y -= 24;
-    draw(head, bold, muted);
+    page = pdf.addPage([pw, ph]);
+    y = pdf.getPageCount() === 1 ? letterhead(page, ph - 26) - 4 : ph - 30;
+    if (pdf.getPageCount() === 1) {
+      page.drawText(latin(title), { x: left, y, size: 15, font: bold, color: ink }); y -= 16;
+      const printed = 'Printed ' + new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }).replace(/\//g, '-') + ' IST';
+      page.drawText(latin(printed + (filters ? ' · Filters: ' + filters : '') + ' · ' + rows.length + ' record' + (rows.length === 1 ? '' : 's')), { x: left, y, size: 8.5, font: regular, color: muted }); y -= 12;
+    }
+    page.drawRectangle({ x: left, y: y - 1, width: right - left, height: 1, color: pale });
+    headings();
   };
   start();
-  for (const row of rows) { if (y < 50) start(); draw(row, regular, ink); }
-  if (!rows.length) page.drawText('No records.', { x: left, y, size: 10, font: regular, color: muted });
-  const pages = pdf.getPages();
-  pages.forEach((sheetPage, index) => sheetPage.drawText('Generated from Diesel - Page ' + (index + 1) + ' of ' + pages.length, { x: left, y: 28, size: 8, font: regular, color: muted }));
+  for (const row of rows) { drawRow(row, regular, ink, odd ? stripe : null); odd = !odd; }
+  if (!rows.length) page.drawText('No records.', { x: left, y: y - 16, size: 10, font: regular, color: muted });
+  const pages = pdf.getPages(), label = (size === 'a4' ? 'A4' : 'A3') + ' ' + orientation;
+  pages.forEach((sheetPage, index) => sheetPage.drawText('Generated from Diesel · ' + label + ' · Page ' + (index + 1) + ' of ' + pages.length, { x: left, y: 18, size: 7.5, font: regular, color: muted }));
   return pdf.save();
 }

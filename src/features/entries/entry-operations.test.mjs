@@ -96,7 +96,7 @@ test('phone steps retain every entry field and invoice extraction ignores unlabe
     assert.deepEqual(formSteps(byId[type]).flatMap(step=>step.fields.map(field=>field.key)).sort(),
       byId[type].fields.map(field=>field.key).sort());
   }
-  assert.deepEqual(invoiceFields('Invoice No: INV-304\nInvoice Date: 18/11/2026\nE-Way Bill No 123456789012\nQuantity: 12,400 L\nTruck No: MH 12 AA 1234'),{
+  assert.deepEqual(invoiceFields('Invoice No: INV-304\nInvoice Date: 18-11-2026\nE-Way Bill No 123456789012\nQuantity: 12,400 L\nTruck No: MH 12 AA 1234'),{
     invoice:'INV-304',invoiceDate:'2026-11-18',eway:'123456789012',litres:'12400',truck:'MH12AA1234',
   });
   assert.deepEqual(invoiceFields('18/11/26\n123456789012\n1250'),{});

@@ -499,3 +499,33 @@ section.dash-card { position: relative; } .chart[data-tip] { cursor: crosshair; 
   .dash-customising .kpi { padding-top: 34px; } .dash-customising .dash-card > header { padding-right: 0; padding-top: 26px; }
 }
 @media print { .dash-customise, .dash-custom-bar, .dash-tools { display: none !important; } }
+.dash-customising .kpi { padding-top: 42px; } .dash-customising .dash-card > header { padding-right: 160px; }
+.dash-customising .kpi .kpi-ic { visibility: visible; }
+/* The site picker and the two buttons share the end of the filter row without pushing the buttons out of view. */
+.dash-site .ticks { min-width: 0; width: 100%; flex: 1 1 auto; }
+.dash-site .ticks-button { min-height: 34px; }
+.dash-show, .dash-customise { flex: none; }
+@media (min-width: 1420px) { .dash-site { flex: 1 1 150px; min-width: 0; max-width: 230px; } }
+
+/* The approval of a record reads large and bold: a banner under the heading, green approved, amber waiting, red declined.
+   The indent's own approval line takes the same look, on its own row. */
+.approval-banner, .entry-record-heading .indent-approval, .bar .indent-approval { display: flex; align-items: center; gap: 12px; flex: 1 0 100%; order: 10; margin: 6px 0 12px; padding: 12px 16px; border-radius: 10px;
+  font-size: 16px; font-weight: 600; line-height: 1.35; background: #eaf3de; color: #173404; border: 1px solid #97c459; }
+.entry-record-heading .indent-approval strong, .bar .indent-approval strong { font-weight: 700; }
+.approval-banner .approval-mark { display: grid; place-items: center; flex: 0 0 auto; width: 32px; height: 32px; border-radius: 50%; background: #3b6d11; color: #fff; font-size: 17px; }
+.approval-banner.is-pending, .entry-record-heading .indent-approval:not(.is-approved):not(.is-declined), .bar .indent-approval:not(.is-approved):not(.is-declined) { background: #faeeda; color: #412402; border-color: #ef9f27; }
+.approval-banner.is-pending .approval-mark { background: #ba7517; }
+.approval-banner.is-declined, .entry-record-heading .indent-approval.is-declined, .bar .indent-approval.is-declined { background: #fcebeb; color: #501313; border-color: #f09595; }
+.approval-banner.is-declined .approval-mark { background: #a32d2d; }
+:root[data-theme="dark"] .approval-banner, :root[data-theme="dark"] .entry-record-heading .indent-approval.is-approved { background: #1f2e14; color: #c0dd97; border-color: #3b6d11; }
+:root[data-theme="dark"] .approval-banner.is-pending, :root[data-theme="dark"] .entry-record-heading .indent-approval:not(.is-approved):not(.is-declined) { background: #3d2a0c; color: #fac775; border-color: #854f0b; }
+:root[data-theme="dark"] .approval-banner.is-declined, :root[data-theme="dark"] .entry-record-heading .indent-approval.is-declined { background: #47201c; color: #f7c1c1; border-color: #a32d2d; }
+/* New entry sits on the left, first, on every register and record. */
+.register-bar { justify-content: flex-start !important; }
+.entry-record-heading .entry-actions, .indent-workspace .entry-record-heading .entry-actions { order: -1; margin: 0 !important; }
+@media print { .approval-banner { display: none; } }
+
+/* Export window: the PDF page choice (A3 or A4, landscape or portrait). */
+.export-columns .export-page { display: grid; gap: 8px; margin: 10px 0 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; }
+.export-columns .export-page[hidden] { display: none; }
+.export-columns .export-page legend { font-weight: 700; padding: 0 4px; }

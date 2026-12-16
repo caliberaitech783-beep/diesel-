@@ -9,7 +9,7 @@ function updateIndentDue() {
   const days=Number(raw), stamp=Date.parse(day);
   const due=raw!==''&&Number.isInteger(days)&&days>=0&&days<=3650&&Number.isFinite(stamp)
     ? new Date(stamp+days*86400000).toISOString().slice(0,10) : '';
-  indentDue.textContent=due?due.split('-').reverse().join('/'):'DD/MM/YYYY';
+  indentDue.textContent=due?due.split('-').reverse().join('-'):'DD-MM-YYYY';
   indentDate.min=day;
   indentDate.max=Number.isFinite(stamp)?new Date(stamp+3650*86400000).toISOString().slice(0,10):'';
   indentDate.value=due;

@@ -37,3 +37,11 @@ test('smart search: punctuation, word order, a spelling slip and the way a date 
   assert.match(themeHead, /smart-search\.js/);
   assert.match(themeHead, /site-ticks\.js/);
 });
+
+test('a register search may carry filters: site:, status:, >figure and <figure, with the rest searched smartly', async () => {
+  const { searchFilters } = await import('../entries/entry-register.mjs');
+  assert.deepEqual(searchFilters('reliance site:majri status:approved >30,000'), { rest: 'reliance', site: 'majri', status: 'approved', above: 30000, below: null });
+  assert.deepEqual(searchFilters('<5000 tanker'), { rest: 'tanker', site: '', status: '', above: null, below: 5000 });
+  assert.equal(searchFilters('CMLL/IND/MOB/26-27/00014').rest, 'CMLL/IND/MOB/26-27/00014');
+  assert.match(themeHead, /register-search\.js/);
+});

@@ -24,11 +24,28 @@ function setupSearch(dialog, opener) {
     empty.hidden = Boolean(first) || records.childElementCount > 0;
     return words.length ? first : null;
   };
+  // Saved records come grouped by module, each group under its name, best match first within it.
   const show = list => {
-    records.replaceChildren(...list.map(found => make('li', {}, make('a', { href: found.href },
-      make('b', { textContent: found.number + ' · ' + found.name }), make('small', { textContent: found.detail })))));
-    filter();
+    const groups = new Map();
+    for (const found of list) { if (!groups.has(found.name)) groups.set(found.name, []); groups.get(found.name).push(found); }
+    records.replaceChildren(...[...groups].flatMap(([name, rows]) => [make('li', { className: 'search-group', textContent: name + ' · ' + rows.length }),
+      ...rows.map(found => make('li', {}, make('a', { href: found.href }, make('b', { textContent: found.number }), make('small', { textContent: found.detail }))))]));
+    active = -1; filter();
   };
+  // Arrow keys move through every result shown (pages, masters and saved records); Enter opens the one marked.
+  let active = -1;
+  const visible = () => [...dialog.querySelectorAll('#global-search-results li:not([hidden]) a, #global-search-records a')];
+  const mark = step => {
+    const links = visible(); if (!links.length) return;
+    active = (active + step + links.length) % links.length;
+    links.forEach((link, index) => link.classList.toggle('is-active', index === active));
+    links[active].scrollIntoView({ block: 'nearest' });
+  };
+  input.addEventListener('keydown', event => {
+    if (event.key === 'ArrowDown') { event.preventDefault(); mark(1); }
+    else if (event.key === 'ArrowUp') { event.preventDefault(); mark(-1); }
+    else if (event.key === 'Enter' && active >= 0) { const link = visible()[active]; if (link) { event.preventDefault(); location.assign(link.href); } }
+  });
   const open = () => { if (!dialog.open) { input.value = ''; show([]); dialog.showModal(); input.focus(); } };
   if (opener) { opener.hidden = false; opener.addEventListener('click', open); }
   // The search button on the top bar opens the same box.
@@ -512,16 +529,28 @@ if (entryForm) {
       box.innerHTML = '<form method="dialog"><h2>Export</h2><p class="export-count"></p><div class="export-tools"><button type="button" data-all>Tick all</button><button type="button" data-none>Untick all</button></div>'
         + '<fieldset class="export-list"><legend>Columns</legend><div data-list></div></fieldset><div class="export-formats" role="radiogroup" aria-label="File type">'
         + ['xlsx|Excel', 'csv|CSV', 'pdf|PDF'].map(pair => { const [value, label] = pair.split('|'); return `<label><input type="radio" name="export-format" value="${value}">${label}</label>`; }).join('')
-        + '</div><p class="export-error" role="alert" hidden></p><div class="save-confirm-buttons"><button type="button" class="secondary" data-cancel>Cancel</button><button type="button" class="primary" data-go>Download</button></div></form>';
+        + '</div><fieldset class="export-page" data-pdf-page><legend>PDF page</legend><div class="export-formats" role="radiogroup" aria-label="Page size">'
+        + '<label><input type="radio" name="export-size" value="a3">A3</label><label><input type="radio" name="export-size" value="a4">A4</label></div>'
+        + '<div class="export-formats" role="radiogroup" aria-label="Orientation"><label><input type="radio" name="export-orient" value="landscape">Landscape</label><label><input type="radio" name="export-orient" value="portrait">Portrait</label></div></fieldset>'
+        + '<p class="export-error" role="alert" hidden></p><div class="save-confirm-buttons"><button type="button" class="secondary" data-cancel>Cancel</button><button type="button" class="primary" data-go>Download</button></div></form>';
       document.body.append(box);
       box.querySelector('[data-cancel]').addEventListener('click', () => box.close());
       box.querySelector('[data-all]').addEventListener('click', () => box.querySelectorAll('[data-list] input').forEach(input => { input.checked = true; }));
       box.querySelector('[data-none]').addEventListener('click', () => box.querySelectorAll('[data-list] input').forEach(input => { input.checked = false; }));
       box.addEventListener('click', event => { if (event.target === box) box.close(); });
+      // The PDF page choice shows for PDF only; each person's last size and orientation are remembered (A3 landscape at first).
+      const page = () => { box.querySelector('[data-pdf-page]').hidden = box.querySelector('input[name="export-format"]:checked')?.value !== 'pdf'; };
+      box.querySelectorAll('input[name="export-format"]').forEach(input => input.addEventListener('change', page));
+      box.addEventListener('pdfpage', page);
     }
+    let remembered = {};
+    try { remembered = JSON.parse(localStorage.getItem('diesel-pdf-page') || '{}'); } catch { remembered = {}; }
+    box.querySelector(`input[name="export-size"][value="${remembered.size === 'a4' ? 'a4' : 'a3'}"]`).checked = true;
+    box.querySelector(`input[name="export-orient"][value="${remembered.orient === 'portrait' ? 'portrait' : 'landscape'}"]`).checked = true;
     const list = box.querySelector('[data-list]'), error = box.querySelector('.export-error');
     error.hidden = true; list.replaceChildren(make('p', { textContent: 'Loading the columns…' }));
     box.querySelector(`input[value="${format}"]`).checked = true;
+    box.dispatchEvent(new Event('pdfpage'));
     box.showModal();
     const columnsUrl = new URL(url); columnsUrl.pathname = '/entries/export-columns.json';
     try {
@@ -538,6 +567,11 @@ if (entryForm) {
       const target = new URL(url); target.pathname = target.pathname.replace(/\.(xlsx|csv|pdf)$/, '.' + chosen);
       const all = list.querySelectorAll('input').length;
       if (ticked.length < all) target.searchParams.set('cols', ticked.join('|')); else target.searchParams.delete('cols');
+      if (chosen === 'pdf') {
+        const size = box.querySelector('input[name="export-size"]:checked')?.value ?? 'a3', orient = box.querySelector('input[name="export-orient"]:checked')?.value ?? 'landscape';
+        target.searchParams.set('size', size); target.searchParams.set('orient', orient);
+        try { localStorage.setItem('diesel-pdf-page', JSON.stringify({ size, orient })); } catch { /* remembered for this visit only */ }
+      }
       box.close(); location.assign(target);
     };
   };

@@ -59,7 +59,7 @@ test('indent details show all site names while retaining assignment restrictions
   assert.doesNotMatch(html,/HSN code|00123456/);
   assert.match(html,/Unit<input name="unit" type="text" readonly value="Litre"/);
   assert.match(html,/data-indent-date aria-label="Required date" min="2026-11-23"[^>]*value="2026-11-26"/);
-  assert.match(html,/>26\/11\/2026<\/output>/);
+  assert.match(html,/>26-11-2026<\/output>/);
   assert.match(html,/Posting Date<input name="day" type="date"/);
   assert.match(html,/Required by \(days\)<input name="requiredBy" type="number" data-required="true" step="1" min="0" max="3650" value="3"/);
   assert.match(html,/form="indent-site-switch"/);
@@ -91,10 +91,10 @@ test('older KL quantities reopen in litres without changing their volume and req
   const revised=store.write(legacy.id,maker,{rev:legacy.rev,day:legacy.day,action:'Save indent',data:converted});
   assert.equal(revised.result.litres,legacy.result.litres);
   assert.equal(revised.number,legacy.number);
-  assert.equal(formatIndentDate(indentDueDate({day:'2028-02-28',data:{requiredBy:1}})),'29/02/2028');
+  assert.equal(formatIndentDate(indentDueDate({day:'2028-02-28',data:{requiredBy:1}})),'29-02-2028');
   assert.equal(indentDueDate({day:'2026-11-23',data:{requiredBy:3651}}),'');
   assert.equal(indentDueDate({day:'2026-11-23',data:{}}),'');
-  assert.equal(formatIndentDate(indentDueDate({day:'2026-11-23',data:{requiredBy:'2026-12-02'}})),'02/12/2026');
+  assert.equal(formatIndentDate(indentDueDate({day:'2026-11-23',data:{requiredBy:'2026-12-02'}})),'02-12-2026');
 });
 
 test('legacy date indents retain their number and can still be approved',t=>{

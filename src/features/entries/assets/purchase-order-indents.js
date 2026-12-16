@@ -91,7 +91,7 @@ if (picker) {
       option.setAttribute('role', 'option'); option.setAttribute('aria-selected', 'false');
       const number = document.createElement('strong'), detail = document.createElement('span');
       number.textContent = row.label;
-      detail.textContent = row.day.split('-').reverse().join('/') + ' · ' + figure(row.remaining) + ' L available';
+      detail.textContent = row.day.split('-').reverse().join('-') + ' · ' + figure(row.remaining) + ' L available';
       option.append(number, detail);
       option.addEventListener('pointerdown', event => event.preventDefault());
       option.addEventListener('click', () => choose(row));
