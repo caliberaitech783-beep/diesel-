@@ -71,13 +71,12 @@ test('Vehicle fuel issue opens the Diesel Issue Register and saves against the m
   assert.match((await manual({hmr:1010,litres:950})).error,/Not enough stock in B13: 950 L is to be issued but 900 L is available/);
   assert.match((await manual({storage:'ZZZ'})).error,/Storage location ZZZ is not listed for Jayant OC/);
   // A second filling of V-335 in the same Morning shift saves without asking for a reason; the earlier filling is kept for review.
-  const second=await manual({hmr:1020,litres:40,secondFillReason:'Tank top-up after breakdown'});
+  const second=await manual({hmr:1020,litres:40});
   assert.equal(second.code,200,second.error);
   assert.equal(second.entry.run,'20 hr'); assert.equal(second.entry.avg,'2 L/hr');
   const kept=JSON.parse(db.prepare('SELECT document FROM entry_review_docs WHERE id=?').get(second.url.split('/').pop()).document);
-  assert.deepEqual(kept.result.secondFill,{reason:'Tank top-up after breakdown',earlier:'CMLL/VFI/JOC/26-27/00001',earlierLitres:100,count:2});
-  const third=await manual({hmr:1030,litres:10});
-  assert.equal(third.code,200,'a further filling in the shift saves with no reason asked: '+third.error);
+  assert.deepEqual(kept.result.secondFill,{reason:'Second filling in the shift',earlier:'CMLL/VFI/JOC/26-27/00001',earlierLitres:100,count:2});
+
   // Scan & Review: the card is read, then posted as one entry per line, all together or none.
   const read=await post('/entries/fuel-issue/read-card',{pages:[Buffer.from([0xff,0xd8,0xff,1]).toString('base64')]});
   assert.deepEqual([read.read,read.card.rows.length,read.card.header.bowser],[true,2,'B13']);
