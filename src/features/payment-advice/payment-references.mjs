@@ -97,6 +97,7 @@ export function paymentReferences(doc, rows, sites = adviceSites(doc, rows)) {
 export function resolvePaymentReferences(doc, rows, references) {
   if (!Array.isArray(references) || !references.length || references.length > 50) throw Error('Select between 1 and 50 bill or purchase order references.');
   const available = paymentReferences(doc, rows), byId = new Map(available.map(row => [row.id, row]));
+  if (new Set(references.map(row => row?.kind)).size > 1) throw Error('One payment advice pays bills or purchase orders, not both. Remove the ' + (references[0].kind === 'Bill' ? 'purchase orders' : 'bills') + ' and make a separate advice for them.');
   const seen = new Set(), allocations = [], sources = new Set();
   let supplier, amount = 0, beforeVat = 0;
   for (const selected of references) {
