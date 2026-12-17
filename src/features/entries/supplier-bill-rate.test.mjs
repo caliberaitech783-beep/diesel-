@@ -12,3 +12,15 @@ test('the purchase bill rate is the PO basic rate, not the GRN landed rate', () 
   const line = grnBill(grn(footer), [footer]).lines[0];
   assert.deepEqual([line.rate, line.rateSource], [107.9527, 'Basic rate']);
 });
+
+test('a GRN whose purchase order is filed under another site still bills at the order basic rate', async () => {
+  const { supplierBillChoices } = await import('./supplier-bills.mjs');
+  const order = { id: 'p9', type: 'E2', site: 'Gauri Pauni', number: 'CMLL/POD/GPO2/26-27/00002', status: 'Posted', data: { rateBreakup: JSON.stringify([{ label: 'Basic rate', rate: 106.25 }]) } };
+  const receipt = { ...grn(order), site: 'Jayant' };
+  const alone = grnBill(receipt, [receipt]);
+  assert.equal(alone.lines[0].rate, 120.0448, 'without the order the GRN rate is all there is');
+  assert.equal(grnBill(receipt, [receipt], 'Jayant', undefined, id => id === order.id ? order : undefined).lines[0].rate, 106.25);
+  const actor = { id: 'a', profile: 'accounts-executive', site: 'Jayant', assignments: [{ site: 'Jayant', profile: 'accounts-executive' }] };
+  const choices = supplierBillChoices(actor, site => site === 'Jayant' ? [receipt] : [], { orderOf: id => id === order.id ? order : undefined });
+  if (choices.bills.length) assert.equal(choices.bills[0].lines[0].rate, 106.25);
+});

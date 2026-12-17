@@ -950,6 +950,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
       const found=all().filter(row=>row.number&&formatIndentNumber(row.number).toUpperCase()===wanted);
       return (found.find(row=>row.status!=='Superseded')??found[0])?.id;
     },
+    entry:id=>{ const doc=get(id); return doc?structuredClone(doc):undefined; },
     whereIs:id=>{ const doc=get(id); return doc?{site:doc.site,type:doc.type,status:doc.status,maker:doc.maker}:undefined; },
     currentShift:(site,now=new Date())=>calendarFor?.(site).shift(now)?.name,list:site=>copies(all().filter(r=>visible(r,site))),history:id=>
     db.prepare('SELECT actor,action,stamp,snapshot,person FROM entry_review_history WHERE doc=? ORDER BY seq').all(id)
