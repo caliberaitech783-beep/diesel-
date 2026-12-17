@@ -86,7 +86,9 @@ export function registerMasterInsights(app, { getAccess, readPulse, listRecords,
     const total = findings.reduce((sum, check) => sum + check.count, 0);
     // Only a fresh Pulse copy is worth remembering; a stale one would show a change that did not happen.
     const before = notes && fresh ? notes.record(today(), total) : null;
-    response.type('html').send(insightsPage({ ...page, findings, before, decisions: Boolean(notes), opened: request.query.open,
+    // How many records the checks looked at, for the health score.
+    const checked = data.equipment.length + data.drivers.length + data.shifts.length + data.storage.length + data.accounts.length;
+    response.type('html').send(insightsPage({ ...page, findings, before, checked, fetched: Object.values(copies).map(copy => copy.syncedAt).filter(Boolean).toSorted().at(-1), decisions: Boolean(notes), opened: request.query.open,
       progress: (await masterCounts(access)).filter(row => row.count && !replacedByPulse(row.name)) }));
   }));
   const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
