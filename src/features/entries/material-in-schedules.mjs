@@ -1,5 +1,6 @@
 // Material In is recorded against a posted Delivery / Diversion Schedule delivering to the chosen site. These helpers list the schedules
 // a store keeper may receive against, and pick the site the Material In is filed under: the schedule's own site.
+import { freightTypeName, freightTypeOf, freightTypes } from './freight-modes.mjs';
 import { canChooseRole } from './entry-access.mjs';
 import { entrySiteDirectory } from './entry-sites.mjs';
 import { canonicalSite } from '../pulse-masters/site-names.mjs';
@@ -10,8 +11,7 @@ import { breakupOf } from './assets/purchase-order-rates.js';
 const store = roleKey('Site Store');
 const open = row => !['Draft','Returned','Superseded'].includes(row.status);
 // The purchase order's freight terms, in the words of the Material In form.
-export const materialInFreightTypes = ['To Pay','Paid','To Be Billed','Included in Invoice'];
-const freightOf = basis => ({ 'Ex-depot':'To Pay', Delivered:'Paid', 'To Bill':'To Be Billed' })[basis] ?? '';
+export const materialInFreightTypes = freightTypes;
 
 export function materialInActor(actor, site) {
   if (!canChooseRole(actor,site,store)) return null;
@@ -39,7 +39,7 @@ export function scheduleDetails(schedule, rows) {
     litres:Number(schedule.result?.litres??schedule.data?.litres)||0, order:schedule.result?.order??po?.number??'',
     party:schedule.result?.supplier??po?.data?.supplier??'', material:schedule.data?.item??'',
     vehicle:schedule.result?.vehicle??schedule.data?.vehicleNo??'', transporter:schedule.data?.transporter??'',
-    freightType:freightOf(po?.data?.basis), deliveryLocation:schedule.data?.deliveryLocation??'', rates:orderRates(po), poDelivery:po?.data?.deliveryDate??'' };
+    freightType:po?.data?.basis?freightTypeName(po.data):'', deliveryLocation:schedule.data?.deliveryLocation??'', rates:orderRates(po), poDelivery:po?.data?.deliveryDate??'' };
 }
 
 // The purchase order's rate components per litre, named as the Material In compares them with the invoice.
@@ -99,7 +99,7 @@ export function materialInNumbers(actor, rows, {site,recordId}={}) {
     // What a GRN can take over from the Material In/Gate Entry and its purchase order.
     return {number:row.number,day:row.day,schedule:r.schedule??'',party:r.party??'',vehicle:r.vehicle??'',
       orderId:r.orderId??'',order:r.order??'',transporter:[order?.data?.transporter,schedule?.data?.transporter,d.transporter].map(value=>String(value??'').trim()).find(Boolean)??'',driverName:d.driverName??'',lrNo:d.lrNo??'',lrDate:d.lrDate??'',
-      freightType:({'To Pay':'To Pay',Paid:'FOR','To Be Billed':'To Bill'})[d.freightType]??({'Ex-depot':'To Pay',Delivered:'FOR','To Bill':'To Bill'})[order?.data?.basis]??'',
+      freightType:(d.freightType?freightTypeOf(d.freightType):'')||(order?.data?.basis?freightTypeName(order.data):''),
       freightRate:order?.data?.freightRate??'',landedRate:orderLandedRate(order),invoiceNo:d.invoiceNo??'',invoiceDate:d.invoiceDate??'',invoiceAmount:d.invoiceAmount??'',
       invoiceLitres:Number(d.invoiceQty)>0?Number(d.invoiceQty):d.invoiceKl?Math.round(d.invoiceKl*100000)/100:r.litres??'',loadingDensity:d.loadingDensity??'',loadingTemperature:d.loadingTemperature??''};
   })

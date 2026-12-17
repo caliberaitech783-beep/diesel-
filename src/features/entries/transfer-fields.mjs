@@ -1,4 +1,5 @@
 // The Inter Unit Transfer (E19) and Internal Transfer (E20) forms.
+import { freightChoices } from './freight-modes.mjs';
 import { review } from './review-masters.mjs';
 import { entrySiteDirectory } from './entry-sites.mjs';
 import { formatIndentNumber } from './indent-details.mjs';
@@ -89,7 +90,7 @@ export function siteTransferFields(actor, doc, meta, rows, { editable = false } 
       ${field('Item', `<select name="item" required${lock}>${choices([review.item], d.item ?? review.item)}</select>`, true)}
       ${field('Qty Requested (L)', `<input name="litres" type="number" required min="1" step="1" placeholder="0" value="${esc(d.litres ?? '')}"${lock}>`, true)}
       ${field('Requested By', person('requestedBy', d.requestedBy, crew, 'required data-tr-crew="from"' + lock), true)}
-      ${field('Freight Type', `<select name="freightType"${lock}>${choices(['EX-PLANT', 'FOR'], d.freightType, 'Select')}</select>`)}
+      ${field('Freight Type', `<select name="freightType"${lock}>${choices(freightChoices(d.freightType), d.freightType, 'Select')}</select>`)}
       ${field('Dispatch Category', `<select name="dispatchCategory"${lock}>${choices(['GST Intra State', 'GST Inter State'], d.dispatchCategory ?? 'GST Intra State')}</select>`)}
       ${field('Supply Nature', `<select name="supplyNature"${lock}>${choices(['Non-GST supplies'], d.supplyNature ?? 'Non-GST supplies')}</select>`)}
     </div>`);

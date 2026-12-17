@@ -62,7 +62,7 @@ export function freightAdviceFields(actor, doc, meta, rows) {
       <div class="pb-field fa-dates"><label>From Date / To Date</label><div><input name="fromDate" type="date" aria-label="From Date" value="${value('fromDate')}" data-fa-calc><input name="toDate" type="date" aria-label="To Date" value="${value('toDate')}" data-fa-calc></div><span class="pb-help">Trips reached in these dates</span></div>
       ${field('Party Bill No.' + star, `<input name="bill" data-required="true" maxlength="60" autocomplete="off" placeholder="Transporter bill no." value="${value('bill')}" data-fa-calc>`)}
       ${date('billDate', 'Bill Date', true)}
-      ${field('Freight Type', select('freightType', freightTypes, 'To Pay'))}
+      ${field('Freight Type', select('freightType', d.freightType && !freightTypes.includes(d.freightType) ? [...freightTypes, d.freightType] : freightTypes, 'To Pay (Outsourced)'))}
       ${field('Trans. Type', select('transType', transTypes, 'INTER'))}
       ${field('Supply Nature', select('supplyNature', supplyNatures, 'Taxable Supplies'))}
       ${field('Footer Nature', select('footerNature', footerNatures, 'INPUT-SERVICE'))}
