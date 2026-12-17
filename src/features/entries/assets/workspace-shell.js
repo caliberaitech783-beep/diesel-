@@ -602,3 +602,40 @@ if (entryForm) {
   sink();
   window.addEventListener('load', sink);
 }
+
+// Every pop-up window can be dragged by its title bar, so the page behind it can be seen. It opens centred again.
+(() => {
+  const handleOf = dialog => {
+    const title = dialog.getAttribute('aria-labelledby') && document.getElementById(dialog.getAttribute('aria-labelledby'));
+    return dialog.querySelector(':scope > header, :scope > .head, :scope > [data-drag-handle]') || title?.closest('header, .head') || title || null;
+  };
+  const skip = target => target.closest('button, a, input, select, textarea, label, [contenteditable], [data-no-drag]');
+  const ready = dialog => {
+    if (dialog.dataset.draggable || dialog.id === 'global-search') return;
+    const handle = handleOf(dialog);
+    if (!handle) return;
+    dialog.dataset.draggable = 'true'; handle.classList.add('drag-handle'); handle.title ||= 'Drag to move';
+    // Styles set through the element (the page's security policy allows no inline style sheet).
+    Object.assign(handle.style, { cursor: 'move', userSelect: 'none', touchAction: 'none' });
+    let x = 0, y = 0;
+    handle.addEventListener('pointerdown', event => {
+      if (event.button !== 0 || skip(event.target)) return;
+      const start = { px: event.clientX, py: event.clientY, x, y }, box = dialog.getBoundingClientRect();
+      const move = moved => {
+        // Keep at least the title bar on the screen.
+        const dx = Math.min(Math.max(moved.clientX - start.px, 40 - box.right), innerWidth - 40 - box.left);
+        const dy = Math.min(Math.max(moved.clientY - start.py, -box.top), innerHeight - 40 - box.top);
+        x = start.x + dx; y = start.y + dy; dialog.style.translate = x + 'px ' + y + 'px';
+      };
+      const stop = () => { handle.releasePointerCapture?.(event.pointerId); handle.removeEventListener('pointermove', move); handle.classList.remove('dragging'); };
+      handle.setPointerCapture?.(event.pointerId); handle.classList.add('dragging');
+      handle.addEventListener('pointermove', move); handle.addEventListener('pointerup', stop, { once: true }); handle.addEventListener('pointercancel', stop, { once: true });
+      event.preventDefault();
+    });
+    dialog.addEventListener('close', () => { x = 0; y = 0; dialog.style.translate = ''; });
+  };
+  const scan = root => { if (root.matches?.('dialog')) ready(root); root.querySelectorAll?.('dialog').forEach(ready); };
+  scan(document);
+  new MutationObserver(changes => { for (const change of changes) for (const node of change.addedNodes) if (node.nodeType === 1) scan(node); })
+    .observe(document.documentElement, { childList: true, subtree: true });
+})();
