@@ -18,26 +18,32 @@ if (button) {
     const shut = node('button', 'pl-x', '×'); shut.type = 'button'; shut.title = 'Close (Esc)'; shut.setAttribute('aria-label', 'Close'); shut.onclick = close;
     head.append(title, shut); panel.append(head);
     if (!data) return;
+    const fy = dmy(data.opening?.asOn || data.financialYear);
     const note = node('p', 'pl-note' + (data.opening ? '' : ' warn'), data.opening
-      ? 'Opening from the Account Master as on ' + (dmy(data.opening.asOn) || 'its saved date') + ' · entries from Diesel vouchers.'
+      ? 'Opening is the balance on ' + fy + ' (first day of the financial year) · entries from Diesel vouchers.'
       : 'No opening balance in the Account Master for this party; the balance shown is Diesel entries only.');
     const grid = node('div', 'pl-grid');
-    grid.append(figure('Opening', data.opening ? money(data.opening.amount) + ' ' + data.opening.side : '—'), figure('Total debit', money(data.debit)),
+    grid.append(figure('Opening · ' + fy, data.opening ? money(data.opening.amount) + ' ' + data.opening.side : '—'), figure('Total debit', money(data.debit)),
       figure('Total credit', money(data.credit)), figure('Current balance', money(data.balance.amount) + ' ' + data.balance.side, 'now'));
     const table = node('table', 'pl-table'), body = node('tbody');
-    const headRow = node('tr'); for (const label of ['Date', 'Voucher', 'Dr', 'Cr']) headRow.append(node('th', '', label));
+    const headRow = node('tr'); for (const label of ['Date', 'Voucher', 'Dr', 'Cr', 'Balance']) headRow.append(node('th', '', label));
     const thead = node('thead'); thead.append(headRow); table.append(thead, body);
     const rows = data.entries ?? [];
     let shown = 8;
     const fill = () => {
       body.replaceChildren();
-      if (!rows.length) { const row = node('tr'); const cell = node('td', 'pl-empty', 'No Diesel entries for this party yet'); cell.colSpan = 4; row.append(cell); body.append(row); }
+      if (!rows.length) { const row = node('tr'); const cell = node('td', 'pl-empty', 'No Diesel entries for this party yet'); cell.colSpan = 5; row.append(cell); body.append(row); }
       for (const entry of rows.slice(0, shown)) {
         const row = node('tr'), voucher = node('td'), link = node('a', '', (entry.kind ? entry.kind + ' · ' : '') + entry.number);
         link.href = '/entries/record/' + encodeURIComponent(entry.id); voucher.append(link);
-        row.append(node('td', '', dmy(entry.day)), voucher, node('td', 'num', entry.dr ? money(entry.dr).slice(2) : '—'), node('td', 'num', entry.cr ? money(entry.cr).slice(2) : '—'));
+        row.append(node('td', '', dmy(entry.day)), voucher, node('td', 'num', entry.dr ? money(entry.dr).slice(2) : '—'), node('td', 'num', entry.cr ? money(entry.cr).slice(2) : '—'),
+          node('td', 'num bal', money(entry.balance?.amount).slice(2) + ' ' + (entry.balance?.side ?? '')));
         body.append(row);
       }
+      // The ledger reads newest first, so the opening sits at the bottom, as the row the running balance starts from.
+      const start = node('tr', 'pl-open'), label = node('td', '', 'Opening balance · ' + fy); label.colSpan = 4;
+      start.append(label, node('td', 'num bal', data.opening ? money(data.opening.amount).slice(2) + ' ' + data.opening.side : '0.00'));
+      body.append(start);
       more.hidden = rows.length <= shown;
     };
     const foot = node('div', 'pl-foot'), count = node('span', '', rows.length + ' entr' + (rows.length === 1 ? 'y' : 'ies') + ' · Diesel vouchers');
