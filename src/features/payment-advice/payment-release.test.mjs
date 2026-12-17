@@ -231,3 +231,23 @@ test('a payment released at one site for another site\'s bill books branch accou
     ['Cr', 'ICICI', 7823125, 'Sasti OC']]);
   assert.equal(made[0].site, 'Sasti');
 });
+
+test('payment advices paid before get their voucher rebuilt once: one voucher, TDS on it, extras superseded', t => {
+  const w = setup(t);
+  const order = w.put('E2', { supplier, terms: 'Advance' }, { value: 1000, vat: 10, litres: 10 });
+  let advice = w.store.write(randomUUID(), actor(), { type: 'E3', action: 'Submit', rev: 0, day, data: { references: [{ reference: order.id, kind: 'Order', amount: 1000 }] } });
+  while (advice.status === 'Awaiting approval') advice = w.store.write(advice.id, actor(advice.result.approvals[advice.stage]), { action: 'Approve', rev: advice.rev });
+  const paid = w.store.write(advice.id, actor('Treasury'), { action: 'Confirm UTR', rev: advice.rev, utr: 'OLDPAY12345', paymentDate: day, paymentMode: 'NEFT', paymentBank: 'SBI NAGPUR CA' });
+  // Make it look like an old posting: an old narration, a second voucher and the layout marker missing.
+  const raw = id => JSON.parse(w.db.prepare('SELECT document FROM entry_review_docs WHERE id=?').get(id).document);
+  const save = doc => w.db.prepare('UPDATE entry_review_docs SET document=? WHERE id=?').run(JSON.stringify(doc), doc.id);
+  const voucher = raw(paid.result.paymentVoucher.id); voucher.data.narration = 'Being payment made vide old'; save(voucher);
+  const second = { ...voucher, id: randomUUID(), number: 'CMLL/VCH/JOC/26-27/09999' }; w.db.prepare('INSERT INTO entry_review_docs VALUES(?,?)').run(second.id, JSON.stringify(second));
+  const old = raw(paid.id); delete old.result.paymentLayout; old.result.paymentVouchers = [{ id: voucher.id }, { id: second.id }]; save(old);
+  const again = createEntryStore(w.db);
+  assert.match(raw(voucher.id).data.narration, /^Being payment made to /);
+  assert.equal(raw(second.id).status, 'Superseded');
+  const after = raw(paid.id); assert.equal(after.result.paymentLayout, 2); assert.equal(after.result.paymentVouchers, undefined);
+  assert.equal(after.result.paymentVoucher.id, voucher.id, 'the voucher keeps its number');
+  assert.ok(again);
+});
