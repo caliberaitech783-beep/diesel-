@@ -130,7 +130,15 @@ export const purchasing = {
     //  · A passed bill: its TDS was deducted when the bill was passed, so paying it deducts none.
     const orderShare=selection?money(selection.allocations.filter(row=>row.kind==='Order').reduce((sum,row)=>sum+row.amount,0)):onAccount?0:amount;
     const once=result=>{
-      if (onAccount) return result;
+      // On account: TDS is worked on the Basic amount for TDS when Accounts types one, otherwise on the amount.
+      if (onAccount) {
+        if (d.tdsBasic===undefined||d.tdsBasic===null||d.tdsBasic==='') return result;
+        const basic=money(d.tdsBasic);
+        check(basic>=0&&basic<=amount,'The Basic amount for TDS cannot be more than the amount to debit of ₹ '+amount.toLocaleString('en-IN',{minimumFractionDigits:2})+'.');
+        const rate=Number(result.tdsRate??d.tdsPercent??0), worked=rate>0?Math.round(basic*rate/100):0, tds=d.tds===undefined?worked:Math.round(Number(d.tds));
+        const { tdsWorked: _drop, ...rest } = result;
+        return { ...rest,tds,tdsBase:basic,tdsBasic:basic,tdsRate:rate,...(d.tds===undefined?{}:{tdsWorked:worked}),...onTds(tds) };
+      }
       const rate=Number(result.tdsRate??d.tdsPercent??(result.tds>0&&result.tdsBase>0?result.tds/result.tdsBase*100:0));
       // No TDS percent and no TDS: nothing is deductible, so the deductible amount is nil.
       if (!(rate>0)&&!(result.tds>0)) return { ...result,tdsBase:0 };
