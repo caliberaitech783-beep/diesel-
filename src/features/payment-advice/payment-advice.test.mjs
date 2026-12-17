@@ -54,7 +54,7 @@ test('multiple PO references save, approve, confirm UTR and reopen as one advice
   assert.equal(paid.result.confirmedBy,'Treasury User');assert.ok(paid.result.confirmedAt);
   assert.equal(allocatedToOrder([paid],first.id),300);assert.equal(allocatedToOrder([paid],second.id),200);
   const html=detailPage(actor('Treasury'),paid,w.store.list('Jayant'),w.store.history(paid.id),null,w.store.definition('E3','Jayant'));
-  for(const value of ['Payment information','Reference details','Amount and TDS','Payment, UTR and attachments',first.number,second.number,'TEST-MULTI-UTR','Treasury Bank','payment.pdf'])assert.ok(html.includes(value),value);
+  for(const value of ['Payment advice details','Reference details','Amount and TDS','Payment, UTR and attachments',first.number,second.number,'TEST-MULTI-UTR','Treasury Bank','payment.pdf'])assert.ok(html.includes(value),value);
   assert.doesNotMatch(html,/name="utr"|data-payment-open/);
   const exportRows=entryExportRows([paid],w.store.list('Jayant'));
   assert.equal(exportRows[1][exportRows[0].indexOf('UTR / bank reference')],'TEST-MULTI-UTR');
@@ -299,6 +299,9 @@ test('a payment on account needs a party, an amount and a remark, allocates to n
   assert.throws(()=>pay({location:'CMPL Madhya Pradesh',party:supplier,remarks:'Advance'}),/amount/i);
   const advice=pay({location:'CMPL Madhya Pradesh',party:supplier,amount:500,remarks:'Advance on account',tds:5});
   assert.deepEqual([advice.result.onAccount,advice.result.supplier,advice.result.amount,advice.result.tds,advice.result.net,advice.result.allocations],[true,supplier,500,5,495,[]]);
+  const typedBasic=pay({location:'CMPL Madhya Pradesh',party:supplier,amount:500,remarks:'Advance on account',tdsBasic:300,tdsPercent:1});
+  assert.deepEqual([typedBasic.result.tdsBase,typedBasic.result.tdsBasic],[300,300],'on account, TDS is worked on the basic amount typed');
+  assert.throws(()=>pay({location:'CMPL Madhya Pradesh',party:supplier,amount:500,remarks:'Advance',tdsBasic:900}),/cannot be more than the amount to debit/);
   assert.equal(allocatedToOrder([advice],order.id),0,'it takes nothing off any purchase order');
   assert.equal(paymentReferences({id:'next',site:'Jayant',day},w.store.list('Jayant')).find(row=>row.id===order.id).balance,1000);
   const view=detailPage(actor(),advice,w.store.list('Jayant'),[],null,w.store.definition('E3','Jayant'));

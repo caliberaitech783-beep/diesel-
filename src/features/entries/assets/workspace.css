@@ -557,3 +557,10 @@ section.dash-card { position: relative; } .chart[data-tip] { cursor: crosshair; 
 .smart-pick-list li[aria-selected="true"], .smart-pick-list li:hover { background: #eef3fd; }
 .smart-pick-list li mark { background: #fff1b8; color: inherit; border-radius: 2px; padding: 0; }
 .smart-pick-list .smart-pick-none { color: var(--muted, #6f7c8f); cursor: default; background: none !important; }
+
+/* Amount boxes: the figure with Indian commas is drawn over the box while it is not being typed in. */
+input[type=number].comma-on { color: transparent !important; caret-color: transparent; }
+.comma-layer { position: absolute; display: flex; align-items: center; box-sizing: border-box; pointer-events: none; white-space: nowrap; overflow: hidden;
+  border: 0 solid transparent; font-variant-numeric: tabular-nums; color: var(--ink, #1d2b3e); }
+.comma-layer[hidden] { display: none; }
+@media print { input[type=number].comma-on { color: inherit !important; } .comma-layer { display: none !important; } }

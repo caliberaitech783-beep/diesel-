@@ -45,7 +45,9 @@ if(sheet?.dataset.editable==='true'&&form) {
     const basicBox=field('tdsBasic');if(!basicBox)return;
     // With no purchase order selected there is no advance, so the box is empty, whoever filled it.
     const orders=[...selected.keys()].some(id=>metadata(id)?.kind==='Order'||selected.get(id)?.kind==='Order');
-    if(!orders){basicBox.value='';delete basicBox.dataset.suggested;delete basicBox.dataset.edited;basicBox.title='';return;}
+    // With no purchase order there is nothing to fetch: Accounts types the basic amount (on account), and a value
+    // fetched for orders no longer selected is taken away.
+    if(!orders){if(basicBox.dataset.suggested==='true')basicBox.value='';delete basicBox.dataset.suggested;delete basicBox.dataset.for;basicBox.title='';return;}
     // Once Accounts edits the fetched value (even clearing it to retype), it is theirs until the selection changes.
     const key=[...selected.keys()].sort().join('|');
     if(basicBox.dataset.edited==='true'&&basicBox.dataset.for===key)return;
@@ -217,9 +219,9 @@ if(sheet?.dataset.editable==='true'&&form) {
   for(const name of ['tds','surcharge','cess','tdsBasic'])field(name)?.addEventListener('input',schedule);
   // A new Basic amount for TDS works the TDS out again from it.
   field('tdsBasic')?.addEventListener('input',event=>{if(event.isTrusted){delete field('tdsBasic').dataset.suggested;field('tdsBasic').dataset.edited='true';}});
-  // Each amount box shows its figure with Indian commas underneath (5,00,000.00), as the other figures read.
+  // A fetched basic amount says so under its box; the figures themselves show commas inside the boxes (amount-commas.js).
   function figures(){for(const hint of sheet.querySelectorAll('[data-figure-for]')){const box=field(hint.dataset.figureFor),value=Number(box?.value);
-    hint.textContent=box&&box.value!==''&&Number.isFinite(value)?cash(value)+(box.dataset.suggested==='true'?' · fetched, you can change it':''):'';}}
+    hint.textContent=box&&box.value!==''&&Number.isFinite(value)&&box.dataset.suggested==='true'?'Fetched from the PO · you can change it':'';}}
   for(const name of ['amount','tds','tdsBasic'])field(name)?.addEventListener('input',figures);
   form.addEventListener('change',figures);figures();
   field('tdsBasic')?.addEventListener('input',()=>{if(field('tds')?.dataset.auto==='true'||!field('tds')?.value){field('tds').value='';field('tds').dataset.auto='true';}});
