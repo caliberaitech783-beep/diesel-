@@ -84,13 +84,15 @@ export function advanceTdsVoucher(advice, accounts = voucherAccounts()) {
 // The bank payment of a Payment Advice, posted by Pulse when Treasury confirms the UTR, as Payment vouchers:
 //   Supplier Dr net paid · the paying bank Cr net paid, and bank charges, when entered: BANK CHARGES Dr · the bank Cr.
 // An advice paying the vendor at several sites posts one voucher per site, each for its share of the net paid, all with
-// the same UTR; bank charges go on the voucher of the advice's own site. With the advance TDS journal (Supplier Dr TDS ·
-// TDS payable Cr) the supplier is debited the gross amount of the advice.
+// the same UTR; bank charges and the TDS deducted go on the voucher of the advice's own site, so the supplier is debited
+// the gross amount of the advice: Supplier Dr gross · TDS payable Cr TDS · Bank Cr net.
 export function paymentVouchers(advice, accounts = voucherAccounts()) {
   const r = advice.result ?? {}, supplier = r.supplier ?? advice.data?.party, bank = String(r.paymentBank ?? advice.data?.bank ?? '').trim();
   const net = money(r.net ?? r.amount ?? 0), charges = money(r.bankCharges ?? 0), gross = money(r.amount ?? net);
   if (!supplier || !bank || !(net > 0)) return [];
   const chargeAccount = accounts.find(row => /bank charge/i.test(row.name))?.name ?? 'BANK CHARGES';
+  const deducted = money(Number(r.tds ?? 0) + Number(r.surcharge ?? 0) + Number(r.cess ?? 0));
+  const tdsPayable = tdsAccount(advice.data?.tdsNature || 'TDS ON PURCHASE 194Q', accounts) ?? 'TDS 194Q PURCHASE OF GOODS PAYABLE';
   const allocations = r.allocations ?? [];
   const bySite = new Map();
   for (const row of allocations) { const site = row.site ?? advice.site; bySite.set(site, money((bySite.get(site) ?? 0) + Number(row.amount))); }
@@ -101,14 +103,18 @@ export function paymentVouchers(advice, accounts = voucherAccounts()) {
   return sites.map((site, index) => {
     const share = index === sites.length - 1 ? money(left) : money(net * bySite.get(site) / (gross || 1));
     left = money(left - share);
-    const extra = site === advice.site ? charges : 0, location = site === advice.site ? advice.data?.location ?? advice.site : locationName(site) || site;
-    const lines = [{ side: 'Dr', account: supplier, amount: share }, ...(extra > 0 ? [{ side: 'Dr', account: chargeAccount, amount: extra }] : []),
+    const own = site === advice.site, extra = own ? charges : 0, location = own ? advice.data?.location ?? advice.site : locationName(site) || site;
+    // TDS (with any surcharge and cess) deducted on this advice is on the advice's own voucher: the supplier is debited
+    // the gross amount, the TDS payable account credited the TDS, and the bank the net paid.
+    const held = own ? deducted : 0;
+    const lines = [{ side: 'Dr', account: supplier, amount: money(share + held) }, ...(extra > 0 ? [{ side: 'Dr', account: chargeAccount, amount: extra }] : []),
+      ...(held > 0 ? [{ side: 'Cr', account: tdsPayable, amount: held, tds: true }] : []),
       { side: 'Cr', account: bank, amount: money(share + extra), bank: true }];
     const refs = allocations.filter(row => (row.site ?? advice.site) === site).map(row => formatIndentNumber(row.number ?? '')).filter(Boolean).join(', ');
     const narration = 'Being payment made vide ' + number + (refs ? ' against ' + refs : '') + (r.paymentMode ? ' · ' + r.paymentMode : '') + (r.utr ? ' UTR ' + r.utr : '')
-      + (sites.length > 1 ? ' · part of one payment of ₹ ' + rate2(net + charges) + ' for ' + sites.length + ' sites' : '') + (extra > 0 ? ' · bank charges ₹ ' + rate2(extra) : '');
+      + (sites.length > 1 ? ' · part of one payment of ₹ ' + rate2(net + charges) + ' for ' + sites.length + ' sites' : '') + (extra > 0 ? ' · bank charges ₹ ' + rate2(extra) : '') + (held > 0 ? ' · TDS ₹ ' + rate2(held) + ' deducted' : '');
     return { site: storeSite(site), day: r.paymentDate ?? advice.day, data: { location, voucherType: 'Payment', bank, mode: r.paymentMode ?? '', autoRef: number, narration, lines, paymentAdvice: advice.id },
-      result: { voucherType: 'Payment', location, bank, lines, total: money(share + extra), paymentAdvice: advice.id, approvals: [] } };
+      result: { voucherType: 'Payment', location, bank, lines, total: money(share + held + extra), paymentAdvice: advice.id, approvals: [] } };
   });
 }
 export const paymentVoucher = (advice, accounts) => paymentVouchers(advice, accounts)[0] ?? null;
