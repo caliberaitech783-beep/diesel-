@@ -280,7 +280,7 @@ test('the party’s bank details come from the Account Master, and the form no l
   const form=detailPage(a,{...w.store.fresh('E3',a),data:{location:'CMPL Madhya Pradesh'}},w.store.list('Jayant'),[],null,w.store.definition('E3','Jayant'));
   const accounts=JSON.parse(form.match(/data-payment-accounts="([^"]*)"/)[1].replaceAll('&quot;','"').replaceAll('&amp;','&'));
   assert.deepEqual([accounts['A R PETROLEUM'].bankName,accounts['A R PETROLEUM'].accountNo,accounts['A R PETROLEUM'].tdsPayee],['SAMPLE BANK','000111222333','Company']);
-  for(const part of ['Vendor bank name','IFSC code','Account type','Account number','data-payment-account-no'])assert.ok(form.includes(part),part);
+  for(const part of ['Vendor bank name','Vendor IFSC code','Account type','Account number','data-payment-account-no'])assert.ok(form.includes(part),part);
   assert.doesNotMatch(form,/Supplier bank verification|Value before VAT/);
   const saved=w.submit([w.choose(order,1100)],{location:'CMPL Madhya Pradesh'});
   const view=detailPage(a,saved,w.store.list('Jayant'),[],null,w.store.definition('E3','Jayant'));
