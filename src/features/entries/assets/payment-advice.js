@@ -29,7 +29,7 @@ if(sheet?.dataset.editable==='true'&&form) {
       return null;
     }
     // TDS is worked on the base the rules settled: the Basic amount for TDS typed for an advance, nil for passed bills.
-    const base=Number(result.tdsBase??result.valueBeforeVat??result.amount),worked=Math.round(base*rate/100);
+    const base=rate>0?Number(result.tdsBase??result.valueBeforeVat??result.amount):0,worked=Math.round(base*rate/100);
     field('tdsPercent').value=String(rate);field('tdsBase').value=String(base);
     if(!box.value||box.dataset.auto==='true'){
       const changed=box.value!==String(worked);box.value=String(worked);box.dataset.auto='true';
@@ -47,7 +47,7 @@ if(sheet?.dataset.editable==='true'&&form) {
     if(field('tds'))field('tds').placeholder=result?money(master?master.worked:result.tdsWorked??result.tds):'Fetched';
     text('[data-payment-tds-total]',result?cash(deducted):'—');
     text('[data-payment-rate]',master?master.rate+'%':result?.tdsRate===undefined?'—':result.tdsRate+'%');
-    text('[data-payment-base]',master?money(master.base):result?.tdsBase===undefined?'—':money(result.tdsBase));
+    text('[data-payment-base]',master?money(master.base):result?.tdsBase===undefined?'—':money(Number(result.tdsRate)>0||Number(result.tds)>0?result.tdsBase:0));
     summary.master=master;
     text('[data-payment-before-vat]',result?.valueBeforeVat===undefined?'—':money(result.valueBeforeVat));
     text('[data-payment-bank-status]',result?.bank??'—');
@@ -228,8 +228,6 @@ if(sheet?.dataset.editable==='true'&&form) {
   });
   for(const box of [narration,printName])box?.addEventListener('input',()=>{box.dataset.edited='true';});
   field('mode')?.addEventListener('change',renderSelected);
-  const urgent=sheet.querySelector('[data-payment-urgent]');
-  urgent?.addEventListener('change',()=>{field('urgent').value=urgent.checked?'Yes':'';});
   form.elements.namedItem('evidence')?.addEventListener('change',event=>text('[data-payment-file-names]',[...event.target.files].map(file=>file.name).join(' · ')));
   // The generic entry handler also sees names inside the dialog. Keep its Enter
   // navigation within the modal instead of advancing through the main form.

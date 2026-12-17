@@ -132,7 +132,8 @@ export const purchasing = {
     const once=result=>{
       if (onAccount) return result;
       const rate=Number(result.tdsRate??d.tdsPercent??(result.tds>0&&result.tdsBase>0?result.tds/result.tdsBase*100:0));
-      if (!(rate>0)&&!(result.tds>0)) return result;
+      // No TDS percent and no TDS: nothing is deductible, so the deductible amount is nil.
+      if (!(rate>0)&&!(result.tds>0)) return { ...result,tdsBase:0 };
       let basic=0;
       if (orderShare>0) {
         check(d.tdsBasic!==undefined&&d.tdsBasic!==null&&d.tdsBasic!=='','Enter the Basic amount for TDS: the basic value of this advance of ₹ '+orderShare.toLocaleString('en-IN',{minimumFractionDigits:2})+', without excise and VAT. TDS is worked on it.');
