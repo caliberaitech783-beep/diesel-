@@ -4,7 +4,7 @@ import { esc } from './entry-shell.mjs';
 import { entryDayMin } from './entry-rules.mjs';
 import { formatIndentNumber } from './indent-details.mjs';
 import { accountVendors } from './account-vendors.mjs';
-import { debitNoteLines } from './debit-note.mjs';
+import { debitNoteLines, debitNoteVoucher } from './debit-note.mjs';
 import { debitNoteFigures, debitNoteGstRates, debitNoteModules, debitNoteReasons, debitNoteTransTypes, rupeesInWords } from './assets/debit-note-figures.js';
 
 const star = '<span class="req" aria-hidden="true">*</span>';
@@ -20,7 +20,7 @@ export function debitNoteHeading(doc) {
 }
 
 export function debitNoteFields(actor, doc) {
-  const d = doc.data ?? {}, choices = actor.debitNoteChoices ?? { sites: [], refs: [] };
+  const d = doc.data ?? {}, choices = { sites: [], refs: [], accounts: [], defaults: {}, ...actor.debitNoteChoices };
   const value = key => esc(d[key] ?? '');
   const sites = [...choices.sites]; if (d.location && !sites.includes(d.location)) sites.push(d.location);
   const parties = accountVendors.map(vendor => vendor.name); if (d.party && !parties.includes(d.party)) parties.push(d.party);
@@ -29,13 +29,16 @@ export function debitNoteFields(actor, doc) {
   const saved = debitNoteLines(d.lines), lines = saved.length ? saved : doc.rev ? [] : [{ description: '', sac: '', qty: '', unit: '', rate: '' }];
   const transType = d.transType ?? (doc.rev ? '' : 'GST Inter State'), gstRate = String(d.gstRate ?? (doc.rev ? '' : '18'));
   const figures = debitNoteFigures(saved, { gstRate, transType });
+  const posting = saved.length && d.party ? debitNoteVoucher({ ...doc, result: { party: d.party, amount: figures.amount, taxable: figures.taxable, roundOff: figures.roundOff,
+    ...(figures.inter ? { igst: figures.igst } : { cgst: figures.cgst, sgst: figures.sgst }) } }) : {};
+  const vLines = posting.data?.lines ?? [], vTotal = side => money(vLines.filter(line => line.side === side).reduce((sum, line) => sum + line.amount, 0));
   const cell = (index, key, line, attrs = '') => `<input data-dn-cell="${key}" value="${esc(line[key] ?? '')}" aria-label="${esc(key)} of line ${index + 1}"${attrs}>`;
   const lineRow = (line, index) => `<tr><td class="dn-sn">${index + 1}</td><td>${cell(index, 'description', line, ' maxlength="200"')}</td><td>${cell(index, 'sac', line, ' maxlength="12"')}</td>
     <td>${cell(index, 'qty', line, ' type="number" min="0" step="0.001" class="n"')}</td><td>${cell(index, 'unit', line, ' maxlength="20"')}</td>
     <td>${cell(index, 'rate', line, ' type="number" min="0" step="0.01" class="n"')}</td><td class="dn-amt">${money(Number(line.qty) * Number(line.rate))}</td>
     <td class="dn-x"><button type="button" class="dn-remove" data-dn-remove title="Remove line" aria-label="Remove line ${index + 1}">✕</button></td></tr>`;
   return `<div class="dn" data-dn>
-  <script type="application/json" data-dn-data>${json({ refs: choices.refs })}</script>
+  <script type="application/json" data-dn-data>${json({ refs: choices.refs, defaults: choices.defaults })}</script>
   <section class="dn-panel">
    <div class="dn-sec"><span class="dn-no">01</span><h2>Debit note information</h2></div>
    <div class="dn-grid">
@@ -61,6 +64,7 @@ export function debitNoteFields(actor, doc) {
    <div class="dn-totals">
     <div>
      ${field('GST rate (%)' + star, `<select name="gstRate" data-required="true" data-dn-gst>${option(debitNoteGstRates, gstRate, '')}</select>`, ' dn-narrow')}
+     ${field('Account to credit', `<input name="creditAccount" list="dn-accounts" data-dn-credit maxlength="160" autocomplete="off" placeholder="${esc(d.refModule === 'Purchase Bill' || d.refModule === 'GRN' ? choices.defaults.price ?? '' : choices.defaults.freight ?? 'Freight expenses')}" value="${value('creditAccount')}"><datalist id="dn-accounts">${choices.accounts.map(name => `<option value="${esc(name)}">`).join('')}</datalist>`)}
      ${field('Remark', `<textarea name="remark" maxlength="500" placeholder="Narration / reason">${value('remark')}</textarea>`)}
     </div>
     <div>
@@ -75,5 +79,10 @@ export function debitNoteFields(actor, doc) {
      <p class="dn-words">Amount in words: <b data-dn-words>${esc(rupeesInWords(figures.amount))}</b></p>
     </div>
    </div>
+   <div class="dn-sec"><span class="dn-no">05</span><h2>Voucher</h2><span class="dn-sub">${doc.result?.voucher ? 'Posted as ' + esc(doc.result.voucher.number) : 'Posted by Pulse when the debit note is saved'}</span></div>
+   <div class="dn-tbl"><table class="dn-vch"><thead><tr><th class="dn-sn">Dr / Cr</th><th>Particulars</th><th class="dn-w-amt n">Dr (₹)</th><th class="dn-w-amt n">Cr (₹)</th></tr></thead>
+    <tbody data-dn-voucher>${vLines.map(line => `<tr><td>${esc(line.side)}</td><td>${esc(line.account)}</td><td class="n">${line.side === 'Dr' ? money(line.amount) : ''}</td><td class="n">${line.side === 'Cr' ? money(line.amount) : ''}</td></tr>`).join('')}</tbody>
+    <tfoot><tr><td colspan="2">Total</td><td class="n" data-dn-vdr>${vLines.length ? vTotal('Dr') : ''}</td><td class="n" data-dn-vcr>${vLines.length ? vTotal('Cr') : ''}</td></tr></tfoot></table></div>
+   <p class="dn-words" data-dn-narration>${posting.data ? 'Narration: ' + esc(posting.data.narration) : ''}</p>
   </section></div>`;
 }

@@ -135,7 +135,7 @@ export const entries = [
   ['E23','Debit note','Money','Accounts Executive',[text('location','Location'),party('party','Party name'),pick('transType','Trans. type',debitNoteTransTypes),pick('reason','Reason for issuing',debitNoteReasons),
     pick('refModule','Reference module',debitNoteModules,true),text('refNo','Reference no.',true),text('partyInvoiceNo','Party invoice no.',true),{...date('partyInvoiceDate','Party invoice date'),optional:true},
     {key:'lines',label:'Item details',type:'rows',columns:[text('description','Description'),text('sac','SAC',true),number('qty','Qty'),text('unit','Unit',true),number('rate','Rate (₹)')]},
-    pick('gstRate','GST rate (%)',debitNoteGstRates),text('remark','Remark',true)]],
+    pick('gstRate','GST rate (%)',debitNoteGstRates),text('creditAccount','Account to credit',true),text('remark','Remark',true)]],
   ['E21','Voucher','Money','Accounts Executive',[text('location','Location'),pick('voucherType','Doc type',voucherTypes),text('autoRef','Auto Ref',true),
     pick('mode','Mode',voucherModes,true),text('bank','Bank',true),text('instrumentNo','Cheque / DD / UTR No.',true),{...date('instrumentDate','Instrument date'),optional:true},
     {key:'lines',label:'Account entries',type:'rows',columns:[pick('side','Dr / Cr',['Dr','Cr']),text('account','Account Head'),number('amount','Amount (₹)'),text('bank','Bank line',true)]},

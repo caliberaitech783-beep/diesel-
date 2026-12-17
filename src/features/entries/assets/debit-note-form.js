@@ -24,6 +24,27 @@ import { debitNoteFigures, rupeesInWords } from './debit-note-figures.js';
       set('[data-dn-round]', fmt(figures.roundOff)); set('[data-dn-total]', fmt(figures.amount)); set('[data-dn-words]', rupeesInWords(figures.amount));
       root.querySelector('[data-dn-inter]').hidden = !figures.inter;
       root.querySelectorAll('[data-dn-intra]').forEach(node => { node.hidden = figures.inter; });
+      voucher(figures);
+    }
+    // The voucher Pulse posts on save: Party Dr the amount; the credit account the taxable value; GST input Cr; round off.
+    function voucher(figures) {
+      const A = D.defaults ?? {}, party = box('party').value, module = box('refModule').value;
+      const credit = box('creditAccount').value.trim() || (['Purchase Bill', 'GRN'].includes(module) ? A.price : A.freight) || 'FREIGHT EXPENSES';
+      box('creditAccount').placeholder = ['Purchase Bill', 'GRN'].includes(module) ? A.price ?? '' : A.freight ?? '';
+      const lines = [], add = (side, account, amount) => { if (Math.round(amount * 100) > 0) lines.push({ side, account, amount }); };
+      if (party && figures.amount > 0) {
+        add('Dr', party, figures.amount); add('Cr', credit, figures.taxable);
+        if (figures.inter) add('Cr', A.igst ?? 'IGST INPUT', figures.igst); else { add('Cr', A.cgst ?? 'CGST INPUT', figures.cgst); add('Cr', A.sgst ?? 'SGST INPUT', figures.sgst); }
+        if (figures.roundOff > 0) add('Cr', A.round ?? 'ROUND OFF ACCOUNT', figures.roundOff); else add('Dr', A.round ?? 'ROUND OFF ACCOUNT', -figures.roundOff);
+      }
+      const rows = q('[data-dn-voucher]'), money = v => fmt(v).slice(2);
+      rows.replaceChildren(...lines.map(line => { const tr = document.createElement('tr');
+        for (const [text, n] of [[line.side], [line.account], [line.side === 'Dr' ? money(line.amount) : '', 1], [line.side === 'Cr' ? money(line.amount) : '', 1]]) { const td = document.createElement('td'); td.textContent = text; if (n) td.className = 'n'; tr.append(td); }
+        return tr; }));
+      const total = side => lines.filter(line => line.side === side).reduce((sum, line) => sum + line.amount, 0);
+      q('[data-dn-vdr]').textContent = lines.length ? money(total('Dr')) : ''; q('[data-dn-vcr]').textContent = lines.length ? money(total('Cr')) : '';
+      const ref = box('refNo').value.trim(), reason = box('reason').value, invoice = box('partyInvoiceNo').value.trim(), remark = box('remark').value.trim();
+      q('[data-dn-narration]').textContent = lines.length ? 'Narration: Being amount debited against reason ' + reason + (ref ? ' · ' + (module ? module + ' ' : '') + ref : '') + (invoice ? ' · Party invoice ' + invoice : '') + (remark ? ' · ' + remark : '') : 'Pick the party and enter the lines to see the voucher.';
     }
     function addRow(focus = true) {
       const template = body.rows[0]?.cloneNode(true);
@@ -50,7 +71,8 @@ import { debitNoteFigures, rupeesInWords } from './debit-note-figures.js';
       if (event.key === 'Enter' && event.target.dataset?.dnCell === 'rate' && event.target.closest('tr') === body.rows[body.rows.length - 1]) { event.preventDefault(); addRow(); }
     });
     q('[data-dn-add]').addEventListener('click', () => addRow());
-    for (const name of ['gstRate', 'transType']) box(name).addEventListener('change', calc);
+    for (const name of ['gstRate', 'transType', 'party', 'refModule', 'reason']) box(name).addEventListener('change', calc);
+    for (const name of ['creditAccount', 'refNo', 'partyInvoiceNo', 'remark']) box(name).addEventListener('input', calc);
     // Reference no.: the numbers of the chosen module for the chosen party; picking one fills the party invoice.
     const list = root.querySelector('#dn-refs'), module = box('refModule'), ref = box('refNo'), party = box('party');
     function offer() {

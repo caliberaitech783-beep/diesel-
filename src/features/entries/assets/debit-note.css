@@ -43,3 +43,7 @@
 @media (max-width:900px){.dn-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.dn-totals{grid-template-columns:1fr}}
 @media print{.dn-print,.dn-add,.dn-x,.dn-remove{display:none!important}.dn-panel{border:none}.dn input,.dn select,.dn textarea{border:none!important;box-shadow:none!important;appearance:none}}
 .dn-l{display:block}
+.dn-sub{margin-left:auto;font-size:12.5px;color:#6b7280}
+.dn-vch tfoot td{background:#f1f5fa;font-weight:600;padding:10px 12px}
+.dn-vch td.n{text-align:right;font-weight:600}
+.dn-totals .dn-f+.dn-f{margin-top:12px}
