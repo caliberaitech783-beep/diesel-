@@ -607,7 +607,7 @@ if (entryForm) {
 (() => {
   const handleOf = dialog => {
     const title = dialog.getAttribute('aria-labelledby') && document.getElementById(dialog.getAttribute('aria-labelledby'));
-    return dialog.querySelector(':scope > header, :scope > .head, :scope > [data-drag-handle]') || title?.closest('header, .head') || title || null;
+    return dialog.querySelector(':scope > header, :scope > .head, :scope > .qv-head, :scope > [data-drag-handle]') || title?.closest('header, .head') || title || null;
   };
   const skip = target => target.closest('button, a, input, select, textarea, label, [contenteditable], [data-no-drag]');
   const ready = dialog => {

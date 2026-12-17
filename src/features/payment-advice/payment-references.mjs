@@ -48,7 +48,7 @@ export function paymentReferences(doc, rows, sites = adviceSites(doc, rows)) {
     const paid = total(item => item.po === row.id, true), reserved = total(item => item.po === row.id, false);
     // The PO's basic value (basic rate × litres, without excise and VAT): the suggested Basic amount for TDS on an advance.
     const basicRate = Number(breakupOf(row.data?.rateBreakup).find(item => /^basic rate$/i.test(item.label ?? ''))?.rate), litres = Number(row.result?.litres ?? row.data?.litres);
-    return { id: row.id, kind: 'Order', module: 'Purchase order', number: row.number, day: row.day, po: row.id, site: row.site,
+    return { id: row.id, kind: 'Order', module: 'Purchase order', number: row.number, entryNumber: row.number, poNumber: row.number, day: row.day, po: row.id, site: row.site,
       ...(basicRate > 0 && litres > 0 ? { basic: cents(basicRate * litres) } : {}),
       supplier: row.data.supplier, total: Number(row.result.value), vat: Number(row.result.vat ?? 0), paid, reserved,
       balance: cents(Math.max(0, Number(row.result.value) - paid - reserved)) };
@@ -71,7 +71,7 @@ export function paymentReferences(doc, rows, sites = adviceSites(doc, rows)) {
     const billTds = passed ? cents(Number(row.result.tds ?? 0)) : 0;
     const gross = passed ? cents(Number.isFinite(Number(row.result.netBalance)) ? Number(row.result.netBalance) : row.result.payable - billTds) : cents(row.result.amount * (1 + Number(row.data.vat) / 100));
     const amount = cents(Math.max(0, gross - Number(row.result.creditReceived ?? 0)));
-    return [{ id: row.id, kind: 'Bill', module: 'Supplier bill', number: row.data.bill || row.number, entryNumber: row.number, site: row.site,
+    return [{ id: row.id, kind: 'Bill', module: 'Purchase bill', number: row.data.bill || row.number, entryNumber: row.number, poNumber: order?.number ?? '', site: row.site,
       ...(passed ? { billAmount: cents(row.result.payable), basic: cents(Number(row.result.tdsOn ?? row.result.materialTotal ?? 0)), billTds } : {}),
       day: row.data.billDate || row.day, po: order?.id ?? null, receipt: receipt.id, supplier, total: amount, vat: Number(row.data.vat ?? 0),
       paid: total(item => item.reference === row.id, true), reserved: total(item => item.reference === row.id, false) }];

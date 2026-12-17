@@ -104,10 +104,13 @@ html[data-theme=dark] .attention { background: color-mix(in srgb, #451a03 35%, v
 html[data-theme=dark] .attention.calm { background: color-mix(in srgb, #052e16 40%, var(--surface, #111)); border-color: #166534; }
 
 /* ---- Quick view: a document's main facts in a side panel, without leaving the page ---- */
-.quick-view { position: fixed; z-index: 60; top: 72px; right: 16px; bottom: 16px; width: min(400px, calc(100vw - 32px)); display: flex; flex-direction: column;
+.quick-view { position: fixed; z-index: 60; top: 72px; right: 16px; left: auto; bottom: 16px; width: min(400px, calc(100vw - 32px)); display: flex; flex-direction: column;
   background: var(--surface, #fff); color: var(--ink, #0f172a); border: 1px solid var(--border, #e2e8f0); border-radius: 14px;
   box-shadow: 0 18px 48px -12px rgb(15 23 42 / .35); overflow: hidden; }
-.quick-view[hidden] { display: none; }
+.quick-view[hidden], .quick-view:not([open]) { display: none; }
+:where(dialog).quick-view { margin: 0; padding: 0; max-width: none; height: auto; bottom: auto; max-height: calc(100vh - 88px); }
+.quick-view .qv-body { overflow-y: auto; }
+dialog.quick-view::backdrop { background: rgb(15 23 42 / 18%); }
 .qv-head { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px 8px 16px; border-bottom: 1px solid var(--border, #e2e8f0); }
 .qv-kicker { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted, #64748b); }
 .qv-close { width: 32px; height: 32px; border: 0; border-radius: 8px; background: transparent; color: var(--ink, #0f172a); font-size: 24px; line-height: 1; cursor: pointer; }
