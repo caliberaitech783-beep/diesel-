@@ -1,3 +1,4 @@
+import { rupeesInWords } from '../entries/assets/purchase-order-totals.js';
 import { statusTone } from '../entries/status-tone.mjs';
 import { paymentAllocations, paymentReferences } from './payment-references.mjs';
 import { accountVendors } from '../entries/account-vendors.mjs';
@@ -83,13 +84,13 @@ export function paymentAdviceFields(actor,doc,meta,rows,{editable=false,treasury
   const deducted=r.tds===undefined?undefined:Number(r.tds)+Number(r.surcharge??0)+Number(r.cess??0);
   // Amount and TDS on one line: what is debited, the rate and base it is taxed on, and the TDS itself.
   const deduction=`<div class="advice-grid advice-amounts">
-    ${editable?`<label>Amount to debit (₹)<input name="amount" type="number" step="0.01" min="0.01" data-payment-amount value="${esc(initial.length?'':doc.data.amount??'')}"></label>`:read('Amount to debit (₹)',money(amount))}
+    ${editable?`<label>Amount to debit (₹)<input name="amount" type="number" step="0.01" min="0.01" data-payment-amount value="${esc(initial.length?'':doc.data.amount??'')}"><small class="advice-figure" data-figure-for="amount" aria-live="polite"></small></label>`:read('Amount to debit (₹)',money(amount))}
     <div class="advice-field"><span>TDS %</span><strong data-payment-rate>${(doc.data.tdsPercent??r.tdsRate)===undefined?'—':esc(doc.data.tdsPercent??r.tdsRate)+'%'}</strong></div>
-    ${editable?`<label title="For an advance against a purchase order: its basic value, without excise and VAT. TDS 194Q is worked on it once; the PO's bills then deduct TDS only on the basic left over.">Basic amount for TDS (₹) · advance<input type="number" name="tdsBasic" min="0" step="0.01" value="${esc(doc.data.tdsBasic??'')}" placeholder="Basic value of the advance" aria-label="Basic amount for TDS"></label>`
+    ${editable?`<label title="For an advance against a purchase order: its basic value, without excise and VAT. TDS 194Q is worked on it once; the PO's bills then deduct TDS only on the basic left over.">Basic amount for TDS (₹) · advance<input type="number" name="tdsBasic" min="0" step="0.01" value="${esc(doc.data.tdsBasic??'')}" placeholder="Basic value of the advance" aria-label="Basic amount for TDS"><small class="advice-figure" data-figure-for="tdsBasic" aria-live="polite"></small></label>`
       :r.tdsBasic!==undefined?read('Basic amount for TDS (₹) · advance',money(Number(r.tdsBasic))):''}
     <div class="advice-field"><span>TDS deductible amount (₹)</span><strong data-payment-base>${money(Number(r.tdsRate??doc.data.tdsPercent)>0||Number(r.tds)>0?Number(doc.data.tdsBase??r.tdsBase):0)}</strong></div>
-    ${editable?`<label>TDS amount (₹)${typed('tds','TDS amount')}</label>`:read('TDS amount (₹)',typed('tds','TDS amount'))}
-    <div class="advice-field advice-net"><span>Net amount</span><strong data-payment-net aria-live="polite">₹ ${money(r.net)}</strong></div></div>${basicTable}
+    ${editable?`<label>TDS amount (₹)${typed('tds','TDS amount')}<small class="advice-figure" data-figure-for="tds" aria-live="polite"></small></label>`:read('TDS amount (₹)',typed('tds','TDS amount'))}
+    <div class="advice-field advice-net"><span>Net amount</span><strong data-payment-net aria-live="polite">₹ ${money(r.net)}</strong><small class="advice-words" data-payment-net-words>${Number(r.net)>0?esc(rupeesInWords(r.net)):''}</small></div></div>${basicTable}
     ${editable?`<input type="hidden" name="tdsPercent" value="${esc(doc.data.tdsPercent??'')}"><input type="hidden" name="tdsBase" value="${esc(doc.data.tdsBase??'')}">`:''}
     <p class="advice-helper" data-payment-calculation role="status">${editable?'Select references to calculate the payment. The TDS amount is fetched; type an amount to change it.':doc.data.tdsPercent!==undefined?'TDS at '+esc(doc.data.tdsPercent)+'% from the Tax Master (TDS).':r.tdsWorked!==undefined?'TDS amount typed by Accounts; the worked-out amount was ₹ '+money(r.tdsWorked)+'.':r.tdsRuleRef?'Calculated from the approved Tax Master (TDS) revision '+esc(r.tdsRuleRevision)+'.':'Deduction retained from the saved advice.'}</p>`;
   // What the preparer knows of the payment sits with the UTR; Treasury confirms it after approval.
