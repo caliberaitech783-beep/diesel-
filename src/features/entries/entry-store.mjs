@@ -21,7 +21,7 @@ import { diversionSites, scheduleLocation } from './delivery-schedule-auto.mjs';
 import { bankOf } from '../payment-advice/bank-check.mjs';
 import { transferVoucher } from './branch-vouchers.mjs';
 import { grnVoucher } from './grn-voucher.mjs';
-import { billVouchers, advanceTdsVoucher, paymentVouchers } from './bill-vouchers.mjs';
+import { billVouchers, paymentVouchers } from './bill-vouchers.mjs';
 import { stockJournalVoucher } from './journal-voucher.mjs';
 import { consumptionVoucher } from './consumption-voucher.mjs';
 import { scheduleFromOrder } from './delivery-schedule-auto.mjs';
@@ -610,13 +610,8 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
         if (body.utrEvidence?.length) doc.data.utrEvidence=files(doc,'utrEvidence',body.utrEvidence);
         Object.assign(doc.result,{utr,paymentDate:body.paymentDate,confirmedBy:actor.employee?.name??actor.requestedBy??actor.name??actor.id,confirmedAt:now.toISOString(),
           ...(paymentMode?{paymentMode}:{}),...(paymentBank||doc.data.bank?{paymentBank:paymentBank||String(doc.data.bank).trim()}:{}),...(paymentNotes?{paymentNotes}:{}),...(bankCharges>0?{bankCharges:money(bankCharges)}:{}),...(bankOf(body.bankDetails)?.accountNo||bankOf(body.bankDetails)?.ifsc?{bankAccount:bankOf(body.bankDetails)}:{})});doc.status='Posted';
-        // An advance's TDS goes into the books when the payment is confirmed.
-        const tdsMade=advanceTdsVoucher(doc);
-        if (tdsMade&&!doc.result.tdsVoucher) {
-          const voucher={id:randomUUID(),type:'E21',site:tdsMade.site,maker:'Pulse',role:'System',createdBy:'Pulse',createdByRole:'Auto · Payment Advice',day:tdsMade.day,created:now.toISOString(),rev:0,status:'Posted',number:'',data:tdsMade.data,result:tdsMade.result,stage:0};
-          assignNumber(voucher); persist(voucher,'Pulse','TDS voucher for the advance Payment Advice '+formatIndentNumber(doc.number||''));
-          doc.result.tdsVoucher={id:voucher.id,number:formatIndentNumber(voucher.number)};
-        }
+        // The TDS deducted sits on the payment voucher itself (Supplier Dr gross · TDS payable Cr · Bank Cr net), so no
+        // separate TDS journal is posted for it.
         // The bank payment goes into the books as Payment vouchers: the supplier Dr, the paying bank Cr, one per site paid.
         const paid=paymentVouchers(doc);
         if (paid.length&&!doc.result.paymentVoucher) {

@@ -6,7 +6,7 @@ import { createEntryStore } from '../entries/entry-store.mjs';
 import { roleKey, review } from '../entries/review-masters.mjs';
 import { businessDay } from '../entries/entry-rules.mjs';
 import { toPayPage, toPayRows, startingReferences } from './to-pay.mjs';
-import { paymentVoucher } from '../entries/bill-vouchers.mjs';
+import { paymentVoucher, paymentVouchers } from '../entries/bill-vouchers.mjs';
 import { bankWarning } from './bank-check.mjs';
 import { createPaymentGroups, paidMessage } from './payment-groups.mjs';
 import { registerPage } from '../entries/entry-page.mjs';
@@ -201,4 +201,13 @@ test('with a TDS percent of 0 the TDS deductible amount is 0', t => {
   const bill = w.put('E8', { grn: receipt.id, bill: 'B-150', billDate: day, vat: 10 }, { amount: 40000, supplier });
   const preview = w.store.previewPayment(actor(), { day, data: { references: [{ reference: bill.id, kind: 'Bill', amount: 44000 }], tdsPercent: 0, tds: 0 } });
   assert.deepEqual([preview.tds, preview.tdsBase ?? 0], [0, 0]);
+});
+
+test('the TDS deducted on a payment advice is on its payment voucher: party Dr gross, TDS payable Cr, bank Cr net', () => {
+  const [voucher] = paymentVouchers({ id: 'pa', site: 'Jayant', number: 'CMLL/PAD/X/00011', data: { location: 'CMPL Nagpur', tdsNature: 'TDS ON PURCHASE 194Q' },
+    result: { supplier: 'RELIANCE INDUSTRIES LTD(BG)', amount: 500000, tds: 500, net: 499500, paymentBank: 'HDFC BANK', onAccount: true, allocations: [] } },
+    [{ name: 'TDS 194Q PURCHASE OF GOODS PAYABLE' }]);
+  assert.deepEqual(voucher.result.lines.map(line => [line.side, line.account, line.amount]),
+    [['Dr', 'RELIANCE INDUSTRIES LTD(BG)', 500000], ['Cr', 'TDS 194Q PURCHASE OF GOODS PAYABLE', 500], ['Cr', 'HDFC BANK', 499500]]);
+  assert.equal(voucher.result.total, 500000);
 });
