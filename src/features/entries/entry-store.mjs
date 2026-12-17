@@ -403,6 +403,38 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
       } catch (error) { try { db.exec('ROLLBACK'); } catch { /* nothing open */ } console.error('Diesel could not merge the TDS voucher of '+(bill.number??bill.id)+':',error?.message??error); }
     }
   }
+  // Payment advices paid before payment vouchers took their present form (one voucher per advice, TDS on it, branch
+  // accounting for other sites' bills, the narration pattern): their Pulse-made voucher is rebuilt in place, once,
+  // keeping its number; any extra per-site vouchers and the separate advance TDS journal are superseded.
+  const paymentLayout=2;
+  function rebuildPaymentVouchers() {
+    const waiting=all().filter(row=>row.type==='E3'&&row.status==='Posted'&&row.result?.utr&&row.result?.paymentVoucher?.id&&row.result?.paymentLayout!==paymentLayout).map(row=>get(row.id));
+    for (const advice of waiting) {
+      try {
+        db.exec('BEGIN IMMEDIATE');
+        const made=paymentVouchers(advice)[0], main=get(advice.result.paymentVoucher.id);
+        if (made&&main&&main.createdBy==='Pulse'&&main.status==='Posted') {
+          const number=formatIndentNumber(main.number);
+          main.data={...main.data,...made.data}; main.result={...main.result,...made.result}; main.day=made.day??main.day;
+          persist(main,'Pulse','Rebuilt as the one payment voucher of '+formatIndentNumber(advice.number)+' (TDS, branch accounting and narration)');
+          const extra=(advice.result.paymentVouchers??[]).filter(row=>row.id!==main.id).map(row=>get(row.id)).filter(Boolean);
+          const hasTds=made.result.lines.some(line=>line.tds), tds=hasTds&&advice.result.tdsVoucher?.id?get(advice.result.tdsVoucher.id):null;
+          for (const old of [...extra,...(tds?[tds]:[])]) {
+            if (old.status!=='Posted') continue;
+            old.status='Superseded'; old.result={...old.result,mergedInto:{id:main.id,number}};
+            persist(old,'Pulse','Merged into '+number+', the one payment voucher of '+formatIndentNumber(advice.number));
+          }
+          if (extra.length) advice.result.mergedPaymentVouchers=advice.result.paymentVouchers;
+          delete advice.result.paymentVouchers;
+          if (tds) { advice.result.mergedTdsVoucher=advice.result.tdsVoucher; delete advice.result.tdsVoucher; }
+          advice.result.paymentVoucher={id:main.id,number,site:main.site};
+        }
+        advice.result.paymentLayout=paymentLayout;
+        persist(advice,'Pulse','Payment voucher brought to the present layout');
+        db.exec('COMMIT');
+      } catch (error) { try { db.exec('ROLLBACK'); } catch { /* nothing open */ } console.error('Diesel could not rebuild the payment voucher of '+(advice.number??advice.id)+':',error?.message??error); }
+    }
+  }
   // The accounting entry of a saved Debit note: a Debit Note voucher made by Pulse at the note's site.
   function noteVoucher(note) {
     const made=debitNoteVoucher(note);
@@ -632,6 +664,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
             return {id:voucher.id,number:formatIndentNumber(voucher.number),site:part.site};
           });
           doc.result.paymentVoucher={...made[0],number:made.map(row=>row.number).join(', ')};
+          doc.result.paymentLayout=paymentLayout;
           if (made.length>1) doc.result.paymentVouchers=made;
         } else if (!paid.length) doc.result.paymentVoucherMissing='No paying bank was entered, so no payment voucher was posted; book it from the bank statement.';
       } else if (action==='Record credit note') {
@@ -929,6 +962,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
   backfillBillVouchers();
   backfillIssueVouchers();
   mergeBillTdsVouchers();
+  rebuildPaymentVouchers();
   retireFreightAdvices(['CMLL/DNF/MOB/26-27/00001']);
   return {read,write,remove,removeFreightAdvice,fresh,openIndent,definition,stockPicture,storageBalances,dayFor,approveIndent,decideOrder,decidePayment,decideTransfer,savePayment,previewPayment,
     paymentReferences:(actor,query)=>paymentReferences(paymentContext(actor,query),all()),
