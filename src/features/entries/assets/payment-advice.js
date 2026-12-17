@@ -37,6 +37,20 @@ if(sheet?.dataset.editable==='true'&&form) {
     }
     return {rate,base,worked};
   }
+  // Basic amount for TDS: the sum of each selected advance PO's basic value (basic rate × litres), in proportion to
+  // what is paid now. It follows the selection: two orders give their two values added, none gives an empty box.
+  // A value Accounts typed for the selected orders is kept.
+  function suggestBasic() {
+    const basicBox=field('tdsBasic');if(!basicBox)return;
+    // With no purchase order selected there is no advance, so the box is empty, whoever filled it.
+    const orders=[...selected.keys()].some(id=>metadata(id)?.kind==='Order'||selected.get(id)?.kind==='Order');
+    if(!orders){basicBox.value='';delete basicBox.dataset.suggested;basicBox.title='';return;}
+    if(basicBox.value&&basicBox.dataset.suggested!=='true')return;
+    let basic=0,known=true;
+    for(const [id,chosen] of selected){const row=metadata(id);if(row?.kind!=='Order')continue;if(!(row.basic>0&&row.total>0)){known=false;break;}basic+=row.basic*Math.min(1,Number(chosen.amount)/row.total);}
+    if(known&&basic>0){basicBox.value=(Math.round(basic*100)/100).toFixed(2);basicBox.dataset.suggested='true';basicBox.title='Suggested from the PO basic rate × litres. Change it if the basic value differs.';}
+    else {basicBox.value='';delete basicBox.dataset.suggested;basicBox.title='';}
+  }
   function summary(result) {
     const master=fromMaster(result);
     text('[data-payment-gross]',result?cash(result.amount):'—');
@@ -55,18 +69,12 @@ if(sheet?.dataset.editable==='true'&&form) {
   async function preview() {
     clearTimeout(timer);previewRequest?.abort();
     // With no reference the advice is on account: the typed amount is paid to the chosen party.
+    suggestBasic();
     const onAccount=!selected.size,typedAmount=Number(field('amount').value);
     if(onAccount&&!(party.value&&typedAmount>0)){if(field('tds')?.dataset.auto==='true'){field('tds').value='';delete field('tds').dataset.auto;}summary(null);notice('Select references, or type the amount to debit to pay on account.');return;}
     const request=new AbortController();previewRequest=request;
     // The remark is compulsory on account; the preview only works the figures out, so it does not wait for one.
     const data=onAccount?{amount:typedAmount,party:party.value,remarks:field('remarks')?.value.trim()||'On account'}:{references:serialized(),amount:total(selected)};
-    // Basic amount for TDS: suggested from each advance PO's basic value (basic rate × litres), in proportion to what is paid now. Accounts can change it.
-    const basicBox=field('tdsBasic');
-    if(basicBox&&(!basicBox.value||basicBox.dataset.suggested==='true')&&!onAccount){
-      let basic=0,known=true;
-      for(const [id,chosen] of selected){const row=metadata(id);if(row?.kind!=='Order')continue;if(!(row.basic>0&&row.total>0)){known=false;break;}basic+=row.basic*Math.min(1,Number(chosen.amount)/row.total);}
-      if(known&&basic>0){basicBox.value=(Math.round(basic*100)/100).toFixed(2);basicBox.dataset.suggested='true';basicBox.title='Suggested from the PO basic rate × litres. Change it if the basic value differs.';}
-    }
     for(const name of ['tds','surcharge','cess','tdsBasic'])if(field(name)?.value)data[name]=field(name).value;
     const site=metadata([...selected.keys()][0])?.site;
     summary(null);notice('Checking reference balances and calculating deductions…');
