@@ -1,3 +1,4 @@
+import { debitNoteGstRates, debitNoteModules, debitNoteReasons, debitNoteTransTypes } from './assets/debit-note-figures.js';
 import { freightTypes, olderFreightTypes } from './freight-modes.mjs';
 import { review, storageLabels } from './review-masters.mjs';
 import { inHouseTransporter } from './freight-modes.mjs';
@@ -105,7 +106,7 @@ export const entries = [
     {...photo('invoiceFile','Invoice attachment'),optional:true},
     number('litres','Bill quantity (L)',true),number('rate','Bill rate (₹/KL)',true),number('discount','Invoice discount (₹/KL)',true)]],
   // The Freight Advice form: one transporter bill for many trips (posted GRNs). Older debit notes hold one GRN and no trips.
-  ['E9','Debit note and freight bill','Money','Accounts Executive',[{...grn,optional:true},text('bill','Freight bill number',true),{...date('billDate','Freight bill date'),optional:true},
+  ['E9','Freight bill','Money','Accounts Executive',[{...grn,optional:true},text('bill','Freight bill number',true),{...date('billDate','Freight bill date'),optional:true},
     text('location','Location',true),text('party','Transporter',true),{...date('fromDate','From date'),optional:true},{...date('toDate','To date'),optional:true},
     text('freightType','Freight type',true),text('transType','Trans. type',true),text('supplyNature','Supply nature',true),text('footerNature','Footer nature',true),
     text('gstMode','GST on freight',true),text('tdsRate','TDS rate',true),text('tdsOn','TDS calculated on',true),text('passOn','Pass on qty',true),text('rateRule','Rate rule',true),
@@ -131,6 +132,10 @@ export const entries = [
     {key:'transfers',label:'Transfer To',type:'rows',columns:[text('to','To (Bowser / Tanker)'),number('litres','Diesel Qty (L)')]}]],
   ['E13','Contractor recovery','Money','Accounts Executive',[pick('party','Recovery party',Object.keys(review.recoveryParties)),date('fromDate','Period from'),date('toDate','Period to'),pick('method','Recovery method',['Deduct from hire bill','Chargeable debit note'])]],
   // A Payment, Receipt, Journal or Contra voucher: Dr and Cr account lines from the Account Master that must balance.
+  ['E23','Debit note','Money','Accounts Executive',[text('location','Location'),party('party','Party name'),pick('transType','Trans. type',debitNoteTransTypes),pick('reason','Reason for issuing',debitNoteReasons),
+    pick('refModule','Reference module',debitNoteModules,true),text('refNo','Reference no.',true),text('partyInvoiceNo','Party invoice no.',true),{...date('partyInvoiceDate','Party invoice date'),optional:true},
+    {key:'lines',label:'Item details',type:'rows',columns:[text('description','Description'),text('sac','SAC',true),number('qty','Qty'),text('unit','Unit',true),number('rate','Rate (₹)')]},
+    pick('gstRate','GST rate (%)',debitNoteGstRates),text('remark','Remark',true)]],
   ['E21','Voucher','Money','Accounts Executive',[text('location','Location'),pick('voucherType','Doc type',voucherTypes),text('autoRef','Auto Ref',true),
     pick('mode','Mode',voucherModes,true),text('bank','Bank',true),text('instrumentNo','Cheque / DD / UTR No.',true),{...date('instrumentDate','Instrument date'),optional:true},
     {key:'lines',label:'Account entries',type:'rows',columns:[pick('side','Dr / Cr',['Dr','Cr']),text('account','Account Head'),number('amount','Amount (₹)'),text('bank','Bank line',true)]},

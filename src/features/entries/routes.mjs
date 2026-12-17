@@ -1,3 +1,4 @@
+import { debitNoteChoices } from './debit-note.mjs';
 import { transferOpenTo } from './site-transfer.mjs';
 import { partyLedger } from '../payment-advice/party-ledger.mjs';
 import { paymentAdvicePdf } from '../payment-advice/payment-advice-pdf.mjs';
@@ -460,6 +461,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     if (t.id==='E8') a.supplierBills=supplierBillChoices(a,site=>store.list(site));
     if (t.id==='E9') a.freightTrips=freightAdviceChoices(a,site=>store.list(site));
     if (t.id==='E21') a.voucherChoices=voucherChoices(a,site=>store.list(site));
+    if (t.id==='E23') a.debitNoteChoices=debitNoteChoices(a,site=>store.list(site));
     res.send(detailPage(a,blank,store.list(a.site),[],null,store.definition(t.id,a.site)));
   });
   // A saved purchase order as a PDF, for anyone who may open the record.
@@ -577,6 +579,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
       if (doc.type==='E8') a.supplierBills=supplierBillChoices(a,site=>store.list(site),{recordId:doc.id,savedGrn:doc.data.grn});
       if (doc.type==='E9'&&doc.data.location!==undefined) a.freightTrips=freightAdviceChoices(a,site=>store.list(site),{recordId:doc.id});
       if (doc.type==='E21') a.voucherChoices=voucherChoices(a,site=>store.list(site));
+      if (doc.type==='E23') a.debitNoteChoices=debitNoteChoices(a,site=>store.list(site));
       let picture=null;
       if(doc.type==='E1') {
         // Historical records remain readable if their date predates the site's opening stock.
@@ -845,18 +848,18 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
         if((writer.site!==actor.site||writer.profile!==actor.profile)&&!req.activateEntryContext) throw Error('Open the freight advice from the site of its trips.');
       }
       // A voucher is filed under the site chosen as its Location, worked as Accounts there.
-      if(req.body.type==='E21' && ['Submit','Save draft'].includes(req.body.action)) {
+      if(['E21','E23'].includes(req.body.type) && ['Submit','Save draft'].includes(req.body.action)) {
         const places=new Map();
         for(const [site] of openSites(actor)) for(const row of store.list(site)) places.set(row.id,row.site);
-        writer=voucherWriter(actor,req.body.data?.location,places.get(req.params.id));
-        if((writer.site!==actor.site||writer.profile!==actor.profile)&&!req.activateEntryContext) throw Error('Open the voucher from the site of its Location.');
+        writer=voucherWriter(actor,req.body.data?.location,places.get(req.params.id),req.body.type==='E23'?'debit note':'voucher');
+        if((writer.site!==actor.site||writer.profile!==actor.profile)&&!req.activateEntryContext) throw Error('Open the '+(req.body.type==='E23'?'debit note':'voucher')+' from the site of its Location.');
       }
       // The vendor bank details Treasury pays to are kept on the advice, from the Account Master, never from the page.
       delete req.body.bankDetails;
       if(req.body.action==='Confirm UTR'){ const current=store.list(writer.site).find(row=>row.id===req.params.id); const party=current?.result?.supplier??current?.data?.party;
         if(party&&actor.accountBanks?.[party]) req.body.bankDetails=actor.accountBanks[party]; }
       const doc=store.write(req.params.id,writer,req.body);
-      if(['E3','E4','E8','E9','E18','E21'].includes(doc.type)&&(writer.site!==actor.site||writer.profile!==actor.profile)) req.activateEntryContext({site:writer.site,role:writer.profile});
+      if(['E3','E4','E8','E9','E18','E21','E23'].includes(doc.type)&&(writer.site!==actor.site||writer.profile!==actor.profile)) req.activateEntryContext({site:writer.site,role:writer.profile});
       // A saved indent goes to its approvers on Telegram. Delivery never holds up or fails the save.
       if (req.body.action==='Save indent' && doc.type==='E1') indentApproval?.requested(doc);
       // A saved purchase order goes to its own approvers with its PDF. Taking it back to edit withdraws the request.
