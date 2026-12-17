@@ -1,7 +1,6 @@
+const siteDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' });
 export function siteToday(now = new Date()) {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit',
-  }).format(now);
+  return siteDay.format(now);
 }
 
 export function validateDraft({ quantity, requiredBy, remarks }, today = siteToday()) {

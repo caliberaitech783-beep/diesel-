@@ -52,25 +52,45 @@ export function allocateLots(lots, allocations) {
 // { site key: { storage: [{ ref, date, qty, rate }] } } from every saved entry, leaving out the entry being worked on.
 // With log, every movement in or out of a storage is also listed there, in date order, for the Stock Statement.
 export function transferStock(all, { exclude, log } = {}) {
-  const stock = {};
-  const at = (site, storage) => ((stock[site] ??= {})[storage] ??= []);
+  // Each storage keeps its lots indexed while the movements replay, so a fill touches only its own lot; the lots are put
+  // in FIFO order (date, then GRN) once, at the end. The answer is the same as sorting after every movement.
+  const stock = {}, shelves = new Map();
+  let made = 0;
+  const shelf = (site, storage) => {
+    const place = (stock[site] ??= {});
+    place[storage] ??= [];
+    const key = site + '\u0000' + storage;
+    let found = shelves.get(key);
+    if (!found) { found = { site, storage, exact: new Map(), byRefDate: new Map() }; shelves.set(key, found); }
+    return found;
+  };
   const note = (site, storage, qty, value, move) => { if (log && qty) log.push({ site, storage, qty: round(qty), value: money(value), ...move }); };
   const add = (site, storage, lot, move) => {
     if (!(lot.qty > 0)) return;
     note(site, storage, lot.qty, lot.qty * lot.rate, move);
-    const lots = at(site, storage), same = lots.find(row => row.ref === lot.ref && row.date === lot.date && row.rate === lot.rate);
-    if (same) same.qty = round(same.qty + lot.qty); else lots.push({ ...lot, qty: round(lot.qty) });
-    lots.sort((a, b) => a.date.localeCompare(b.date) || a.ref.localeCompare(b.ref, 'en', { numeric: true }));
+    const place = shelf(site, storage), exact = lot.ref + '\u0000' + lot.date + '\u0000' + lot.rate, same = place.exact.get(exact);
+    if (same) { same.qty = round(same.qty + lot.qty); return; }
+    const kept = { ...lot, qty: round(lot.qty) };
+    Object.defineProperty(kept, 'made', { value: made++, enumerable: false });
+    place.exact.set(exact, kept);
+    const pair = lot.ref + '\u0000' + lot.date;
+    (place.byRefDate.get(pair) ?? place.byRefDate.set(pair, []).get(pair)).push(kept);
   };
   const remove = (site, storage, taken, move) => {
-    const lots = at(site, storage);
+    const place = shelf(site, storage);
     const qty = (taken ?? []).reduce((sum, lot) => sum + Number(lot.take || 0), 0);
     note(site, storage, -qty, -(taken ?? []).reduce((sum, lot) => sum + Number(lot.take || 0) * Number(lot.rate || 0), 0), move);
+    const touched = [];
     for (const lot of taken ?? []) {
-      const from = lots.find(row => row.ref === lot.ref && row.date === lot.date);
-      if (from) from.qty = round(Math.max(0, from.qty - lot.take));
+      const from = place.byRefDate.get(lot.ref + '\u0000' + lot.date)?.[0];
+      if (from) { from.qty = round(Math.max(0, from.qty - lot.take)); touched.push(from); }
     }
-    stock[site][storage] = lots.filter(row => row.qty > 0);
+    // Lots taken to nothing leave the storage, as before.
+    for (const from of touched) if (!(from.qty > 0)) {
+      const pair = from.ref + '\u0000' + from.date, list = place.byRefDate.get(pair);
+      if (list) { const left = list.filter(row => row !== from); if (left.length) place.byRefDate.set(pair, left); else place.byRefDate.delete(pair); }
+      if (place.exact.get(from.ref + '\u0000' + from.date + '\u0000' + from.rate) === from) place.exact.delete(from.ref + '\u0000' + from.date + '\u0000' + from.rate);
+    }
   };
   const share = (taken, part, whole) => (taken ?? []).map(lot => ({ ref: lot.ref, date: lot.date, rate: lot.rate, qty: whole ? lot.take * part / whole : 0 }));
   const events = [];
@@ -114,6 +134,11 @@ export function transferStock(all, { exclude, log } = {}) {
   }
   events.sort((a, b) => a[0].localeCompare(b[0]) || String(a[1]).localeCompare(String(b[1])));
   for (const [, , run] of events) run();
+  for (const place of shelves.values()) {
+    const lots = [...place.byRefDate.values()].flat().filter(lot => lot.qty > 0)
+      .sort((a, b) => a.date.localeCompare(b.date) || a.ref.localeCompare(b.ref, 'en', { numeric: true }) || a.made - b.made);
+    stock[place.site][place.storage] = lots;
+  }
   return stock;
 }
 export const lotsAt = (stock, site, storage) => stock[siteKey(site)]?.[storage] ?? [];

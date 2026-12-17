@@ -46,17 +46,77 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
   db.exec('CREATE TABLE IF NOT EXISTS entry_review_people(actor TEXT PRIMARY KEY,name TEXT NOT NULL)');
   // Each history step keeps the name of the person who did it (added later; older steps have none).
   if (!db.prepare('PRAGMA table_info(entry_review_history)').all().some(column=>column.name==='person')) db.exec('ALTER TABLE entry_review_history ADD COLUMN person TEXT');
-  // Every record, newest first. One page load reads them several times, so the read is kept for the rest of that turn of
-  // the server and reused; any change to the database (a save, a delete, a history step) starts a fresh read at once.
-  let readAll=null;
-  const changes=db.prepare('SELECT total_changes() AS n');
-  const all = () => {
-    const key=changes.get().n;
-    if (readAll?.key===key) return readAll.rows;
-    const rows=db.prepare('SELECT document FROM entry_review_docs ORDER BY rowid DESC').all().map(unpack);
-    readAll={key,rows}; setImmediate(()=>{ if (readAll?.rows===rows) readAll=null; });
-    return rows;
-  };
+  // Every record, newest first, kept decoded in memory between requests. The database itself logs which records change
+  // (a trigger on every insert, update and delete, rolled back with the change), so after a save only those records are
+  // read again; reads with nothing changed cost nothing. Another connection writing the same file (PRAGMA data_version)
+  // or a gap in the log reads everything again. Callers outside this store get shallow copies, so a page adding fields
+  // to a record for one person never shows them to another.
+  db.exec(`CREATE TABLE IF NOT EXISTS entry_review_changes(seq INTEGER PRIMARY KEY AUTOINCREMENT,id TEXT NOT NULL);
+    CREATE TRIGGER IF NOT EXISTS entry_review_docs_insert AFTER INSERT ON entry_review_docs BEGIN INSERT INTO entry_review_changes(id) VALUES(NEW.id); END;
+    CREATE TRIGGER IF NOT EXISTS entry_review_docs_update AFTER UPDATE ON entry_review_docs BEGIN INSERT INTO entry_review_changes(id) VALUES(NEW.id); END;
+    CREATE TRIGGER IF NOT EXISTS entry_review_docs_delete AFTER DELETE ON entry_review_docs BEGIN INSERT INTO entry_review_changes(id) VALUES(OLD.id); END;`);
+  const changes=db.prepare('SELECT total_changes() AS n'), version=db.prepare('PRAGMA data_version');
+  const lastChange=db.prepare('SELECT coalesce(max(seq),0) AS seq FROM entry_review_changes'), firstChange=db.prepare('SELECT min(seq) AS seq FROM entry_review_changes');
+  const changedSince=db.prepare('SELECT seq,id FROM entry_review_changes WHERE seq>? ORDER BY seq'), oneRow=db.prepare('SELECT rowid AS r,document FROM entry_review_docs WHERE id=?');
+  const frozen=Boolean(process.env.NODE_TEST_CONTEXT);
+  const freeze=value=>{ if(frozen&&value&&typeof value==='object'&&!Object.isFrozen(value)){ Object.freeze(value); for(const key of Object.keys(value)) freeze(value[key]); } return value; };
+  let cache=null;
+  const stamp=()=>changes.get().n+':'+Object.values(version.get())[0];
+  function readEverything() {
+    const seq=lastChange.get().seq;
+    const rows=db.prepare('SELECT rowid AS r,document FROM entry_review_docs ORDER BY rowid DESC').all();
+    cache={key:stamp(),seq,rows:rows.map(row=>freeze(unpack(row))),order:rows.map(row=>row.r)};
+    cache.at=new Map(cache.rows.map((row,index)=>[row.id,index]));
+    // Keep the log short: what every reader has seen can go.
+    if (seq>5000) db.prepare('DELETE FROM entry_review_changes WHERE seq<=?').run(seq-1000);
+  }
+  // Records read while a save is still open may be undone by its ROLLBACK, which leaves no trace in the change log; they
+  // are read again once no save is open, and the log position is taken from the database again.
+  let unsure=new Set(), txnFrom=null;
+  function settle() {
+    if (!cache||!unsure.size||db.isTransaction) return;
+    if (unsure.has('*')) { unsure=new Set(); return readEverything(); }
+    const ids=[...unsure]; unsure=new Set();
+    for (const id of ids) place(id);
+    cache.at=new Map(cache.rows.map((row,index)=>[row.id,index]));
+    // Read the log again from before that save: what it committed, and anything after it, is applied once more.
+    if (txnFrom!==null) cache.seq=Math.min(cache.seq,txnFrom);
+    txnFrom=null; cache.key=null;
+  }
+  function place(id) {
+    const found=oneRow.get(id), index=cache.at ? cache.at.get(id) : cache.rows.findIndex(row=>row.id===id);
+    if (index!==undefined&&index>=0) { cache.rows.splice(index,1); cache.order.splice(index,1); }
+    if (found) {
+      // Newest first by rowid: a new record goes to the front, an updated one keeps its place.
+      let at=0, high=cache.order.length;
+      while (at<high) { const mid=(at+high)>>1; if (cache.order[mid]>found.r) at=mid+1; else high=mid; }
+      cache.rows.splice(at,0,freeze(unpack(found))); cache.order.splice(at,0,found.r);
+    }
+    cache.at=null;
+  }
+  function refresh() {
+    settle();
+    const key=stamp();
+    if (cache?.key===key) return;
+    if (!cache) { if (db.isTransaction) unsure=new Set(['*']); return readEverything(); }
+    const first=firstChange.get().seq, since=changedSince.all(cache.seq);
+    if (first!==null&&first>cache.seq+1&&since.length) { if (db.isTransaction) unsure.add('*'); return readEverything(); }
+    if (since.length>2000) { if (db.isTransaction) unsure.add('*'); return readEverything(); }
+    const open=db.isTransaction;
+    if (open&&since.length&&txnFrom===null) txnFrom=cache.seq;
+    for (const {seq,id} of since) { place(id); cache.seq=seq; if (open) unsure.add(id); }
+    if (!cache.at) cache.at=new Map(cache.rows.map((row,index)=>[row.id,index]));
+    cache.key=key;
+  }
+  const all = () => { refresh(); return cache.rows; };
+  const copies = rows => rows.map(row=>({...row}));
+  // Stock by storage worked out from every record, kept until the next change; each caller gets its own copy.
+  let stockMemo=null;
+  function stockNow(exclude) {
+    const rows=all(), left=exclude&&cache.at?.has(exclude)?exclude:undefined, key=cache.key+'|'+cache.seq+'|'+(left??'');
+    if (stockMemo?.key!==key) stockMemo={key,value:transferStock(rows,{exclude:left})};
+    return structuredClone(stockMemo.value);
+  }
   const moves = () => db.prepare('SELECT * FROM entry_review_moves ORDER BY seq').all();
   const get = id => unpack(db.prepare('SELECT document FROM entry_review_docs WHERE id=?').get(id));
   migrateHistoricalDocumentNumbers(db);
@@ -295,7 +355,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
   // GRNs posted before their vouchers were made automatically get them once, dated on the GRN's own date, so GR/IR
   // holds every GRN's credit for its Purchase Bill to clear. Runs before the bills' vouchers, which read it.
   function backfillGrnVouchers() {
-    const waiting=all().filter(row=>row.type==='E7'&&row.status==='Posted'&&!row.result?.voucher);
+    const waiting=all().filter(row=>row.type==='E7'&&row.status==='Posted'&&!row.result?.voucher).map(row=>get(row.id));
     for (const grn of waiting) {
       try {
         db.exec('BEGIN IMMEDIATE');
@@ -308,7 +368,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
   // Purchase Bills passed before their vouchers were made automatically get them once, dated on their pass date.
   function backfillBillVouchers() {
     // A bill whose vouchers cannot be made yet is tried again at the next start, once what was missing is there.
-    const waiting=all().filter(row=>row.type==='E8'&&row.status==='Posted'&&row.data?.location!==undefined&&!row.result?.voucher);
+    const waiting=all().filter(row=>row.type==='E8'&&row.status==='Posted'&&row.data?.location!==undefined&&!row.result?.voucher).map(row=>get(row.id));
     for (const bill of waiting) {
       try {
         db.exec('BEGIN IMMEDIATE');
@@ -322,7 +382,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
   // Purchase Bills passed when TDS had a voucher of its own: the TDS lines move onto the bill's purchase voucher, once,
   // and the separate TDS voucher is superseded, so every bill has one voucher.
   function mergeBillTdsVouchers() {
-    const waiting=all().filter(row=>row.type==='E8'&&row.status==='Posted'&&row.result?.voucher?.id&&row.result?.tdsVoucher?.id);
+    const waiting=all().filter(row=>row.type==='E8'&&row.status==='Posted'&&row.result?.voucher?.id&&row.result?.tdsVoucher?.id).map(row=>get(row.id));
     for (const bill of waiting) {
       try {
         db.exec('BEGIN IMMEDIATE');
@@ -822,8 +882,9 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
   function retireFreightAdvices(numbers) {
     for (const number of numbers) {
       // By number, whichever form it was made on: an older one-GRN debit note has no vouchers to remove.
-      const advice=all().find(row=>row.type==='E9'&&formatIndentNumber(row.number)===number);
-      if (!advice) continue;
+      const found=all().find(row=>row.type==='E9'&&formatIndentNumber(row.number)===number);
+      if (!found) continue;
+      const advice=get(found.id);
       try { deleteFreightAdvice(advice); console.log('Diesel deleted the Freight Advice '+number); }
       catch (error) { console.error('Diesel could not delete '+number+':',error?.message??error); }
     }
@@ -832,7 +893,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
   // date, oldest issue first. An issue whose voucher cannot be made keeps the reason and is tried again at the next start.
   function backfillIssueVouchers() {
     const waiting=all().filter(row=>row.type==='E11'&&row.status==='Posted'&&isFuelIssue(row)&&!row.result?.voucher)
-      .sort((a,b)=>String(a.day).localeCompare(String(b.day))||String(a.created??'').localeCompare(String(b.created??'')));
+      .sort((a,b)=>String(a.day).localeCompare(String(b.day))||String(a.created??'').localeCompare(String(b.created??''))).map(row=>get(row.id));
     for (const issue of waiting) {
       try {
         db.exec('BEGIN IMMEDIATE');
@@ -846,7 +907,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
   }
   // Approved purchase orders from before schedules were made automatically get theirs once, oldest first.
   function backfillSchedules() {
-    const waiting=all().filter(row=>row.type==='E2'&&row.status==='Posted'&&!row.result?.schedule).sort((a,b)=>String(a.day).localeCompare(String(b.day)));
+    const waiting=all().filter(row=>row.type==='E2'&&row.status==='Posted'&&!row.result?.schedule).sort((a,b)=>String(a.day).localeCompare(String(b.day))).map(row=>get(row.id));
     for (const po of waiting) {
       try {
         db.exec('BEGIN IMMEDIATE');
@@ -865,12 +926,12 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
   retireFreightAdvices(['CMLL/DNF/MOB/26-27/00001']);
   return {read,write,remove,removeFreightAdvice,fresh,openIndent,definition,stockPicture,storageBalances,dayFor,approveIndent,decideOrder,decidePayment,decideTransfer,savePayment,previewPayment,
     paymentReferences:(actor,query)=>paymentReferences(paymentContext(actor,query),all()),
-    transferStock:exclude=>transferStock(all(),{exclude}),
+    transferStock:exclude=>stockNow(exclude),
     // Every movement in or out of a storage, in date order, for the Stock Statement.
     stockMovements:()=>{ const log=[]; transferStock(all(),{log}); return log; },
     // Every posted Vehicle fuel issue made on the Diesel Issue Register form, whichever site it is filed under.
     // Every saved entry of every site, for the Document Reference strip; opening one still checks access.
-    everyEntry:()=>[...all()],
+    everyEntry:()=>copies(all()),
     // Why an entry cannot be edited or deleted by this person now; empty when it can.
     changeRefusal:(id,actor,options)=>{ const doc=get(id); return doc?changeRefusal(doc,actor,options):'This entry is no longer there.'; },
     fuelIssues:()=>all().filter(row=>row.status==='Posted'&&isFuelIssue(row)),
@@ -884,7 +945,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
       return (found.find(row=>row.status!=='Superseded')??found[0])?.id;
     },
     whereIs:id=>{ const doc=get(id); return doc?{site:doc.site,type:doc.type,status:doc.status,maker:doc.maker}:undefined; },
-    currentShift:(site,now=new Date())=>calendarFor?.(site).shift(now)?.name,list:site=>all().filter(r=>visible(r,site)),history:id=>
+    currentShift:(site,now=new Date())=>calendarFor?.(site).shift(now)?.name,list:site=>copies(all().filter(r=>visible(r,site))),history:id=>
     db.prepare('SELECT actor,action,stamp,snapshot,person FROM entry_review_history WHERE doc=? ORDER BY seq').all(id)
       .map(({snapshot,actor,person,...row})=>{
         const {lastAction,shift}=JSON.parse(snapshot), named={...row,login:actor,actor:person||knownName(actor)||roleName(actor)};
