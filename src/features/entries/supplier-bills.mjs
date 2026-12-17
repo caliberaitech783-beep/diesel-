@@ -5,26 +5,34 @@ import { locationName } from './site-locations.mjs';
 import { accountVendor } from './account-vendors.mjs';
 import { formatIndentNumber } from './indent-details.mjs';
 import { breakupOf } from './assets/purchase-order-rates.js';
+import { purchaseOrderTotals } from './assets/purchase-order-totals.js';
+
+// The basic rate row of a breakup, however it is labelled (Basic rate, Basic Rate (₹/Ltr), Basic price) — never Basic Excise Duty.
+const isBasic = label => /^\s*basic\b/i.test(label ?? '') && !/excise|duty/i.test(label ?? '');
 
 // The supplier bills diesel at its basic rate; duty and VAT are added in the bill footer. The basic rate is the one in the
-// purchase order's rate breakup (from the Rate Master). An order without a breakup falls back to the GRN's rate.
+// purchase order's rate breakup (from the Rate Master). An order without a breakup bills at its typed rate before footer duties; only an order with no rate at all falls back to the GRN's rate.
 // The excise and VAT the bill charges come from its purchase order's Rate Master breakup: Basic Excise Duty is the per-litre
 // total of Excise, Additional Excise, Special Additional Excise and AID; VAT is the CST percent, worked back from the CST per
 // litre on the basic (less discount) plus those duties. An older order that typed them keeps its own figures.
 export function orderDuties(order) {
   const rows = breakupOf(order?.data?.rateBreakup), rate = pattern => Number(rows.find(item => pattern.test(item.label ?? ''))?.rate) || 0;
   const typedExcise = order?.data?.exciseRate, typedVat = order?.data?.vatPercent;
-  if (!rows.some(item => /^basic rate$/i.test(item.label ?? ''))) return { bedRate: typedExcise ?? '', vatPercent: typedVat ?? '' };
+  if (!rows.some(item => isBasic(item.label))) return { bedRate: typedExcise ?? '', vatPercent: typedVat ?? '' };
   const duty = rate(/^excise duty$/i) + rate(/^additional excise duty$/i) + rate(/^special additional excise duty$/i) + rate(/^aid$/i);
-  const before = rate(/^basic rate$/i) - rate(/discount/i) + duty, cst = rate(/^cst$/i);
+  const before = (Number(rows.find(item => isBasic(item.label))?.rate) || 0) - rate(/discount/i) + duty, cst = rate(/^cst$/i);
   const round = (value, places) => Math.round(value * 10 ** places) / 10 ** places;
   return { bedRate: typedExcise ?? round(duty, 4), vatPercent: typedVat ?? (before > 0 ? round(cst / before * 100, 2) : 0) };
 }
-// The bill's material rate: the order's basic rate less its discount on the basic price.
+// The bill's material rate: the order's basic rate less its discount on the basic price. An order without a Rate Master
+// breakup bills at the rate typed on it (after its discount), before the excise, VAT and round off of its footer.
 const basicRate = order => {
-  const rows = breakupOf(order?.data?.rateBreakup), row = rows.find(item => /^basic rate$/i.test(item.label ?? ''));
+  const rows = breakupOf(order?.data?.rateBreakup), row = rows.find(item => isBasic(item.label));
   const discount = Number(rows.find(item => /discount/i.test(item.label ?? ''))?.rate) || 0;
-  return row && Number(row.rate) > 0 ? Math.round((Number(row.rate) - discount) * 1e5) / 1e5 : undefined;
+  if (row && Number(row.rate) > 0) return Math.round((Number(row.rate) - discount) * 1e5) / 1e5;
+  if (!order?.data) return undefined;
+  const typed = Number(purchaseOrderTotals(order.data).netRate);
+  return typed > 0 ? Math.round(typed * 1e5) / 1e5 : undefined;
 };
 
 const open = row => !['Draft','Returned','Superseded'].includes(row.status);
