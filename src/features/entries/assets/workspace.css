@@ -538,3 +538,22 @@ section.dash-card { position: relative; } .chart[data-tip] { cursor: crosshair; 
 .dash-range .dmy-box > .dmy-pick { right: 0; }
 .dash-range > span:not(.dmy-box) { color: var(--muted); padding: 0 2px; }
 @media (max-width: 720px) { .dash-range > svg { display: none; } }
+
+/* Smart party search with a clear button. */
+.smart-pick-source { position: absolute !important; width: 1px !important; height: 1px !important; opacity: 0 !important; pointer-events: none !important; overflow: hidden; }
+.smart-pick, .smart-pick-inline { position: relative; display: block; }
+.smart-pick-input { width: 100%; padding-right: 34px !important; }
+.smart-pick-inline > input { width: 100%; padding-right: 34px !important; }
+.smart-pick-clear { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 24px; height: 24px; min-height: 0; padding: 0; border: 0; border-radius: 50%;
+  background: var(--surface-2, #eef1f5); color: var(--muted, #6f7c8f); font-size: 16px; line-height: 1; display: grid; place-items: center; cursor: pointer; z-index: 2; }
+.smart-pick-clear:hover { background: #fde8e8; color: #c23b3b; }
+.smart-pick-clear[hidden] { display: none; }
+.smart-pick.is-fixed .smart-pick-input { background: var(--surface-2, #f1f4f9); }
+.smart-pick-list { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 70; max-height: 300px; overflow-y: auto; margin: 0; padding: 4px; list-style: none;
+  background: var(--surface, #fff); border: 1px solid var(--line, #dfe5ee); border-radius: 10px; box-shadow: 0 12px 32px #16233a26; }
+.smart-pick-list[hidden] { display: none; }
+.smart-pick-list li { padding: 8px 10px; border-radius: 7px; cursor: pointer; font-size: 13.5px; line-height: 1.3; }
+.smart-pick-list li small { display: block; font-size: 11.5px; color: var(--muted, #6f7c8f); }
+.smart-pick-list li[aria-selected="true"], .smart-pick-list li:hover { background: #eef3fd; }
+.smart-pick-list li mark { background: #fff1b8; color: inherit; border-radius: 2px; padding: 0; }
+.smart-pick-list .smart-pick-none { color: var(--muted, #6f7c8f); cursor: default; background: none !important; }

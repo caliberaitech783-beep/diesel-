@@ -188,7 +188,8 @@ test('the new form uses the supplied section layout and escapes party and refere
   // The maker types no UTR: Treasury records it after paying.
   assert.doesNotMatch(html,/UTR number|name="utrNo"/);
   // Every Account Master party is offered, the amount to debit may be typed, and surcharge, cess and print name are gone.
-  assert.match(html,/<option value="RELIANCE INDUSTRIES LTD\(BG\)">RELIANCE INDUSTRIES LTD\(BG\)<\/option>/);
+  // Each party carries its A/C code and city, so the party search finds it by either.
+  assert.match(html,/<option value="RELIANCE INDUSTRIES LTD\(BG\)" data-extra="A\/C [0-9]+[^"]*">RELIANCE INDUSTRIES LTD\(BG\)<\/option>/);
   assert.match(html,/<input name="amount" type="number" step="0\.01" min="0\.01" data-payment-amount value="">/);
   assert.doesNotMatch(html,/Surcharge on TDS|Cess on TDS|Print name|Payment details<\/h2>/);
   assert.match(html,/Payment, UTR and attachments<\/h2><div class="advice-grid advice-grid-4"><label>Mode<select name="mode"/);

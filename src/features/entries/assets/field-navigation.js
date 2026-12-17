@@ -86,6 +86,8 @@
       let field = target.closest?.('input, select, textarea, button') ?? target.closest?.('label')?.control;
       if (field?.matches('[data-indent-toggle]')) field = field.closest('.po-indent-picker')?.querySelector('[data-field-picker]');
       if (field?.matches('[data-dispatch-po-open]')) field = field.closest('.dispatch-po-field')?.querySelector('[data-dispatch-po-number]');
+      // A smart search box stands for the hidden list it fills.
+      if (field?.classList?.contains('smart-pick-input') || field?.classList?.contains('smart-pick-clear')) field = field.closest('.smart-pick')?.previousElementSibling ?? field;
       return usable(field) ? field : null;
     };
     const guard = event => {
@@ -107,6 +109,8 @@
         if (missing) { event.preventDefault(); stay(missing); }
         return;
       }
+      // A smart search box handles its own Enter (it picks the highlighted name).
+      if (field.classList?.contains('smart-pick-input')) { cancel(); return; }
       const missing = usable(field) && blocker(field);
       if (event.key === 'Enter' && missing) { event.preventDefault(); stay(missing); return; }
       if (field.matches('button[type=submit]')) { cancel(); return; }
