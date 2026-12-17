@@ -204,10 +204,11 @@ test('with a TDS percent of 0 the TDS deductible amount is 0', t => {
 });
 
 test('the TDS deducted on a payment advice is on its payment voucher: party Dr gross, TDS payable Cr, bank Cr net', () => {
-  const [voucher] = paymentVouchers({ id: 'pa', site: 'Jayant', number: 'CMLL/PAD/X/00011', data: { location: 'CMPL Nagpur', tdsNature: 'TDS ON PURCHASE 194Q' },
-    result: { supplier: 'RELIANCE INDUSTRIES LTD(BG)', amount: 500000, tds: 500, net: 499500, paymentBank: 'HDFC BANK', onAccount: true, allocations: [] } },
+  const [voucher] = paymentVouchers({ id: 'pa', site: 'Jayant', day: '2026-12-17', number: 'CMLL/PAD/X/00011', data: { location: 'CMPL Nagpur', tdsNature: 'TDS ON PURCHASE 194Q' },
+    result: { supplier: 'RELIANCE INDUSTRIES LTD(BG)', amount: 500000, tds: 500, net: 499500, paymentBank: 'HDFC BANK', paymentMode: 'NEFT', utr: '1234567894', onAccount: true, allocations: [] } },
     [{ name: 'TDS 194Q PURCHASE OF GOODS PAYABLE' }]);
   assert.deepEqual(voucher.result.lines.map(line => [line.side, line.account, line.amount]),
     [['Dr', 'RELIANCE INDUSTRIES LTD(BG)', 500000], ['Cr', 'TDS 194Q PURCHASE OF GOODS PAYABLE', 500], ['Cr', 'HDFC BANK', 499500]]);
   assert.equal(voucher.result.total, 500000);
+  assert.equal(voucher.data.narration, 'Being payment made to RELIANCE INDUSTRIES LTD(BG) vide CMLL/PAD/X/00011 · dated on 17/12/2026 NEFT UTR 1234567894');
 });
