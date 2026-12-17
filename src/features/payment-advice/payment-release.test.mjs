@@ -180,3 +180,16 @@ test('a passed bill is paid at its amount less the TDS taken on its basic: ₹1,
   const bill2 = w.put('E8', { grn: grn2.id, bill: 'B-131', billDate: day }, { supplier, amount: 130000, payable: 130000, tdsOn: 50000, tds: 50, netBalance: 129950, match: 'Passed' });
   assert.equal(w.store.paymentReferences(actor(), { day }).find(row => row.id === bill2.id).balance, 79950);
 });
+
+test('a passed bill is offered even when its purchase order is filed under another site, and the party is matched however it is written', t => {
+  const w = setup(t);
+  const order = { id: randomUUID(), type: 'E2', site: 'Majri', day, status: 'Posted', number: 'E2-elsewhere', data: { supplier, terms: 'Credit' }, result: { value: 130000, vat: 10, litres: 1000 } };
+  w.db.prepare('INSERT INTO entry_review_docs VALUES(?,?)').run(order.id, JSON.stringify(order));
+  const receipt = w.put('E7', { po: order.id }, { supplier: ' ' + supplier.toLowerCase() + ' ' });
+  const bill = w.put('E8', { grn: receipt.id, bill: 'B-140', billDate: day }, { supplier: supplier.toLowerCase(), amount: 130000, payable: 130000, tdsOn: 100000, tds: 100, netBalance: 129900, match: 'Passed' });
+  const listed = w.store.paymentReferences(actor(), { day }).find(row => row.id === bill.id);
+  assert.ok(listed, 'the bill is listed');
+  assert.deepEqual([listed.supplier, listed.balance], [supplier, 129900]);
+  const preview = w.store.previewPayment(actor(), { day, data: { references: [{ reference: bill.id, kind: 'Bill', amount: 129900 }] } });
+  assert.equal(preview.amount, 129900);
+});
