@@ -1,4 +1,5 @@
 import { transferOpenTo } from './site-transfer.mjs';
+import { partyLedger } from '../payment-advice/party-ledger.mjs';
 import { paymentAdvicePdf } from '../payment-advice/payment-advice-pdf.mjs';
 import { recordActionTools } from './record-actions.mjs';
 import { documentReferences } from './document-references.mjs';
@@ -472,6 +473,12 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
       res.attachment((doc.number||'purchase-order-draft').replace(/[^\w.-]+/g,'-')+'.pdf').type('application/pdf').send(Buffer.from(bytes));
     } catch(error) { next(error); }
   });
+  // A party's ledger for the Ledger balance window on a payment advice: opening, total debit and credit, balance, entries.
+  router.get('/party-ledger',(req,res)=>{
+    const party=typeof req.query.party==='string'?req.query.party.trim():'';
+    if (!party) return res.status(422).json({error:'Choose the party first.'});
+    res.json(partyLedger(store.everyEntry(),party,masterRows('account-master')));
+  });
   // A Payment Advice as a PDF in the company layout, once its payment is released (Treasury confirmed the UTR).
   router.get('/record/:id/payment-advice.pdf',async (req,res,next)=>{
     const a=req.dieselActor;
@@ -483,7 +490,9 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
       const rows=store.everyEntry(), party=doc.result?.supplier??doc.data?.party;
       const references=new Map(rows.map(row=>[row.id,formatIndentNumber(row.type==='E8'?row.data?.bill||row.number:row.number)]));
       const bank=accountBankRows(masterRows('account-master'))[party]??{};
-      const bytes=await paymentAdvicePdf(doc,{rows,references,bank,location:doc.data?.location});
+      // Ledger Outstanding: the party's opening from the Account Master plus Diesel's entries, as the ledger window shows.
+      const ledgerBalance=partyLedger(rows,party,masterRows('account-master')).balance;
+      const bytes=await paymentAdvicePdf(doc,{rows,references,bank,location:doc.data?.location,ledgerBalance});
       res.attachment((doc.number||'payment-advice').replace(/[^\w.-]+/g,'-')+'.pdf').type('application/pdf').send(Buffer.from(bytes));
     } catch(error) { next(error); }
   });

@@ -319,3 +319,17 @@ test('a paid Payment Advice downloads as a PDF in the company layout with the Di
   const bytes = await paymentAdvicePdf(doc, { rows: vouchers, bank: { bankName: 'SBI', accountNo: '123', ifsc: 'SBIN0000001' } });
   assert.equal(Buffer.from(bytes).subarray(0, 5).toString(), '%PDF-');
 });
+
+test('a party ledger starts from the Account Master opening and adds Diesel entries from its date', async () => {
+  const { partyLedger } = await import('./party-ledger.mjs');
+  const records = [{ status: 'active', values: { 'A/C Code': '2902', 'A/C Name': 'BPCL CARD', 'Opening Balance (₹)': '1000000', 'Opening Dr/Cr': 'Cr', 'Opening as on': '2026-04-01' } }];
+  const rows = [
+    { id: 'v1', type: 'E21', status: 'Posted', day: '2026-03-31', number: 'OLD', result: { lines: [{ side: 'Dr', account: 'BPCL CARD', amount: 999 }] } },
+    { id: 'v2', type: 'E21', status: 'Posted', day: '2026-12-16', number: 'CMLL/VCH/SCO/26-27/00016', data: { voucherType: 'Journal' }, result: { lines: [{ side: 'Cr', account: 'BPCL CARD', amount: 3230046.05 }] } },
+    { id: 'v3', type: 'E21', status: 'Posted', day: '2026-12-17', number: 'CMLL/VCH/SCO/26-27/00020', data: { voucherType: 'Payment' }, result: { lines: [{ side: 'Dr', account: 'BPCL CARD', amount: 2700000 }] } }];
+  const ledger = partyLedger(rows, 'BPCL CARD', records);
+  assert.deepEqual([ledger.opening.amount, ledger.opening.side, ledger.debit, ledger.credit, ledger.balance.amount, ledger.balance.side, ledger.code],
+    [1000000, 'Cr', 2700000, 3230046.05, 1530046.05, 'Cr', '2902']);
+  assert.deepEqual(ledger.entries.map(row => row.id), ['v3', 'v2'], 'newest first, nothing before the opening date');
+  assert.equal(partyLedger(rows, 'NO SUCH PARTY', records).opening, null);
+});
