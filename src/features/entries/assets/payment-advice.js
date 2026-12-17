@@ -1,3 +1,4 @@
+import { rupeesInWords } from './purchase-order-totals.js';
 const sheet=document.querySelector('[data-payment-advice]');
 const form=document.querySelector('#entry-form');
 if(sheet?.dataset.editable==='true'&&form) {
@@ -44,11 +45,15 @@ if(sheet?.dataset.editable==='true'&&form) {
     const basicBox=field('tdsBasic');if(!basicBox)return;
     // With no purchase order selected there is no advance, so the box is empty, whoever filled it.
     const orders=[...selected.keys()].some(id=>metadata(id)?.kind==='Order'||selected.get(id)?.kind==='Order');
-    if(!orders){basicBox.value='';delete basicBox.dataset.suggested;basicBox.title='';return;}
+    if(!orders){basicBox.value='';delete basicBox.dataset.suggested;delete basicBox.dataset.edited;basicBox.title='';return;}
+    // Once Accounts edits the fetched value (even clearing it to retype), it is theirs until the selection changes.
+    const key=[...selected.keys()].sort().join('|');
+    if(basicBox.dataset.edited==='true'&&basicBox.dataset.for===key)return;
+    delete basicBox.dataset.edited;basicBox.dataset.for=key;
     if(basicBox.value&&basicBox.dataset.suggested!=='true')return;
     let basic=0,known=true;
     for(const [id,chosen] of selected){const row=metadata(id);if(row?.kind!=='Order')continue;if(!(row.basic>0&&row.total>0)){known=false;break;}basic+=row.basic*Math.min(1,Number(chosen.amount)/row.total);}
-    if(known&&basic>0){basicBox.value=(Math.round(basic*100)/100).toFixed(2);basicBox.dataset.suggested='true';basicBox.title='Suggested from the PO basic rate × litres. Change it if the basic value differs.';}
+    if(known&&basic>0){basicBox.value=(Math.round(basic*100)/100).toFixed(2);basicBox.dataset.suggested='true';basicBox.title='Fetched from the PO basic rate × litres. Change it if the basic value differs.';}
     else {basicBox.value='';delete basicBox.dataset.suggested;basicBox.title='';}
   }
   function summary(result) {
@@ -57,6 +62,8 @@ if(sheet?.dataset.editable==='true'&&form) {
     const deducted=result?Number(result.tds)+Number(result.surcharge??0)+Number(result.cess??0):0;
     text('[data-payment-summary-tds]',result?cash(deducted):'—');
     text('[data-payment-net]',result?cash(result.net):'—');
+    text('[data-payment-net-words]',result&&Number(result.net)>0?rupeesInWords(result.net):'');
+    figures();
     // The TDS box shows the fetched amount until Accounts types one.
     if(field('tds'))field('tds').placeholder=result?money(master?master.worked:result.tdsWorked??result.tds):'Fetched';
     text('[data-payment-tds-total]',result?cash(deducted):'—');
@@ -209,7 +216,12 @@ if(sheet?.dataset.editable==='true'&&form) {
   field('tds')?.addEventListener('input',()=>{delete field('tds').dataset.auto;});
   for(const name of ['tds','surcharge','cess','tdsBasic'])field(name)?.addEventListener('input',schedule);
   // A new Basic amount for TDS works the TDS out again from it.
-  field('tdsBasic')?.addEventListener('input',event=>{if(event.isTrusted)delete field('tdsBasic').dataset.suggested;});
+  field('tdsBasic')?.addEventListener('input',event=>{if(event.isTrusted){delete field('tdsBasic').dataset.suggested;field('tdsBasic').dataset.edited='true';}});
+  // Each amount box shows its figure with Indian commas underneath (5,00,000.00), as the other figures read.
+  function figures(){for(const hint of sheet.querySelectorAll('[data-figure-for]')){const box=field(hint.dataset.figureFor),value=Number(box?.value);
+    hint.textContent=box&&box.value!==''&&Number.isFinite(value)?cash(value)+(box.dataset.suggested==='true'?' · fetched, you can change it':''):'';}}
+  for(const name of ['amount','tds','tdsBasic'])field(name)?.addEventListener('input',figures);
+  form.addEventListener('change',figures);figures();
   field('tdsBasic')?.addEventListener('input',()=>{if(field('tds')?.dataset.auto==='true'||!field('tds')?.value){field('tds').value='';field('tds').dataset.auto='true';}});
   // Choosing the location lists the references of every site under it.
   // The advice takes the location of the references it pays: picking references of another location moves the Location box there.
