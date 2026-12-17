@@ -328,9 +328,24 @@ test('a party ledger starts from the Account Master opening and adds Diesel entr
     { id: 'v1', type: 'E21', status: 'Posted', day: '2026-03-31', number: 'OLD', result: { lines: [{ side: 'Dr', account: 'BPCL CARD', amount: 999 }] } },
     { id: 'v2', type: 'E21', status: 'Posted', day: '2026-12-16', number: 'CMLL/VCH/SCO/26-27/00016', data: { voucherType: 'Journal' }, result: { lines: [{ side: 'Cr', account: 'BPCL CARD', amount: 3230046.05 }] } },
     { id: 'v3', type: 'E21', status: 'Posted', day: '2026-12-17', number: 'CMLL/VCH/SCO/26-27/00020', data: { voucherType: 'Payment' }, result: { lines: [{ side: 'Dr', account: 'BPCL CARD', amount: 2700000 }] } }];
-  const ledger = partyLedger(rows, 'BPCL CARD', records);
+  const ledger = partyLedger(rows, 'BPCL CARD', records, { today: '2026-12-17' });
   assert.deepEqual([ledger.opening.amount, ledger.opening.side, ledger.debit, ledger.credit, ledger.balance.amount, ledger.balance.side, ledger.code],
     [1000000, 'Cr', 2700000, 3230046.05, 1530046.05, 'Cr', '2902']);
   assert.deepEqual(ledger.entries.map(row => row.id), ['v3', 'v2'], 'newest first, nothing before the opening date');
+  assert.deepEqual(ledger.entries.map(row => [row.balance.amount, row.balance.side]), [[1530046.05, 'Cr'], [4230046.05, 'Cr']], 'running balance per entry');
   assert.equal(partyLedger(rows, 'NO SUCH PARTY', records).opening, null);
+});
+
+test('the ledger opening is always the balance on 1 April of the current financial year', async () => {
+  const { partyLedger, financialYearStart } = await import('./party-ledger.mjs');
+  assert.equal(financialYearStart('2027-02-10'), '2026-04-01');
+  assert.equal(financialYearStart('2026-04-01'), '2026-04-01');
+  const records = [{ status: 'active', values: { 'A/C Name': 'NAYARA', 'Opening Balance (₹)': '500', 'Opening Dr/Cr': 'Dr', 'Opening as on': '2025-06-01' } }];
+  const rows = [
+    { id: 'a', type: 'E21', status: 'Posted', day: '2025-09-01', number: 'A', result: { lines: [{ side: 'Cr', account: 'NAYARA', amount: 800 }] } },
+    { id: 'b', type: 'E21', status: 'Posted', day: '2026-05-01', number: 'B', result: { lines: [{ side: 'Dr', account: 'NAYARA', amount: 100 }] } }];
+  const ledger = partyLedger(rows, 'NAYARA', records, { today: '2026-12-17' });
+  assert.deepEqual([ledger.opening.amount, ledger.opening.side, ledger.opening.asOn], [300, 'Cr', '2026-04-01']);
+  assert.deepEqual(ledger.entries.map(row => row.id), ['b'], 'only this year\'s entries are listed');
+  assert.deepEqual([ledger.balance.amount, ledger.balance.side, ledger.entries[0].balance.amount], [200, 'Cr', 200]);
 });

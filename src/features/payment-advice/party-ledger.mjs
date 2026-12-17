@@ -17,21 +17,37 @@ export function partyOpening(records, party) {
   return { amount: cents(amount), side: one(v['Opening Dr/Cr']) === 'Cr' ? 'Cr' : 'Dr', asOn: one(v['Opening as on']), code: one(v['A/C Code']) };
 }
 
-export function partyLedger(rows, party, records = []) {
-  const name = one(party).toUpperCase(), opening = partyOpening(records, party);
+const istDay = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+// 1 April of the financial year that holds the given day (yyyy-mm-dd).
+export function financialYearStart(day = istDay()) {
+  const [year, month] = String(day).split('-').map(Number);
+  return `${month >= 4 ? year : year - 1}-04-01`;
+}
+
+// The ledger for the current financial year: the opening is always the balance on its first day (1 April) — the Account
+// Master opening plus any Diesel entries between that opening's date and 1 April — then this year's entries, newest
+// first, each with the running balance after it.
+export function partyLedger(rows, party, records = [], { today = istDay() } = {}) {
+  const name = one(party).toUpperCase(), master = partyOpening(records, party), fyStart = financialYearStart(today);
+  const from = master?.asOn && master.asOn > fyStart ? master.asOn : fyStart;
+  let carried = master ? signed(master.amount, master.side) : 0;
   const entries = [];
   for (const row of rows ?? []) {
     if (row.type !== 'E21' || row.status !== 'Posted') continue;
-    if (opening?.asOn && String(row.day ?? '') < opening.asOn) continue;
+    const day = String(row.day ?? '');
+    if (master?.asOn && day < master.asOn) continue;
     for (const line of row.result?.lines ?? row.data?.lines ?? []) {
       if (one(line.account).toUpperCase() !== name) continue;
-      const amount = cents(line.amount);
-      entries.push({ id: row.id, day: row.day, number: formatIndentNumber(row.number || ''), kind: row.data?.voucherType ?? row.result?.voucherType ?? 'Voucher',
-        dr: line.side === 'Cr' ? 0 : amount, cr: line.side === 'Cr' ? amount : 0 });
+      const amount = cents(line.amount), dr = line.side === 'Cr' ? 0 : amount, cr = line.side === 'Cr' ? amount : 0;
+      if (day < from) { carried += dr - cr; continue; }
+      entries.push({ id: row.id, day: row.day, number: formatIndentNumber(row.number || ''), kind: row.data?.voucherType ?? row.result?.voucherType ?? 'Voucher', dr, cr });
     }
   }
-  entries.sort((a, b) => String(b.day).localeCompare(String(a.day)));
+  entries.sort((a, b) => String(a.day).localeCompare(String(b.day)) || String(a.number).localeCompare(String(b.number)));
+  let running = carried;
+  for (const entry of entries) { running += entry.dr - entry.cr; entry.balance = sided(running); }
+  entries.reverse();
   const debit = cents(entries.reduce((sum, row) => sum + row.dr, 0)), credit = cents(entries.reduce((sum, row) => sum + row.cr, 0));
-  const balance = sided((opening ? signed(opening.amount, opening.side) : 0) + debit - credit);
-  return { party: one(party), code: opening?.code ?? '', opening, debit, credit, balance, entries };
+  const opening = master || carried ? { ...sided(carried), asOn: from, master: Boolean(master) } : null;
+  return { party: one(party), code: master?.code ?? '', opening, debit, credit, balance: sided(carried + debit - credit), entries, financialYear: fyStart };
 }
