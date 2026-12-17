@@ -110,11 +110,13 @@ export function paymentVouchers(advice, accounts = voucherAccounts()) {
     const lines = [{ side: 'Dr', account: supplier, amount: money(share + held) }, ...(extra > 0 ? [{ side: 'Dr', account: chargeAccount, amount: extra }] : []),
       ...(held > 0 ? [{ side: 'Cr', account: tdsPayable, amount: held, tds: true }] : []),
       { side: 'Cr', account: bank, amount: money(share + extra), bank: true }];
-    // Being payment made to <vendor> vide <advice no.> · dated on <dd/mm/yyyy> <mode> UTR <utr>
-    const dated = String(advice.day ?? '').slice(0, 10).split('-').reverse().join('/');
+    // Being payment made to <vendor> vide <advice no.> · dated on <voucher date dd/mm/yyyy> <mode> UTR <utr>
+    // The date is the voucher's own date: the day the payment was made (Treasury's Ch/Ref date).
+    const voucherDay = r.paymentDate ?? advice.day, dated = String(voucherDay ?? '').slice(0, 10).split('-').reverse().join('/');
     const narration = 'Being payment made to ' + supplier + ' vide ' + number + (dated ? ' · dated on ' + dated : '') + (r.paymentMode ? ' ' + r.paymentMode : '') + (r.utr ? ' UTR ' + r.utr : '')
       + (sites.length > 1 ? ' · part of one payment of ₹ ' + rate2(net + charges) + ' for ' + sites.length + ' sites' : '') + (extra > 0 ? ' · bank charges ₹ ' + rate2(extra) : '');
-    return { site: storeSite(site), day: r.paymentDate ?? advice.day, data: { location, voucherType: 'Payment', bank, mode: r.paymentMode ?? '', autoRef: number, narration, lines, paymentAdvice: advice.id },
+    return { site: storeSite(site), day: r.paymentDate ?? advice.day, data: { location, voucherType: 'Payment', bank, mode: r.paymentMode ?? '', autoRef: number, narration, lines, paymentAdvice: advice.id,
+        ...(r.utr ? { instrumentNo: r.utr } : {}), ...(r.paymentDate ? { instrumentDate: r.paymentDate } : {}) },
       result: { voucherType: 'Payment', location, bank, lines, total: money(share + held + extra), paymentAdvice: advice.id, approvals: [] } };
   });
 }
