@@ -114,7 +114,9 @@ export function entryCsv(rows) {
 }
 
 // The time an entry was first saved, as two cells: 27-Nov-2026 and 04:40 PM, in IST.
-const istPart = (stamp, options) => stamp ? new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', ...options }).format(new Date(stamp)) : '';
+const registerFormats = new Map();
+const registerFormat = options => { const key = JSON.stringify(options); if (!registerFormats.has(key)) registerFormats.set(key, new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', ...options })); return registerFormats.get(key); };
+const istPart = (stamp, options) => stamp ? registerFormat(options).format(new Date(stamp)) : '';
 export const createdCells = row => [istDate(row.created),
   istPart(row.created, { hour: '2-digit', minute: '2-digit', hour12: true }).toUpperCase(), row.createdBy ?? ''];
 
@@ -162,7 +164,7 @@ export function entryExportRows(rows, sources = rows) {
 }
 
 // A purchase order download has one column for every field on the form, its totals and its record information.
-const ist = (value, options) => value ? new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', ...options }).format(new Date(value)) : '';
+const ist = (value, options) => value ? registerFormat(options).format(new Date(value)) : '';
 export function purchaseOrderExportRows(rows, sources = rows) {
   const numberOf = id => formatIndentNumber(sources.find(row => row.id === id)?.number ?? '');
   const hasLegacy = rows.some(row => row.legacyNumbers?.length);

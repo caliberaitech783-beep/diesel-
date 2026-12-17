@@ -188,7 +188,8 @@ export function registerPage(actor,rows,type,query={},sources=rows) {
   const counts=`<div class="counts">${cards.map(([value,label,tone])=>
       `<a class="${tone}" href="${cardLink(value,kind)}" ${status===stateFor(value,kind)?'aria-current="true"':''}><span class="count-label">${label}${kind?' · '+esc(byId[kind].name):''}</span><strong>${scope.filter(inState[value]).length}</strong><i class="metric-symbol" aria-hidden="true"></i></a>`).join('')}</div>
     ${kind?'':`<div class="count-where">${cards.map(([value,label])=>{
-      const found=entries.map(entry=>[entry,rows.filter(r=>r.type===entry.id&&inState[value](r)).length]).filter(([,count])=>count);
+      const tally=new Map(); for (const r of rows) if (inState[value](r)) tally.set(r.type,(tally.get(r.type)??0)+1);
+      const found=entries.map(entry=>[entry,tally.get(entry.id)??0]).filter(([,count])=>count);
       return `<p aria-label="${label} by entry">${found.map(([entry,count])=>`<a href="${cardLink(value,entry.id)}">${esc(entry.name)} <b>${count}</b></a>`).join('')}</p>`;
     }).join('')}</div>`}`;
   return page(title,actor,type,path,`${meta?`<div class="bar register-bar">

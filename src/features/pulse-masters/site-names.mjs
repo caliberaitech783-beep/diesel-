@@ -14,8 +14,16 @@ const aliases = new Map([
 ]);
 
 // "" for a blank value. "OC" and "OB" are the same pit, and brackets and case do not matter.
+// Pages ask for the same few site names many thousands of times, so each answer is kept.
+const known = new Map();
 export function canonicalSite(value) {
-  const name = String(value ?? '').trim().normalize('NFKC').toLowerCase()
+  const raw = String(value ?? '');
+  const kept = known.get(raw);
+  if (kept !== undefined) return kept;
+  const name = raw.trim().normalize('NFKC').toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, ' ').replace(/\boc\b/g, 'ob').trim().replace(/\s+/g, ' ');
-  return aliases.get(name) ?? name;
+  const answer = aliases.get(name) ?? name;
+  if (known.size > 5000) known.clear();
+  known.set(raw, answer);
+  return answer;
 }
