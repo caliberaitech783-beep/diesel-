@@ -22,10 +22,12 @@ if (form?.querySelector('[name="litres"]')) {
     // Basic Rate is the Rate Master's basic rate; Basic Amount is quantity × Basic Rate.
     const basic = breakup(t.total).find(row => /^basic rate$/i.test(row.label ?? ''));
     const litres = Number(el('litres').value) || 0;
-    out('basicRate').textContent = basic ? fourDp(basic.rate) : '';
+    out('basicRate').textContent = basic ? fiveDp(basic.rate) : '';
     out('amount').textContent = basic && litres > 0 ? rupee(Math.round(litres * Number(basic.rate) * 100) / 100) : '';
   }
   // The breakup under the P.O. Amount: the Rate Master's components per litre and for this quantity. It is saved with the order.
+  // The Basic Rate shows 5 decimals.
+  function fiveDp(value) { return Number(value).toLocaleString('en-IN', { minimumFractionDigits: 5, maximumFractionDigits: 5 }); }
   const breakupBox = form.querySelector('[data-breakup]'), fourDp = value => Number(value).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
   let masterRate = null, opened = true;
   function breakup(total) {

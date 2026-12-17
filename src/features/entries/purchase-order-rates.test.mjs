@@ -109,7 +109,7 @@ test('an order chooses its lifting location from the vendor’s depots and saves
   const form = detailPage(actor(byId.E2.maker), order, store.list('Jayant'), [], null);
   assert.match(form, /data-breakup><table><caption>Breakup of the P\.O\. Amount<\/caption>/);
   assert.match(form, /<th scope="row">Basic rate<\/th><td>117\.2218<\/td><td>1,17,221\.76<\/td>/);
-  assert.match(form, /data-order="basicRate"[^>]*>117\.2218<\/output><\/td>\s*<td><output class="po-amount" data-order="amount">₹ 1,17,221\.76<\/output>/, 'Basic Rate and Basic Amount from the Rate Master basic rate');
+  assert.match(form, /data-order="basicRate"[^>]*>117\.22176<\/output><\/td>\s*<td><output class="po-amount" data-order="amount">₹ 1,17,221\.76<\/output>/, 'Basic Rate (5 decimals) and Basic Amount from the Rate Master basic rate');
   assert.match(form, /<tr class="total"><th scope="row">Landed Rate \/ P\.O\. Amount<\/th><td>142\.65<\/td><td>1,42,650\.00<\/td>/);
   const { purchaseOrderSheet } = await import('./purchase-order-pdf.mjs');
   const sheet = purchaseOrderSheet(order, store.list('Jayant'));
