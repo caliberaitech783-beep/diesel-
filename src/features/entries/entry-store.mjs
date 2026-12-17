@@ -23,6 +23,7 @@ import { transferVoucher } from './branch-vouchers.mjs';
 import { grnVoucher } from './grn-voucher.mjs';
 import { billVouchers, paymentVouchers } from './bill-vouchers.mjs';
 import { stockJournalVoucher } from './journal-voucher.mjs';
+import { debitNoteVoucher } from './debit-note.mjs';
 import { consumptionVoucher } from './consumption-voucher.mjs';
 import { scheduleFromOrder } from './delivery-schedule-auto.mjs';
 import { siteTransferStep, transferSeenAt, transferOpenTo, transferNotices } from './site-transfer.mjs';
@@ -402,6 +403,15 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
       } catch (error) { try { db.exec('ROLLBACK'); } catch { /* nothing open */ } console.error('Diesel could not merge the TDS voucher of '+(bill.number??bill.id)+':',error?.message??error); }
     }
   }
+  // The accounting entry of a saved Debit note: a Debit Note voucher made by Pulse at the note's site.
+  function noteVoucher(note) {
+    const made=debitNoteVoucher(note);
+    if (made.missing) { note.result.voucherNote='No voucher: '+made.missing+'.'; return; }
+    const doc={id:randomUUID(),type:'E21',site:made.site,maker:'Pulse',role:'System',createdBy:'Pulse',createdByRole:'Auto · Debit Note',day:made.day,created:new Date().toISOString(),rev:0,status:'Posted',number:'',data:made.data,result:made.result,stage:0};
+    assignNumber(doc);
+    persist(doc,'Pulse','Voucher for the Debit Note '+formatIndentNumber(note.number));
+    note.result.voucher={id:doc.id,number:formatIndentNumber(doc.number)};
+  }
   // The accounting entry of a posted Stock Journal: a Journal voucher made by Pulse at the journal's site.
   function journalVoucher(journal) {
     const made=stockJournalVoucher(journal);
@@ -472,6 +482,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     doc.status='Posted';
     if (doc.type==='E7') purchaseVoucher(doc);
     if (doc.type==='E22') journalVoucher(doc);
+    if (doc.type==='E23') noteVoucher(doc);
     if (doc.type==='E2') orderSchedule(doc);
     if (doc.type==='E4' && !doc.result.auto) retireOrderSchedule(doc);
     if (doc.type==='E11' && isFuelIssue(doc)) issueVoucher(doc);
