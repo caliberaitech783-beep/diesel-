@@ -60,3 +60,7 @@ test('saving a debit note posts its Debit Note voucher: party Dr, freight Cr, IG
   assert.match(voucher.data.narration, /^Being amount debited against reason 07-Others · Freight Advice CMLL\/DNF\/JOC\/26-27\/00137/);
   assert.throws(() => store.write(randomUUID(), actor, { type: 'E23', action: 'Submit', rev: 0, day, data: { location: 'CMPL Jayant', party, transType: 'GST Intra State', reason: '07-Others', gstRate: '5', creditAccount: 'NO SUCH ACCOUNT', lines: JSON.stringify([{ description: 'X', qty: '1', rate: '10' }]) } }), /not in the Account Master/);
 });
+
+test('amounts in words carry their paise', () => {
+  assert.equal(rupeesInWords(62529.5), 'Rupees Sixty Two Thousand Five Hundred Twenty Nine and Fifty Paise Only');
+});

@@ -1,3 +1,6 @@
+import { freightDebitNote } from './freight-debit-note.mjs';
+import { isFreightAdvice } from './freight-advice.mjs';
+import { freightDebitNotePdf } from './freight-debit-note-pdf.mjs';
 import { debitNoteChoices } from './debit-note.mjs';
 import { transferOpenTo } from './site-transfer.mjs';
 import { partyLedger } from '../payment-advice/party-ledger.mjs';
@@ -482,6 +485,19 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     res.json(partyLedger(store.everyEntry(),party,masterRows('account-master')));
   });
   // A Payment Advice as a PDF in the company layout, once its payment is released (Treasury confirmed the UTR).
+  // A passed Freight bill's debit note on the transporter, as a PDF. Older bills work it out from what they saved.
+  router.get('/record/:id/debit-note.pdf',async (req,res,next)=>{
+    const a=req.dieselActor;
+    let doc;
+    try { doc=store.read(req.params.id,a.site); } catch { return res.sendStatus(404); }
+    if (doc.type!=='E9' || !canRead(doc,a)) return res.sendStatus(404);
+    const note=doc.status==='Posted'&&isFreightAdvice(doc)?freightDebitNote(doc):null;
+    if (!note) return res.status(409).type('text').send('This freight bill has no debit note: nothing was deducted from the transporter.');
+    try {
+      const bytes=await freightDebitNotePdf(note);
+      res.attachment((note.number||'debit-note').replace(/[^\w.-]+/g,'-')+'.pdf').type('application/pdf').send(Buffer.from(bytes));
+    } catch(error) { next(error); }
+  });
   router.get('/record/:id/payment-advice.pdf',async (req,res,next)=>{
     const a=req.dieselActor;
     let doc;
