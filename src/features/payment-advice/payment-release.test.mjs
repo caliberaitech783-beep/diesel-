@@ -88,7 +88,7 @@ test('payment groups connect by /connect, take a location and are found for it',
   assert.throws(() => groups.place('-100184', 'Nowhere'), /Choose a location from the list/);
 });
 
-test('one advice pays a vendor at two sites: one approval and UTR, a payment voucher for each site', t => {
+test('one advice pays a vendor at two sites: one approval and UTR, one payment voucher at the advice location', t => {
   const w = setup(t);
   const majri = w.put('E2', { supplier, terms: 'Advance' }, { value: 4130011, vat: 10, litres: 35000 });
   const sastiDoc = { id: randomUUID(), type: 'E2', site: 'Sasti', day, status: 'Posted', number: 'E2-sasti', data: { supplier, terms: 'Advance' }, result: { value: 4130011, vat: 10, litres: 35000 } };
@@ -102,12 +102,13 @@ test('one advice pays a vendor at two sites: one approval and UTR, a payment vou
   while (advice.status === 'Awaiting approval') advice = w.store.write(advice.id, actor(advice.result.approvals[advice.stage]), { action: 'Approve', rev: advice.rev });
   const paid = w.store.write(advice.id, actor('Treasury'), { action: 'Confirm UTR', rev: advice.rev, utr: 'TWOSITES12345', paymentDate: day, paymentMode: 'RTGS', paymentBank: 'SBI NAGPUR CA', bankCharges: '10' });
   const vouchers = [...w.store.list('Jayant'), ...w.store.list('Sasti')].filter(row => row.type === 'E21' && row.data.paymentAdvice === paid.id && row.data.voucherType === 'Payment');
-  assert.deepEqual(vouchers.map(row => row.site).sort(), ['Jayant', 'Sasti']);
-  const total = vouchers.reduce((sum, row) => sum + row.data.lines.filter(line => line.side === 'Dr' && line.account === supplier).reduce((a, line) => a + line.amount, 0), 0);
-  assert.equal(Math.round(total * 100) / 100, paid.result.net, 'the shares add up to the one bank payment');
-  assert.ok(vouchers.every(row => /UTR TWOSITES12345/.test(row.data.narration) && /part of one payment/.test(row.data.narration)));
-  assert.equal(vouchers.find(row => row.site === 'Jayant').data.lines.find(line => line.account === 'BANK CHARGES').amount, 10, 'bank charges on the advice\'s own site');
-  assert.equal(paid.result.paymentVouchers.length, 2);
+  assert.equal(vouchers.length, 1, 'one voucher, one number');
+  assert.equal(vouchers[0].site, 'Jayant');
+  const [voucher] = vouchers;
+  assert.equal(voucher.data.lines.find(line => line.side === 'Dr' && line.account === supplier).amount, Math.round((paid.result.net + Number(paid.result.tds ?? 0)) * 100) / 100);
+  assert.ok(/UTR TWOSITES12345/.test(voucher.data.narration) && !/part of one payment|sites/.test(voucher.data.narration));
+  assert.equal(voucher.data.lines.find(line => line.account === 'BANK CHARGES').amount, 10);
+  assert.equal(paid.result.paymentVouchers, undefined);
 });
 
 test('an advice opened from To pay at another site is saved by the person who opened it', async t => {
