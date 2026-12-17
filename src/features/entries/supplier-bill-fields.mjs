@@ -30,7 +30,7 @@ export function supplierBillFields(actor, doc, meta, rows) {
   // The pending bills come from every site this person passes bills for; a saved bill always offers its own GRN.
   const choices = [...(actor.supplierBills?.bills ?? [])];
   const own = d.grn && rows.find(row => row.id === d.grn && row.type === 'E7');
-  if (own && !choices.some(bill => bill.id === own.id)) choices.push(grnBill(own, rows));
+  if (own && !choices.some(bill => bill.id === own.id)) choices.push(grnBill(own, rows, own.site, undefined, actor.orderOf));
   const current = choices.find(bill => bill.id === d.grn);
   // A new bill opens with nothing chosen; a saved one shows its own location.
   const location = d.location ?? (saved ? locationName(doc.site) : '');

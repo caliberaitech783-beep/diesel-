@@ -458,7 +458,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     // A new purchase order shows a site only after the person has picked it on the form.
     if (t.id==='E2') blank.selectedSite=req.query.site===a.site?a.site:'';
     // A supplier bill offers the pending GRN bills of every site this person passes bills for.
-    if (t.id==='E8') a.supplierBills=supplierBillChoices(a,site=>store.list(site));
+    if (t.id==='E8') a.supplierBills=supplierBillChoices(a,site=>store.list(site),{orderOf:store.entry});
     if (t.id==='E9') a.freightTrips=freightAdviceChoices(a,site=>store.list(site));
     if (t.id==='E21') a.voucherChoices=voucherChoices(a,site=>store.list(site));
     if (t.id==='E23') a.debitNoteChoices=debitNoteChoices(a,site=>store.list(site));
@@ -576,7 +576,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     try {
       withApproval([doc],a);
       if (['E19','E20','E22'].includes(doc.type)) a.transferStock=store.transferStock(doc.id);
-      if (doc.type==='E8') a.supplierBills=supplierBillChoices(a,site=>store.list(site),{recordId:doc.id,savedGrn:doc.data.grn});
+      if (doc.type==='E8') a.supplierBills=supplierBillChoices(a,site=>store.list(site),{recordId:doc.id,savedGrn:doc.data.grn,orderOf:store.entry});a.orderOf=store.entry;
       if (doc.type==='E9'&&doc.data.location!==undefined) a.freightTrips=freightAdviceChoices(a,site=>store.list(site),{recordId:doc.id});
       if (doc.type==='E21') a.voucherChoices=voucherChoices(a,site=>store.list(site));
       if (doc.type==='E23') a.debitNoteChoices=debitNoteChoices(a,site=>store.list(site));

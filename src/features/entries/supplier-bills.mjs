@@ -77,8 +77,12 @@ export function advanceTaxed(order, rows, exceptBill) {
   return { left: Math.max(0, Math.round((total - used) * 100) / 100), advances };
 }
 
-export function grnBill(grn, rows, siteName = grn.site, exceptBill) {
-  const order = rows.find(row => row.id === grn.data?.po && row.type === 'E2');
+// The GRN's purchase order may be filed under another site (an order raised at one location, received at another):
+// orderOf finds it there, so the bill still takes the order's basic rate, duties and number.
+export function grnBill(grn, rows, siteName = grn.site, exceptBill, orderOf) {
+  const found = rows.find(row => row.id === grn.data?.po && row.type === 'E2'), other = !found && grn.data?.po ? orderOf?.(grn.data.po) : undefined;
+  const order = found ?? (other?.type === 'E2' ? other : undefined);
+  if (other?.type === 'E2') rows = [...rows, other];
   const d = grn.data ?? {}, party = d.supplier ?? grn.result?.supplier ?? '', vendor = accountVendor(party), basic = basicRate(order);
   return { id: grn.id, site: grn.site, siteName, location: locationName(grn.site) || grn.site, party,
     city: vendor?.city ?? '', gstin: vendor?.gstin ?? '', pan: vendor?.pan ?? '', tdsNature: vendor?.tdsNature ?? '', tdsPayee: vendor?.tdsPayee ?? '',
@@ -91,13 +95,13 @@ export function grnBill(grn, rows, siteName = grn.site, exceptBill) {
 }
 
 // The posted GRNs of every site this person may pass bills for that have no bill yet, and the bills they saved but have not passed.
-export function supplierBillChoices(actor, recordsOf, { recordId, savedGrn } = {}) {
+export function supplierBillChoices(actor, recordsOf, { recordId, savedGrn, orderOf } = {}) {
   const bills = [], drafts = [];
   for (const place of paymentSites(actor)) {
     const rows = recordsOf(place.site);
     const billed = new Set(rows.filter(row => row.type === 'E8' && row.id !== recordId && open(row)).map(row => row.data?.grn));
     for (const grn of rows.filter(row => row.type === 'E7' && row.site === place.site && row.status === 'Posted')) {
-      if (!billed.has(grn.id) || grn.id === savedGrn) bills.push(grnBill(grn, rows, place.name));
+      if (!billed.has(grn.id) || grn.id === savedGrn) bills.push(grnBill(grn, rows, place.name, undefined, orderOf));
     }
     for (const draft of rows.filter(row => row.type === 'E8' && row.site === place.site && row.status === 'Draft' && row.rev > 0 && row.id !== recordId)) {
       drafts.push({ id: draft.id, party: draft.data?.party ?? '', bill: draft.data?.bill ?? '', day: draft.day, site: place.name });
