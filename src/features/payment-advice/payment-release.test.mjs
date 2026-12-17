@@ -105,7 +105,10 @@ test('one advice pays a vendor at two sites: one approval and UTR, one payment v
   assert.equal(vouchers.length, 1, 'one voucher, one number');
   assert.equal(vouchers[0].site, 'Jayant');
   const [voucher] = vouchers;
-  assert.equal(voucher.data.lines.find(line => line.side === 'Dr' && line.account === supplier).amount, Math.round((paid.result.net + Number(paid.result.tds ?? 0)) * 100) / 100);
+  const supplierDr = voucher.data.lines.filter(line => line.side === 'Dr' && line.account === supplier).reduce((sum, line) => sum + line.amount, 0);
+  assert.equal(Math.round(supplierDr * 100) / 100, Math.round((paid.result.net + Number(paid.result.tds ?? 0)) * 100) / 100, 'the party is debited the gross, split by site');
+  const dr = voucher.data.lines.filter(line => line.side === 'Dr').reduce((sum, line) => sum + line.amount, 0), cr = voucher.data.lines.filter(line => line.side === 'Cr').reduce((sum, line) => sum + line.amount, 0);
+  assert.equal(Math.round(dr * 100), Math.round(cr * 100), 'balanced');
   assert.ok(/UTR TWOSITES12345/.test(voucher.data.narration) && !/part of one payment|sites/.test(voucher.data.narration));
   assert.equal(voucher.data.lines.find(line => line.account === 'BANK CHARGES').amount, 10);
   assert.equal(paid.result.paymentVouchers, undefined);
@@ -213,4 +216,18 @@ test('the TDS deducted on a payment advice is on its payment voucher: party Dr g
   assert.equal(voucher.result.total, 500000);
   assert.equal(voucher.data.narration, 'Being payment made to RELIANCE INDUSTRIES LTD(BG) vide CMLL/PAD/X/00011 · dated on 18/12/2026 NEFT UTR 1234567894', 'dated on the voucher date');
   assert.deepEqual([voucher.day, voucher.data.instrumentNo, voucher.data.instrumentDate], ['2026-12-18', '1234567894', '2026-12-18']);
+});
+
+test('a payment released at one site for another site\'s bill books branch accounting on the same voucher', () => {
+  const accounts = [{ name: 'TDS 194Q PURCHASE OF GOODS PAYABLE' }, { name: 'CMPL BRANCH OFFICE SASTI OB' }, { name: 'CMPL BRANCH OFFICE LALPETH OB' }];
+  const made = paymentVouchers({ id: 'pa', site: 'Sasti', day: '2026-12-17', number: 'CMLL/PAD/SCO/26-27/00011', data: { location: 'CMPL Nagpur' },
+    result: { supplier: 'RELIANCE INDUSTRIES LTD(BG)', amount: 7823125, tds: 0, net: 7823125, paymentBank: 'ICICI', paymentMode: 'IMPS', utr: 'U123456', paymentDate: '2026-12-17',
+      allocations: [{ site: 'Sasti', amount: 3226816 }, { site: 'Lalpeth OC', amount: 4596309 }] } }, accounts);
+  assert.equal(made.length, 1, 'one voucher');
+  assert.deepEqual(made[0].result.lines.map(line => [line.side, line.account, line.amount, line.location]), [
+    ['Dr', 'RELIANCE INDUSTRIES LTD(BG)', 3226816, 'Sasti OC'],
+    ['Dr', 'RELIANCE INDUSTRIES LTD(BG)', 4596309, 'Lalpeth OC'], ['Cr', 'CMPL BRANCH OFFICE SASTI OB', 4596309, 'Lalpeth OC'],
+    ['Dr', 'CMPL BRANCH OFFICE LALPETH OB', 4596309, 'Sasti OC'],
+    ['Cr', 'ICICI', 7823125, 'Sasti OC']]);
+  assert.equal(made[0].site, 'Sasti');
 });

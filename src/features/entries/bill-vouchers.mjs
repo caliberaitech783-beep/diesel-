@@ -8,7 +8,8 @@
 //       Supplier Dr, the TDS payable account Cr, the TDS amount.
 // The supplier's ledger then holds the net payable of the bill. Freight is not part of the supplier's bill: GR/IR ACCOUNT
 // FREIGHT is cleared by the transporter's freight bill.
-import { storeSite } from './branch-vouchers.mjs';
+import { branchAccount, storeSite } from './branch-vouchers.mjs';
+import { entrySites } from './entry-sites.mjs';
 import { grirCostAccount, grnVoucher } from './grn-voucher.mjs';
 import { formatIndentNumber } from './indent-details.mjs';
 import { voucherAccounts } from './voucher.mjs';
@@ -92,15 +93,30 @@ export function paymentVouchers(advice, accounts = voucherAccounts()) {
   const held = money(Number(r.tds ?? 0) + Number(r.surcharge ?? 0) + Number(r.cess ?? 0));
   const tdsPayable = tdsAccount(advice.data?.tdsNature || 'TDS ON PURCHASE 194Q', accounts) ?? 'TDS 194Q PURCHASE OF GOODS PAYABLE';
   const location = advice.data?.location ?? locationName(advice.site) ?? advice.site, number = formatIndentNumber(advice.number || '');
-  const lines = [{ side: 'Dr', account: supplier, amount: money(net + held) }, ...(charges > 0 ? [{ side: 'Dr', account: chargeAccount, amount: charges }] : []),
-    ...(held > 0 ? [{ side: 'Cr', account: tdsPayable, amount: held, tds: true }] : []),
-    { side: 'Cr', account: bank, amount: money(net + charges), bank: true }];
+  // Branch accounting, as on an Inter Unit Transfer: a bill or order of another site paid from this one is booked in
+  // both sites' books on this same voucher. In the vendor's site: Supplier Dr · the paying site's branch office Cr; in
+  // the paying site: the vendor site's branch office Dr. Each line names the site it belongs to.
+  const siteName = site => entrySites.find(row => row.site === site || row.name === site)?.name ?? site;
+  const payingSite = advice.site, payingName = siteName(payingSite), bySite = new Map();
+  for (const row of r.allocations ?? []) { const site = row.site ?? payingSite; bySite.set(site, money((bySite.get(site) ?? 0) + Number(row.amount))); }
+  const others = [...bySite].filter(([site, amount]) => site !== payingSite && amount > 0);
+  const payingBranch = branchAccount(payingName, accounts), branchOf = site => branchAccount(siteName(site), accounts);
+  const branched = others.length > 0 && payingBranch && others.every(([site]) => branchOf(site));
+  const at = site => branched ? { location: siteName(site) } : {};
+  const ownGross = money(net + held - (branched ? others.reduce((sum, [, amount]) => sum + amount, 0) : 0));
+  const lines = [...(ownGross > 0 ? [{ side: 'Dr', account: supplier, amount: ownGross, ...at(payingSite) }] : []),
+    ...(branched ? others.flatMap(([site, amount]) => [{ side: 'Dr', account: supplier, amount, ...at(site) }, { side: 'Cr', account: payingBranch, amount, ...at(site) },
+      { side: 'Dr', account: branchOf(site), amount, ...at(payingSite) }]) : []),
+    ...(charges > 0 ? [{ side: 'Dr', account: chargeAccount, amount: charges, ...at(payingSite) }] : []),
+    ...(held > 0 ? [{ side: 'Cr', account: tdsPayable, amount: held, tds: true, ...at(payingSite) }] : []),
+    { side: 'Cr', account: bank, amount: money(net + charges), bank: true, ...at(payingSite) }];
   // Being payment made to <vendor> vide <advice no.> · dated on <voucher date dd/mm/yyyy> <mode> UTR <utr>
   const voucherDay = r.paymentDate ?? advice.day, dated = String(voucherDay ?? '').slice(0, 10).split('-').reverse().join('/');
   const narration = 'Being payment made to ' + supplier + ' vide ' + number + (dated ? ' · dated on ' + dated : '') + (r.paymentMode ? ' ' + r.paymentMode : '') + (r.utr ? ' UTR ' + r.utr : '')
     + (charges > 0 ? ' · bank charges ₹ ' + rate2(charges) : '');
   return [{ site: storeSite(advice.site), day: voucherDay, data: { location, voucherType: 'Payment', bank, mode: r.paymentMode ?? '', autoRef: number, narration, lines, paymentAdvice: advice.id,
       ...(r.utr ? { instrumentNo: r.utr } : {}), ...(r.paymentDate ? { instrumentDate: r.paymentDate } : {}) },
-    result: { voucherType: 'Payment', location, bank, lines, total: money(net + held + charges), paymentAdvice: advice.id, approvals: [] } }];
+    result: { voucherType: 'Payment', location, bank, lines, total: money(lines.filter(line => line.side === 'Dr').reduce((sum, line) => sum + line.amount, 0)), paymentAdvice: advice.id, approvals: [],
+      ...(others.length && !branched ? { branchMissing: 'No CMPL BRANCH OFFICE account in the Account Master for ' + [payingName, ...others.map(([site]) => siteName(site))].join(' / ') } : {}) } }];
 }
 export const paymentVoucher = (advice, accounts) => paymentVouchers(advice, accounts)[0] ?? null;
