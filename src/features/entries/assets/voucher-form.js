@@ -1,3 +1,4 @@
+import { rupeesInWords } from './purchase-order-totals.js';
 // Voucher form: Dr/Cr account lines with type-ahead accounts, the bank line kept in step for Payment and Receipt,
 // Auto Ref filling row 1 from a passed bill, PO or GRN, running totals and the balance check before saving.
 {
@@ -66,6 +67,7 @@
       if (bank) { const d = diff(); bank.amount = d > 0 ? d.toFixed(2) : ''; const input = q(`tr[data-id="${bank.id}"] .vch-am[data-s="${sideOf(bank)}"]`); if (input) input.value = bank.amount; }
       const dr = r2(lines.filter(l => sideOf(l) === 'Dr').reduce((a, l) => a + (num(l.amount) || 0), 0)), cr = r2(lines.filter(l => sideOf(l) === 'Cr').reduce((a, l) => a + (num(l.amount) || 0), 0));
       q('[data-vch-dr]').textContent = fmt(dr); q('[data-vch-cr]').textContent = fmt(cr);
+      const words = q('[data-vch-words]'); if (words) words.textContent = dr > 0 ? '(' + rupeesInWords(dr) + ')' : '';
       const d = r2(dr - cr), tag = q('[data-vch-diff]');
       tag.className = 'vch-diff ' + (d === 0 && dr > 0 ? 'ok' : 'no'); tag.hidden = !(dr || cr);
       tag.textContent = d === 0 ? '✓ Balanced' : 'Difference ' + fmt(Math.abs(d)) + ' ' + (d > 0 ? 'Dr' : 'Cr');
