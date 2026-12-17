@@ -105,3 +105,5 @@ html[data-theme=dark] .vch-table tbody tr > td,html[data-theme=dark] .vch-table 
 .vch-table td.loc{width:170px;padding-top:10px;color:var(--v-label);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .vch-table td{vertical-align:middle}
 .vch-table td.c,.vch-table td.loc,.vch-table td.bal,.vch-table td.del{padding-top:4px;vertical-align:middle}
+
+.vch-words{margin-left:8px;font-size:12.5px;font-weight:500;color:var(--v-muted,#6f7c8f)}

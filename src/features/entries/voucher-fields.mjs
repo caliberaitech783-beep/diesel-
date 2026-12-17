@@ -1,5 +1,6 @@
 // The Voucher (E21) form, laid out as the Voucher template: Voucher Details, Account Entries, Narration & Attachment.
 import { esc } from './entry-shell.mjs';
+import { rupeesInWords } from './assets/purchase-order-totals.js';
 import { entryDayMin } from './entry-rules.mjs';
 import { voucherTypes, voucherModes, voucherLines, voucherTotals } from './voucher.mjs';
 import { withQuantities } from './grn-voucher.mjs';
@@ -43,7 +44,7 @@ export function voucherFields(actor, doc, rows = []) {
    <section class="vch-sec"><div class="vch-mh"><i>2</i>Account Entries<span class="vch-mhs">Row 1 sets Dr / Cr · other rows take the opposite side</span></div>
     <div class="vch-table"><table><thead><tr><th class="c">#</th><th>Dr / Cr</th><th>Location</th><th>Account Head</th><th class="n">Current Balance</th><th class="n">Debit (Rs.)</th><th class="n">Credit (Rs.)</th><th><span class="sr-only">Remove</span></th></tr></thead>
      <tbody data-vch-lines>${lines.map((line, index) => `<tr><td class="c">${index + 1}</td><td>${line.side}</td><td class="loc" data-vch-loc>${esc(d.location ?? '')}</td><td>${esc(line.account)}</td><td class="n">—</td><td class="n">${line.side === 'Dr' ? money(line.amount) : ''}</td><td class="n">${line.side === 'Cr' ? money(line.amount) : ''}</td><td></td></tr>`).join('')}</tbody>
-     <tfoot><tr><td colspan="5">Total <span class="vch-diff" data-vch-diff></span></td><td class="n" data-vch-dr>${money(totals.debit)}</td><td class="n" data-vch-cr>${money(totals.credit)}</td><td></td></tr></tfoot></table></div>
+     <tfoot><tr><td colspan="5">Total <span class="vch-words" data-vch-words>${totals.debit>0?'('+esc(rupeesInWords(totals.debit))+')':''}</span> <span class="vch-diff" data-vch-diff></span></td><td class="n" data-vch-dr>${money(totals.debit)}</td><td class="n" data-vch-cr>${money(totals.credit)}</td><td></td></tr></tfoot></table></div>
     <div class="vch-add"><button class="vch-btn-sm" type="button" data-vch-add>＋ Add Line</button><span>or press Enter on the last amount</span></div>
     <input type="hidden" name="lines" value="${esc(JSON.stringify(lines))}">
    </section>
