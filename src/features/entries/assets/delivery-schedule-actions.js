@@ -1,4 +1,4 @@
-// Edit and Delete for a Delivery Schedule: at the end of its row in the records list, and at the foot of a saved schedule.
+// Edit and Delete for a Delivery / Diversion Schedule: at the end of its row in the records list, and at the foot of a saved schedule.
 // Edit opens the schedule's form straight away. Delete asks once in a small window, which also shows why either was refused.
 const box=document.querySelector('#schedule-actions');
 if(box) {
@@ -7,7 +7,7 @@ if(box) {
   let chosen='';
   function show(source,asking) {
     chosen=source.dataset.record; number.textContent=source.dataset.number;
-    title.textContent=asking?'Delete Delivery Schedule':'Delivery Schedule';
+    title.textContent=asking?'Delete Delivery / Diversion Schedule':'Delivery / Diversion Schedule';
     confirm.hidden=!asking; message.textContent='';
     if(!box.open) box.showModal();
   }

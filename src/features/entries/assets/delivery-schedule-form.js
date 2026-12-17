@@ -1,4 +1,4 @@
-// The Delivery Schedule form: the purchase order is searched or picked from the chosen location's approved orders
+// The Delivery / Diversion Schedule form: the purchase order is searched or picked from the chosen location's approved orders
 // that still have quantity to schedule. Nothing is offered until a location is chosen.
 const form=document.querySelector('#entry-form[data-type="E4"]');
 if(form) {

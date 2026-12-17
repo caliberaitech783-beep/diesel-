@@ -31,7 +31,7 @@ test('Material In sits before the goods receipt note under Receive',()=>{
   assert.deepEqual(receive.modules.map(module=>module.name),['Material In/Gate Entry','GRN & Department Inspection']);
 });
 
-test('Material In takes party, material, quantity and order from its Delivery Schedule and is recorded once',t=>{
+test('Material In takes party, material, quantity and order from its Delivery \/ Diversion Schedule and is recorded once',t=>{
   const db=openDieselDatabase(':memory:'), store=createEntryStore(db); t.after(()=>db.close());
   const {jay,dudh}=seed(store), actor=account('Jayant','Site Store');
   const rows=[...store.list('Jayant'),...store.list('Dudhichua OC'),...store.list('Sasti')];
@@ -47,7 +47,7 @@ test('Material In takes party, material, quantity and order from its Delivery Sc
   const write=data=>store.write(randomUUID(),actor,{type:'E18',action:'Submit',day,rev:0,data});
   assert.throws(()=>write({ds:jay.schedule.id,vehicleNo:'TRUCK'}),/vehicle number/);
   assert.throws(()=>write({ds:jay.schedule.id,invoiceDate:'2099-01-01'}),/invoice date cannot be after/);
-  assert.throws(()=>write({ds:dudh.schedule.id}),/The Delivery Schedule .* belongs to another site \(Dudhichua OC\)/,'a schedule of another site is not received here');
+  assert.throws(()=>write({ds:dudh.schedule.id}),/The Delivery \/ Diversion Schedule .* belongs to another site \(Dudhichua OC\)/,'a schedule of another site is not received here');
   assert.throws(()=>write({ds:jay.schedule.id,gateTime:'13:30',gateAmPm:'PM'}),/Gate Entry Time as hh:mm/,'the time is typed on a 12-hour clock');
   assert.throws(()=>write({ds:jay.schedule.id,gateTime:'09:45'}),/Choose AM or PM/);
   const saved=write({ds:jay.schedule.id,receivingSite:site,gateTime:'09:45',gateAmPm:'AM',invoiceNo:'INV-1',invoiceDate:day,invoiceAmount:51000,freightType:'To Pay',transporter:'SANDEEP GASOLENES',lrNo:'LR-9',lrDate:day});
@@ -61,7 +61,7 @@ test('Material In takes party, material, quantity and order from its Delivery Sc
   assert.match(saved.result.deliveryDue,/^\d{4}-\d{2}-\d{2}$/);
   assert.throws(()=>write({ds:jay.schedule.id}),/already recorded/);
   const after=materialInSchedules(actor,store.list('Jayant'),{site,day}).find(row=>row.id===jay.schedule.id);
-  assert.deepEqual([after.selectable,after.reason],[false,'Material In is already recorded for this Delivery Schedule.']);
+  assert.deepEqual([after.selectable,after.reason],[false,'Material In is already recorded for this Delivery \/ Diversion Schedule.']);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM entry_review_moves WHERE doc=?').get(saved.id).n,0,'Material In books no stock');
 });
 
@@ -74,7 +74,7 @@ test('the Material In form lists the site\'s schedules and saves under the sched
   const cookie=signIn.headers.get('set-cookie').split(';')[0];
   const get=path=>fetch(origin+path,{headers:{Cookie:cookie}});
   const form=await (await get('/entries/new/E18')).text();
-  for (const text of ['<h1>Material In/Gate Entry</h1>','Delivery reference','Invoice details','Transport details','Dispatched Quantity (L)','data-mi="material"','Delivery Schedule Selection','Posting Date',
+  for (const text of ['<h1>Material In/Gate Entry</h1>','Delivery reference','Invoice details','Transport details','Dispatched Quantity (L)','data-mi="material"','Delivery \/ Diversion Schedule Selection','Posting Date',
     'name="ds" value=""','name="invoiceFile"','Scan QR Code','material-in-form.js','material-in.css','value="Submit">Save<']) assert.ok(form.includes(text),text);
   assert.match(form,/<span>Site <b class="req"/);
   assert.ok(!form.includes('data-mi-open')&&!form.includes('class="mi-meta"'),'no Next button and no second Material In No. and time');
@@ -101,7 +101,7 @@ test('the Material In form lists the site\'s schedules and saves under the sched
   assert.equal(list.find(row=>row.id===jay.schedule.id).litres,500,'the diesel quantity the form fetches');
   const write=(id,data)=>fetch(origin+'/entries/record/'+id,{method:'POST',headers:{Origin:origin,Cookie:cookie,'Content-Type':'application/json'},
     body:JSON.stringify({actor:'Jayant-'+keeper,type:'E18',action:'Submit',day,rev:0,data})});
-  assert.equal((await write(randomUUID(),{receivingSite:site,litres:10})).status,422,'no Delivery Schedule, no Material In');
+  assert.equal((await write(randomUUID(),{receivingSite:site,litres:10})).status,422,'no Delivery \/ Diversion Schedule, no Material In');
   assert.equal((await write(randomUUID(),{ds:sasti.schedule.id,receivingSite:site,litres:10})).status,422,'a schedule delivering to another site is rejected');
   const id=randomUUID(), saved=await write(id,{ds:dudh.schedule.id,receivingSite:site,invoiceNo:'INV-88',vehicleNo:'mh 34 bz 5172'});
   assert.equal(saved.status,200);
@@ -110,12 +110,12 @@ test('the Material In form lists the site\'s schedules and saves under the sched
   // Saving moved this session to the schedule's site.
   const moved=saved.headers.get('set-cookie')?.split(';')[0]??cookie;
   const view=await (await fetch(origin+'/entries/record/'+id,{headers:{Cookie:moved}})).text();
-  for (const text of ['Material In No.','Delivery Schedule No.','INV-88','MH34BZ5172','Dispatched Quantity (L)','Material Name']) assert.ok(view.includes(text),text);
+  for (const text of ['Material In No.','Delivery \/ Diversion Schedule No.','INV-88','MH34BZ5172','Dispatched Quantity (L)','Material Name']) assert.ok(view.includes(text),text);
   // On screen the number shows once, in its own block; the top right carries who made the entry and when.
   // (The Linked documents strip and the Document Reference table list it again among its chain.)
   const screen=view.slice(view.indexOf('class="bar"')).split(/<nav class="doc-chain"|<section class="doc-references"/)[0];
   assert.doesNotMatch(view,/class="doc-chain"/,'no Linked documents strip: the Document Reference at the bottom shows the flow');
-  assert.match(view,/<h2>Document Reference<\/h2>[\s\S]*Delivery Schedule[\s\S]*\(this document\)/,'the record ends with its chain');
+  assert.match(view,/<h2>Document Reference<\/h2>[\s\S]*Delivery \/ Diversion Schedule[\s\S]*\(this document\)/,'the record ends with its chain');
   assert.equal(screen.split(doc.number).length-1,0,'below the heading the number is not repeated: it is in the top-right strip');
   assert.match(view,/<div class="bar"><strong><span class="status-pill posted">Posted<\/span><\/strong>/);
   assert.doesNotMatch(view,/mi-created/,'who made it and when are in the top-right strip only');

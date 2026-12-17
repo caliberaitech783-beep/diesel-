@@ -33,7 +33,7 @@ test('every saved record has Edit / Delete in a small window; only the last stag
   assert.match(page, /<div class="page-tools"><button type="button" class="page-tool" data-record-actions-open/);
   assert.match(page, /<dialog class="ds-actions record-actions" id="record-actions"[\s\S]*data-record-edit>Edit<\/button><button type="button" class="danger" data-record-delete>Delete/);
   const orderPage = await (await fetch(origin + '/entries/record/' + order.id, { headers: { Cookie: cookie } })).text();
-  assert.match(orderPage, /data-record-actions-why>The Purchase order [^<]* was not changed because the Delivery Schedule [^<]* was made from it/);
+  assert.match(orderPage, /data-record-actions-why>The Purchase order [^<]* was not changed because the Delivery \/ Diversion Schedule [^<]* was made from it/);
   assert.match(orderPage, /data-record-edit disabled>Edit/);
   const refused = await post('/entries/record/' + order.id + '/delete', { actor: me });
   assert.equal(refused.status, 422);

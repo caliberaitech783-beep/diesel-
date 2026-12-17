@@ -1,4 +1,4 @@
-// The Material In form: pick a Delivery Schedule of the chosen site, take over what the schedule already knows,
+// The Material In form: pick a Delivery / Diversion Schedule of the chosen site, take over what the schedule already knows,
 // and attach or scan the invoice.
 {
   const form=document.querySelector('#entry-form[data-type="E18"]'), dialog=form?.querySelector('[data-mi-dialog]');
@@ -35,8 +35,8 @@
       for(const box of form.querySelectorAll('[data-from-order]')) { box.value=''; delete box.dataset.fromOrder; }
       orderRates=null; compareRates();
       fill(ds,''); for(const name of ['number','litres','party','order','material']) shown(name).value='';
-      summary.textContent='No Delivery Schedule selected.'; day.disabled=true;
-      dateHint.textContent='Select a Delivery Schedule to enable the date.';
+      summary.textContent='No Delivery / Diversion Schedule selected.'; day.disabled=true;
+      dateHint.textContent='Select a Delivery / Diversion Schedule to enable the date.';
     }
     function apply(schedule) {
       fill(ds,schedule.id); orderRates=schedule.rates??null;
@@ -69,15 +69,15 @@
         return line;
       }));
       empty.hidden=Boolean(list.length);
-      empty.textContent=schedules.length?'No Delivery Schedule matches that search.':'No Delivery Schedule is waiting to be received at this site.';
+      empty.textContent=schedules.length?'No Delivery / Diversion Schedule matches that search.':'No Delivery / Diversion Schedule is waiting to be received at this site.';
     }
     async function open() {
       if(!location.value) { location.focus(); location.reportValidity?.(); summary.textContent='Select a site first.'; return; }
-      picked=ds.value; search.value=''; schedules=[]; draw(); empty.hidden=false; empty.textContent='Loading Delivery Schedules…';
+      picked=ds.value; search.value=''; schedules=[]; draw(); empty.hidden=false; empty.textContent='Loading Delivery / Diversion Schedules…';
       dialog.showModal();
       try {
         const response=await fetch('/entries/material-in/schedules.json?'+new URLSearchParams({site:location.value,day:day.value,record:form.dataset.id}),{headers:{Accept:'application/json'}});
-        if(!response.ok) throw Error('Could not load Delivery Schedules. Try again.');
+        if(!response.ok) throw Error('Could not load Delivery / Diversion Schedules. Try again.');
         schedules=(await response.json()).filter(row=>row.selectable); draw(); search.focus();
       } catch(error) { empty.hidden=false; empty.textContent=error.message; }
     }
@@ -88,7 +88,7 @@
     for(const button of dialog.querySelectorAll('[data-mi-close]')) button.addEventListener('click',()=>dialog.close());
     dialog.querySelector('[data-mi-apply]').addEventListener('click',()=>{
       const schedule=schedules.find(row=>row.id===picked);
-      if(schedule) apply(schedule); else { empty.hidden=false; empty.textContent='Select a Delivery Schedule first.'; }
+      if(schedule) apply(schedule); else { empty.hidden=false; empty.textContent='Select a Delivery / Diversion Schedule first.'; }
     });
 
     // A new entry shows the running system time; the saved time is stamped by the server.
@@ -144,7 +144,7 @@
       } catch { stopScan('Camera could not start. Allow camera access, or upload the invoice.'); }
     });
     stop.addEventListener('click',()=>stopScan('Camera stopped.'));
-    dialog.addEventListener('close',()=>{ if(!ds.value) summary.textContent='No Delivery Schedule selected.'; });
+    dialog.addEventListener('close',()=>{ if(!ds.value) summary.textContent='No Delivery / Diversion Schedule selected.'; });
 
     // A new entry starts from the invoice: uploaded, photographed, or left for typing by hand.
     const stage=form.querySelector('[data-mi-stage]'), startNote=form.querySelector('[data-mi-start-note]'), readNote=form.querySelector('[data-mi-read-note]');
@@ -158,9 +158,9 @@
     async function matchSchedule(vehicle) {
       const response=await fetch('/entries/material-in/schedules.json?'+new URLSearchParams({vehicle,day:day.value,record:form.dataset.id}),{headers:{Accept:'application/json'}});
       const found=response.ok?await response.json():[];
-      if(found.length!==1) return found.length?'Several Delivery Schedules match vehicle '+vehicle+'. Select the site and pick one.':'No waiting Delivery Schedule matches vehicle '+vehicle+'. Select the site and pick one.';
+      if(found.length!==1) return found.length?'Several Delivery / Diversion Schedules match vehicle '+vehicle+'. Select the site and pick one.':'No waiting Delivery / Diversion Schedule matches vehicle '+vehicle+'. Select the site and pick one.';
       location.value=found[0].receivingSite; apply(found[0]);
-      return 'Delivery Schedule '+found[0].number+' matched by vehicle '+vehicle+'.';
+      return 'Delivery / Diversion Schedule '+found[0].number+' matched by vehicle '+vehicle+'.';
     }
     // A phone photo is far larger than reading needs: it is brought down to a clear, light JPEG before it is sent and attached.
     async function lighter(chosen) {

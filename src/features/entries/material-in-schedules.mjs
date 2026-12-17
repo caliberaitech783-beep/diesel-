@@ -1,4 +1,4 @@
-// Material In is recorded against a posted Delivery Schedule delivering to the chosen site. These helpers list the schedules
+// Material In is recorded against a posted Delivery / Diversion Schedule delivering to the chosen site. These helpers list the schedules
 // a store keeper may receive against, and pick the site the Material In is filed under: the schedule's own site.
 import { canChooseRole } from './entry-access.mjs';
 import { entrySiteDirectory } from './entry-sites.mjs';
@@ -52,7 +52,7 @@ export function orderRates(po) {
 }
 
 const plate=value=>String(value??'').toUpperCase().replace(/[^A-Z0-9]/g,'');
-// The Delivery Schedules a vehicle on an invoice may be received against, at any site, each with the site it delivers to.
+// The Delivery / Diversion Schedules a vehicle on an invoice may be received against, at any site, each with the site it delivers to.
 export function materialInMatches(actor, rows, {vehicle,day,recordId,savedSite}={}) {
   if (!plate(vehicle)) return [];
   return materialInSiteNames(actor).flatMap(site=>materialInSchedules(actor,rows,{site,day,recordId,savedSite})
@@ -64,19 +64,19 @@ export function materialInSchedules(actor, rows, {site,day,recordId,savedSite}={
   return rows.filter(row=>row.type==='E4'&&row.rev>0&&row.status!=='Superseded'&&sites.has(row.site)&&canonicalSite(receivingSite(row,actor))===canonicalSite(site)
     &&mayViewEntry(row,materialInActor(actor,row.site))).map(schedule=>{
     const received=rows.some(row=>row.type==='E18'&&row.id!==recordId&&row.data?.ds===schedule.id&&open(row));
-    const reason=schedule.status!=='Posted'?'This Delivery Schedule is '+schedule.status.toLowerCase()+'.'
-      :schedule.day>day?'This Delivery Schedule is dated after the Material In date.'
-      :savedSite&&schedule.site!==savedSite?'A saved Material In must use a Delivery Schedule of its own site.'
-      :received?'Material In is already recorded for this Delivery Schedule.':'';
+    const reason=schedule.status!=='Posted'?'This Delivery / Diversion Schedule is '+schedule.status.toLowerCase()+'.'
+      :schedule.day>day?'This Delivery / Diversion Schedule is dated after the Material In date.'
+      :savedSite&&schedule.site!==savedSite?'A saved Material In must use a Delivery / Diversion Schedule of its own site.'
+      :received?'Material In is already recorded for this Delivery / Diversion Schedule.':'';
     return {...scheduleDetails(schedule,rows),selectable:!reason,reason};
   }).sort((a,b)=>String(b.day).localeCompare(String(a.day))||a.number.localeCompare(b.number));
 }
 
 export function materialInSelection(actor, rows, {ds,site,day,recordId,savedSite}) {
   const schedule=rows.find(row=>row.id===ds&&row.type==='E4');
-  if (!schedule || !materialInActor(actor,schedule.site)) throw Error('Choose a Delivery Schedule from a permitted site.');
+  if (!schedule || !materialInActor(actor,schedule.site)) throw Error('Choose a Delivery / Diversion Schedule from a permitted site.');
   const selected=materialInSchedules(actor,rows,{site:site||receivingSite(schedule,actor),day,recordId,savedSite}).find(row=>row.id===ds);
-  if (!selected) throw Error('Choose a Delivery Schedule delivering to the selected site.');
+  if (!selected) throw Error('Choose a Delivery / Diversion Schedule delivering to the selected site.');
   if (!selected.selectable) throw Error(selected.reason);
   return materialInActor(actor,schedule.site);
 }

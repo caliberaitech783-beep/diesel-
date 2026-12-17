@@ -1,5 +1,5 @@
 // The Document Reference strip at the bottom of a saved entry: the earlier documents it was made from (an indent for a
-// purchase order, a purchase order for a delivery schedule, …) and the later documents made from it, at every step of
+// purchase order, a purchase order for a delivery / diversion schedule, …) and the later documents made from it, at every step of
 // the chain. A document refers to another when one of its boxes holds that document's id or number.
 import { byId } from './catalog.mjs';
 import { formatIndentNumber } from './indent-details.mjs';

@@ -1,4 +1,4 @@
-// Update Route on a Delivery Schedule made from a PO: choose the diversion site and save; the page reloads with the new
+// Update Route on a Delivery / Diversion Schedule made from a PO: choose the diversion site and save; the page reloads with the new
 // route and its history. Alt+R opens it; Esc closes; Enter saves.
 const root = document.querySelector('.ds-auto[data-schedule]');
 if (root) {

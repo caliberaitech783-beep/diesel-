@@ -32,8 +32,8 @@ test('the workspace groups every menu entry under the department headings and ke
   assert.match(html, /method="post" action="\/entries\/start\/E7"><button class="ws-new"/, 'another module opens its form through a verified assignment');
   assert.doesNotMatch(html,/entry-action-menu/,'Workspace has no Options button');
   assert.doesNotMatch(html,/ws-module-menu|<summary[^>]*>Options|>Approval<\/a>/,'modules only offer New entry without a dropdown');
-  // Every module has New entry except Delivery Schedule, which Pulse makes when a PO is approved.
-  assert.equal((html.match(/class="ws-new"/g)??[]).length, placed.filter(id => id !== 'E4').length, 'every workspace module but Delivery Schedule has New entry');
+  // Every module has New entry except Delivery \/ Diversion Schedule, which Pulse makes when a PO is approved.
+  assert.equal((html.match(/class="ws-new"/g)??[]).length, placed.filter(id => id !== 'E4').length, 'every workspace module but Delivery \/ Diversion Schedule has New entry');
   assert.doesNotMatch(html, /href="\/entries\/new\/E4"/);
   assert.ok(html.includes('id="workspace-filter"') && html.indexOf('>BUY<') < html.indexOf('>RECEIVE<') && html.indexOf('>RECEIVE<') < html.indexOf('>ACCOUNTS &amp; BILLING<') && !html.includes('>CONTROL<'), 'categories stay in work order');
   // The menu and the search box reach the new pages from any entry page.
@@ -96,7 +96,7 @@ test('dashboard figures come only from saved entries in the period, and closing 
     for (const part of parts) assert.ok(html.includes(part), tab + ': ' + part);
     assert.ok(!html.includes(' style='), 'the page keeps to the no-inline-style rule');
   }
-  const removed = { overview: ['Issue by Equipment Type', 'Recently opened', 'Recent GRNs', 'Recent Goods Receipts', '<h2>Waiting for you'], buy: ['Purchase Value', 'Delivery Schedules'],
+  const removed = { overview: ['Issue by Equipment Type', 'Recently opened', 'Recent GRNs', 'Recent Goods Receipts', '<h2>Waiting for you'], buy: ['Purchase Value', 'Delivery \/ Diversion Schedules'],
     stock: ['Storage Capacity', 'Utilisation', 'Retail Pump'], issue: ['Avg per Entry'], accounts: ['Debit Notes', 'Contractor Recoveries', 'Receipt → Bill'] };
   for (const [tab, parts] of Object.entries(removed)) for (const part of parts) assert.ok(!page(tab).includes(part), tab + ' no longer shows ' + part);
   assert.match(page('overview'), /<div class="kpi-grid n7">/);
@@ -302,7 +302,7 @@ test('downloads carry the form fields and the creation time, and a printed recor
   assert.ok(!JSON.stringify(mixed).includes('balance') && !JSON.stringify(mixed).includes('{'), 'no worked-out results and no raw data');
 
   const page = detailPage({ ...actor, profile: roleKey('Procurement Executive') }, schedule, [schedule, order], [{ action: 'Approve', actor: 'Asha', stamp: '2026-11-27T11:12:00.000Z' }], null);
-  assert.match(page, /<div class="print-only print-head"><h1>Delivery Schedule · E4-JAY-2026-0001<\/h1>\s*<p>Created on 27-11-2026 04:40 PM IST by SIDDHARTH HOONKA<\/p>\s*<p class="print-approval">/);
+  assert.match(page, /<div class="print-only print-head"><h1>Delivery \/ Diversion Schedule · E4-JAY-2026-0001<\/h1>\s*<p>Created on 27-11-2026 04:40 PM IST by SIDDHARTH HOONKA<\/p>\s*<p class="print-approval">/);
   // The approval prints in the head, so it is on the first page however long the form is.
   assert.match(page, /<p class="print-approval">Approved by Asha · 27-11-2026 04:42 PM IST<\/p><\/div>/);
   assert.ok(!page.includes('print-foot'));

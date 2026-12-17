@@ -1,4 +1,4 @@
-// The Delivery Schedule Pulse makes from an approved PO: its details, its route, Update Route and the route history.
+// The Delivery / Diversion Schedule Pulse makes from an approved PO: its details, its route, Update Route and the route history.
 import { esc } from './entry-shell.mjs';
 import { formatIndentNumber } from './indent-details.mjs';
 import { dmy, istDateTime } from '../date-format/date-format.mjs';
@@ -9,7 +9,7 @@ const truck = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" strok
 const litres = value => Number(value || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
 
 export const scheduleHeading = doc => withDocStrip(
-  `<div class="ds-auto-head"><span class="ds-auto-icon">${truck}</span><div><h1>Delivery Schedule</h1><p>Made by Pulse when the purchase order was approved</p></div></div>`, doc, {});
+  `<div class="ds-auto-head"><span class="ds-auto-icon">${truck}</span><div><h1>Delivery / Diversion Schedule</h1><p>Made by Pulse when the purchase order was approved</p></div></div>`, doc, {});
 
 export function scheduleView(doc, { po, mayRoute, routeRefusal, sites }) {
   const d = doc.data ?? {}, r = doc.result ?? {}, diverted = Boolean(r.route), current = d.deliveryLocation, from = d.orderSite ?? current;
@@ -23,7 +23,7 @@ export function scheduleView(doc, { po, mayRoute, routeRefusal, sites }) {
     : mayRoute ? `<button type="button" class="primary ds-route-open" data-route-open>⇄ ${diverted ? 'Change Route' : 'Update Route'} <kbd>Alt+R</kbd></button>`
     : routeRefusal ? `<span class="ds-route-note">${esc(routeRefusal)}</span>` : '';
   return `<div class="ds-auto" data-schedule="${esc(doc.id)}">
-  <p class="ds-sub"><a href="/entries/type/E4">← All Delivery Schedules</a>${status}</p>
+  <p class="ds-sub"><a href="/entries/type/E4">← All Delivery / Diversion Schedules</a>${status}</p>
   <section class="ds-card">
     <div class="ds-ch"><span class="ds-n">01</span><h2>Schedule Details</h2><span class="ds-sp"></span>
       <button type="button" class="ds-print" data-print>Print</button>${button}</div>

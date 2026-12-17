@@ -44,7 +44,7 @@ import { dmy, isoDay, istDate, istDateTime } from '../date-format/date-format.mj
 
 const recordPath=d=>'/entries/record/'+d.id;
 // The link back to a module's list names the list: "All Purchase Orders", "All GRNs" …
-const allNames={E1:'All Indents',E2:'All Purchase Orders',E3:'All Payment Advices',E4:'All Delivery Schedules',E7:'All GRNs',E8:'All Purchase Bills',
+const allNames={E1:'All Indents',E2:'All Purchase Orders',E3:'All Payment Advices',E4:'All Delivery / Diversion Schedules',E7:'All GRNs',E8:'All Purchase Bills',
   E9:'All Debit Notes and Freight Bills',E11:'All Fuel Issues',E18:'All Material In Entries',E19:'All Inter Unit Transfers',E20:'All Internal Transfers',E21:'All Vouchers',E22:'All Stock Journals'};
 export const allOf=meta=>allNames[meta.id]??'All '+meta.name+' entries';
 function switchTo(role,site,path,label) {
@@ -83,7 +83,7 @@ function table(rows, sources = rows, transport = true, figures = false, listed =
   const quantity = figures && rows.some(r => quantityOf(r) !== undefined), amount = figures && rows.some(r => amountOf(r) !== undefined);
   // A purchase order register says how far each order is paid: Unpaid, In advice, Part paid or Paid.
   const payments = figures && rows.every(r => r.type === 'E2');
-  // A Delivery Schedule register names the purchase order each schedule delivers, with a link to open it.
+  // A Delivery / Diversion Schedule register names the purchase order each schedule delivers, with a link to open it.
   const orders = figures && rows.every(r => r.type === 'E4');
   const sum = pick => rows.filter(r => !['Draft', 'Returned'].includes(r.status)).reduce((total, r) => total + (pick(r) ?? 0), 0);
   const totals = quantity || amount ? `<tfoot><tr><th scope="row" colspan="${(transport ? 3 : 2) + (sites ? 1 : 0) + (orders ? 1 : 0)}">Total · ${rows.length} record${rows.length === 1 ? '' : 's'} <small>drafts and returned entries not added</small></th>${quantity ? `<td class="number">${figure(sum(quantityOf))}</td>` : ''}${amount ? `<td class="number">${figure(sum(amountOf))}</td>` : ''}<td colspan="${(actions ? 3 : 2) + (payments ? 1 : 0)}"></td></tr></tfoot>` : '';
@@ -91,13 +91,13 @@ function table(rows, sources = rows, transport = true, figures = false, listed =
     `<tr data-record="${esc(r.id)}" data-kind="${esc(r.type)}" data-number="${esc(formatIndentNumber(r.number||'Draft'))}"><td><a class="record-link" href="${recordPath(r)}">${figures?`<span>Open</span><span class="sr-only"> ${esc(byId[r.type].name)} ${esc(formatIndentNumber(r.number||'Draft'))}</span>`:`<span>${esc(byId[r.type].name)}</span>`}</a></td>
     <td class="doc-number">${esc(formatIndentNumber(r.number||'Draft'))}${r.legacyNumbers?.length?`<small>Former: ${r.legacyNumbers.map(number=>esc(formatIndentNumber(number))).join(', ')}</small>`:''}</td>${orders?`<td class="doc-number">${r.data?.po?`<a href="/entries/record/${esc(r.data.po)}" title="Open the purchase order">${esc(r.result?.order||'Purchase order')}</a>`:'—'}</td>`:''}${sites?`<td>${esc(r.site)}</td>`:''}${transport?`<td>${traceLinks(trace(r)) || '—'}</td>`:''}${quantity?`<td class="number">${figure(quantityOf(r))}</td>`:''}${amount?`<td class="number">${figure(amountOf(r))}</td>`:''}<td><time datetime="${esc(r.day)}">${formatDay.format(new Date(r.day+'T00:00:00Z'))}</time></td><td>${statusCell(r)}</td>${payments?`<td>${paymentCell(r, sources)}</td>`:''}${actions?`<td class="row-actions">${scheduleButtons}</td>`:''}</tr>`).join('')}</tbody></table></div>`;
 }
-// Edit and Delete sit at the end of each Delivery Schedule row, and at the foot of a saved schedule.
+// Edit and Delete sit at the end of each Delivery / Diversion Schedule row, and at the foot of a saved schedule.
 // Delete asks once in a small window over the page; that window also says why an edit or delete was refused.
 const scheduleButtons='<button type="button" class="row-action" data-schedule-edit>Edit</button><button type="button" class="row-action danger" data-schedule-delete>Delete</button>';
 const scheduleActions=`<dialog class="ds-actions" id="schedule-actions" aria-labelledby="schedule-actions-title">
-    <div class="ds-actions-head"><strong id="schedule-actions-title">Delete Delivery Schedule</strong><button type="button" data-schedule-close aria-label="Close">×</button></div>
+    <div class="ds-actions-head"><strong id="schedule-actions-title">Delete Delivery / Diversion Schedule</strong><button type="button" data-schedule-close aria-label="Close">×</button></div>
     <p class="ds-actions-number" data-schedule-number></p>
-    <div class="ds-actions-confirm" data-schedule-confirm><p>Delete this Delivery Schedule? It is removed completely and cannot be brought back.</p>
+    <div class="ds-actions-confirm" data-schedule-confirm><p>Delete this Delivery / Diversion Schedule? It is removed completely and cannot be brought back.</p>
       <div class="ds-actions-buttons"><button type="button" class="secondary" data-schedule-delete-no>No, keep it</button><button type="button" class="danger" data-schedule-delete-yes>Yes, delete</button></div></div>
     <output data-schedule-message role="status"></output></dialog>`;
 export function approvalsPage(actor, rows, type, notices = []) {
@@ -288,7 +288,7 @@ export function detailPage(actor,d,rows,history,picture,meta=byId[d.type],remote
   if (d.type==='E11'&&actor.fuelIssue&&!d.rev) return page(meta.name,actor,'E11','/entries/new/E11',fuelIssuePage(actor,actor.fuelIssue),fuelIssueHeading(d));
   if (d.rev>0&&isFuelIssue(d)) return page(meta.name,actor,'E11',recordPath(d),`<p class="record-back"><a href="/entries/type/E11">← ${esc(allOf(meta))}</a></p>${fuelIssueView(d)}
     ${history.length?`<section class="record-history"><h2>History</h2><ol>${history.map(h=>`<li>${esc(h.action)} · ${esc(h.actor)} · <time datetime="${esc(h.stamp)}">${esc(istDateTime(h.stamp)||h.stamp)}</time></li>`).join('')}</ol></section>`:''}`,withDocStrip(fuelIssueHeading({...d,rev:0}),d,stripOptions(d)));
-  // A Delivery Schedule made by Pulse from an approved PO opens in its own layout: details, route and route history.
+  // A Delivery / Diversion Schedule made by Pulse from an approved PO opens in its own layout: details, route and route history.
   if (d.type==='E4'&&d.rev>0&&d.result?.auto) {
     const po=rows.find(row=>row.id===d.data?.po);
     const mayRoute=Boolean(d.route?.may), body=scheduleView(d,{po,mayRoute,routeRefusal:d.route?.refusal,sites:d.route?.sites});
@@ -325,7 +325,7 @@ export function detailPage(actor,d,rows,history,picture,meta=byId[d.type],remote
     const needed=d.status==='In transit'?'Site Store':'Project Manager';
     if(!receipt||role!==needed) switchForm=switchTo(roleKey(needed),d.result.destination,back,'Open at '+d.result.destination+' as '+needed);
   }
-  // The purchase order and the delivery schedule have their own one-page forms.
+  // The purchase order and the delivery / diversion schedule have their own one-page forms.
   // The two transfers draw their own page in every state, like the payment advice.
   const transfer=['E19','E20','E22'].includes(d.type);
   const freightAdvice=d.type==='E9'&&(!d.rev||isFreightAdvice(d));

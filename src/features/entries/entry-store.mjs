@@ -162,7 +162,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
       return;
     }
     if (['E2','E4','E7','E18','E19','E20','E21','E22'].includes(doc.type)) {
-      // Purchase orders, delivery schedules, Material In and GRNs use the same location and financial-year scheme.
+      // Purchase orders, delivery / diversion schedules, Material In and GRNs use the same location and financial-year scheme.
       const series=indentSeries(doc), label=series.label;
       let number;
       do {
@@ -704,7 +704,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
   function changeRefusal(doc,actor,{admin=false,verb='changed'}={}) {
     const name=doc.number?'The '+byId[doc.type].name+' '+formatIndentNumber(doc.number):'This draft '+byId[doc.type].name;
     const madeBySystem=!doc.maker || doc.maker==='Pulse' || /^pulse/i.test(String(doc.createdBy??'')) || doc.data?.auto===true || doc.result?.auto===true;
-    // Every Procurement Executive of the site may edit or delete its Delivery Schedules, whoever made them.
+    // Every Procurement Executive of the site may edit or delete its Delivery / Diversion Schedules, whoever made them.
     const anyBuyer=doc.type==='E4' && entryRole(actor)==='Procurement Executive';
     if (!(admin || doc.maker===actor.id || anyBuyer || (madeBySystem && byId[doc.type].maker===entryRole(actor))))
       return name+' was not '+verb+' because only the person who made it, or a Diesel administrator, can do that. Ask '+(doc.createdBy||'that person')+' or an administrator.';
@@ -716,7 +716,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     return '';
   }
   const named = row => row.number ? 'the '+byId[row.type].name+' '+formatIndentNumber(row.number) : 'a draft '+byId[row.type].name;
-  // A Delivery Schedule is deleted outright, with its history, by the person who made it or a Diesel administrator.
+  // A Delivery / Diversion Schedule is deleted outright, with its history, by the person who made it or a Diesel administrator.
   // Its quantity goes back to the purchase order. The last number given out is given again to the next schedule.
   function remove(id,actor,{admin=false}={}) {
     db.exec('BEGIN IMMEDIATE');
@@ -770,14 +770,14 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     else return false;
     return true;
   }
-  // An approved purchase order gets its Delivery Schedule from Pulse, once, for the whole PO quantity.
+  // An approved purchase order gets its Delivery / Diversion Schedule from Pulse, once, for the whole PO quantity.
   function orderSchedule(po) {
     if (po.type!=='E2' || po.status!=='Posted' || po.result?.schedule) return;
     if (all().some(row=>row.type==='E4'&&row.data?.po===po.id&&!['Draft','Returned','Superseded'].includes(row.status))) return;
     const made=scheduleFromOrder(po);
     const doc={id:randomUUID(),type:'E4',site:made.site,maker:'Pulse',role:'System',createdBy:'System',createdByRole:'On PO approval',day:made.day,created:new Date().toISOString(),rev:0,status:'Posted',number:'',data:made.data,result:made.result,stage:0};
     assignNumber(doc);
-    persist(doc,'Pulse','Delivery Schedule made on approval of '+formatIndentNumber(po.number));
+    persist(doc,'Pulse','Delivery / Diversion Schedule made on approval of '+formatIndentNumber(po.number));
     po.result.schedule={id:doc.id,number:formatIndentNumber(doc.number)};
   }
   // A schedule typed for a PO replaces Pulse's schedule of that PO, unless something was already received against it.
@@ -790,7 +790,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
   // Update Route: the buyer diverts a schedule to another site. Material In then receives it there. Each change is kept.
   function routeSchedule(id,actor,to) {
     const doc=get(id);
-    check(doc&&doc.type==='E4'&&doc.result?.auto,'Only a Delivery Schedule made from a PO can be routed here.');
+    check(doc&&doc.type==='E4'&&doc.result?.auto,'Only a Delivery / Diversion Schedule made from a PO can be routed here.');
     check(typeof to==='string'&&to.trim(),'Select diversion site');
     to=to.trim();
     check(!all().some(row=>row.type==='E18'&&row.data?.ds===doc.id&&!['Draft','Returned','Superseded'].includes(row.status)),'Material In is already made for this schedule, so its route cannot change.');
@@ -912,9 +912,9 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
       try {
         db.exec('BEGIN IMMEDIATE');
         orderSchedule(po);
-        if (po.result.schedule) persist(po,'Pulse','Delivery Schedule '+po.result.schedule.number+' made for this approved PO');
+        if (po.result.schedule) persist(po,'Pulse','Delivery / Diversion Schedule '+po.result.schedule.number+' made for this approved PO');
         db.exec('COMMIT');
-      } catch (error) { try { db.exec('ROLLBACK'); } catch { /* nothing open */ } console.error('Diesel could not make the Delivery Schedule of '+(po.number??po.id)+':',error?.message??error); }
+      } catch (error) { try { db.exec('ROLLBACK'); } catch { /* nothing open */ } console.error('Diesel could not make the Delivery / Diversion Schedule of '+(po.number??po.id)+':',error?.message??error); }
     }
   }
   learnNames();

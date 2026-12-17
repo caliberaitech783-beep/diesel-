@@ -50,22 +50,22 @@ export const entries = [
     text('paymentNarration','Narration',true),
     {key:'footerRows',label:'Footer heads',type:'rows',columns:footerColumns,optional:true},
     {key:'rateBreakup',label:'Rate breakup',type:'rows',columns:breakupColumns,optional:true},
-    {key:'deliveries',label:'Delivery schedule',type:'rows',columns:deliveryColumns,optional:true}]],
+    {key:'deliveries',label:'Delivery / diversion schedule',type:'rows',columns:deliveryColumns,optional:true}]],
   ['E3','Payment advice','Buy','Accounts Executive',[{...po,optional:true},number('amount','Amount to pay (₹)',true),
     {key:'references',label:'Payment references',type:'rows',optional:true,columns:[text('reference','Reference'),pick('kind','Reference module',['Bill','Order']),number('amount','Selected amount (₹)')]},
     text('location','Location',true),pick('urgent','Is urgent',['Yes'],true),number('tds','TDS amount (₹)',true),number('tdsPercent','TDS %',true),number('tdsBase','TDS deductible amount (₹)',true),number('tdsBasic','Basic amount for TDS (₹)',true),number('surcharge','Surcharge on TDS (₹)',true),number('cess','Cess on TDS (₹)',true),
     pick('mode','Mode',['RTGS','NEFT','IMPS','Cheque','Cash'],true),text('bank','Cash / Bank',true),text('printName','Print name',true),text('utrNo','UTR number',true),text('party','Party name',true),text('tdsNature','TDS nature',true),text('narration','Narration',true),
     {...photo('evidence','Supporting documents'),optional:true},remarks]],
   // One dispatch against an approved purchase order: where, when, how much, on which vehicle and by which transporter.
-  ['E4','Delivery Schedule','Buy','Procurement Executive',[po,text('location','Location',true),date('deliveryDate','Expected Delivery Date'),
+  ['E4','Delivery / Diversion Schedule','Buy','Procurement Executive',[po,text('location','Location',true),date('deliveryDate','Expected Delivery Date'),
     pick('deliveryLocation','Delivery location',[...entrySites.map(site=>site.name),'CMPL Madhya Pradesh','CMPL Nagpur','CMPL Chandrapur']),
     {...pick('item','Item name',[review.item]),default:review.item},number('litres','DSL Qty (L)'),
     text('vehicleNo','Vehicle No.'),party('transporter','Transporter')]],
   ['E5','Gate entry','Receive','Site Store',[po,pick('scenario','Receipt scenario',['UG tank','Direct to bowsers']),pick('transporter','Transporter',[review.transporter]),text('truck','Truck registration'),text('driver','Driver name'),text('mobile','Driver mobile'),date('fitness','Fitness valid until'),date('licence','Explosive licence valid until'),text('invoice','Supplier invoice number'),date('invoiceDate','Invoice date'),number('litres','Invoice quantity (L)'),text('eway','E-way bill number'),text('seals','Compartment seal numbers (comma-separated)'),pick('intact','Seals intact',['Yes','No']),photo('sealPhotos','Compartment seal photos'),photo('billPhoto','Bill photo')]],
   ['E6','Inspection','Receive','Site Store',[gate,number('density','Observed density (kg/m³)'),number('temperature','Temperature (°C)'),pick('instrument','Measuring instrument',[review.instrument]),{...tank,optional:true},{...before,optional:true},{...after,optional:true},pick('decision','Decision',['Accept','Accept with shortage','Accept part, reject part','Reject']),number('rejected','Rejected litres sent back with the tanker',true),reason,photo('evidence','Inspection note and dip photos')]],
-  // What arrived against a Delivery Schedule, recorded before the goods receipt note. Party, material and scheduled quantity
+  // What arrived against a Delivery / Diversion Schedule, recorded before the goods receipt note. Party, material and scheduled quantity
   // come from the schedule and its purchase order, so they are not fields here.
-  ['E18','Material In/Gate Entry','Receive','Site Store',[link('ds','Delivery Schedule','E4'),text('receivingSite','Site',true),text('location','Location',true),text('gateTime','Gate Entry Time (IST)',true),pick('gateAmPm','AM / PM',['AM','PM'],true),
+  ['E18','Material In/Gate Entry','Receive','Site Store',[link('ds','Delivery / Diversion Schedule','E4'),text('receivingSite','Site',true),text('location','Location',true),text('gateTime','Gate Entry Time (IST)',true),pick('gateAmPm','AM / PM',['AM','PM'],true),
     text('invoiceNo','Invoice No.',true),{...date('invoiceDate','Invoice date'),optional:true},number('invoiceAmount','Invoice amount (₹)',true),
     text('vehicleNo','Vehicle No.',true),pick('freightType','Freight type',['To Pay','Paid','To Be Billed','Included in Invoice'],true),
     text('transporter','Transporter',true),text('lrNo','LR No.',true),{...date('lrDate','LR date'),optional:true},
@@ -79,7 +79,7 @@ export const entries = [
   // Gate entry and goods receipt in one entry, raised by the store. An older note generated from a gate entry keeps its own details.
   // The form asks for more than the rule insists on: what the form marks as required is checked there, so receipts saved before these boxes existed stay valid.
   ['E7','GRN & Department Inspection','Receive','Site Store',[text('receivingSite','Site',true),text('materialIn','Material In No.',true),text('location','Location',true),pick('docType','Document type',['Purchase','Other','Inter Unit Transfer Order']),
-    party('supplier','Party name'),{...po,optional:true},{...link('ds','Delivery schedule','E4'),optional:true},
+    party('supplier','Party name'),{...po,optional:true},{...link('ds','Delivery / diversion schedule','E4'),optional:true},
     party('transporter','Transporter name'),text('vehicleNo','Vehicle No.'),pick('vehicleType','Vehicle type',['Tanker','Truck','Other'],true),
     text('driverName','Driver name',true),text('lrNo','LR No.',true),{...date('lrDate','LR date'),optional:true},pick('freightType','Freight type',['FOR','To Pay','To Bill'],true),
     text('freightContract','Freight contract',true),number('freightRate','Freight rate',true),pick('freightInBill','Freight include in bill',['Yes'],true),

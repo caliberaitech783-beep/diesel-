@@ -1,4 +1,4 @@
-// Rules for the single-page Diesel Purchase Order (E2): entered rates, footer heads, delivery schedule,
+// Rules for the single-page Diesel Purchase Order (E2): entered rates, footer heads, delivery / diversion schedule,
 // tolerance, shortage and payment. Older orders entered in KL keep the earlier rules in purchasing.mjs.
 import { paymentAmounts } from './assets/purchase-order-rates.js';
 import { inHouseTransporter } from './freight-modes.mjs';
@@ -67,7 +67,7 @@ export function singlePageOrder(d,c,indent,allocated) {
   // A Fixed deduction is charged at the Landed Rate from the Rate Master, which is the order's Landed Rate.
   check(d.shortageMethod!=='Fixed' || Math.abs(d.freightDeductionRate-d.rateAfter)<0.00005,'For a Fixed deduction the freight deduction rate is the Landed Rate ₹ '+d.rateAfter+' from the Rate Master, not ₹ '+d.freightDeductionRate+'. Choose Fixed again to fill it.');
 
-  // The delivery schedule is no longer entered. Rows on an earlier order are still checked.
+  // The delivery / diversion schedule is no longer entered. Rows on an earlier order are still checked.
   const deliveries=d.deliveries??[];
   for (const [index,row] of deliveries.entries()) {
     const at='Delivery row '+(index+1)+': ';

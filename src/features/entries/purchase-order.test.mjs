@@ -67,7 +67,7 @@ test('a single-page purchase order is checked before it is saved', t => {
   assert.throws(()=>submit('E2',{...order,deliveries:rows([{litres:15000}])}),/must total the Diesel Qty of 40,000 L/);
   assert.throws(()=>submit('E2',{...order,deliveries:rows([{vehicle:'TRUCK-1'}])}),/Delivery row 1: enter the vehicle number/);
   assert.throws(()=>submit('E2',{...order,deliveries:rows([{},{date:'2099-01-01'}])}),/Delivery row 2: the date must fall/);
-  assert.throws(()=>submit('E2',{...order,deliveries:'not json'}),/Check the rows in Delivery schedule/);
+  assert.throws(()=>submit('E2',{...order,deliveries:'not json'}),/Check the rows in Delivery \/ diversion schedule/);
   assert.throws(()=>submit('E2',{...order,litres:50000}),/remaining indent balance/);
   assert.throws(()=>submit('E2',{...order,rateAfter:120}),/cannot be higher/);
   // The Delivery Date is not chosen: it is the PO date plus 6 days in Madhya Pradesh (Jayant), whatever is sent.
@@ -79,7 +79,7 @@ test('a single-page purchase order is checked before it is saved', t => {
   assert.throws(()=>submit('E2',{...order,shortageMethod:'Fixed',freightDeductionRate:95}),/Fixed deduction the freight deduction rate is the Landed Rate ₹ 107\.95274 from the Rate Master, not ₹ 95/);
   const fixed=submit('E2',{...order,shortageMethod:'Fixed',freightDeductionRate:107.95274});
   assert.equal(fixed.result.shortageRate,107952.74);
-  // The delivery date, the transporter and the delivery schedule are no longer needed, and a vendor comes from the Account Master.
+  // The delivery date, the transporter and the delivery \/ diversion schedule are no longer needed, and a vendor comes from the Account Master.
   const {submit:again,order:plain}=setup(t);
   const lean=again('E2',{...plain,deliveryDate:undefined,transporter:undefined,deliveries:'',basis:'To Bill',freightRate:0,supplyNature:'Taxable Supplies',supplier:'SANDEEP GASOLENES'});
   assert.deepEqual([lean.status,lean.data.supplier,lean.data.basis,lean.result.freight,lean.result.shortageParty],['Awaiting approval','SANDEEP GASOLENES','To Bill',0,'Transporter']);
@@ -265,9 +265,9 @@ test('a saved purchase order downloads as a PDF with every section of the form',
   assert.doesNotMatch(detailPage({...maker,businessDay:day},store.fresh('E2',maker),[],[],null,store.definition('E2','Jayant')),/Download PDF/);
 });
 
-test('E4 Delivery Schedule dispatches an approved purchase order within its quantity', t => {
+test('E4 Delivery \/ Diversion Schedule dispatches an approved purchase order within its quantity', t => {
   const {store,submit,approve,order}=setup(t);
-  assert.deepEqual([byId.E4.name,byId.E4.group,byId.E4.maker],['Delivery Schedule','Buy','Procurement Executive']);
+  assert.deepEqual([byId.E4.name,byId.E4.group,byId.E4.maker],['Delivery \/ Diversion Schedule','Buy','Procurement Executive']);
   const waiting=submit('E2',order);
   const schedule={po:waiting.id,deliveryDate:day,deliveryLocation:'Jayant OC',deliveryAddress:'Jayant camp storage',item:review.item,litres:14000,vehicleNo:'mh34 bz 4428',transporter:'SANDEEP GASOLENES'};
   assert.throws(()=>submit('E4',schedule),/The Purchase order .* is awaiting approval\. It can be used once it is approved\./,'the purchase order must be approved first');
@@ -290,7 +290,7 @@ test('E4 Delivery Schedule dispatches an approved purchase order within its quan
   const form=detailPage(buyer,store.fresh('E4',buyer),store.list('Jayant'),[],null,store.definition('E4','Jayant'));
   // The only item to deliver is already in the Item Name box on a new schedule; nothing else is chosen in advance.
   assert.match(form,/<select name="item" data-required="true"><option value="">Select item<\/option><option value="[^"]+" selected>/);
-  for (const label of ['<h1>Delivery Schedule</h1>','Create a new Diesel Delivery Schedule','New Delivery Schedule','Schedule Information','Delivery Details','Location','Posting Date','Purchase Order No.',
+  for (const label of ['<h1>Delivery \/ Diversion Schedule</h1>','Create a new Diesel Delivery \/ Diversion Schedule','New Delivery \/ Diversion Schedule','Schedule Information','Delivery Details','Location','Posting Date','Purchase Order No.',
     'Expected Delivery Date','Delivery Location','☷&nbsp; List','Item Name','DSL Quantity (L)','Vehicle No.','Transporter','value="Submit">Save<','>Cancel</a>']) assert.ok(form.includes(label),label);
   assert.doesNotMatch(form,/Delivery Address|name="deliveryAddress"/);
   // A schedule is saved against a purchase order, never kept as a draft; its number shows only in the top-right strip.
@@ -324,7 +324,7 @@ test('purchase orders are numbered CMLL/POD/site/financial year/five digit seria
   assert.match(detailPage(maker,store.list('Jayant').find(row=>row.number===first),store.list('Jayant'),[]),new RegExp(first.replaceAll('/','\\/')));
 });
 
-test('Delivery Schedule numbers are unique by site and financial year and independent of PO numbers',t=>{
+test('Delivery \/ Diversion Schedule numbers are unique by site and financial year and independent of PO numbers',t=>{
   const {db,order}=setup(t);
   let today='2026-03-31';
   const store=createEntryStore(db,{calendarFor:()=>({day:()=>today})});
@@ -337,8 +337,8 @@ test('Delivery Schedule numbers are unique by site and financial year and indepe
     let po=store.write(randomUUID(),maker,{type:'E2',action:'Submit',rev:0,day,
       data:{...order,indent:indent.id,deliveryDate:day,litres:1000,deliveries:'',advanceAmount:undefined}});
     while(po.status==='Awaiting approval') po=store.write(po.id,actor(po.result.approvals[po.stage],site),{action:'Approve',rev:po.rev});
-    // The approved PO's Delivery Schedule is made by Pulse and numbered in the schedule series.
-    assert.ok(po.result.schedule?.id,'approving the PO makes its Delivery Schedule');
+    // The approved PO's Delivery \/ Diversion Schedule is made by Pulse and numbered in the schedule series.
+    assert.ok(po.result.schedule?.id,'approving the PO makes its Delivery \/ Diversion Schedule');
     const doc=store.read(po.result.schedule.id,site);
     assert.deepEqual([doc.type,doc.status,doc.result.auto,doc.data.po,doc.result.litres],['E4','Posted',true,po.id,1000]);
     return {doc,po};

@@ -56,7 +56,7 @@ test('records read once per request stay correct after a save in the same reques
   assert.equal(store.everyEntry().length, before + 1, 'a write shows at once, without waiting for the next request');
 });
 
-test('an approved PO gets its Delivery Schedule from Pulse; Update Route diverts it and keeps the history', async t => {
+test('an approved PO gets its Delivery \/ Diversion Schedule from Pulse; Update Route diverts it and keeps the history', async t => {
   const db = openDieselDatabase(':memory:'); t.after(() => db.close());
   createEntryStore(db);
   const po = { id: 'po-1', type: 'E2', site: 'Sasti', status: 'Posted', number: 'CMLL/POD/SCO/26-27/00009', day: '2026-12-16', created: '2026-12-16T05:00:00Z', rev: 2,
@@ -81,7 +81,7 @@ test('an approved PO gets its Delivery Schedule from Pulse; Update Route diverts
   assert.equal(store.everyEntry().filter(row => row.type === 'E4').length, 1, 'made only once');
 });
 
-test('any Procurement Executive of the site may change a Delivery Schedule; the register names its PO', async t => {
+test('any Procurement Executive of the site may change a Delivery \/ Diversion Schedule; the register names its PO', async t => {
   const db = openDieselDatabase(':memory:'); t.after(() => db.close());
   createEntryStore(db);
   db.prepare('INSERT INTO entry_review_docs VALUES(?,?)').run('po-2', JSON.stringify({ id: 'po-2', type: 'E2', site: 'Sasti', status: 'Posted', number: 'CMLL/POD/SCO/26-27/00010', day: '2026-12-16', rev: 2,

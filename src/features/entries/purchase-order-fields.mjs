@@ -118,7 +118,7 @@ export function purchaseOrderFields(actor, doc, meta, rows) {
       <label><span>Site${star}</span><select data-order-site data-required="true" data-role="${esc(actor.profile)}"><option value="">Select site</option>${directory.map(row =>
         `<option value="${esc(row.site)}" data-location="${esc(locationName(row.site))}"${row.site === selectedSite ? ' selected' : ''}>${esc(row.name)}</option>`).join('')}</select></label>`;
 
-  // Vehicles each transporter has carried for before (delivery schedules, Material In, purchase orders), for the Vehicle No. list.
+  // Vehicles each transporter has carried for before (delivery / diversion schedules, Material In, purchase orders), for the Vehicle No. list.
   const vehicles = {};
   for (const row of rows ?? []) {
     const who = String(row.data?.transporter ?? '').trim().toLowerCase(), plate = String(row.data?.vehicleNo ?? row.data?.vehicle ?? row.result?.vehicle ?? '').toUpperCase().replace(/\s+/g, '');

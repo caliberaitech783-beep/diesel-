@@ -1,4 +1,4 @@
-// The Delivery Schedule (E4) form: schedule information and delivery details, against an approved purchase order
+// The Delivery / Diversion Schedule (E4) form: schedule information and delivery details, against an approved purchase order
 // of the chosen location. A schedule is never made without one.
 import { entryDayMin } from './entry-rules.mjs';
 import { deliveryScheduleSites, scheduleLocation } from './delivery-schedule-orders.mjs';
@@ -16,7 +16,7 @@ export const dispatchVehicles = () => [...new Set(masterRows('storage-location-m
 
 export function dispatchHeading(doc) {
   return `<div class="order-heading"><span class="order-heading-icon" aria-hidden="true">${truck}</span>
-    <div><h1>Delivery Schedule</h1><p>${doc.rev ? 'Edit this Diesel Delivery Schedule' : 'Create a new Diesel Delivery Schedule'}</p></div></div>`;
+    <div><h1>Delivery / Diversion Schedule</h1><p>${doc.rev ? 'Edit this Diesel Delivery / Diversion Schedule' : 'Create a new Diesel Delivery / Diversion Schedule'}</p></div></div>`;
 }
 
 export function dispatchFields(actor, doc, meta, rows) {
@@ -32,7 +32,7 @@ export function dispatchFields(actor, doc, meta, rows) {
   const order=rows.find(row=>row.id===d.po);
   const plain = key => field(key).options.map(value => [value, value]);
   const numbered = formatIndentNumber(doc.number ?? '');
-  return `<div class="ds-shell order-dispatch"><div class="ds-top"><strong>${doc.rev ? 'Delivery Schedule' : 'New Delivery Schedule'}</strong></div><div class="ds-body">
+  return `<div class="ds-shell order-dispatch"><div class="ds-top"><strong>${doc.rev ? 'Delivery / Diversion Schedule' : 'New Delivery / Diversion Schedule'}</strong></div><div class="ds-body">
     <section class="ds-section"><h2 class="ds-head">Schedule Information</h2><div class="order-grid three">
       <label><span>Location${star}</span><select name="location" data-dispatch-location data-required="true"><option value="">Select location</option>${places.map(place=>`<option value="${esc(place)}"${place===selectedLocation?' selected':''}>${esc(place)}</option>`).join('')}</select></label>
       <label><span>Posting Date${star}</span><input name="day" type="date" data-required="true" min="${esc(entryDayMin(actor.businessDay ?? doc.day, doc))}" max="${esc(actor.businessDay ?? doc.day)}" value="${esc(doc.day)}"><small class="ds-helper">Type the date as DD-MM-YYYY, or pick it.</small></label>
@@ -56,14 +56,14 @@ export function dispatchFields(actor, doc, meta, rows) {
     </div></section></div></div>`;
 }
 
-// A saved Delivery Schedule laid out like its form: the same card and the same order of fields, read rather than typed.
+// A saved Delivery / Diversion Schedule laid out like its form: the same card and the same order of fields, read rather than typed.
 export function dispatchView(doc, orderLink) {
   const d = doc.data, r = doc.result ?? {};
   const date = value => /^\d{4}-\d{2}-\d{2}$/.test(value ?? '') ? value.split('-').reverse().join('-') : value;
   const litres = value => typeof value === 'number' ? value.toLocaleString('en-IN') : value;
   const shown = value => value === undefined || value === null || value === '' ? '—' : esc(value);
   const list = rows => `<dl class="order-view-list">${rows.map(([label, value]) => `<div><dt>${esc(label)}</dt><dd>${value}</dd></div>`).join('')}</dl>`;
-  return `<div class="order-view"><div class="ds-shell order-dispatch order-view-record"><div class="ds-top"><strong>Delivery Schedule</strong></div><div class="ds-body">
+  return `<div class="order-view"><div class="ds-shell order-dispatch order-view-record"><div class="ds-top"><strong>Delivery / Diversion Schedule</strong></div><div class="ds-body">
     <section class="ds-section"><h2 class="ds-head">Schedule Information</h2>${list([['Location', shown(d.location??scheduleLocation(doc.site))], ['Posting Date', shown(date(doc.day))],
       ['Purchase Order No.', orderLink || shown(r.order)], ['Supplier', shown(r.supplier)], ['Expected Delivery Date', shown(date(d.deliveryDate))]])}</section>
     <section class="ds-section"><h2 class="ds-head">Delivery Details</h2>${list([['Delivery Location', shown(d.deliveryLocation)], ['Item Name', shown(d.item)], ['DSL Quantity (L)', shown(litres(d.litres))],
