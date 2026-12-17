@@ -18,7 +18,8 @@ export const voucherAccounts = () => masterRows('account-master').filter(row => 
 export function voucherLines(value) {
   const rows = Array.isArray(value) ? value : (() => { try { return JSON.parse(value || '[]'); } catch { return []; } })();
   return rows.filter(row => row && (row.account || Number(row.amount))).map(row => ({ side: row.side === 'Cr' ? 'Cr' : 'Dr', account: String(row.account ?? '').trim(),
-    amount: money(row.amount), ...(row.bank === true || row.bank === 'true' ? { bank: true } : {}) }));
+    amount: money(row.amount), ...(row.bank === true || row.bank === 'true' ? { bank: true } : {}),
+    ...(typeof row.location === 'string' && row.location.trim() ? { location: row.location.trim() } : {}) }));
 }
 
 export function voucherTotals(lines) {
@@ -45,7 +46,8 @@ export function voucherRule(d) {
     check(line.amount > 0, 'Line ' + (index + 1) + ' (' + line.account + '): enter an amount more than zero.');
   });
   const first = lines[0].side;
-  check(lines.slice(1).every(line => line.side !== first), 'Row 1 is ' + first + ', so every other row must be ' + (first === 'Dr' ? 'Cr' : 'Dr') + '.');
+  // A voucher with branch accounting lines (each line naming its site) books both sites' sides, so it has both on any row.
+  check(lines.some(line => line.location) || lines.slice(1).every(line => line.side !== first), 'Row 1 is ' + first + ', so every other row must be ' + (first === 'Dr' ? 'Cr' : 'Dr') + '.');
   if (type === 'Payment') check(first === 'Dr' && lines.some(line => line.bank && line.side === 'Cr'), 'A payment voucher debits the party (row 1 Dr) and credits the bank. Select the Bank.');
   if (type === 'Receipt') check(first === 'Cr' && lines.some(line => line.bank && line.side === 'Dr'), 'A receipt voucher credits the party (row 1 Cr) and debits the bank. Select the Bank.');
   const totals = voucherTotals(lines);

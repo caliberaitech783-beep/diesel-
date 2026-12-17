@@ -51,7 +51,7 @@ import { rupeesInWords } from './purchase-order-totals.js';
       tb.innerHTML = lines.map((l, i) => {
         const dc = sideOf(l), acc = accountOf(l.account), bal = l.bank ? (D.banks.find(b => b.name === l.account)?.balance ?? 0) : acc?.balance;
         const sideCell = i === 0 ? `<div class="vch-seg" role="group" aria-label="Row 1 side"><button type="button" data-side="Dr" class="${dc === 'Dr' ? 'on' : ''}"${fixed ? ' disabled' : ''}>Dr</button><button type="button" data-side="Cr" class="${dc === 'Cr' ? 'on' : ''}"${fixed ? ' disabled' : ''}>Cr</button></div>` : `<span class="vch-dctag">${dc}</span>`;
-        return `<tr data-id="${l.id}"><td class="c">${i + 1}</td><td class="dc">${sideCell}</td><td class="loc" data-vch-loc>${esc(box('location')?.value ?? '')}</td>
+        return `<tr data-id="${l.id}"><td class="c">${i + 1}</td><td class="dc">${sideCell}</td><td class="loc"${l.location ? '' : ' data-vch-loc'}>${esc(l.location || (box('location')?.value ?? ''))}</td>
           <td class="acc"><div class="vch-cb"><input form="vch-line" class="vch-ai" value="${esc(l.account)}" placeholder="Type account head name or code" autocomplete="off"${l.bank ? ' disabled' : ''} aria-label="Account head, line ${i + 1}"><div class="vch-cbl" hidden></div>
             <small class="vch-help">${l.bank ? 'Bank line · fills automatically' : acc ? esc(acc.code + ' · ' + acc.group) : ''}</small></div></td>
           <td class="n bal">${l.account ? balTxt(bal ?? 0) : '—'}</td>
@@ -73,7 +73,7 @@ import { rupeesInWords } from './purchase-order-totals.js';
       tag.textContent = d === 0 ? '✓ Balanced' : 'Difference ' + fmt(Math.abs(d)) + ' ' + (d > 0 ? 'Dr' : 'Cr');
       const used = lines.filter(l => l.account).length;
       q('[data-vch-fnote]').innerHTML = `${esc(type())} · <b>${used}</b> account${used === 1 ? '' : 's'} · Total <b>Rs. ${fmt(dr)}</b>`;
-      box('lines').value = JSON.stringify(lines.filter(l => l.account || num(l.amount)).map(l => ({ side: sideOf(l), account: l.account, amount: num(l.amount) || 0, ...(l.bank ? { bank: 'true' } : {}) })));
+      box('lines').value = JSON.stringify(lines.filter(l => l.account || num(l.amount)).map(l => ({ side: sideOf(l), account: l.account, amount: num(l.amount) || 0, ...(l.bank ? { bank: 'true' } : {}), ...(l.location ? { location: l.location } : {}) })));
       return { dr, cr };
     }
     const lineOf = el => lines.find(l => l.id == el.closest('tr').dataset.id);
