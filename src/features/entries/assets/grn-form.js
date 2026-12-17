@@ -115,7 +115,15 @@ if (tables.length) {
     function put(name, value) {
       const control = named(name);
       if (!control || value === '' || value === undefined || value === null) return false;
-      if (control.tagName === 'SELECT' && ![...control.options].some(item => item.value === String(value))) return false;
+      if (control.tagName === 'SELECT') {
+        // A list holds codes ("T012 · ASHOK ROADWAYS"); a name typed at the gate ("Ashok Roadways") picks the same entry.
+        const fold = text => String(text).normalize('NFKC').toUpperCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+        const wanted = fold(value), options = [...control.options].filter(item => item.value);
+        const match = options.find(item => item.value === String(value)) ?? options.find(item => fold(item.value) === wanted)
+          ?? options.find(item => fold(item.textContent) === wanted || fold(item.textContent).endsWith(' ' + wanted) || fold(item.textContent.split('·').slice(1).join('·')) === wanted);
+        if (!match) return false;
+        value = match.value;
+      }
       control.value = value; control.dispatchEvent(new Event('change', { bubbles: true })); return true;
     }
     list.addEventListener('change', () => {

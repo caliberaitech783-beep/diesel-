@@ -127,6 +127,9 @@ test('the Material In form lists the site\'s schedules and saves under the sched
   const [fetched]=await numbers({site});
   assert.deepEqual([fetched.orderId,fetched.order,fetched.party,fetched.freightType,fetched.invoiceNo,fetched.invoiceLitres],[dudh.order.id,dudh.order.number,review.supplier,'To Pay','INV-88',750]);
   assert.equal(fetched.landedRate,orderLandedRate(dudh.order),'the Diesel Rate the GRN takes is the Landed Rate of the purchase order');
+  assert.equal(fetched.transporter,review.transporter,'the transporter comes from the purchase order');
+  const typed=materialInNumbers(account('Dudhichua OC','Site Store'),store.list('Dudhichua OC').map(row=>row.number===doc.number?{...row,data:{...row.data,transporter:'Ashok Roadways'}}:row),{site})[0];
+  assert.equal(typed.transporter,review.transporter,'a name typed at the gate does not hide the PO\'s transporter');
   assert.ok(fetched.landedRate>0);
   assert.deepEqual([orderLandedRate({data:{rateAfter:107.95274}}),orderLandedRate({result:{landedRate:132.9999}}),orderLandedRate({result:{rate:92500}}),orderLandedRate({})],[107.95274,132.9999,92.5,'']);
   assert.deepEqual(await numbers({site:'Sasti OC'}),[]);

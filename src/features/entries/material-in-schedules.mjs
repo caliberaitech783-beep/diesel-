@@ -94,10 +94,11 @@ export function materialInNumbers(actor, rows, {site,recordId}={}) {
     const schedule=rows.find(item=>item.id===row.data?.ds&&item.type==='E4');
     return canonicalSite(row.result?.site??row.data?.receivingSite??(schedule?receivingSite(schedule,actor):row.site))===key;
   }).map(row=>{
-    const d=row.data??{}, r=row.result??{}, order=rows.find(item=>item.id===r.orderId&&item.type==='E2');
+    const d=row.data??{}, r=row.result??{}, order=rows.find(item=>item.id===r.orderId&&item.type==='E2'), schedule=rows.find(item=>item.id===d.ds&&item.type==='E4');
+    // The transporter comes from the purchase order first (its Account Master code), then its schedule, then the gate entry.
     // What a GRN can take over from the Material In/Gate Entry and its purchase order.
     return {number:row.number,day:row.day,schedule:r.schedule??'',party:r.party??'',vehicle:r.vehicle??'',
-      orderId:r.orderId??'',order:r.order??'',transporter:d.transporter??order?.data?.transporter??'',driverName:d.driverName??'',lrNo:d.lrNo??'',lrDate:d.lrDate??'',
+      orderId:r.orderId??'',order:r.order??'',transporter:[order?.data?.transporter,schedule?.data?.transporter,d.transporter].map(value=>String(value??'').trim()).find(Boolean)??'',driverName:d.driverName??'',lrNo:d.lrNo??'',lrDate:d.lrDate??'',
       freightType:({'To Pay':'To Pay',Paid:'FOR','To Be Billed':'To Bill'})[d.freightType]??({'Ex-depot':'To Pay',Delivered:'FOR','To Bill':'To Bill'})[order?.data?.basis]??'',
       freightRate:order?.data?.freightRate??'',landedRate:orderLandedRate(order),invoiceNo:d.invoiceNo??'',invoiceDate:d.invoiceDate??'',invoiceAmount:d.invoiceAmount??'',
       invoiceLitres:Number(d.invoiceQty)>0?Number(d.invoiceQty):d.invoiceKl?Math.round(d.invoiceKl*100000)/100:r.litres??'',loadingDensity:d.loadingDensity??'',loadingTemperature:d.loadingTemperature??''};
