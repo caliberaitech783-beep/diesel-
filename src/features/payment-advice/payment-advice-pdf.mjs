@@ -27,7 +27,7 @@ export function dieselLedgerBalance(rows, party) {
   return { amount: Math.abs(balance), side: balance < 0 ? 'Cr' : 'Dr' };
 }
 
-export async function paymentAdvicePdf(doc, { rows = [], references = new Map(), bank = {}, location = '' } = {}) {
+export async function paymentAdvicePdf(doc, { rows = [], references = new Map(), bank = {}, location = '', ledgerBalance = null } = {}) {
   const d = doc.data ?? {}, r = doc.result ?? {};
   const pdf = await PDFDocument.create(), regular = await pdf.embedFont(StandardFonts.Helvetica), bold = await pdf.embedFont(StandardFonts.HelveticaBold);
   const ink = rgb(0.08, 0.1, 0.14), line = rgb(0.35, 0.38, 0.42), left = 40, right = 555;
@@ -84,7 +84,7 @@ export async function paymentAdvicePdf(doc, { rows = [], references = new Map(),
   for (const x of [left, 75, 230, 400, 480, right]) vline(x, top, y);
 
   // Totals, with the party's balance in Diesel.
-  const ledger = dieselLedgerBalance(rows, party);
+  const ledger = ledgerBalance ?? dieselLedgerBalance(rows, party);
   const totals = [['Total Amount :', plain(gross)], ['TDS Amount (%) :', tds ? plain(tds) + (r.tdsRate ? '  (' + r.tdsRate + '%)' : '') : ''],
     ['Rounding :', plain(cents(net - (gross - tds)))], ['Net Payable Amount :', plain(net)], ['Ledger Outstanding :', plain(ledger.amount) + ' ' + ledger.side]];
   y -= 4; const totalsTop = y; hline(y);

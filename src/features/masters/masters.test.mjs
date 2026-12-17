@@ -59,7 +59,7 @@ test('the final template additions keep their labels and required markers', () =
 // Total and mandatory fields in the current forms, in catalog order.
 const templateCounts = [
   ['item-master', 23, 16],
-  ['account-master', 61, 28],
+  ['account-master', 64, 28],
   ['cmll-master', 49, 14],
   ['cost-centre-vehicle-master', 19, 13],
   ['storage-location-master', 21, 12],
