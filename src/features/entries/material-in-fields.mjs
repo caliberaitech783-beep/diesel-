@@ -1,5 +1,6 @@
 // The Material In/Gate Entry (E18) form: what arrived against a Delivery / Diversion Schedule — its invoice and transport details.
 // Party, material, scheduled quantity and purchase order come from the schedule and are never typed.
+import { freightChoices } from './freight-modes.mjs';
 import { entryDayMin } from './entry-rules.mjs';
 import { materialInFreightTypes, materialInSiteNames, receivingSite, scheduleDetails } from './material-in-schedules.mjs';
 import { accountVendors } from './account-vendors.mjs';
@@ -65,7 +66,7 @@ export function materialInFields(actor, doc, _meta, rows) {
       </div></section>
     <section class="ds-section">${head('03', 'Transport details')}<div class="order-grid mi-five">
       ${text('vehicleNo', 'Vehicle No.', 'Enter vehicle registration number', 'maxlength="13" autocapitalize="characters"')}
-      <label><span>Freight Type</span><select name="freightType"><option value="">Select freight type</option>${materialInFreightTypes.map(type => `<option${type === d.freightType ? ' selected' : ''}>${esc(type)}</option>`).join('')}</select></label>
+      <label><span>Freight Type</span><select name="freightType"><option value="">Select freight type</option>${freightChoices(d.freightType).map(type => `<option${type === d.freightType ? ' selected' : ''}>${esc(type)}</option>`).join('')}</select></label>
       ${text('transporter', 'Transporter', 'Enter / select transporter', 'list="mi-transporters" maxlength="120"')}
       <datalist id="mi-transporters">${accountVendors.map(vendor => `<option value="${esc(vendor.name)}">`).join('')}</datalist>
       ${text('lrNo', 'LR No.', 'Enter LR number', 'maxlength="60"')}${day('lrDate', 'LR Date')}

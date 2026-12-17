@@ -7,6 +7,17 @@ export const freightModes = [
   { label: 'To Pay (Outsourced)', basis: 'Ex-depot', by: 'Outsourced' },
 ];
 // The name shown for an order's freight: an older To Pay order without a carrier kind reads as Outsourced.
+// The same three Freight Types on every entry that has one (Material In, GRN, Freight Advice, Inter Unit Transfer).
+// Values saved before read as their new name: FOR / Paid / Included in Invoice are FOR (Delivered); To Pay and EX-PLANT
+// are To Pay (Outsourced). To Bill stays To Bill.
+export const freightTypes = freightModes.map(mode => mode.label);
+export const olderFreightTypes = ['FOR', 'To Pay', 'To Bill', 'Paid', 'To Be Billed', 'Included in Invoice', 'Paid (by supplier)', 'EX-PLANT'];
+const older = { FOR: 'FOR (Delivered)', Paid: 'FOR (Delivered)', 'Paid (by supplier)': 'FOR (Delivered)', 'Included in Invoice': 'FOR (Delivered)', 'To Pay': 'To Pay (Outsourced)', 'EX-PLANT': 'To Pay (Outsourced)', 'To Be Billed': 'To Bill' };
+export const freightTypeOf = value => freightTypes.includes(value) ? value : older[value] ?? String(value ?? '');
+// Freight is the buyer's cost only on To Pay; under FOR (freight in the rate) and To Bill it is nil.
+export const freightPaidByBuyer = value => /^To Pay/.test(freightTypeOf(value));
+// The choices for a Freight Type box: the three, and a value saved before that is not one of them.
+export const freightChoices = saved => [...freightTypes, ...(saved && !freightTypes.includes(saved) ? [saved] : [])];
 export const freightTypeName = data => data?.basis === 'Delivered' ? 'FOR (Delivered)'
   : data?.basis === 'Ex-depot' ? 'To Pay (' + (data.freightBy || 'Outsourced') + ')'
   : data?.basis === 'To Bill' ? 'To Bill' : data?.basis ?? '';

@@ -39,7 +39,7 @@ test('Material In takes party, material, quantity and order from its Delivery \/
   assert.deepEqual(new Set(offered.map(row=>row.id)),new Set([jay.schedule.id,dudh.schedule.id]),'only schedules delivering to the chosen site');
   const mine=offered.find(row=>row.id===jay.schedule.id);
   assert.deepEqual([mine.litres,mine.party,mine.material,mine.vehicle,mine.transporter,mine.freightType,mine.order,mine.selectable],
-    [500,review.supplier,review.item,'MH34BZ4428','SANDEEP GASOLENES','To Pay',jay.order.number,true]);
+    [500,review.supplier,review.item,'MH34BZ4428','SANDEEP GASOLENES','To Pay (Outsourced)',jay.order.number,true]);
   assert.equal(materialInSelection(actor,rows,{ds:dudh.schedule.id,site,day}).site,'Dudhichua OC');
   assert.throws(()=>materialInSelection(actor,rows,{ds:jay.schedule.id,site:'Sasti OC',day}),/selected site/);
   assert.throws(()=>materialInSelection(actor,rows,{ds:jay.order.id,site,day}),/permitted site/);
@@ -50,7 +50,7 @@ test('Material In takes party, material, quantity and order from its Delivery \/
   assert.throws(()=>write({ds:dudh.schedule.id}),/The Delivery \/ Diversion Schedule .* belongs to another site \(Dudhichua OC\)/,'a schedule of another site is not received here');
   assert.throws(()=>write({ds:jay.schedule.id,gateTime:'13:30',gateAmPm:'PM'}),/Gate Entry Time as hh:mm/,'the time is typed on a 12-hour clock');
   assert.throws(()=>write({ds:jay.schedule.id,gateTime:'09:45'}),/Choose AM or PM/);
-  const saved=write({ds:jay.schedule.id,receivingSite:site,gateTime:'09:45',gateAmPm:'AM',invoiceNo:'INV-1',invoiceDate:day,invoiceAmount:51000,freightType:'To Pay',transporter:'SANDEEP GASOLENES',lrNo:'LR-9',lrDate:day});
+  const saved=write({ds:jay.schedule.id,receivingSite:site,gateTime:'09:45',gateAmPm:'AM',invoiceNo:'INV-1',invoiceDate:day,invoiceAmount:51000,freightType:'To Pay (Outsourced)',transporter:'SANDEEP GASOLENES',lrNo:'LR-9',lrDate:day});
   assert.equal(saved.status,'Posted');
   assert.deepEqual([saved.data.gateTime,saved.data.gateAmPm],['09:45','AM']);
   assert.match(saved.number,/^CMLL\/MTI\/JOC\/\d{2}-\d{2}\/00001$/);
@@ -125,7 +125,7 @@ test('the Material In form lists the site\'s schedules and saves under the sched
   assert.deepEqual((await numbers({site})).map(row=>[row.number,row.vehicle]),[[doc.number,'MH34BZ5172']]);
   // The GRN takes the purchase order and the gate details from the chosen Material In.
   const [fetched]=await numbers({site});
-  assert.deepEqual([fetched.orderId,fetched.order,fetched.party,fetched.freightType,fetched.invoiceNo,fetched.invoiceLitres],[dudh.order.id,dudh.order.number,review.supplier,'To Pay','INV-88',750]);
+  assert.deepEqual([fetched.orderId,fetched.order,fetched.party,fetched.freightType,fetched.invoiceNo,fetched.invoiceLitres],[dudh.order.id,dudh.order.number,review.supplier,'To Pay (Outsourced)','INV-88',750]);
   assert.equal(fetched.landedRate,orderLandedRate(dudh.order),'the Diesel Rate the GRN takes is the Landed Rate of the purchase order');
   assert.equal(fetched.transporter,review.transporter,'the transporter comes from the purchase order');
   const typed=materialInNumbers(account('Dudhichua OC','Site Store'),store.list('Dudhichua OC').map(row=>row.number===doc.number?{...row,data:{...row.data,transporter:'Ashok Roadways'}}:row),{site})[0];
@@ -224,4 +224,12 @@ test('the built-in reader comes first; Gemini is asked only for what it cannot r
   assert.deepEqual(await off(photo),{read:false,reason:'photo'},'without a key a photo is attached and typed by hand');
   const failing=await serve(createInvoiceAi({key:'k',send:async()=>({ok:false,json:async()=>({})})}));
   assert.deepEqual(await failing(photo),{read:false,reason:'unreadable'},'a failed call opens the form for typing');
+});
+
+test('every Freight Type box offers the purchase order three, and older values read as their new name', async () => {
+  const { freightTypes, freightTypeOf, freightPaidByBuyer, freightChoices } = await import('./freight-modes.mjs');
+  assert.deepEqual(freightTypes, ['FOR (Delivered)', 'To Pay (In House)', 'To Pay (Outsourced)']);
+  assert.deepEqual(['FOR', 'Paid', 'To Pay', 'EX-PLANT', 'To Be Billed'].map(freightTypeOf), ['FOR (Delivered)', 'FOR (Delivered)', 'To Pay (Outsourced)', 'To Pay (Outsourced)', 'To Bill']);
+  assert.deepEqual(['FOR (Delivered)', 'To Pay (In House)', 'To Pay', 'To Bill'].map(freightPaidByBuyer), [false, true, true, false]);
+  assert.deepEqual(freightChoices('To Bill').at(-1), 'To Bill');
 });

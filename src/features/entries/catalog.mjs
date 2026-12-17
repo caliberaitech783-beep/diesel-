@@ -1,3 +1,4 @@
+import { freightTypes, olderFreightTypes } from './freight-modes.mjs';
 import { review, storageLabels } from './review-masters.mjs';
 import { inHouseTransporter } from './freight-modes.mjs';
 import { paymentModes } from './assets/purchase-order-rates.js';
@@ -67,7 +68,7 @@ export const entries = [
   // come from the schedule and its purchase order, so they are not fields here.
   ['E18','Material In/Gate Entry','Receive','Site Store',[link('ds','Delivery / Diversion Schedule','E4'),text('receivingSite','Site',true),text('location','Location',true),text('gateTime','Gate Entry Time (IST)',true),pick('gateAmPm','AM / PM',['AM','PM'],true),
     text('invoiceNo','Invoice No.',true),{...date('invoiceDate','Invoice date'),optional:true},number('invoiceAmount','Invoice amount (₹)',true),
-    text('vehicleNo','Vehicle No.',true),pick('freightType','Freight type',['To Pay','Paid','To Be Billed','Included in Invoice'],true),
+    text('vehicleNo','Vehicle No.',true),pick('freightType','Freight type',[...freightTypes,...olderFreightTypes],true),
     text('transporter','Transporter',true),text('lrNo','LR No.',true),{...date('lrDate','LR date'),optional:true},
     // What the supplier's invoice states beyond its number, date and amount; rates are per litre.
     text('supplierName','Supplier Name on the Invoice',true),text('dcpiNo','DCPI No.',true),number('invoiceQty','Invoice quantity (L)',true),text('dispatchAt','Dispatch date and time',true),
@@ -81,7 +82,7 @@ export const entries = [
   ['E7','GRN & Department Inspection','Receive','Site Store',[text('receivingSite','Site',true),text('materialIn','Material In No.',true),text('location','Location',true),pick('docType','Document type',['Purchase','Other','Inter Unit Transfer Order']),
     party('supplier','Party name'),{...po,optional:true},{...link('ds','Delivery / diversion schedule','E4'),optional:true},
     party('transporter','Transporter name'),text('vehicleNo','Vehicle No.'),pick('vehicleType','Vehicle type',['Tanker','Truck','Other'],true),
-    text('driverName','Driver name',true),text('lrNo','LR No.',true),{...date('lrDate','LR date'),optional:true},pick('freightType','Freight type',['FOR','To Pay','To Bill'],true),
+    text('driverName','Driver name',true),text('lrNo','LR No.',true),{...date('lrDate','LR date'),optional:true},pick('freightType','Freight type',[...freightTypes,...olderFreightTypes],true),
     text('freightContract','Freight contract',true),number('freightRate','Freight rate',true),pick('freightInBill','Freight include in bill',['Yes'],true),
     text('unloadedBy','Unloaded by',true),text('unloader','Unloader',true),
     pick('refDocType','Reference document type',['Bill','Purchase Order','Invoice','Delivery Challan','LR','Other'],true),text('refDocNo','Invoice / reference document No.',true),
@@ -119,7 +120,7 @@ export const entries = [
   // A request for diesel from another site: the receiving site asks, the sending site approves and dispatches, and the
   // receiving site records what arrived. Dispatch and receipt are recorded on the same entry, step by step.
   ['E19','Inter Unit Transfer','Store and issue','Site Store',[text('fromSite','From Site'),text('toSite','To Site'),text('item','Item'),{...number('litres','Qty Requested (L)'),step:1},
-    text('requestedBy','Requested By'),pick('freightType','Freight Type',['EX-PLANT','FOR'],true),pick('dispatchCategory','Dispatch Category',['GST Intra State','GST Inter State'],true),
+    text('requestedBy','Requested By'),pick('freightType','Freight Type',[...freightTypes,...olderFreightTypes],true),pick('dispatchCategory','Dispatch Category',['GST Intra State','GST Inter State'],true),
     pick('supplyNature','Supply Nature',['Non-GST supplies'],true)]],
   // Diesel moved between the bowsers, tankers and tanks of one site.
   // Stock Journal: an excess (Increase, at a typed rate) or shortage (Decrease, at the stock's own rate) in storage locations of a site.

@@ -1,4 +1,5 @@
 // The GRN & Department Inspection (E7) form: goods receipt, tanker inspection and storage in one page.
+import { freightChoices } from './freight-modes.mjs';
 import { entryDayMin } from './entry-rules.mjs';
 import { sourceChoices } from './entry-choices.mjs';
 import { formatIndentNumber } from './indent-details.mjs';
@@ -91,7 +92,7 @@ export function grnFields(actor, doc, meta, rows) {
       ${input('vehicleNo', 'Vehicle No.', 'e.g. MH34BZ4428', { required: true, attrs: 'maxlength="13" autocomplete="off" autocapitalize="characters"' })}
       ${input('driverName', 'Driver Name', 'Driver name', { required: true, attrs: 'maxlength="120" autocomplete="off"' })}
       ${input('lrNo', 'LR No.', 'LR number', { required: true, attrs: 'maxlength="100" autocomplete="off"' })}${input('lrDate', 'LR Date', '', { required: true, type: 'date' })}
-      ${select('freightType', 'Freight Type', 'Select')}
+      ${select('freightType', 'Freight Type', 'Select', { choices: freightChoices(d.freightType).map(type => [type, type]) })}
       ${input('freightRate', 'Freight Rate', '0.00', { type: 'number' })}
       <label><span>Unloaded By</span><select name="unloadedBy" data-grn-unloaded data-employees="${esc(JSON.stringify(crew))}"><option value="">${place ? 'Select employee' : 'Select a site first'}</option>${
         [...new Set([...(crew[canonicalSite(place)] ?? []), ...(d.unloadedBy ? [d.unloadedBy] : [])])].map(name => `<option${name === d.unloadedBy ? ' selected' : ''}>${esc(name)}</option>`).join('')}</select></label></div>`)}
