@@ -79,29 +79,30 @@ export function dataChecks({ sites = [], equipment = [], drivers = [], shifts = 
   const inPulse = (master, value) => '/pulse-masters?' + new URLSearchParams({ master, q: value });
   const equipmentName = row => row.door || row.reg || row.equipmentName;
   const storageMaster = ['Storage Location Master', '/master-data?master=storage-location-master'];
-  // Each finding is { text, href, site }: what is shown, where it is corrected, and the site it belongs to.
+  // Each finding is { text, href, site }: what is shown, where it is corrected, and the site it belongs to. impact says
+  // what a finding costs: high blocks diesel work (fills, stock limits, shifts), medium splits one thing in two, low is tidy-up.
   const checks = [
-    { title: 'Storage locations that share a short name', help: 'Two tanks or bowsers under one short name are easy to confuse at issue time.', group: 'Storage', master: storageMaster,
+    { title: 'Storage locations that share a short name', impact: 'low', help: 'Two tanks or bowsers under one short name are easy to confuse at issue time.', group: 'Storage', master: storageMaster,
       found: repeated(storage, row => row.values?.['Short Name']).map(group => ({ href: inStorage(group[0].code), site: text(group[0].values.Location),
         text: group[0].values['Short Name'] + ': ' + group.map(row => row.name + ' (' + text(row.values.Location) + ')').join(', ') })) },
-    { title: 'Storage locations at a site that is not in the Location Master', help: 'Add the site in Pulse, or correct the Location on the storage record.', group: 'Storage', master: storageMaster,
+    { title: 'Storage locations at a site that is not in the Location Master', impact: 'high', help: 'Add the site in Pulse, or correct the Location on the storage record.', group: 'Storage', master: storageMaster,
       found: storage.filter(row => unknownSite(row.values?.Location)).map(row => ({ href: inStorage(row.code), site: text(row.values.Location),
         text: row.code + ' · ' + row.name + ' — ' + text(row.values.Location) })) },
-    { title: 'Storage locations with no capacity', help: 'Stock limits cannot be checked without a capacity.', group: 'Storage', master: storageMaster,
+    { title: 'Storage locations with no capacity', impact: 'high', help: 'Stock limits cannot be checked without a capacity.', group: 'Storage', master: storageMaster,
       found: storage.filter(row => !(Number(row.values?.['Capacity (L)']) > 0)).map(row => ({ href: inStorage(row.code), site: text(row.values?.Location), text: row.code + ' · ' + row.name })) },
-    { title: 'Equipment with no site, or a site that is not in the Location Master', help: 'Correct the current location in Pulse.', group: 'Equipment', master: ['Equipment Master', '/pulse-masters?master=equipment'],
+    { title: 'Equipment with no site, or a site that is not in the Location Master', impact: 'high', help: 'Correct the current location in Pulse.', group: 'Equipment', master: ['Equipment Master', '/pulse-masters?master=equipment'],
       found: equipment.filter(row => !text(row.currentLocation) || unknownSite(row.currentLocation))
         .map(row => ({ href: inPulse('equipment', equipmentName(row)), site: text(row.currentLocation), text: equipmentName(row) + ' — ' + (text(row.currentLocation) || 'no location') })) },
-    { title: 'Equipment that shares a registration number', help: 'One vehicle should appear once in the Equipment Master.', group: 'Equipment', master: ['Equipment Master', '/pulse-masters?master=equipment'],
+    { title: 'Equipment that shares a registration number', impact: 'medium', help: 'One vehicle should appear once in the Equipment Master.', group: 'Equipment', master: ['Equipment Master', '/pulse-masters?master=equipment'],
       found: repeated(equipment, row => text(row.reg).replace(/[^\p{L}\p{N}]/gu, '')).map(group => ({ href: inPulse('equipment', group[0].reg), site: text(group[0].currentLocation),
         text: group[0].reg + ': ' + group.map(row => (row.door || row.equipmentName) + ' (' + (text(row.currentLocation) || 'no location') + ')').join(', ') })) },
-    { title: 'Drivers listed under more than one employee code', help: 'The same name with two ERP codes is usually one person entered twice.', group: 'Drivers', master: ['Driver Master', '/pulse-masters?master=driver'],
+    { title: 'Drivers listed under more than one employee code', impact: 'medium', help: 'The same name with two ERP codes is usually one person entered twice.', group: 'Drivers', master: ['Driver Master', '/pulse-masters?master=driver'],
       found: repeated(drivers, row => row.name).filter(group => new Set(group.map(row => lower(row.empId))).size > 1)
         .map(group => ({ href: inPulse('driver', group[0].name), site: text(group[0].site),
           text: group[0].name + ': ' + group.map(row => row.empId + (row.site ? ' (' + row.site + ')' : '')).join(', ') })) },
-    { title: 'Shifts for a site that is not in the Location Master', help: 'Correct the site on the shift in Pulse.', group: 'Shifts', master: ['Shift Master', '/pulse-masters?master=shift'],
+    { title: 'Shifts for a site that is not in the Location Master', impact: 'high', help: 'Correct the site on the shift in Pulse.', group: 'Shifts', master: ['Shift Master', '/pulse-masters?master=shift'],
       found: shifts.filter(row => unknownSite(row.site)).map(row => ({ href: inPulse('shift', row.shiftName), site: text(row.site), text: row.shiftName + ' — ' + row.site })) },
-    { title: 'Accounts that share a GST registration number', help: 'One supplier under two account codes splits its purchases and payments.', group: 'Accounts', master: ['Account Master', '/master-data?master=account-master'],
+    { title: 'Accounts that share a GST registration number', impact: 'medium', help: 'One supplier under two account codes splits its purchases and payments.', group: 'Accounts', master: ['Account Master', '/master-data?master=account-master'],
       found: repeated(accounts, row => row.values?.['Registration No.']).map(group => ({ href: inAccounts(group[0].code), site: '',
         text: group[0].values['Registration No.'] + ': ' + group.map(row => row.code + ' · ' + row.name).join(', ') })) },
   ];

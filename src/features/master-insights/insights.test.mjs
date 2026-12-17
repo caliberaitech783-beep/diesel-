@@ -128,16 +128,21 @@ test('Master Data shows the overview, site checklist, data checks, counts, colum
   // Each check that found something is a closed card: its count, what it means, where to correct it, an Excel download,
   // and every record as a link to that record. The check with the most findings comes first.
   assert.match(checks, /<h1 id="workspace-title">Data overview<\/h1>/);
-  assert.match(checks, /<details class="check-card" id="check-4" data-group="Equipment">\s*<summary><span class="check-count" title="1 to correct">1<\/span><span class="check-title"><b>Equipment that shares a registration number<\/b><small>One vehicle should appear once in the Equipment Master\.<\/small>/);
-  assert.match(checks, /<a class="check-fix" href="\/pulse-masters\?master=equipment">Open Equipment Master →<\/a>\s*<a class="check-fix" href="\/master-insights\/check\.xlsx\?check=4">Download Excel<\/a>/);
+  assert.match(checks, /<details class="check-card level-medium" id="check-4" data-group="Equipment">\s*<summary><span class="check-count" title="1 to correct">1<\/span><span class="check-title"><b>Equipment that shares a registration number<\/b><small>One vehicle should appear once in the Equipment Master\.<\/small>/);
+  assert.match(checks, /<a class="check-fix primary" href="\/pulse-masters\?master=equipment">Open Equipment Master →<\/a>\s*<a class="check-fix" href="\/master-insights\/check\.xlsx\?check=4">Download Excel<\/a>/);
   assert.match(checks, /<li data-site="Nowhere"><a href="\/pulse-masters\?master=equipment&amp;q=T-303" title="Open this record">T-303<\/a><span>Nowhere<\/span>/);
   assert.match(checks, /<span class="check-count" title="3 to correct">3<\/span><span class="check-title"><b>Storage locations that share a short name<\/b>/);
-  assert.match(checks, /<a class="check-fix" href="\/master-data\?master=storage-location-master">Open Storage Location Master →<\/a>/);
-  assert.match(checks, /<div class="check-summary"><a class="check-tile " href="#check-list"><strong>8<\/strong><span>Checks run<\/span><\/a>/);
-  const counts_ = [...checks.matchAll(/<details class="check-card"[^>]*>\s*<summary><span class="check-count" title="(\d+) to correct">/g)].map(match => Number(match[1]));
-  assert.deepEqual(counts_, counts_.toSorted((a, b) => b - a), 'biggest first');
-  assert.ok(checks.includes('id="check-filter"') && checks.includes('id="check-site"') && checks.includes('data-group="Storage" aria-pressed="false">Storage</button>') && !checks.includes(' style='));
-  assert.match(checks, /<h2 class="check-clear-title">Records complete<\/h2>[\s\S]*?<a href="\/master-data\?master=storage-location-master">Storage Location Master<\/a><span>0 of 71<\/span>\s*<progress max="71" value="0">/);
+  assert.match(checks, /<a class="check-fix primary" href="\/master-data\?master=storage-location-master">Open Storage Location Master →<\/a>/);
+  // The health panel scores the checked records, splits the findings by impact, and the checks that block diesel work
+  // come first, the biggest first within each impact.
+  assert.match(checks, /<section class="health" aria-label="Data health">[\s\S]*?aria-label="Data health \d+ out of 100"[\s\S]*?records to correct/);
+  assert.match(checks, /<li class="level-high"><span class="level-dot" aria-hidden="true"><\/span><span>Blocks diesel work<\/span><strong>\d+<\/strong><\/li>/);
+  assert.match(checks, /<h2 id="start-here-title">Where to start<\/h2>/);
+  assert.match(checks, /<h2>By site<\/h2><ul class="breakdown-list">[\s\S]*?<\/ul>/);
+  const cards_ = [...checks.matchAll(/<details class="check-card level-(\w+)"[^>]*>\s*<summary><span class="check-count" title="(\d+) to correct">/g)].map(match => [{ high: 0, medium: 1, low: 2 }[match[1]], Number(match[2])]);
+  assert.deepEqual(cards_, cards_.toSorted((a, b) => a[0] - b[0] || b[1] - a[1]), 'blocking first, then biggest first');
+  assert.ok(checks.includes('id="check-filter"') && checks.includes('id="check-site"') && /data-group="Storage" aria-pressed="false">Storage <i>\d+<\/i><\/button>/.test(checks) && !checks.includes(' style='));
+  assert.match(checks, /<h2 class="check-clear-title">Records complete<\/h2>[\s\S]*?<a href="\/master-data\?master=storage-location-master">Storage Location Master<\/a><span>0 of 71<\/span>\s*<progress max="71" value="0">0%<\/progress><b class="progress-percent">0%<\/b>/);
   const sheet = await get('/master-insights/check.xlsx?check=4');
   assert.equal(sheet.status, 200);
   assert.match(sheet.headers.get('content-disposition'), /data-check-equipment-that-shares-a-registration-number\.xlsx/);

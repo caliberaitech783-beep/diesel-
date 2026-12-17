@@ -425,6 +425,14 @@ if (checkTools) {
     expand.setAttribute('aria-pressed', String(open));
     expand.textContent = open ? 'Close all' : 'Open all';
   });
+  // A site in "By site" narrows the findings to it; choosing it again shows every site.
+  for (const pick of document.querySelectorAll('[data-site-pick]')) pick.addEventListener('click', () => {
+    if (!site) return;
+    const again = site.value === pick.dataset.sitePick;
+    site.value = again ? '' : pick.dataset.sitePick;
+    document.querySelectorAll('[data-site-pick]').forEach(other => other.setAttribute('aria-pressed', String(!again && other === pick)));
+    apply(); checkTools.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
   // A summary tile that points at a check opens it.
   const openTarget = () => { const target = document.getElementById(location.hash.slice(1)); if (target?.matches('.check-card')) target.open = true; };
   addEventListener('hashchange', openTarget);

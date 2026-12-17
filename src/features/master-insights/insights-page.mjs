@@ -84,40 +84,84 @@ function finding(row, check, decisions, action) {
 const shownLimit = 200;
 const dayText = dmy;
 
+// What each impact means, in the order a person should work: what blocks diesel work first.
+const impacts = {
+  high: { rank: 0, label: 'Blocks diesel work', short: 'Blocks work', why: 'Fills, stock limits or shifts cannot be checked until this is corrected.' },
+  medium: { rank: 1, label: 'Duplicate record', short: 'Duplicate', why: 'One vehicle, driver or supplier is split across two records.' },
+  low: { rank: 2, label: 'Tidy-up', short: 'Tidy-up', why: 'Easy to confuse at the time of an entry.' },
+};
+const impactOf = check => impacts[check.impact] ? check.impact : 'medium';
+const grade = score => score >= 95 ? ['Excellent', 'ok'] : score >= 85 ? ['Good', 'ok'] : score >= 70 ? ['Needs attention', 'warn'] : ['Poor', 'bad'];
+const leadOf = text => (text.match(/^(.*?)( — |: | · )/s)?.[1] ?? text).trim();
+
+// The health score as a ring drawn in SVG (no inline styles): the share of checked records with nothing to correct.
+function ring(score, tone) {
+  const length = 2 * Math.PI * 52, filled = Math.max(0, Math.min(100, score)) / 100 * length;
+  return `<svg class="health-ring ${tone}" viewBox="0 0 120 120" role="img" aria-label="Data health ${score} out of 100">
+    <circle class="health-track" cx="60" cy="60" r="52" fill="none" stroke-width="12"/>
+    <circle class="health-value" cx="60" cy="60" r="52" fill="none" stroke-width="12" stroke-linecap="round" stroke-dasharray="${filled.toFixed(1)} ${length.toFixed(1)}" transform="rotate(-90 60 60)"/>
+    <text x="60" y="58" text-anchor="middle" class="health-number">${score}</text><text x="60" y="78" text-anchor="middle" class="health-out">of 100</text></svg>`;
+}
+const bar = (value, most) => `<svg class="mini-bar" viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true"><rect width="100" height="6" rx="3" class="mini-track"/><rect width="${most ? Math.max(4, Math.round(value / most * 100)) : 0}" height="6" rx="3" class="mini-fill"/></svg>`;
+
 // findings: every check with its open and accepted findings. before: the last earlier day's total, when one is kept.
-function checks({ findings, before, decisions, opened, progress = [] }) {
-  const open = findings.map((check, index) => ({ ...check, index })).filter(check => check.count).toSorted((a, b) => b.count - a.count);
+// checked: how many records the checks looked at. fetched: when the Pulse copy was last fetched.
+function checks({ findings, before, decisions, opened, progress = [], checked = 0, fetched }) {
+  const open = findings.map((check, index) => ({ ...check, index, level: impactOf(check) })).filter(check => check.count)
+    .toSorted((a, b) => impacts[a.level].rank - impacts[b.level].rank || b.count - a.count);
   const clear = findings.filter(check => !check.count);
   const items = open.reduce((total, check) => total + check.count, 0), accepted = findings.reduce((total, check) => total + check.accepted.length, 0);
-  const groups = [...new Set(open.map(check => check.group))];
-  const sites = [...new Set(open.flatMap(check => check.open.slice(0, shownLimit).map(row => row.site).filter(Boolean)))].toSorted((a, b) => a.localeCompare(b, 'en'));
-  const moved = before && before.total !== items ? `${Math.abs(before.total - items).toLocaleString('en-IN')} ${before.total > items ? 'fewer' : 'more'} than on ${dayText(before.day)}`
-    : before ? 'Same as on ' + dayText(before.day) : '';
-  const tile = (value, label, tone, href, note = '') => `<a class="check-tile ${tone}" href="${href}"><strong>${value}</strong><span>${label}</span>${note ? `<small>${escape(note)}</small>` : ''}</a>`;
-  const first = open.length ? '#check-' + open[0].index : '#check-clear';
-  return `<div class="check-summary">${tile(findings.length, 'Checks run', '', '#check-list')}${tile(open.length, open.length === 1 ? 'Check needs review' : 'Checks need review', open.length ? 'warn' : '', first)}
-      ${tile(items.toLocaleString('en-IN'), items === 1 ? 'Record to correct' : 'Records to correct', items ? (before && before.total > items ? 'better' : 'warn') : '', first, moved)}${tile(clear.length, 'Clear', 'ok', '#check-clear')}</div>
-    <p class="record-meta">${open.length ? open.length + ' of ' + findings.length + ' checks found something to review.' : 'All ' + findings.length + ' checks are clear.'}${accepted ? ' ' + accepted + ' accepted as not a problem.' : ''}</p>
+  const byLevel = level => open.filter(check => check.level === level).reduce((total, check) => total + check.count, 0);
+  const groups = [...new Set(open.map(check => check.group))].map(group => [group, open.filter(check => check.group === group).reduce((total, check) => total + check.count, 0)]).toSorted((a, b) => b[1] - a[1]);
+  const siteCounts = new Map();
+  for (const check of open) for (const row of check.open) { const key = row.site || ''; siteCounts.set(key, (siteCounts.get(key) ?? 0) + 1); }
+  const siteRows = [...siteCounts].toSorted((a, b) => b[1] - a[1]);
+  const sites = siteRows.map(([site]) => site).filter(Boolean).toSorted((a, b) => a.localeCompare(b, 'en'));
+  const score = checked ? Math.max(0, Math.round((1 - Math.min(items, checked) / checked) * 100)) : (items ? 0 : 100);
+  const [label, tone] = grade(score);
+  const trend = before && before.total !== items
+    ? `<span class="trend ${before.total > items ? 'down' : 'up'}">${before.total > items ? '▼' : '▲'} ${Math.abs(before.total - items).toLocaleString('en-IN')} ${before.total > items ? 'fewer' : 'more'} than on ${dayText(before.day)}</span>`
+    : before ? `<span class="trend same">Same as on ${dayText(before.day)}</span>` : '';
+  const most = Math.max(1, ...groups.map(([, count]) => count)), mostSite = Math.max(1, ...siteRows.map(([, count]) => count));
+  const start = open.slice(0, 3);
+  const hero = `<section class="health" aria-label="Data health">
+      <div class="health-score">${ring(score, tone)}<div><p class="health-label">Data health</p><p class="health-grade ${tone}">${label}</p>
+        <p class="health-note">${checked ? (checked - Math.min(items, checked)).toLocaleString('en-IN') + ' of ' + checked.toLocaleString('en-IN') + ' records checked are clean' : 'No records checked yet'}</p></div></div>
+      <div class="health-main"><p class="health-big"><strong>${items.toLocaleString('en-IN')}</strong> ${items === 1 ? 'record to correct' : 'records to correct'}</p>${trend}
+        <p class="health-note">${open.length ? open.length + ' of ' + findings.length + ' checks found something to correct' : 'All ' + findings.length + ' checks are clear'}${accepted ? ' · ' + accepted + ' accepted as not a problem' : ''}${fetched ? ' · Pulse data of ' + istTime.format(new Date(fetched)) + ' IST' : ''}</p></div>
+      <ul class="health-levels">${Object.entries(impacts).map(([level, about]) => `<li class="level-${level}"><span class="level-dot" aria-hidden="true"></span><span>${about.label}</span><strong>${byLevel(level).toLocaleString('en-IN')}</strong></li>`).join('')}</ul>
+    </section>`;
+  const startHere = start.length ? `<section class="start-here" aria-labelledby="start-here-title"><h2 id="start-here-title">Where to start</h2><ol>${start.map(check => `<li class="level-${check.level}">
+      <a class="start-title" href="#check-${check.index}"><span class="start-count">${check.count.toLocaleString('en-IN')}</span><span><b>${escape(check.title)}</b><small>${escape(impacts[check.level].label)} · ${escape(check.group)}</small></span></a>
+      <a class="start-fix" href="${check.master[1]}">Open ${escape(check.master[0])} →</a></li>`).join('')}</ol></section>` : '';
+  const breakdown = open.length ? `<section class="breakdown" aria-label="Where the findings are">
+      <div><h2>By area</h2><ul class="breakdown-list">${groups.map(([group, count]) => `<li><span>${escape(group)}</span>${bar(count, most)}<strong>${count.toLocaleString('en-IN')}</strong></li>`).join('')}</ul></div>
+      <div><h2>By site</h2><ul class="breakdown-list">${siteRows.slice(0, 8).map(([site, count]) => `<li>${site ? `<button type="button" class="site-pick" data-site-pick="${escape(site)}">${escape(site)}</button>` : '<span class="muted">No site</span>'}${bar(count, mostSite)}<strong>${count.toLocaleString('en-IN')}</strong></li>`).join('')}</ul>
+        ${siteRows.length > 8 ? `<p class="record-meta">${siteRows.length - 8} more sites: choose one in the site list below.</p>` : ''}</div></section>` : '';
+  return `${hero}
+    ${startHere}${breakdown}
     ${open.length ? `<div class="check-tools" id="check-tools" hidden>
-      <div class="check-groups" role="group" aria-label="Show checks for"><button type="button" data-group="" aria-pressed="true">All</button>${groups.map(group => `<button type="button" data-group="${escape(group)}" aria-pressed="false">${escape(group)}</button>`).join('')}</div>
+      <div class="check-groups" role="group" aria-label="Show checks for"><button type="button" data-group="" aria-pressed="true">All <i>${items.toLocaleString('en-IN')}</i></button>${groups.map(([group, count]) => `<button type="button" data-group="${escape(group)}" aria-pressed="false">${escape(group)} <i>${count.toLocaleString('en-IN')}</i></button>`).join('')}</div>
       ${sites.length ? `<label><span class="sr-only">Site</span><select id="check-site"><option value="">All sites</option>${sites.map(site => `<option>${escape(site)}</option>`).join('')}</select></label>` : ''}
       <label class="check-filter"><span class="sr-only">Find in the findings</span><input type="search" id="check-filter" placeholder="Find a code, name or site…" autocomplete="off"></label>
       <button type="button" id="check-expand" aria-pressed="false">Open all</button></div>` : ''}
-    <div class="check-list" id="check-list">${open.map(check => `<details class="check-card" id="check-${check.index}" data-group="${escape(check.group)}"${String(opened) === String(check.index) ? ' open' : ''}>
-        <summary><span class="check-count" title="${check.count} to correct">${check.count.toLocaleString('en-IN')}</span><span class="check-title"><b>${escape(check.title)}</b><small>${escape(check.help)}</small></span>
-          <span class="check-group">${escape(check.group)}</span></summary>
-        <div class="check-actions"><a class="check-fix" href="${check.master[1]}">Open ${escape(check.master[0])} →</a>
+    <div class="check-list" id="check-list">${open.map(check => `<details class="check-card level-${check.level}" id="check-${check.index}" data-group="${escape(check.group)}"${String(opened) === String(check.index) ? ' open' : ''}>
+        <summary><span class="check-count" title="${check.count} to correct">${check.count.toLocaleString('en-IN')}</span><span class="check-title"><b>${escape(check.title)}</b><small>${escape(check.help)}</small>
+          <span class="check-preview">${check.open.slice(0, 3).map(row => `<em>${escape(leadOf(row.text))}</em>`).join('')}${check.count > 3 ? `<em class="more">+${(check.count - 3).toLocaleString('en-IN')} more</em>` : ''}</span></span>
+          <span class="check-badges"><span class="impact-badge level-${check.level}" title="${escape(impacts[check.level].why)}">${escape(impacts[check.level].short)}</span><span class="check-group">${escape(check.group)}</span></span></summary>
+        <p class="check-why">${escape(impacts[check.level].why)}</p>
+        <div class="check-actions"><a class="check-fix primary" href="${check.master[1]}">Open ${escape(check.master[0])} →</a>
           <a class="check-fix" href="${insightsPath}/check.xlsx?check=${check.index}">Download Excel</a></div>
         <ul class="check-items">${check.open.slice(0, shownLimit).map(row => finding(row, check, decisions, 'accept')).join('')}</ul>
         ${check.count > shownLimit ? `<p class="record-meta">Showing the first ${shownLimit} of ${check.count.toLocaleString('en-IN')}. Download Excel for the full list.</p>` : ''}
         ${check.accepted.length ? `<details class="check-accepted"><summary>Accepted as not a problem (${check.accepted.length})</summary><ul class="check-items">${check.accepted.map(row => finding(row, check, decisions, 'restore')).join('')}</ul></details>` : ''}
       </details>`).join('')}</div>
     <p class="check-none" id="check-none" hidden>Nothing in the findings matches that.</p>
-    <h2 class="check-clear-title" id="check-clear">Clear</h2>
+    <h2 class="check-clear-title" id="check-clear">Clear <span class="title-count">${clear.length} of ${findings.length}</span></h2>
     ${clear.length ? `<ul class="check-clear">${clear.map(check => `<li><span aria-hidden="true">✓</span>${escape(check.title)}${check.accepted.length ? ` <small>${check.accepted.length} accepted as not a problem</small>` : ''}</li>`).join('')}</ul>` : '<p class="record-meta">No check is fully clear yet.</p>'}
     ${progress.length ? `<h2 class="check-clear-title">Records complete</h2><p class="record-meta">Records with every required field filled, for each Diesel master that has records.</p>
-      <ul class="check-progress">${progress.map(row => { const done = row.count - (row.incomplete ?? 0); return `<li><a href="/master-data?master=${row.slug}">${escape(row.name)}</a><span>${done.toLocaleString('en-IN')} of ${row.count.toLocaleString('en-IN')}</span>
-        <progress max="${row.count}" value="${done}">${Math.round(done / row.count * 100)}%</progress></li>`; }).join('')}</ul>` : ''}`;
+      <ul class="check-progress">${progress.map(row => { const done = row.count - (row.incomplete ?? 0), percent = Math.round(done / row.count * 100); return `<li class="${percent === 100 ? 'full' : percent >= 90 ? 'near' : 'low'}"><a href="/master-data?master=${row.slug}">${escape(row.name)}</a><span>${done.toLocaleString('en-IN')} of ${row.count.toLocaleString('en-IN')}</span>
+        <progress max="${row.count}" value="${done}">${percent}%</progress><b class="progress-percent">${percent}%</b></li>`; }).join('')}</ul>` : ''}`;
 }
 
 // Site-wise equipment by category, then each site's drivers, shifts and storage locations.

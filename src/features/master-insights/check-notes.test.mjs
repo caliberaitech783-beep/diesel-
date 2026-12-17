@@ -31,8 +31,8 @@ test('Data overview shows the change, the decision buttons, accepted findings an
   notes.accept(findings[0].title, 'J-COAL · JAYANT COAL SITE', 'Asha');
   const html = insightsPage({ actor: { name: 'Asha' }, view: 'checks', masterDataPath: '/master-data', findings: withDecisions(findings, notes.accepted()),
     before: { day: '2026-11-20', total: 59 }, decisions: true, progress: [{ slug: 'account-master', name: 'Account Master', count: 165, incomplete: 5 }] });
-  assert.match(html, /<a class="check-tile better" href="#check-0"><strong>1<\/strong><span>Record to correct<\/span><small>58 fewer than on 20-11-2026<\/small><\/a>/);
-  assert.match(html, /1 accepted as not a problem\./);
+  assert.match(html, /<p class="health-big"><strong>1<\/strong> record to correct<\/p><span class="trend down">▼ 58 fewer than on 20-11-2026<\/span>/);
+  assert.match(html, /· 1 accepted as not a problem/);
   assert.match(html, /<form method="post" action="\/master-insights\/decision"><input type="hidden" name="check" value="Storage locations with no capacity"><input type="hidden" name="item" value="SCS · SASTI CAMP STORAGE">\s*<button name="action" value="accept"[^>]*>Not a problem<\/button>/);
   assert.match(html, /<details class="check-accepted"><summary>Accepted as not a problem \(1\)<\/summary>[\s\S]*?<small>Accepted by Asha<\/small>[\s\S]*?<button name="action" value="restore"[^>]*>Bring back<\/button>/);
   assert.match(html, /<select id="check-site"><option value="">All sites<\/option><option>Sasti OC<\/option><\/select>/);
