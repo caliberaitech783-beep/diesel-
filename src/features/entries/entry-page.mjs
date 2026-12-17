@@ -28,6 +28,7 @@ import { supplierBillFields, supplierBillHeading } from './supplier-bill-fields.
 import { debitNoteHeading, freightAdviceFields, freightAdviceHeading } from './freight-advice-fields.mjs';
 import { isFreightAdvice } from './freight-advice.mjs';
 import { voucherFields, voucherHeading } from './voucher-fields.mjs';
+import { debitNoteFields, debitNoteHeading as debitNoteFormHeading } from './debit-note-fields.mjs';
 import { withDocStrip } from './doc-strip.mjs';
 // The Inter Unit Transfer carries its challan and receive numbers beside its request number.
 const stripOptions=d=>d.type==='E9'&&d.status==='Posted'&&(d.result?.voucher||d.result?.debitNote)?{extra:[...(d.result.voucher?[['Freight Voucher No.',d.result.voucher.number,'Journal · Transporter Cr']]:[]),...(d.result.debitNote?[['Debit Note No.',d.result.debitNote.number,'Journal · Shortage recovery']]:[])]}:d.type==='E7'&&d.result?.voucher?{extra:[['Purchase Voucher No.',d.result.voucher.number,'Journal · GR/IR']]}:d.type==='E11'&&(d.result?.voucher||d.result?.voucherNote)?{extra:[['Consumption Voucher No.',d.result.voucher?.number,d.result.voucher?'Consumption · Inventory Cr':d.result.voucherNote]]}:d.type==='E22'&&d.result?.voucher?{extra:[['Voucher No.',d.result.voucher.number,'Journal · Inventory / Consumption']]}:d.type==='E8'&&d.status==='Posted'&&(d.result?.voucher||d.result?.voucherNote)?{extra:[['Purchase Voucher No.',d.result.voucher?.number,d.result.voucher?'Journal · Supplier Cr':d.result.voucherNote],...(d.result.tdsVoucher?[['TDS Voucher No.',d.result.tdsVoucher.number,'Journal · TDS payable']]:[])]}:d.type==='E19'?{extra:[['Transfer Challan No.',d.result?.dispatch?.challanNo,d.result?.dispatch?.voucher?'Sale voucher '+d.result.dispatch.voucher.number:''],['Receive No.',d.result?.receipt?.receiveNo,d.result?.receipt?.voucher?'Journal voucher '+d.result.receipt.voucher.number:'']]}:{};
@@ -45,7 +46,7 @@ import { dmy, isoDay, istDate, istDateTime } from '../date-format/date-format.mj
 const recordPath=d=>'/entries/record/'+d.id;
 // The link back to a module's list names the list: "All Purchase Orders", "All GRNs" …
 const allNames={E1:'All Indents',E2:'All Purchase Orders',E3:'All Payment Advices',E4:'All Delivery / Diversion Schedules',E7:'All GRNs',E8:'All Purchase Bills',
-  E9:'All Debit Notes and Freight Bills',E11:'All Fuel Issues',E18:'All Material In Entries',E19:'All Inter Unit Transfers',E20:'All Internal Transfers',E21:'All Vouchers',E22:'All Stock Journals'};
+  E9:'All Freight Bills',E23:'All Debit Notes',E11:'All Fuel Issues',E18:'All Material In Entries',E19:'All Inter Unit Transfers',E20:'All Internal Transfers',E21:'All Vouchers',E22:'All Stock Journals'};
 export const allOf=meta=>allNames[meta.id]??'All '+meta.name+' entries';
 function switchTo(role,site,path,label) {
   return `<form method="post" action="/workspace/role"><input type="hidden" name="role" value="${esc(role)}"><input type="hidden" name="site" value="${esc(site)}"><input type="hidden" name="returnTo" value="${esc(path)}"><button>${esc(label)}</button></form>`;
@@ -253,6 +254,7 @@ function editableFields(meta, doc, rows, actor) {
   if (doc.type==='E9') meta={...meta,fields:meta.fields.filter(field=>['grn','bill','billDate'].includes(field.key))};
   if (doc.type==='E18') return materialInFields(actor,doc,meta,rows);
   if (doc.type==='E21') return voucherFields(actor,doc,rows);
+  if (doc.type==='E23') return debitNoteFields(actor,doc,rows);
   const readingControl = actor.siteEntryTypes && ['E11','E15'].includes(doc.type)
     ? `<label>Reading time (IST)<input name="readingTime" type="datetime-local" value="${localReadingTime(doc.readingAt)}"></label>` : '';
   const dateControl = `<label>Posting Date<input name="day" type="date" min="${entryDayMin(actor.businessDay??businessDay(),doc)}" max="${actor.businessDay??businessDay()}" value="${doc.day}"></label>`+readingControl;
@@ -329,8 +331,8 @@ export function detailPage(actor,d,rows,history,picture,meta=byId[d.type],remote
   // The two transfers draw their own page in every state, like the payment advice.
   const transfer=['E19','E20','E22'].includes(d.type);
   const freightAdvice=d.type==='E9'&&(!d.rev||isFreightAdvice(d));
-  const order=(['E2','E4','E7','E8','E18','E21'].includes(d.type)||freightAdvice)&&editable;
-  const orderLabels=freightAdvice?{'Save draft':'Save',Submit:'✓ Save &amp; Pass'}:{'Save draft':d.type==='E8'?'Save Bill':'Save as Draft',Submit:['E4','E18','E21'].includes(d.type)?'Save':d.type==='E7'?'✓ Save &amp; Submit':d.type==='E8'?(d.rev>0?'✓ Pass Bill':'Save &amp; Pass'):'Save PO',Edit:'Edit PO'};
+  const order=(['E2','E4','E7','E8','E18','E21','E23'].includes(d.type)||freightAdvice)&&editable;
+  const orderLabels=freightAdvice?{'Save draft':'Save',Submit:'✓ Save &amp; Pass'}:{'Save draft':d.type==='E8'?'Save Bill':'Save as Draft',Submit:['E4','E18','E21','E23'].includes(d.type)?'Save':d.type==='E7'?'✓ Save &amp; Submit':d.type==='E8'?(d.rev>0?'✓ Pass Bill':'Save &amp; Pass'):'Save PO',Edit:'Edit PO'};
   // A saved indent shows no Update indent button: it is kept as saved and goes on for sanction.
   const submitButton=name=>`<button class="${(indent||order)&&name==='Save draft'?'secondary':'primary'}" type="submit" value="${name}"${indent&&name==='Save draft'?' formnovalidate':''}>${order||name==='Edit'?orderLabels[name]??name:name==='Save indent'&&d.rev>0&&d.status==='Saved'?'Update indent':name}</button>`;
   const displayValue=v=>{
@@ -357,7 +359,7 @@ export function detailPage(actor,d,rows,history,picture,meta=byId[d.type],remote
     const kept=meta.fields.filter(f=>d.data[f.key]!==undefined&&d.data[f.key]!=='');
     const pair=f=>`<dt>${esc(f.label)}</dt><dd>${displayValue(d.data[f.key])}</dd>`;
     const files=kept.filter(f=>Array.isArray(d.data[f.key])&&d.data[f.key].some(item=>item?.id&&item?.name)), other=kept.filter(f=>!files.includes(f)&&!boxes.includes('name="'+f.key+'"'));
-    lockedForm=`<section class="${['E7','E8','E21'].includes(d.type)||freightAdvice?'order-form-panel ':''}record-locked-panel"><h2 class="sr-only">Entry details</h2><fieldset class="record-locked" data-locked disabled>${boxes}</fieldset>
+    lockedForm=`<section class="${['E7','E8','E21','E23'].includes(d.type)||freightAdvice?'order-form-panel ':''}record-locked-panel"><h2 class="sr-only">Entry details</h2><fieldset class="record-locked" data-locked disabled>${boxes}</fieldset>
       ${files.length?`<div class="record-locked-extra"><h3>Attached files</h3><dl>${files.map(pair).join('')}</dl></div>`:''}
       ${other.length?`<div class="record-locked-extra"><h3>Other saved details</h3><dl>${other.map(pair).join('')}</dl></div>`:''}</section>
       <section class="print-only"><h2>Entry details</h2><dl>${inputRows}</dl></section>`;
@@ -393,7 +395,7 @@ export function detailPage(actor,d,rows,history,picture,meta=byId[d.type],remote
     ${d.type==='E12'&&!actor.siteEntryTypes?`<p>Receiving site · ${otherSite(d.site)}</p>`:''}
     ${['E5','E6','E10A','E10B','E10C','E11','E12','E14','E15'].includes(d.type)?'<div class="actions gps"><output id="gps-status" aria-live="polite">GPS is stamped automatically when location is allowed.</output><button type="button" id="record-position">Refresh GPS</button></div>':''}
     ${meta.fields.some(f=>['bowser','vehicle','tank'].includes(f.key))?'<details><summary>Scan storage or vehicle tag</summary><div class="camera-scan"><button type="button" id="scan-camera" hidden>Scan with camera</button><video id="scan-video" playsinline muted hidden></video></div><label>Take a QR photo or choose an image<input id="tag-photo" type="file" accept="image/*" capture="environment"></label><label>QR / barcode scanner input<input id="tag-input" autocomplete="off"></label><button type="button" id="use-tag">Use scanned tag</button></details>':''}</section>`:d.type==='E2'&&d.rev>0?purchaseOrderView(d,rows):d.type==='E4'&&d.rev>0?dispatchView(d,d.data.po?displayValue(d.data.po):''):d.type==='E18'&&d.rev>0?materialInView(d,id=>id&&rows.some(row=>row.id===id)?displayValue(id):''):lockedForm?lockedForm:inputRows?`<section><h2>Entry details</h2>${recordDetails}</section>`:''}
-    ${resultRows&&!indent&&!order&&!payment&&!transfer&&!['E2','E4','E7','E8','E18','E21'].includes(d.type)&&!freightAdvice?`<section class="worked-out"><h2>Calculated and carried forward</h2><dl>${resultRows}</dl></section>`:''}
+    ${resultRows&&!indent&&!order&&!payment&&!transfer&&!['E2','E4','E7','E8','E18','E21','E23'].includes(d.type)&&!freightAdvice?`<section class="worked-out"><h2>Calculated and carried forward</h2><dl>${resultRows}</dl></section>`:''}
     ${d.type==='E17'&&d.status==='Posted'&&['Head – Accounts','CFO'].includes(role)?`<p><a href="/entries/accounting/${d.id}.csv">Download month-end journal</a></p>`:''}
     ${next&&d.status==='Awaiting approval'&&!listed?`<p>Awaiting ${esc(next)} · step ${d.stage+1} of ${d.result.approvals.length}</p>`:''}
     ${reviewable?'<label>Reason for return<input name="reason"></label>':''}
@@ -412,5 +414,5 @@ export function detailPage(actor,d,rows,history,picture,meta=byId[d.type],remote
     ${reviewable&&!actor.assignments&&!actor.siteEntryTypes&&d.result.telegramAllowed!==false?`<details class="inbox"><summary>Test Telegram approval locally</summary><button type="button" id="request-otp">Request test SMS</button><output id="sms-code"></output><label>Six-digit code<input id="otp" inputmode="numeric" maxlength="6"></label><button type="button" id="confirm-otp">Confirm approval</button></details>`:''}
     ${!indent&&history.length?`<section class="record-history"><h2>History</h2><ol>${history.map(h=>`<li>${esc(h.action)} · ${esc(h.actor)} · <time datetime="${esc(h.stamp)}">${esc(istDateTime(h.stamp)||h.stamp)}</time>
       ${h.meta ? `<details><summary>Action details</summary><dl>${Object.entries(h.meta).map(([key,value])=>`<dt>${esc(key)}</dt><dd>${display(value)}</dd>`).join('')}</dl></details>` : ''}
-      </li>`).join('')}</ol></section>`:''}`, withDocStrip((payment?paymentHeading():d.type==='E19'?siteTransferHeading(d):d.type==='E20'?internalTransferHeading(d):d.type==='E22'?stockJournalHeading(d):freightAdvice?freightAdviceHeading(d):d.type==='E9'?debitNoteHeading(d,meta.name):d.type==='E21'?voucherHeading(d):indent?indentHeading(d):['E2','E4','E7','E8','E18'].includes(d.type)?(d.type==='E4'?dispatchHeading(d):d.type==='E18'?materialInHeading(d):d.type==='E7'?grnHeading(d):d.type==='E8'?supplierBillHeading(d,actor):purchaseOrderHeading(d,actor)):undefined)??`<h1>${esc(meta.name)}</h1>`,d,stripOptions(d)), remoteApproval,indent&&editable);
+      </li>`).join('')}</ol></section>`:''}`, withDocStrip((payment?paymentHeading():d.type==='E19'?siteTransferHeading(d):d.type==='E20'?internalTransferHeading(d):d.type==='E22'?stockJournalHeading(d):freightAdvice?freightAdviceHeading(d):d.type==='E9'?debitNoteHeading(d,meta.name):d.type==='E21'?voucherHeading(d):d.type==='E23'?debitNoteFormHeading(d):indent?indentHeading(d):['E2','E4','E7','E8','E18'].includes(d.type)?(d.type==='E4'?dispatchHeading(d):d.type==='E18'?materialInHeading(d):d.type==='E7'?grnHeading(d):d.type==='E8'?supplierBillHeading(d,actor):purchaseOrderHeading(d,actor)):undefined)??`<h1>${esc(meta.name)}</h1>`,d,stripOptions(d)), remoteApproval,indent&&editable);
 }

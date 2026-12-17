@@ -29,11 +29,11 @@ export function voucherChoices(actor, recordsOf) {
 }
 
 // A voucher is filed under the site chosen as its Location, worked as Accounts there.
-export function voucherWriter(actor, location, savedSite) {
+export function voucherWriter(actor, location, savedSite, noun = 'voucher') {
   const place = paymentSites(actor).find(row => row.name === location || row.site === location);
-  if (!place) throw Error('Select a Location you pass vouchers for.');
-  if (savedSite && savedSite !== place.site) throw Error('A saved voucher keeps its Location. Start a new voucher for ' + location + '.');
+  if (!place) throw Error('Select a Location you pass ' + noun + 's for.');
+  if (savedSite && savedSite !== place.site) throw Error('A saved ' + noun + ' keeps its Location. Start a new ' + noun + ' for ' + location + '.');
   const writer = paymentActor(actor, place.site);
-  if (!writer) throw Error('You may not pass vouchers at ' + location + '. Ask for the Accounts Executive role there.');
+  if (!writer) throw Error('You may not pass ' + noun + 's at ' + location + '. Ask for the Accounts Executive role there.');
   return writer;
 }

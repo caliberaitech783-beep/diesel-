@@ -19,7 +19,7 @@ test('the workspace groups every menu entry under the department headings and ke
   assert.equal(new Set(placed).size, placed.length);
   assert.deepEqual(list[2].modules.map(module => module.id), ['E19', 'E20', 'E22', 'stock-statement'], 'Stock Storage Management offers the two transfers, the Stock Journal and the Stock Statement');
   assert.equal(list[2].modules[3].href, '/entries/stock-statement');
-  assert.ok(!placed.includes('E5') && !placed.includes('E6') && placed.length === 13, 'the gate entry, the separate inspection, the five older stock entries, Contractor recovery and the Control entries have no card');
+  assert.ok(!placed.includes('E5') && !placed.includes('E6') && placed.length === 14, 'the gate entry, the separate inspection, the five older stock entries, Contractor recovery and the Control entries have no card');
   for (const older of ['E12', 'E10A', 'E10B', 'E10C', 'E14', 'E13', 'E15', 'E16', 'E17']) assert.ok(!placed.includes(older), older + ' has no card');
   // The workspace keeps names and actions without small explanatory lines.
   const buyer = { ...actor, profile: roleKey('Procurement Executive') };

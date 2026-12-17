@@ -5,12 +5,14 @@ import { effectiveRecord } from './site-commercial.mjs';
 import { byId, correctableFields, correctionTypes, moneyField } from './catalog.mjs';
 import { supplierBillPass } from './supplier-bill.mjs';
 import { voucherRule } from './voucher.mjs';
+import { debitNoteRule } from './debit-note.mjs';
 import { freightAdvicePass, isFreightAdvice } from './freight-advice.mjs';
 
 const financialYear = day => Number(day.slice(0,4))-Number(day.slice(5,7)<'04');
 
 export const accountsAndClose = {
   E21(d) { return voucherRule(d); },
+  E23(d) { return debitNoteRule(d); },
   E8(d,c) {
     // A bill made on the Purchase Bill & Pass form. The rule below is kept for bills matched before that form.
     if (d.location!==undefined) return supplierBillPass(d,c);
