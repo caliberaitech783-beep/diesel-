@@ -17,6 +17,8 @@ import { paymentKeys, paymentPath } from './purchase-order-payment.mjs';
 // The Rate Master's basic rate in a breakup, or undefined when the order has none.
 export const basicRateOf = rows => { const row = breakupOf(rows).find(item => /^basic rate$/i.test(item.label ?? '')); return row ? Number(row.rate) : undefined; };
 const money = value => '₹ ' + Number(value || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+// The Basic Rate in the material row shows 5 decimals.
+const rate5 = value => value === undefined ? '' : Number(value).toLocaleString('en-IN', { minimumFractionDigits: 5, maximumFractionDigits: 5 });
 const rate4 = value => value === undefined ? '' : Number(value).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
 export const breakupRows = (rows, litres, total) => breakupAmounts(rows, litres, total).map(row =>
   `<tr${row.total ? ' class="total"' : ''}><th scope="row">${esc(row.total ? 'Landed Rate / P.O. Amount' : row.label)}</th><td>${esc(Number(row.rate).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 4 }))}</td><td>${esc(Number(row.amount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))}</td></tr>`).join('');
@@ -155,7 +157,7 @@ export function purchaseOrderFields(actor, doc, meta, rows) {
       <tbody><tr><td>1</td><td><input type="text" readonly tabindex="-1" aria-label="Particular" value="${esc(itemName)}"></td>
       <td><input type="text" readonly tabindex="-1" aria-label="HSN Code" value="${esc(item?.hsn ?? '—')}"></td>
       <td><input name="litres" type="number" step="any" min="0" inputmode="decimal" data-required="true" aria-label="Diesel Qty (L)" value="${esc(d.litres ?? '')}"></td>
-      <td><output class="po-basic" data-order="basicRate" title="Basic rate from the Rate Master">${esc(rate4(basic))}</output></td>
+      <td><output class="po-basic" data-order="basicRate" title="Basic rate from the Rate Master">${esc(rate5(basic))}</output></td>
       <td><output class="po-amount" data-order="amount">${esc(basic !== undefined && Number(d.litres) > 0 ? money(Number(d.litres) * basic) : '')}</output></td><td>—</td></tr></tbody></table></div>
       <p class="order-hint" data-rate-note data-rates="${esc(JSON.stringify(actor.dieselRates ?? []))}" data-location="${esc(locationName(doc.site) ?? '')}" hidden></p>`, 'layers')}
     <div class="order-calc">
