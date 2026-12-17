@@ -132,3 +132,34 @@ test('the LOGIC_FOR_DIESEL example: 35,000 L dispatched, 34,500 L received, frei
     ['Cr', 'TDS 194C PAYABLE', 4830], ['Dr', 'RADHA', 4830], ['Dr', 'RADHA', 3500], ['Dr', 'RADHA', 59000], ['Cr', 'PRICE DIFFERENCE A/C', 59000]]);
   assert.equal(made.freight.result.total, 352930, 'Dr and Cr both ₹ 3,52,930');
 });
+
+test('a passed freight bill makes the transporter a debit note — every party Dr deduction but TDS — numbered as its voucher, a PDF and a drafted email', async () => {
+  const { freightDebitNote, debitNoteMail, transporterEmail } = await import('./freight-debit-note.mjs');
+  const { freightDebitNotePdf } = await import('./freight-debit-note-pdf.mjs');
+  const result = freightAdvicePass(advice([{ grn: 'g1', billRate: 4.25 }, { grn: 'g2', billRate: 4.25 }]), context());
+  const passed = { id: 'fa1', type: 'E9', site: 'Jayant', day, number: 'FA1', status: 'Posted', data: advice([]), result: { ...result, voucher: { number: 'CMLL/VCH/JOC/26-27/00009' } } };
+  const lines = freightAdviceVouchers(passed, []).freight.data.lines;
+  const partyDr = lines.filter(row => row.side === 'Dr' && row.account === 'ASHOK ROADWAYS').reduce((sum, row) => sum + row.amount, 0);
+  const note = freightDebitNote(passed);
+  assert.equal(note.number, 'CMLL/VCH/JOC/26-27/00009', 'the debit note has the transporter voucher number');
+  assert.equal(Math.round(note.amount * 100), Math.round((partyDr - result.tds) * 100), 'the debit note is the transporter deductions except TDS');
+  assert.ok(note.lines.some(row => /Diesel shortage · GRN/.test(row.description) && row.amount === 9445));
+  assert.equal(note.language, 'English');
+  const mail = debitNoteMail(note, '');
+  assert.deepEqual([mail.status, mail.to], ['Drafted · no email ID', '']);
+  assert.match(mail.subject, /^Debit Note CMLL\/VCH\/JOC\/26-27\/00009 · ₹ /);
+  assert.equal(debitNoteMail(note, 'ar@example.com').status, 'Drafted');
+  assert.equal(transporterEmail('ASHOK ROADWAYS', [{ 'A/C Name': 'Ashok Roadways', 'Office Email Id': 'accounts@ashok.example' }]), 'accounts@ashok.example');
+  const bytes = await freightDebitNotePdf(note);
+  assert.equal(Buffer.from(bytes).subarray(0, 4).toString(), '%PDF');
+  assert.equal(freightDebitNote({ ...passed, result: { ...passed.result, trips: passed.result.trips.map(trip => ({ ...trip, shortageDed: 0, freightDed: 0 })), gst: passed.result.gst, billed: passed.result.freight } }), null, 'nothing deducted, no debit note');
+});
+
+test('a passed freight bill page offers the Debit Note PDF and shows its drafted email', async () => {
+  const { detailPage } = await import('./entry-page.mjs');
+  const result = freightAdvicePass(advice([{ grn: 'g1', billRate: 4.25 }, { grn: 'g2', billRate: 4.25 }]), context());
+  const passed = { id: 'fa1', type: 'E9', site: 'Jayant', day, rev: 1, number: 'FA1', status: 'Posted', data: advice([]), result: { ...result, voucher: { number: 'CMLL/VCH/JOC/26-27/00009' } } };
+  const html = detailPage({ site: 'Jayant', businessDay: day }, passed, rows, [], null, byId.E9);
+  assert.match(html, /href="\/entries\/record\/fa1\/debit-note\.pdf"[^>]*>⬇ Debit Note PDF/);
+  assert.match(html, /class="fdn-mail"[\s\S]*Debit Note CMLL\/VCH\/JOC\/26-27\/00009[\s\S]*Drafted/);
+});

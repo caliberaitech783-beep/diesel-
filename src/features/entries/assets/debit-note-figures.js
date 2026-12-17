@@ -17,9 +17,12 @@ export function debitNoteFigures(lines, { gstRate = 0, transType = 'GST Inter St
   return { rows, taxable, gstRate: rate, inter, igst, cgst, sgst, tax, roundOff, amount };
 }
 
-// Indian words for a whole rupee amount: crore, lakh, thousand.
+const paiseWords = n => rupeesInWords(n).replace(/^Rupees | Only$/g, '');
+// Indian words for a rupee amount: crore, lakh, thousand, and the paise when there are any.
 export function rupeesInWords(value) {
-  const n = Math.round(Math.abs(Number(value) || 0));
+  const whole = Math.abs(Number(value) || 0), paise = Math.round((whole - Math.floor(whole)) * 100);
+  if (paise > 0 && paise < 100) return rupeesInWords(Math.floor(whole)).replace(/ Only$/, '') + ' and ' + paiseWords(paise) + ' Paise Only';
+  const n = Math.round(whole);
   const a = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
   const b = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
   const two = x => x < 20 ? a[x] : b[Math.floor(x / 10)] + (x % 10 ? ' ' + a[x % 10] : '');

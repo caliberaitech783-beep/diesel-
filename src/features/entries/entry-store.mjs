@@ -24,6 +24,7 @@ import { grnVoucher } from './grn-voucher.mjs';
 import { billVouchers, paymentVouchers } from './bill-vouchers.mjs';
 import { stockJournalVoucher } from './journal-voucher.mjs';
 import { debitNoteVoucher } from './debit-note.mjs';
+import { freightDebitNote, debitNoteMail } from './freight-debit-note.mjs';
 import { consumptionVoucher } from './consumption-voucher.mjs';
 import { scheduleFromOrder } from './delivery-schedule-auto.mjs';
 import { siteTransferStep, transferSeenAt, transferOpenTo, transferNotices } from './site-transfer.mjs';
@@ -475,6 +476,10 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     };
     if (made.freight) advice.result.voucher=post(made.freight,'Auto · Freight Advice','Freight voucher for the Freight Advice '+number);
     if (made.debitNote) advice.result.debitNote=post(made.debitNote,'Auto · Freight Advice','Debit note for the shortage on the Freight Advice '+number);
+    // The transporter's debit note (a PDF, numbered as the freight voucher) and its email, drafted to the Account Master email.
+    const note=freightDebitNote(advice);
+    if (note) { const mail=debitNoteMail(note); advice.result.transporterDebitNote={number:note.number,amount:note.amount,day:note.day,language:note.language,
+      mail:{to:mail.to,subject:mail.subject,status:mail.status,draftedAt:new Date().toISOString()}}; }
   }
   // The branch entry of an Inter Unit Transfer step, posted as a Voucher by Pulse at the site whose books it belongs to.
   function branchVoucher(source,step) {

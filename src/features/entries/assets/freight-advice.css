@@ -52,3 +52,16 @@ html[data-theme=dark] .fa-heading .fa-delete { background: transparent; border-c
   .fa-side, .fa-x, .fa-hint { display: none !important; }
   .fa-table table { min-width: 0; font-size: 9px; }
 }
+/* The transporter's debit note email, drafted beside a passed Freight bill. */
+.fdn-mail{margin:10px 0 14px;border:1px solid #e3e8ef;border-radius:12px;background:#fff;padding:14px 18px}
+.fdn-head{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-bottom:10px}
+.fdn-head b{color:#14213d;font-size:15px}
+.fdn-head span{color:#4b5563;font-size:13px}
+.fdn-status{margin-left:auto;border-radius:999px;padding:3px 12px;font-size:12px;font-weight:600;background:#e8f5ee;color:#1d6b43}
+.fdn-status.fdn-missing{background:#fff4e5;color:#9a5b00}
+.fdn-mail dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 18px;margin:0 0 10px}
+.fdn-mail dt{font-size:11.5px;color:#6b7280;font-weight:600;text-transform:uppercase;letter-spacing:.4px}
+.fdn-mail dd{margin:2px 0 0;font-size:13px;color:#1f2a44;word-break:break-word}
+.fdn-body{margin:0;white-space:pre-wrap;font:inherit;font-size:13px;color:#1f2a44;background:#f7f9fc;border:1px solid #e3e8ef;border-radius:8px;padding:10px 12px}
+.fdn-note{margin:8px 0 0;font-size:12.5px;color:#6b7280}
+@media (max-width:800px){.fdn-mail dl{grid-template-columns:1fr}}
