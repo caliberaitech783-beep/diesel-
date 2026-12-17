@@ -1,4 +1,5 @@
 import { transferOpenTo } from './site-transfer.mjs';
+import { paymentAdvicePdf } from '../payment-advice/payment-advice-pdf.mjs';
 import { recordActionTools } from './record-actions.mjs';
 import { documentReferences } from './document-references.mjs';
 import { quickView } from './quick-view.mjs';
@@ -48,6 +49,7 @@ import { siteKey } from './transfer-stock.mjs';
 import { ledgerPage } from './ledger-page.mjs';
 import { fuelIssueDefinition, isFuelIssueData, fleetVehicles, driverNames, fuelLocations, fuelStorages, lastReadings, shiftRow, checkFuelIssue, tankCapacities, plate } from './fuel-issue-masters.mjs';
 import { masterRows } from './live-masters.mjs';
+import { accountBankRows } from './diesel-rates.mjs';
 import { createRemoteApproval } from './remote-approval.mjs';
 import { registerRemoteApproval } from './remote-approval-routes.mjs';
 import { registerPaymentAdvice } from '../payment-advice/payment-routes.mjs';
@@ -468,6 +470,21 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     try {
       const bytes=await purchaseOrderPdf(doc,store.list(a.site));
       res.attachment((doc.number||'purchase-order-draft').replace(/[^\w.-]+/g,'-')+'.pdf').type('application/pdf').send(Buffer.from(bytes));
+    } catch(error) { next(error); }
+  });
+  // A Payment Advice as a PDF in the company layout, once its payment is released (Treasury confirmed the UTR).
+  router.get('/record/:id/payment-advice.pdf',async (req,res,next)=>{
+    const a=req.dieselActor;
+    let doc;
+    try { doc=store.read(req.params.id,a.site); } catch { return res.sendStatus(404); }
+    if (doc.type!=='E3' || !canRead(doc,a)) return res.sendStatus(404);
+    if (doc.status!=='Posted' || !doc.result?.utr) return res.status(409).type('text').send('The Payment Advice PDF is ready once the payment is released.');
+    try {
+      const rows=store.everyEntry(), party=doc.result?.supplier??doc.data?.party;
+      const references=new Map(rows.map(row=>[row.id,formatIndentNumber(row.type==='E8'?row.data?.bill||row.number:row.number)]));
+      const bank=accountBankRows(masterRows('account-master'))[party]??{};
+      const bytes=await paymentAdvicePdf(doc,{rows,references,bank,location:doc.data?.location});
+      res.attachment((doc.number||'payment-advice').replace(/[^\w.-]+/g,'-')+'.pdf').type('application/pdf').send(Buffer.from(bytes));
     } catch(error) { next(error); }
   });
   // The payment section of a saved purchase order: its own page, opened from the link on the order.

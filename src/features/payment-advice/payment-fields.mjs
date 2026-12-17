@@ -92,10 +92,10 @@ export function paymentAdviceFields(actor,doc,meta,rows,{editable=false,treasury
   // What the preparer knows of the payment sits with the UTR; Treasury confirms it after approval.
   const payDetails=editable?`<div class="advice-grid advice-grid-4"><label>Mode<select name="mode" data-payment-mode><option value="">Select…</option>${modes.map(mode=>`<option${mode===doc.data.mode?' selected':''}>${mode}</option>`).join('')}</select></label>
     <label>Cash / Bank<input name="bank" maxlength="160" value="${esc(doc.data.bank??'')}" placeholder="Paying bank account"></label>
-    <label>UTR number<input name="utrNo" maxlength="40" pattern="[A-Za-z0-9-]{5,40}" autocomplete="off" value="${esc(doc.data.utrNo??'')}" placeholder="If already paid"></label>
     </div>
     <label class="advice-remarks">Narration<textarea name="narration" maxlength="2000" rows="2" data-payment-narration${doc.data.narration?' data-edited="true"':''}>${esc(doc.data.narration??'')}</textarea></label>`
-    :(r.utr?'':`<div class="advice-grid advice-grid-4">${read('Mode',doc.data.mode)}${read('Cash / Bank',doc.data.bank)}${read('UTR number',doc.data.utrNo)}</div>`)
+    // The UTR is Treasury's: it is typed below, after the payment is made, not shown here.
+    :(r.utr?'':`<div class="advice-grid advice-grid-4">${read('Mode',doc.data.mode)}${read('Cash / Bank',doc.data.bank)}</div>`)
       +`<div class="advice-two">${read('Narration',doc.data.narration)}${read('Remarks',doc.data.remarks)}</div>`+files(doc.data.evidence);
   const utrForm=treasury?`<p class="advice-helper">Record the bank reference after making the approved payment of ₹ ${money(r.net)}. Confirming records the payment in Diesel.</p>
     <div class="advice-grid"><label>Ch/Ref No. (bank UTR) <b class="advice-required">*</b><input name="utr" required minlength="5" maxlength="40" pattern="[A-Za-z0-9-]{5,40}" autocomplete="off" value="${esc(doc.data.utrNo??'')}" placeholder="Enter bank reference"></label>

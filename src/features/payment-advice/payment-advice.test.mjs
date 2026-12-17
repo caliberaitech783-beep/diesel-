@@ -183,7 +183,9 @@ test('the new form uses the supplied section layout and escapes party and refere
   assert.match(html,/<select name="location" data-payment-location required><option value="">Select location<\/option><option value="CMPL Chandrapur">CMPL Chandrapur<\/option><option value="CMPL Madhya Pradesh">CMPL Madhya Pradesh<\/option><option value="CMPL Nagpur">CMPL Nagpur<\/option><\/select>/);
   assert.doesNotMatch(html,/<span>Site<\/span>|party&lt;/);
   assert.ok(!html.includes('Is urgent')&&!html.includes('data-payment-urgent'),'the Is urgent option is gone');
-  for(const part of ['Doc type','Reference Module','Amount to Be Paid','Amount to Debit','Net amount','Cash / Bank','UTR number','Narration'])assert.ok(html.includes(part),part);
+  for(const part of ['Doc type','Reference Module','Amount to Be Paid','Amount to Debit','Net amount','Cash / Bank','Narration'])assert.ok(html.includes(part),part);
+  // The maker types no UTR: Treasury records it after paying.
+  assert.doesNotMatch(html,/UTR number|name="utrNo"/);
   // Every Account Master party is offered, the amount to debit may be typed, and surcharge, cess and print name are gone.
   assert.match(html,/<option value="RELIANCE INDUSTRIES LTD\(BG\)">RELIANCE INDUSTRIES LTD\(BG\)<\/option>/);
   assert.match(html,/<input name="amount" type="number" step="0\.01" min="0\.01" data-payment-amount value="">/);
@@ -301,4 +303,18 @@ test('a payment on account needs a party, an amount and a remark, allocates to n
   assert.match(view,/advice-on-account">On account<\/span>/);assert.match(view,/On account · no bill or purchase order/);
   const done=w.store.write(advice.id,actor('Treasury'),{action:'Confirm UTR',rev:w.approve(advice).rev,utr:'UTR-12345',paymentDate:day});
   assert.equal(done.status,'Posted');
+});
+
+test('a paid Payment Advice downloads as a PDF in the company layout with the Diesel ledger balance', async () => {
+  const { paymentAdvicePdf, dieselLedgerBalance } = await import('./payment-advice-pdf.mjs');
+  const vouchers = [
+    { type: 'E21', status: 'Posted', result: { lines: [{ side: 'Cr', account: 'BPCL AC 3017FA2009637693(NGP)', amount: 5000000 }, { side: 'Dr', account: 'GR/IR', amount: 5000000 }] } },
+    { type: 'E21', status: 'Posted', result: { lines: [{ side: 'Dr', account: 'BPCL AC 3017FA2009637693(NGP)', amount: 2700000 }] } },
+    { type: 'E21', status: 'Draft', result: { lines: [{ side: 'Dr', account: 'BPCL AC 3017FA2009637693(NGP)', amount: 999 }] } }];
+  assert.deepEqual(dieselLedgerBalance(vouchers, 'BPCL AC 3017FA2009637693(NGP)'), { amount: 2300000, side: 'Cr' });
+  const doc = { id: 'pa', type: 'E3', site: 'Sasti', status: 'Posted', number: 'CMLL/PAD/SCO/26-27/00011', day: '2026-12-17',
+    data: { location: 'CMPL Nagpur', narration: 'BPCL CARD' },
+    result: { supplier: 'BPCL AC 3017FA2009637693(NGP)', amount: 2700000, net: 2700000, tds: 0, allocations: [{ kind: 'Account', amount: 2700000 }], utr: 'UTR123456', paymentMode: 'RTGS', paymentDate: '2026-12-17' } };
+  const bytes = await paymentAdvicePdf(doc, { rows: vouchers, bank: { bankName: 'SBI', accountNo: '123', ifsc: 'SBIN0000001' } });
+  assert.equal(Buffer.from(bytes).subarray(0, 5).toString(), '%PDF-');
 });
