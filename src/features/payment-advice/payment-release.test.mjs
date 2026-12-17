@@ -193,3 +193,12 @@ test('a passed bill is offered even when its purchase order is filed under anoth
   const preview = w.store.previewPayment(actor(), { day, data: { references: [{ reference: bill.id, kind: 'Bill', amount: 129900 }] } });
   assert.equal(preview.amount, 129900);
 });
+
+test('with a TDS percent of 0 the TDS deductible amount is 0', t => {
+  const w = setup(t);
+  const credit = w.put('E2', { supplier, terms: 'Credit' }, { value: 50000, vat: 10, litres: 500 });
+  const receipt = w.put('E7', { po: credit.id }, { supplier });
+  const bill = w.put('E8', { grn: receipt.id, bill: 'B-150', billDate: day, vat: 10 }, { amount: 40000, supplier });
+  const preview = w.store.previewPayment(actor(), { day, data: { references: [{ reference: bill.id, kind: 'Bill', amount: 44000 }], tdsPercent: 0, tds: 0 } });
+  assert.deepEqual([preview.tds, preview.tdsBase ?? 0], [0, 0]);
+});

@@ -182,7 +182,8 @@ test('the new form uses the supplied section layout and escapes party and refere
   // A new advice opens with no location chosen and no site shown, so no party or reference is offered yet.
   assert.match(html,/<select name="location" data-payment-location required><option value="">Select location<\/option><option value="CMPL Chandrapur">CMPL Chandrapur<\/option><option value="CMPL Madhya Pradesh">CMPL Madhya Pradesh<\/option><option value="CMPL Nagpur">CMPL Nagpur<\/option><\/select>/);
   assert.doesNotMatch(html,/<span>Site<\/span>|party&lt;/);
-  for(const part of ['Doc type','Is urgent','Reference Module','Amount to Be Paid','Amount to Debit','Net amount','Cash / Bank','UTR number','Narration'])assert.ok(html.includes(part),part);
+  assert.ok(!html.includes('Is urgent')&&!html.includes('data-payment-urgent'),'the Is urgent option is gone');
+  for(const part of ['Doc type','Reference Module','Amount to Be Paid','Amount to Debit','Net amount','Cash / Bank','UTR number','Narration'])assert.ok(html.includes(part),part);
   // Every Account Master party is offered, the amount to debit may be typed, and surcharge, cess and print name are gone.
   assert.match(html,/<option value="RELIANCE INDUSTRIES LTD\(BG\)">RELIANCE INDUSTRIES LTD\(BG\)<\/option>/);
   assert.match(html,/<input name="amount" type="number" step="0\.01" min="0\.01" data-payment-amount value="">/);
@@ -247,7 +248,7 @@ test('references are listed by location across its sites, and one advice is file
     body:JSON.stringify({actor:person.id,type:'E3',action:'Submit',rev:0,day,data:{location:'CMPL Nagpur',references:JSON.stringify([w.choose(order,100)]),urgent:'Yes',mode:'RTGS',narration:'Being amount paid'}})});
   assert.equal(save.status,200,JSON.stringify(await save.clone().json()));
   const saved=w.store.list('Jayant').find(row=>row.id===id);
-  assert.deepEqual([saved.site,saved.data.location,saved.data.urgent,saved.data.mode,saved.result.amount],['Jayant','CMPL Madhya Pradesh','Yes','RTGS',100]);
+  assert.deepEqual([saved.site,saved.data.location,saved.data.urgent ?? 'gone',saved.data.mode,saved.result.amount],['Jayant','CMPL Madhya Pradesh','gone','RTGS',100]);
   assert.equal(app.locals.switched.site,'Jayant','the person is taken to the site the advice was filed under');
   const view=detailPage(actor(),saved,w.store.list('Jayant'),[],null,w.store.definition('E3','Jayant'));
   assert.match(view,/<span>Location<\/span><strong >CMPL Madhya Pradesh<\/strong>/);assert.doesNotMatch(view,/<span>Site<\/span>/);
