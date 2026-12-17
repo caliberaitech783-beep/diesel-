@@ -110,9 +110,10 @@ export function paymentVouchers(advice, accounts = voucherAccounts()) {
     const lines = [{ side: 'Dr', account: supplier, amount: money(share + held) }, ...(extra > 0 ? [{ side: 'Dr', account: chargeAccount, amount: extra }] : []),
       ...(held > 0 ? [{ side: 'Cr', account: tdsPayable, amount: held, tds: true }] : []),
       { side: 'Cr', account: bank, amount: money(share + extra), bank: true }];
-    const refs = allocations.filter(row => (row.site ?? advice.site) === site).map(row => formatIndentNumber(row.number ?? '')).filter(Boolean).join(', ');
-    const narration = 'Being payment made vide ' + number + (refs ? ' against ' + refs : '') + (r.paymentMode ? ' · ' + r.paymentMode : '') + (r.utr ? ' UTR ' + r.utr : '')
-      + (sites.length > 1 ? ' · part of one payment of ₹ ' + rate2(net + charges) + ' for ' + sites.length + ' sites' : '') + (extra > 0 ? ' · bank charges ₹ ' + rate2(extra) : '') + (held > 0 ? ' · TDS ₹ ' + rate2(held) + ' deducted' : '');
+    // Being payment made to <vendor> vide <advice no.> · dated on <dd/mm/yyyy> <mode> UTR <utr>
+    const dated = String(advice.day ?? '').slice(0, 10).split('-').reverse().join('/');
+    const narration = 'Being payment made to ' + supplier + ' vide ' + number + (dated ? ' · dated on ' + dated : '') + (r.paymentMode ? ' ' + r.paymentMode : '') + (r.utr ? ' UTR ' + r.utr : '')
+      + (sites.length > 1 ? ' · part of one payment of ₹ ' + rate2(net + charges) + ' for ' + sites.length + ' sites' : '') + (extra > 0 ? ' · bank charges ₹ ' + rate2(extra) : '');
     return { site: storeSite(site), day: r.paymentDate ?? advice.day, data: { location, voucherType: 'Payment', bank, mode: r.paymentMode ?? '', autoRef: number, narration, lines, paymentAdvice: advice.id },
       result: { voucherType: 'Payment', location, bank, lines, total: money(share + held + extra), paymentAdvice: advice.id, approvals: [] } };
   });
