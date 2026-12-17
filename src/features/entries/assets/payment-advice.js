@@ -121,7 +121,16 @@ if(sheet?.dataset.editable==='true'&&form) {
       const source=metadata(id)??saved;return (source.module??(saved.kind==='Bill'?'Supplier bill':'Purchase order'))+' No. : '+(source.number??'');
     }).join(', ')+' Amt : '+total(selected).toFixed(2)+(field('mode')?.value?', vide '+field('mode').value:''):'';
   }
-  function modalTotal() {text('[data-payment-dialog-total]',pending.size+' selected · '+cash(total(pending)));}
+  // One advice pays bills or purchase orders, never both: once one kind is ticked the other tab is locked.
+  function lockKinds() {
+    const chosen=[...pending.values()].map(row=>row.kind??metadata(row.reference)?.kind).find(Boolean);
+    if(chosen&&kind!==chosen)kind=chosen;
+    sheet.querySelectorAll('[data-payment-kind]').forEach(item=>{
+      const other=Boolean(chosen)&&item.dataset.paymentKind!==chosen;item.disabled=other;item.setAttribute('aria-pressed',String(item.dataset.paymentKind===kind));
+      item.title=other?'Untick the '+(chosen==='Bill'?'bills':'purchase orders')+' to pay '+(chosen==='Bill'?'purchase orders':'bills')+' instead. One advice pays one or the other.':'';
+    });
+  }
+  function modalTotal() {text('[data-payment-dialog-total]',pending.size+' selected · '+cash(total(pending)));lockKinds();}
   function renderOptions() {
     const body=sheet.querySelector('[data-payment-options]');body.replaceChildren();
     const query=search.value.trim().toLowerCase();
@@ -134,7 +143,7 @@ if(sheet?.dataset.editable==='true'&&form) {
       const input=document.createElement('input');input.type='number';input.step='0.01';input.min='0.01';input.max=String(source.balance);input.disabled=!checkbox.checked;
       input.setAttribute('form','payment-reference-editor');
       input.value=checkbox.checked?String(pending.get(source.id).amount):'';input.setAttribute('aria-label','Selected amount for '+source.number);
-      const keep=()=>{if(checkbox.checked)pending.set(source.id,{reference:source.id,kind:source.kind,amount:input.value});else pending.delete(source.id);modalTotal();};
+      const keep=()=>{const had=pending.size;if(checkbox.checked)pending.set(source.id,{reference:source.id,kind:source.kind,amount:input.value});else pending.delete(source.id);modalTotal();if(!had!==!pending.size)lockKinds();};
       checkbox.addEventListener('change',()=>{input.disabled=!checkbox.checked;if(checkbox.checked&&!input.value)input.value=source.balance.toFixed(2);keep();});
       input.addEventListener('input',keep);
       const choice=document.createElement('td'),amount=document.createElement('td');choice.append(checkbox);amount.append(input);row.append(choice,amount);body.append(row);
@@ -152,7 +161,7 @@ if(sheet?.dataset.editable==='true'&&form) {
       if(!response.ok)throw Error(body.error||'Reference balances could not be refreshed.');
       records=body.references;
       renderSelected();schedule();
-      if(open) {pending=new Map([...selected].map(([id,row])=>[id,{...row}]));renderOptions();dialog.showModal();}
+      if(open) {pending=new Map([...selected].map(([id,row])=>[id,{...row}]));lockKinds();renderOptions();dialog.showModal();}
       else notice('Reference balances refreshed. Select references or review the current amounts.');
     } catch(error){if(!request.signal.aborted)notice(error.message,true);}
     finally {if(generation===referenceGeneration){button.disabled=false;refreshButton.disabled=false;}}
@@ -174,7 +183,7 @@ if(sheet?.dataset.editable==='true'&&form) {
   sheet.querySelector('[data-payment-refresh]').addEventListener('click',()=>refresh());
   sheet.querySelectorAll('[data-payment-close]').forEach(button=>button.addEventListener('click',()=>dialog.close()));
   sheet.querySelectorAll('[data-payment-kind]').forEach(button=>button.addEventListener('click',()=>{
-    kind=button.dataset.paymentKind;sheet.querySelectorAll('[data-payment-kind]').forEach(item=>item.setAttribute('aria-pressed',String(item===button)));renderOptions();
+    if(button.disabled)return;kind=button.dataset.paymentKind;sheet.querySelectorAll('[data-payment-kind]').forEach(item=>item.setAttribute('aria-pressed',String(item===button)));renderOptions();
   }));
   search.addEventListener('input',renderOptions);
   dialog.addEventListener('click',event=>{if(event.target===dialog){const box=dialog.getBoundingClientRect();if(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom)dialog.close();}});
@@ -184,6 +193,7 @@ if(sheet?.dataset.editable==='true'&&form) {
       if(!source||source.supplier!==party.value||!Number.isFinite(value)||value<=0||value>source.balance||Math.abs(value*100-Math.round(value*100))>1e-6){text('[data-payment-empty]','Enter a valid amount within each selected reference’s available balance.');return;}
     }
     if(pending.size>50){text('[data-payment-empty]','Select up to 50 references.');return;}
+    if(new Set([...pending.values()].map(row=>row.kind)).size>1){text('[data-payment-empty]','One advice pays bills or purchase orders, not both. Untick one kind, and make a separate advice for it.');return;}
     if(new Set([...pending.keys()].map(id=>metadata(id)?.supplier)).size>1){text('[data-payment-empty]','One payment advice pays one vendor. Its references may be at several sites. Make a separate advice for each vendor.');return;}
     selected=new Map([...pending].map(([id,row])=>[id,{...row,amount:Number(row.amount)}]));followLocation();renderSelected();dialog.close();schedule();
   });
