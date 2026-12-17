@@ -31,7 +31,7 @@
 @media (max-width:760px) { .ds-po { grid-column:span 1; } .ds-po-menu { width:100%; min-width:0; } }
 @media print { .ds-po-menu, .ds-po-list, .ds-po-chevron, .ds-helper { display:none!important; } .ds-shell { box-shadow:none; } }
 
-/* Edit and Delete at the end of each Delivery Schedule row and at the foot of a saved schedule; Delete asks in a small window. */
+/* Edit and Delete at the end of each Delivery / Diversion Schedule row and at the foot of a saved schedule; Delete asks in a small window. */
 .register-table .row-actions-head { text-align:right; }
 .register-table .row-actions { text-align:right; white-space:nowrap; }
 .row-action { min-height:30px; padding:4px 12px; margin-left:6px; border:1px solid var(--border); border-radius:7px; background:var(--surface); color:var(--ink); font:inherit; font-size:13px; font-weight:600; cursor:pointer; }

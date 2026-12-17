@@ -5,7 +5,7 @@ import { registerPage } from './entry-page.mjs';
 
 const row = (id, site, type = 'E1', data = {}) => ({ id, site, type, rev: 1, day: '2026-12-01', status: 'Posted', number: id, data: { litres: 100, ...data }, result: {}, history: [] });
 const rows = [row('jay', 'Jayant'), row('dudh', 'Dudhichua OC'), row('sasti', 'Sasti OC'), row('majri', 'Majri OC'),
-  // A delivery schedule names its own location, which stands over its site's.
+  // A delivery \/ diversion schedule names its own location, which stands over its site's.
   row('ds', 'Jayant', 'E4', { location: 'CMPL Madhya Pradesh' })];
 
 test('a register can be narrowed to one location, on the page and in its downloads', () => {

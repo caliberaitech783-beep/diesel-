@@ -195,7 +195,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     for(const site of materialInSites(actor)) for(const row of store.list(site)) rows.set(row.id,row);
     return [...rows.values()];
   };
-  // Delivery Schedules for a site that are waiting to be received, for the Material In form.
+  // Delivery / Diversion Schedules for a site that are waiting to be received, for the Material In form.
   // Material In/Gate Entry numbers of a site still to be received, for the GRN form.
   router.get('/material-in/numbers.json',(req,res)=>{
     if (!allowedType('E7')) return res.sendStatus(404);
@@ -413,7 +413,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
   router.get('/new/:type',(req,res)=>{
     const a=req.dieselActor, t=byId[req.params.type];
     if (!allowedType(req.params.type) || !t.maker) return res.sendStatus(404);
-    // Delivery Schedules are made from approved POs; New entry opens their list.
+    // Delivery / Diversion Schedules are made from approved POs; New entry opens their list.
     if (t.id==='E4') return res.redirect(303,'/entries/type/E4');
     // A payment advice started from Payment advice › To pay opens with the ticked items chosen, at their site.
     if (t.id==='E3'&&req.query.refs) {
@@ -705,19 +705,19 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
         return res.json({url:'/entries/type/'+where.type,message:'Deleted.'});
       }
       const doc=store.read(req.params.id,where.site,writer);
-      if (doc.type==='E4'&&doc.result?.auto) return res.status(422).json({error:'This Delivery Schedule is made from its PO. Change where it goes with Update Route, or edit the PO.'});
+      if (doc.type==='E4'&&doc.result?.auto) return res.status(422).json({error:'This Delivery / Diversion Schedule is made from its PO. Change where it goes with Update Route, or edit the PO.'});
       if (doc.status!=='Draft') store.write(doc.id,writer,{action:'Edit',rev:doc.rev,admin:actor.admin===true});
       if (where.site!==actor.site) req.activateEntryContext?.({site:where.site,role:actor.profile});
       res.json({url:'/entries/record/'+doc.id});
     }
     catch (e) { res.status(422).json({error:e.message}); }
   });
-  // Update Route on a Delivery Schedule made from a PO, by the Procurement Executive of its site.
+  // Update Route on a Delivery / Diversion Schedule made from a PO, by the Procurement Executive of its site.
   router.post('/record/:id/route',express.json({limit:'2kb'}),(req,res)=>{
     const actor=req.dieselActor;
     if (req.body?.actor!==(actor.actionContext ?? actor.id)) return res.status(403).json({error:'This page was opened under another site or role. Refresh the page and try again.'});
     const where=store.whereIs(req.params.id);
-    if (!where||where.type!=='E4') return res.status(404).json({error:'This Delivery Schedule is no longer there. Refresh the page.'});
+    if (!where||where.type!=='E4') return res.status(404).json({error:'This Delivery / Diversion Schedule is no longer there. Refresh the page.'});
     const buyer=deliveryScheduleActor(actor,where.site);
     if (!buyer) return res.status(403).json({error:'Only the Procurement Executive of '+where.site+' updates the route.'});
     const to=typeof req.body.to==='string'?req.body.to.trim():'';
@@ -725,7 +725,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     try { const doc=store.routeSchedule(req.params.id,{...buyer,requestedBy:actor.requestedBy,employee:actor.employee},to); res.json({url:'/entries/record/'+doc.id,message:'Route updated'}); }
     catch (e) { res.status(422).json({error:e.message}); }
   });
-  // Edit and Delete, offered when a Delivery Schedule is clicked in its records list.
+  // Edit and Delete, offered when a Delivery / Diversion Schedule is clicked in its records list.
   const scheduleFor=(actor,id)=>{
     const doc=[...scheduleRecords(actor),...store.list(actor.site)].find(row=>row.id===id&&row.type==='E4');
     return doc&&canRead(doc,{...actor,site:doc.site})?doc:null;
@@ -734,7 +734,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     const actor=req.dieselActor;
     if (req.body?.actor!==(actor.actionContext ?? actor.id)) return res.status(403).json({error:'This page was opened under another site or role. Refresh the page and try again.'});
     const doc=scheduleFor(actor,req.params.id);
-    if (!doc) return res.status(404).json({error:'This Delivery Schedule is no longer there. It may already have been deleted. Refresh the list.'});
+    if (!doc) return res.status(404).json({error:'This Delivery / Diversion Schedule is no longer there. It may already have been deleted. Refresh the list.'});
     try {
       if (step==='delete') {
         store.remove(doc.id,{...actor,site:doc.site},{admin:actor.admin===true});
@@ -775,23 +775,23 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
         const fleet=await fleetOf(req,false);
         req.body.data=checkFuelIssue(actor,req.body.data,fleetVehicles(fleet.equipment,fleet.drivers),await currentBreakdowns());
       }
-      // A Delivery Schedule is never made without a purchase order, not even as a draft.
-      if(req.body.type==='E4' && ['Submit','Save draft'].includes(req.body.action) && !req.body.data?.po) throw Error('Choose a purchase order. A Delivery Schedule cannot be saved without one.');
+      // A Delivery / Diversion Schedule is never made without a purchase order, not even as a draft.
+      if(req.body.type==='E4' && ['Submit','Save draft'].includes(req.body.action) && !req.body.data?.po) throw Error('Choose a purchase order. A Delivery / Diversion Schedule cannot be saved without one.');
       if(req.body.type==='E4' && req.body.data?.location && req.body.data?.deliveryLocation && scheduleLocation(req.body.data.deliveryLocation)!==req.body.data.location) throw Error('Choose a delivery location under '+req.body.data.location+'.');
       if(req.body.type==='E4' && ['Submit','Save draft'].includes(req.body.action) && req.body.data?.po) {
         const rows=scheduleRecords(actor), existing=rows.find(row=>row.id===req.params.id);
-        if(existing&&existing.type!=='E4') throw Error('Choose a Delivery Schedule entry.');
+        if(existing&&existing.type!=='E4') throw Error('Choose a Delivery / Diversion Schedule entry.');
         writer=deliveryScheduleSelection(actor,rows,{po:req.body.data.po,location:req.body.data.location,day:req.body.day,
           recordId:existing?.id,savedSite:existing?.site,requireSelectable:true});
-        if((writer.site!==actor.site||writer.profile!==actor.profile)&&!req.activateEntryContext) throw Error('Open the Delivery Schedule from its permitted site.');
+        if((writer.site!==actor.site||writer.profile!==actor.profile)&&!req.activateEntryContext) throw Error('Open the Delivery / Diversion Schedule from its permitted site.');
       }
-      // Material In is filed under the site of its Delivery Schedule, and is never saved without one.
+      // Material In is filed under the site of its Delivery / Diversion Schedule, and is never saved without one.
       if(req.body.type==='E18' && ['Submit','Save draft'].includes(req.body.action)) {
-        if(!req.body.data?.ds) throw Error('Choose a Delivery Schedule. Material In cannot be saved without one.');
+        if(!req.body.data?.ds) throw Error('Choose a Delivery / Diversion Schedule. Material In cannot be saved without one.');
         const rows=materialInRecords(actor), existing=rows.find(row=>row.id===req.params.id);
         if(existing&&existing.type!=='E18') throw Error('Choose a Material In entry.');
         writer=materialInSelection(actor,rows,{ds:req.body.data.ds,site:req.body.data.receivingSite,day:req.body.day,recordId:existing?.id,savedSite:existing?.site});
-        if((writer.site!==actor.site||writer.profile!==actor.profile)&&!req.activateEntryContext) throw Error('Open Material In from the site of its Delivery Schedule.');
+        if((writer.site!==actor.site||writer.profile!==actor.profile)&&!req.activateEntryContext) throw Error('Open Material In from the site of its Delivery / Diversion Schedule.');
       }
       // A new or draft payment advice is filed under the site of the references chosen for its location.
       if(req.body.type==='E3' && ['Submit','Save draft'].includes(req.body.action) && req.body.data?.location) {

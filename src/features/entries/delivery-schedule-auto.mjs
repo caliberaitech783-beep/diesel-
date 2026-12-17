@@ -1,4 +1,4 @@
-// A Delivery Schedule is no longer typed: Pulse makes one when a purchase order is approved, for the whole PO quantity,
+// A Delivery / Diversion Schedule is no longer typed: Pulse makes one when a purchase order is approved, for the whole PO quantity,
 // to the PO's site, with the PO's expected delivery date, item, vehicle and transporter. The buyer may then divert it
 // (Update Route) to another site; Material In receives it at the site it is routed to.
 import { entrySites } from './entry-sites.mjs';

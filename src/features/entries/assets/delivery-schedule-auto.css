@@ -1,4 +1,4 @@
-/* Delivery Schedule made from a PO — details, route, Update Route window and route history. */
+/* Delivery / Diversion Schedule made from a PO — details, route, Update Route window and route history. */
 .ds-auto-head { display:flex; align-items:center; gap:12px; }
 .ds-auto-icon { width:42px; height:42px; border-radius:10px; background:var(--primary,#1f5fd6); color:#fff; display:grid; place-items:center; flex:none; }
 .ds-auto-head h1 { margin:0; font-size:23px; font-weight:600; line-height:1.15; }

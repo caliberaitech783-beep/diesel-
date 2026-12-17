@@ -162,7 +162,7 @@ test('site Entry reconciles approved opening stock, purchasing and receipts thro
   const schedulePrefix=order.number.replace('/POD/','/DSD/').replace(/00001$/,'');
   // Pulse made the first approved PO's own schedule (00001); the two typed here replace it, and the second PO's is replaced in turn.
   assert.deepEqual([firstSchedule.number,secondSchedule.number],[schedulePrefix+'00002',schedulePrefix+'00003'],
-    'site-stock Delivery Schedules use their own site and financial-year sequence');
+    'site-stock Delivery \/ Diversion Schedules use their own site and financial-year sequence');
   const materialIn=await submit('E18','Site Store',{ds:firstSchedule.id,litres:98.5,invoiceNo:'INV-77',vehicleNo:'MH34BZ4428'});
   assert.match(materialIn.number,/^CMLL\/MTI\/JOC\/\d{2}-\d{2}\/00001$/);
   assert.deepEqual([materialIn.status,materialIn.result.schedule,materialIn.result.scheduled,materialIn.result.difference,materialIn.result.order],
@@ -257,7 +257,7 @@ test('site Entry reconciles approved opening stock, purchasing and receipts thro
   assert.equal(close.result.closingValue,147970.23);
   assert.equal(close.result.journal[0].account,'EXP');
   assert.equal(close.result.journal[0].debit+close.result.journal[1].debit,close.result.journal[2].credit);
-  // Include the optional Delivery Schedule so its live numbering is covered too.
+  // Include the optional Delivery \/ Diversion Schedule so its live numbering is covered too.
   assert.deepEqual(new Set(store.list('Jayant').map(row=>row.type)),new Set(siteEntryTypes.filter(type=>!['E19','E20','E21','E22'].includes(type))));
   // The two stock transfers work on GRN storage lots and have their own test.
   // The voucher has its own test (voucher.test.mjs).

@@ -10,7 +10,7 @@ import { businessDay } from './entry-rules.mjs';
 
 const location='CMPL Madhya Pradesh', day=businessDay(), buyer=roleKey('Procurement Executive');
 
-test('a Delivery Schedule clicked in its records list is edited or deleted from the end of its row or the foot of the schedule',async t=>{
+test('a Delivery \/ Diversion Schedule clicked in its records list is edited or deleted from the end of its row or the foot of the schedule',async t=>{
   const db=openDieselDatabase(':memory:'), store=createEntryStore(db);
   const account=(site,role)=>({site,profile:roleKey(role),id:site+'-'+roleKey(role)});
   const indent=store.write(randomUUID(),account('Jayant','Site In-charge'),{type:'E1',action:'Save indent',day,rev:0,data:{litres:500,requiredBy:0,reason:review.reasons[0]}});
@@ -71,7 +71,7 @@ test('a Delivery Schedule clicked in its records list is edited or deleted from 
 
   // Only the person who made it, or a Diesel administrator, deletes it.
   assert.throws(()=>store.remove(second,{...account('Jayant','Site Store'),id:'another'}),/only the person who made it, or a Diesel administrator, can do that/);
-  assert.throws(()=>store.remove(order.id,account('Jayant','Procurement Executive')),/was not deleted because the Delivery Schedule .* was made from it/);
+  assert.throws(()=>store.remove(order.id,account('Jayant','Procurement Executive')),/was not deleted because the Delivery \/ Diversion Schedule .* was made from it/);
 
   // Delete removes the schedule and its history, frees the purchase order quantity, and gives the number out again.
   const gone=await post('/entries/delivery-schedule/'+second+'/delete',{actor:me});

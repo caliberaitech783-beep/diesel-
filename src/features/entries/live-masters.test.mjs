@@ -34,7 +34,7 @@ test('an account saved in the Account Master is offered in every form that lists
   assert.equal(accountVendors.length, before);
 });
 
-test('a storage location saved in the Storage Location Master is offered for its site, and its bowser number on the Delivery Schedule', () => {
+test('a storage location saved in the Storage Location Master is offered for its site, and its bowser number on the Delivery \/ Diversion Schedule', () => {
   assert.ok(!grnStorages('Jayant').some(place => place.code === 'JNEW'));
   setSavedMaster('storage-location-master', [{ id: 'JNEW', code: 'JNEW', name: 'JAYANT NEW BOWSER', status: 'saved',
     values: { 'Storage Loc Code': 'JNEW', 'Storage Loc. Name': 'JAYANT NEW BOWSER', Location: 'JAYANT OC', 'Bowser registration No.': 'mh40zz1234', Status: 'Active' } }]);

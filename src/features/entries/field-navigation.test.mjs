@@ -120,7 +120,7 @@ test('an empty dropdown opens on double-click, while an initial click keeps a fi
   assert.equal(view.document.activeElement, view.fields[1]);
 });
 
-test('double actions also open the Delivery Schedule purchase order list', () => {
+test('double actions also open the Delivery \/ Diversion Schedule purchase order list', () => {
   let opened = 0;
   const view = setup([{}, { readOnly: true, lookup: true, button: { click: () => { opened += 1; } } }, {}]);
   const [first, lookup] = view.fields;

@@ -1,4 +1,4 @@
-/* Material In (E18): built on the Delivery Schedule card styles. */
+/* Material In (E18): built on the Delivery / Diversion Schedule card styles. */
 .mi-shell .ds-top { flex-wrap:wrap; }
 .mi-meta { display:flex; flex-wrap:wrap; gap:8px; }
 .mi-meta p { margin:0; padding:6px 12px; border:1px solid var(--border); border-radius:9px; background:var(--surface); }

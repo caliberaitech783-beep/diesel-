@@ -167,7 +167,7 @@ export function registerHostedReview(app, { directory, publicOrigin, getProfile,
       req.dieselActor.login=profile.login.trim().toLowerCase();
       // Shown in the profile menu at the top right of every Diesel page.
       req.dieselActor.person={name:String(profile.name||profile.login||'').trim(),login:String(profile.login??'').trim(),email:String(profile.email??'').trim(),empId:String(profile.empId??profile.employeeId??'').trim()};
-      // A Diesel administrator may delete any Delivery Schedule, not only their own.
+      // A Diesel administrator may delete any Delivery / Diversion Schedule, not only their own.
       req.dieselActor.admin=isAdmin?.(profile)===true;
       // The Vehicle fuel issue form offers the Equipment and Driver Masters from Pulse. They are read only when a page asks.
       if (readFleet) req.readFleet = recent => readFleet(req, recent);

@@ -7,13 +7,13 @@ export function gateContext(d,c) {
   return { gate, po:c.posted('E2').find(row=>row.id===gate.data.po) };
 }
 export const receiving = {
-  // What came in against one Delivery Schedule. It books no stock; the goods receipt note does that.
+  // What came in against one Delivery / Diversion Schedule. It books no stock; the goods receipt note does that.
   E18(d,c) {
     // Invoice quantity is in litres. A tanker carries at most about 40,000 L, so a far larger figure was typed in another unit.
     check(d.invoiceQty===undefined||d.invoiceQty===''||(Number(d.invoiceQty)>0&&Number(d.invoiceQty)<=100000),
       'Invoice Quantity is in litres and '+Number(d.invoiceQty).toLocaleString('en-IN')+' L is more than a tanker carries. Enter the litres on the invoice, for example 35000 for 35 KL.');
     const schedule=c.linked('ds','E4');
-    check(!c.reserved('E18').some(row=>row.data.ds===schedule.id),'Material In is already recorded for this Delivery Schedule.');
+    check(!c.reserved('E18').some(row=>row.data.ds===schedule.id),'Material In is already recorded for this Delivery / Diversion Schedule.');
     const vehicle=d.vehicleNo?String(d.vehicleNo).toUpperCase().replace(/[\s-]/g,''):schedule.result.vehicle;
     check(!d.vehicleNo || /^[A-Z]{2}\d{1,2}[A-Z]{1,3}\d{4}$/.test(vehicle),'Enter the vehicle number like MH34BZ4428.');
     for (const [key,label] of [['invoiceDate','invoice'],['lrDate','LR']]) check(!d[key] || d[key]<=c.doc.day,'The '+label+' date cannot be after the Material In date.');
@@ -36,7 +36,7 @@ export const receiving = {
     if (inward&&!(Array.isArray(d.invoiceFile)&&d.invoiceFile.length)&&Array.isArray(inward.data.invoiceFile)&&inward.data.invoiceFile.length) d.invoiceFile=inward.data.invoiceFile;
     check(!inward || !d.po || !inward.result.orderId || d.po===inward.result.orderId,'Choose the purchase order of the selected Material In No.');
     const po=d.po?(inward?.result.orderId===d.po?c.all.find(row=>row.id===d.po&&row.type==='E2'&&row.status==='Posted'):null)??c.linked('po','E2'):null;
-    if (d.ds) check(!po || c.linked('ds','E4').data.po===po.id,'Choose a delivery schedule of the selected purchase order.');
+    if (d.ds) check(!po || c.linked('ds','E4').data.po===po.id,'Choose a delivery / diversion schedule of the selected purchase order.');
     const vehicle=String(d.vehicleNo).toUpperCase().replace(/[\s-]/g,'');
     check(/^[A-Z]{2}\d{1,2}[A-Z]{1,3}\d{4}$/.test(vehicle),'Enter the vehicle number like MH34BZ4428.');
     // A Material In/Gate Entry is received once.

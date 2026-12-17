@@ -13,7 +13,7 @@ const location='CMPL Madhya Pradesh', day=businessDay(), buyer=roleKey('Procurem
 const actor={id:'buyer',site:'Jayant',profile:buyer,assignments:[{site:'Jayant',profile:buyer},{site:'Dudhichua OC',profile:buyer}]};
 const po=(id,site,status='Posted')=>({id,type:'E2',site,status,day,rev:1,number:'PO-'+id,data:{},result:{litres:500}});
 
-test('Delivery Schedule lists POs across permitted sites under the location without exposing other sites',()=>{
+test('Delivery \/ Diversion Schedule lists POs across permitted sites under the location without exposing other sites',()=>{
   const rows=[po('jay','Jayant'),po('dudh','Dudhichua OC'),po('sasti','Sasti'),po('secret','Dudhichua East OC'),po('pending','Jayant','Awaiting approval'),
     {...po('private-draft','Jayant','Draft'),maker:'another-account'}];
   const choices=deliveryScheduleOrders(actor,rows,{location,day});
@@ -49,7 +49,7 @@ test('the location picker API and save support a PO at another site under that l
     body:new URLSearchParams({role:buyer,site:'Jayant',returnTo:'/entries/new/E4'})});
   const cookie=signIn.headers.get('set-cookie').split(';')[0];
   const get=path=>fetch(origin+path,{headers:{Cookie:cookie}});
-  // Delivery Schedules are made by Pulse from approved POs: New entry opens their list instead of a form.
+  // Delivery \/ Diversion Schedules are made by Pulse from approved POs: New entry opens their list instead of a form.
   const opened=await fetch(origin+'/entries/new/E4',{headers:{Cookie:cookie},redirect:'manual'});
   assert.deepEqual([opened.status,opened.headers.get('location')],[303,'/entries/type/E4']);
   const choices=await (await get('/entries/delivery-schedule/orders.json?'+new URLSearchParams({location,day}))).json();
