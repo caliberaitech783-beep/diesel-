@@ -30,6 +30,10 @@ export function adviceSites(doc, rows) {
   return new Set([doc.site, ...rows.filter(row => ids.has(row.id)).map(row => row.site)]);
 }
 
+// The same party written with other case, spacing or punctuation.
+const fold = name => String(name ?? '').toUpperCase().replace(/[^A-Z0-9]+/g, '');
+const same = (a, b) => Boolean(fold(a)) && fold(a) === fold(b);
+
 export function paymentReferences(doc, rows, sites = adviceSites(doc, rows)) {
   const posted = rows.filter(row => sites.has(row.site) && row.status === 'Posted' && row.day <= doc.day);
   const orders = new Map(posted.filter(row => row.type === 'E2').map(row => [row.id, row]));
@@ -38,7 +42,9 @@ export function paymentReferences(doc, rows, sites = adviceSites(doc, rows)) {
   const ledger = rows.filter(row => row.type === 'E3' && row.id !== doc.id && active(row))
     .flatMap(row => paymentAllocations(row).map(allocation => ({ ...allocation, paid: row.status === 'Posted' })));
   const total = (match, paid) => cents(ledger.filter(row => row.paid === paid && match(row)).reduce((sum, row) => sum + row.amount, 0));
-  const orderRows = [...orders.values()].map(row => {
+  // A bill's purchase order may be filed under another site (a diverted or HO-raised order): find it among every posted order.
+  const anyOrder = new Map(rows.filter(row => row.type === 'E2' && row.status === 'Posted').map(row => [row.id, row]));
+  const orderRow = row => {
     const paid = total(item => item.po === row.id, true), reserved = total(item => item.po === row.id, false);
     // The PO's basic value (basic rate × litres, without excise and VAT): the suggested Basic amount for TDS on an advance.
     const basicRate = Number(breakupOf(row.data?.rateBreakup).find(item => /^basic rate$/i.test(item.label ?? ''))?.rate), litres = Number(row.result?.litres ?? row.data?.litres);
@@ -46,16 +52,18 @@ export function paymentReferences(doc, rows, sites = adviceSites(doc, rows)) {
       ...(basicRate > 0 && litres > 0 ? { basic: cents(basicRate * litres) } : {}),
       supplier: row.data.supplier, total: Number(row.result.value), vat: Number(row.result.vat ?? 0), paid, reserved,
       balance: cents(Math.max(0, Number(row.result.value) - paid - reserved)) };
-  });
+  };
+  const orderRows = [...orders.values()].map(orderRow);
   const orderBalances = new Map(orderRows.map(row => [row.id, row.balance]));
+  const orderBalance = id => { if (!orderBalances.has(id)) orderBalances.set(id, anyOrder.has(id) ? orderRow(anyOrder.get(id)).balance : Infinity); return orderBalances.get(id); };
   const bills = posted.filter(row => row.type === 'E8').flatMap(row => {
-    const receipt = receipts.get(row.data.grn), order = orders.get(receipt?.data.po);
+    const receipt = receipts.get(row.data.grn), order = anyOrder.get(receipt?.data.po);
     if (!receipt || (receipt.data.po && !order)) return [];
-    const supplier = row.result.supplier ?? receipt.result.supplier ?? order?.data.supplier;
+    const own = row.result.supplier ?? row.data.party ?? receipt.result?.supplier ?? receipt.data?.supplier, supplier = order && same(own, order.data.supplier) ? order.data.supplier : own;
     // A bill passed on the Purchase Bill & Pass form is payable at its P.B. amount, which already holds its duty and VAT.
     const passed = Number.isFinite(row.result.payable);
     if (!supplier || !Number.isFinite(row.result.amount) || (!passed && !Number.isFinite(Number(row.data.vat)))) return [];
-    if (order && supplier !== order.data.supplier) return [];
+    if (order && !same(supplier, order.data.supplier)) return [];
     // The approved match stores the accepted value before VAT. Recorded credit
     // notes reduce the amount still payable, using the source's saved values.
     // A passed bill's TDS was taken when it was passed, on its basic value: what is left to pay the vendor is the P.B.
@@ -70,10 +78,10 @@ export function paymentReferences(doc, rows, sites = adviceSites(doc, rows)) {
   }).sort((first, second) => first.day.localeCompare(second.day) || first.id.localeCompare(second.id));
   // Apply earlier PO advances to its oldest bills first. An advance must never
   // appear available to pay again simply because its bill has now arrived.
-  for (const order of orderRows) {
-    let paid = total(item => item.kind === 'Order' && item.po === order.id, true);
-    let reserved = total(item => item.kind === 'Order' && item.po === order.id, false);
-    for (const bill of bills.filter(row => row.po === order.id)) {
+  for (const order of new Set([...orderRows.map(row => row.id), ...bills.map(row => row.po).filter(Boolean)].map(String))) {
+    let paid = total(item => item.kind === 'Order' && item.po === order, true);
+    let reserved = total(item => item.kind === 'Order' && item.po === order, false);
+    for (const bill of bills.filter(row => row.po === order)) {
       const againstPaid = Math.min(paid, Math.max(0, bill.total - bill.paid - bill.reserved));
       bill.paid = cents(bill.paid + againstPaid); paid = cents(paid - againstPaid);
       const againstReserved = Math.min(reserved, Math.max(0, bill.total - bill.paid - bill.reserved));
@@ -81,7 +89,8 @@ export function paymentReferences(doc, rows, sites = adviceSites(doc, rows)) {
     }
   }
   return [...orderRows, ...bills.map(row => ({ ...row,
-    balance: cents(Math.max(0, Math.min(row.total - row.paid - row.reserved, row.po ? orderBalances.get(row.po) : Infinity))),
+    balance: cents(Math.max(0, Math.min(row.total - row.paid - row.reserved, row.po ? orderBalance(row.po) : Infinity))),
+    ...(row.po && !orders.has(row.po) ? { poBalance: orderBalance(row.po) } : {}),
   }))];
 }
 
@@ -105,7 +114,8 @@ export function resolvePaymentReferences(doc, rows, references) {
   }
   for (const id of new Set(allocations.map(row => row.po).filter(Boolean))) {
     const chosen = cents(allocations.filter(row => row.po === id).reduce((sum, row) => sum + row.amount, 0));
-    if (chosen > byId.get(id).balance) throw Error('Combined bill and order allocations exceed the unpaid PO balance.');
+    const unpaid = byId.get(id)?.balance ?? Math.min(...allocations.filter(row => row.po === id).map(row => byId.get(row.reference)?.poBalance ?? Infinity));
+    if (chosen > unpaid) throw Error('Combined bill and order allocations exceed the unpaid PO balance.');
   }
   return { supplier, amount: cents(amount), valueBeforeVat: cents(beforeVat), allocations, sources: [...sources] };
 }
