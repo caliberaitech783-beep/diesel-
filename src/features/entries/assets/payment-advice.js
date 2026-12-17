@@ -16,6 +16,11 @@ if(sheet?.dataset.editable==='true'&&form) {
   const total=map=>Math.round([...map.values()].reduce((sum,row)=>sum+Number(row.amount||0),0)*100)/100;
   const serialized=()=>[...selected.values()].map(row=>({reference:row.reference,kind:row.kind,amount:row.amount}));
   const metadata=id=>records.find(row=>row.id===id);
+  // A reference number opens its bill or order: one click shows a quick view (on top of this window), double-click opens it.
+  const refCell=(row,source,id)=>{const td=document.createElement('td'),number=source.entryNumber??saved(id)?.entryNumber;
+    if(number){const link=document.createElement('span');link.className='doc-open';link.dataset.number=number;link.title='Click for a quick view · double-click to open';link.textContent=source.number??id;td.append(link);}
+    else td.textContent=source.number??id;row.append(td);return td;};
+  const saved=id=>selected.get(id);
   const notice=(value,error=false)=>{message.textContent=value;message.dataset.error=String(error);};
   // Where the site has no approved deduction rule of its own, the TDS comes from the Tax Master (TDS): the party's
   // rate on the value before VAT, to the whole rupee. It fills the TDS box until Accounts types another amount.
@@ -104,12 +109,13 @@ if(sheet?.dataset.editable==='true'&&form) {
     const body=sheet.querySelector('[data-payment-selected]');body.replaceChildren();
     for(const [id,saved] of selected) {
       const source=metadata(id)??saved,row=document.createElement('tr');
-      cell(row,source.module??(saved.kind==='Bill'?'Supplier bill':'Purchase order'));cell(row,source.number??id);cell(row,money(source.balance??saved.amount),'number');cell(row,money(saved.amount),'number');
+      cell(row,(source.kind??saved.kind)==='Bill'?'Purchase bill':source.module??'Purchase order');refCell(row,source,id);cell(row,source.poNumber??saved.poNumber??'—');
+      cell(row,money(source.balance??saved.amount),'number');cell(row,money(saved.amount),'number');
       const button=document.createElement('button');button.type='button';button.textContent='Remove';button.setAttribute('aria-label','Remove '+(source.number??'reference'));
       button.addEventListener('click',()=>{selected.delete(id);renderSelected();schedule();});
       const action=document.createElement('td');action.append(button);row.append(action);body.append(row);
     }
-    if(!selected.size){const row=document.createElement('tr'),empty=cell(row,'No bill or purchase order selected. Type the amount to debit to pay on account.');empty.colSpan=5;body.append(row);}
+    if(!selected.size){const row=document.createElement('tr'),empty=cell(row,'No bill or purchase order selected. Type the amount to debit to pay on account.');empty.colSpan=6;body.append(row);}
     // Basic amount and TDS of each reference: a bill's was taken when it was passed; an advance's is worked on this advice.
     const basicBody=sheet.querySelector('[data-payment-basic-rows]');
     if(basicBody){basicBody.replaceChildren();
@@ -135,7 +141,7 @@ if(sheet?.dataset.editable==='true'&&form) {
     const loose=Number(field('amount').value);
     if(narration&&!narration.dataset.edited&&!selected.size)narration.value=name&&loose>0?'Being amount paid on account to '+name+' Amt : '+loose.toFixed(2)+(field('mode')?.value?', vide '+field('mode').value:''):'';
     else if(narration&&!narration.dataset.edited)narration.value=selected.size?'Being amount paid against '+name+' '+[...selected].map(([id,saved])=>{
-      const source=metadata(id)??saved;return (source.module??(saved.kind==='Bill'?'Supplier bill':'Purchase order'))+' No. : '+(source.number??'');
+      const source=metadata(id)??saved;return ((source.kind??saved.kind)==='Bill'?'Purchase bill':source.module??'Purchase order')+' No. : '+(source.number??'');
     }).join(', ')+' Amt : '+total(selected).toFixed(2)+(field('mode')?.value?', vide '+field('mode').value:''):'';
   }
   // One advice pays bills or purchase orders, never both: once one kind is ticked the other tab is locked.
@@ -154,7 +160,7 @@ if(sheet?.dataset.editable==='true'&&form) {
     const visible=records.filter(row=>row.kind===kind&&row.supplier===party.value&&(row.balance>0||pending.has(row.id))
       &&(!query||(globalThis.dieselSmart?globalThis.dieselSmart.match([row.number,row.module].join(' '),query):[row.number,row.module].join(' ').toLowerCase().includes(query))));
     for(const source of visible) {
-      const row=document.createElement('tr');cell(row,source.number);cell(row,source.location??'');cell(row,source.siteName??source.site??'');cell(row,source.module+' · '+day(source.day));
+      const row=document.createElement('tr');refCell(row,source,source.id);cell(row,source.location??'');cell(row,source.siteName??source.site??'');cell(row,(source.kind==='Bill'?'Purchase bill':source.module)+' · '+day(source.day));
       for(const key of ['total','paid','reserved','balance'])cell(row,money(source[key]),'number');
       const checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.checked=pending.has(source.id);checkbox.setAttribute('aria-label','Select '+source.number);
       const input=document.createElement('input');input.type='number';input.step='0.01';input.min='0.01';input.max=String(source.balance);input.disabled=!checkbox.checked;
