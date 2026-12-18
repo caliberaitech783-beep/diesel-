@@ -37,6 +37,13 @@ export function supplierBillPass(d, c) {
   check(Array.isArray(d.invoiceFile) && d.invoiceFile.length, 'Attach the supplier invoice before passing the bill. None was attached on ' + which + ' or its Material In.');
   const figures = billFigures(bill.lines, { bedRate: d.bedRate, vatPercent: d.vat, roundOff: d.roundOff });
   check(Math.abs(figures.roundOff) <= 100, 'The round off of ₹ ' + figures.roundOff + ' is more than ₹ 100. Enter a round off of ₹ 100 or less, or leave it to work out.');
+  // A bill may not come to more than its purchase order allows (₹ 1 for rounding): the PO is amended first.
+  if (bill.poLimit && figures.pb > bill.poLimit.left + 1) {
+    const rupees = value => '₹ ' + Number(value).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    check(false, 'The P.B. amount ' + rupees(figures.pb) + ' is more than the purchase order ' + bill.po + ' allows: ' + rupees(bill.poLimit.left)
+      + (bill.poLimit.billed > 0 ? ' (PO ' + rupees(bill.poLimit.value) + ' less ' + rupees(bill.poLimit.billed) + ' already billed)' : ' (PO amount)') + ', by ' + rupees(figures.pb - bill.poLimit.left)
+      + '. Amend the purchase order (Amend PO on the PO), get the amendment approved, then pass this bill.');
+  }
   // TDS once per purchase order: the basic already taxed on its advances comes off this bill's TDS base.
   const taxed = bill.advanceTaxed?.left ?? 0;
   const pass = passFigures(figures, { tdsPercent: d.tdsPercent, taxed });

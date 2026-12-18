@@ -76,8 +76,14 @@ export const purchasing = {
   },
   E2(d,c) {
     // The Delivery Date is not chosen: it is the PO date plus 4 days (Chandrapur, Nagpur) or 6 days (Madhya Pradesh).
+    // A PO amendment: the order it amends, posted at this site; the amended order keeps its own date.
+    const amended=d.amendOf?c.all.find(row=>row.id===d.amendOf&&row.type==='E2'):null;
+    if (d.amendOf) {
+      check(amended&&amended.status==='Posted'&&amended.site===c.doc.site,'The purchase order being amended is not an approved order of this site. Open Amend PO from the approved order.');
+      check(String(d.amendReason??'').trim(),'Give the reason for the amendment.');
+    }
     const days=deliveryDays(locationName(c.doc.site));
-    if (days) d.deliveryDate=addDays(c.doc.day,days);
+    if (days) d.deliveryDate=addDays(amended?.day??c.doc.day,days);
     else if (d.deliveryDate) check(d.deliveryDate>=c.doc.day,'The Delivery Date is before the PO date. Choose a date from the PO date onwards.');
     const indent = c.linked('indent','E1');
     const allocated = c.sum(c.reserved('E2').filter(p=>p.data.indent===indent.id),'litres');

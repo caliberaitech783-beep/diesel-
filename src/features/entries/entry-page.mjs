@@ -295,6 +295,23 @@ function locationChoices(actor,chosen) {
     return `<optgroup label="${esc(place.name)}">${option(place.name,'All of '+place.name,ticked.includes(place.name))}${under.map(row=>option(row.name,row.name,ticked.includes(row.name))).join('')}</optgroup>`;
   }).join('');
 }
+// A purchase order's amendments (each approved one, with what changed), and on an amendment, the order it amends.
+function poAmendments(d) {
+  if (d.type!=='E2') return '';
+  const rupees=v=>'₹ '+Number(v||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}), litres=v=>Number(v||0).toLocaleString('en-IN')+' L', when=v=>v?String(v).slice(0,10).replace(/^(\d{4})-(\d{2})-(\d{2})$/,'$3-$2-$1'):'';
+  if (d.data?.amendOf) {
+    if (!d.rev) return '';
+    const a=d.result?.amendment??{}, applied=d.result?.appliedTo;
+    return `<section class="po-amendments"><h2>Amendment ${esc(a.no??'')} of purchase order <a href="/entries/record/${esc(d.data.amendOf)}">${esc(a.number??'')}</a></h2>
+      <p>${applied?'Approved and applied to the order.':'Awaiting approval. The order stays as it is until this amendment is approved.'}${a.reason?' Reason: '+esc(a.reason)+'.':''}</p>
+      ${a.before?`<p>PO amount ${rupees(a.before.value)} → ${rupees(d.result.value)} · quantity ${litres(a.before.litres)} → ${litres(d.result.litres)}</p>`:''}</section>`;
+  }
+  const list=d.amendments??[];
+  if (!list.length) return '';
+  return `<section class="po-amendments"><h2>Amendments (${list.length})</h2><table><thead><tr><th>No.</th><th>Amendment</th><th>Approved</th><th>PO amount</th><th>Quantity</th><th>Reason</th></tr></thead><tbody>
+    ${list.map(row=>`<tr><td>${esc(row.no)}</td><td><a href="/entries/record/${esc(row.amendment)}">${esc(row.number)}</a></td><td>${esc(when(row.at))}</td>
+      <td>${rupees(row.before?.result?.value)} → ${rupees(row.after?.value)}</td><td>${litres(row.before?.result?.litres)} → ${litres(row.after?.litres)}</td><td>${esc(row.reason??'')}</td></tr>`).join('')}</tbody></table></section>`;
+}
 // A passed Freight bill's debit note on the transporter (made on passing; older bills work it out from what was saved),
 // and the email that takes it to the transporter, kept as a draft while Diesel does not send mail.
 const transporterNote=d=>d.type==='E9'&&d.status==='Posted'&&isFreightAdvice(d)?freightDebitNote(d):null;
@@ -391,7 +408,7 @@ export function detailPage(actor,d,rows,history,picture,meta=byId[d.type],remote
   const stock=picture?`<dl>${Object.entries(picture).map(([name,value])=>`<dt>${esc(name)}</dt><dd>${display(value)}</dd>`).join('')}</dl>`:'';
   const recordDetails=indent?`<div class="indent-record-fields">${inputRows}</div>`:`<dl>${inputRows}</dl>`;
   const recordHeading=indent?`<div class="entry-record-heading"><a href="/entries/type/E1">← All Indents</a><span class="indent-state ${statusTone(d.status)}${state==='Saved'?' is-saved':''}">${esc(state)}</span>${d.approval?`<span class="indent-approval is-${d.approval.status}"><strong>${esc(d.approval.label)}</strong> ${esc(d.approval.detail)}</span>`:''}${d.rev>0?indentEntryActions(actor,meta):''}</div>`
-    : `<p class="record-back"><a href="/entries/type/${d.type}">← ${esc(allOf(meta))}</a>${payment&&d.status==='Posted'&&d.result?.utr?` <a class="export pdf-button" href="${recordPath(d)}/payment-advice.pdf" title="The paid Payment Advice in the company layout">⬇ Download PDF</a>`:''}${d.type==='E2'&&d.rev>0?` <a class="export pdf-button" href="${recordPath(d)}/purchase-order.pdf">⬇ Download PDF</a>`:''}${transporterNote(d)?` <a class="export pdf-button" href="${recordPath(d)}/debit-note.pdf" title="The debit note on the transporter, as a PDF">⬇ Debit Note PDF</a>`:''}</p>${transporterMail(d)}
+    : `<p class="record-back"><a href="/entries/type/${d.type}">← ${esc(allOf(meta))}</a>${payment&&d.status==='Posted'&&d.result?.utr?` <a class="export pdf-button" href="${recordPath(d)}/payment-advice.pdf" title="The paid Payment Advice in the company layout">⬇ Download PDF</a>`:''}${d.type==='E2'&&d.rev>0?` <a class="export pdf-button" href="${recordPath(d)}/purchase-order.pdf">⬇ Download PDF</a>`:''}${d.type==='E2'&&d.status==='Posted'&&!d.data?.amendOf?` <a class="export pdf-button po-amend-button" href="/entries/new/E2?amend=${encodeURIComponent(d.id)}" title="Change this purchase order: the amendment goes for approval and applies when approved">✎ Amend PO</a>`:''}${transporterNote(d)?` <a class="export pdf-button" href="${recordPath(d)}/debit-note.pdf" title="The debit note on the transporter, as a PDF">⬇ Debit Note PDF</a>`:''}</p>${transporterMail(d)}${poAmendments(d)}
       <div class="bar${lockedForm?' record-bar':''}"><strong>${d.type==='E18'||lockedForm?'':esc(formatIndentNumber(d.number||'New draft'))+' · '}<span class="status-pill ${listed&&d.approval.status!=='pending'?approvalTones[d.approval.status]:statusTone(d.status)}">${esc(listed&&d.approval.status!=='pending'?d.approval.label:(d.type==='E8'||freightAdvice)&&d.status==='Posted'?'Passed':d.status)}</span></strong>${listed&&indent?`<span class="indent-approval is-${d.approval.status}"><strong>${esc(d.approval.label)}</strong> ${esc(d.approval.detail)}</span>`:''}<span>${lockedForm?`<strong class="record-number">${esc(formatIndentNumber(d.number||''))}</strong> · `:''}${esc(d.site)} · ${esc(String(d.day).replace(/^(\d{4})-(\d{2})-(\d{2})$/,'$3-$2-$1'))}${d.shift ? ' · '+esc(d.shift.name) : ''}</span></div>`;
   // On paper a record is one page: its form's details, when it was made, and who approved it. The page's heading, status
   // badges, site stock, worked-out figures and history are for the screen only.

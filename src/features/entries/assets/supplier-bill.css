@@ -101,3 +101,6 @@ html[data-theme=dark] .pb-drop{background:var(--p-ro);border-color:#3b4e63}
 .record-locked .pb-sheet :is(input,select){opacity:1;color:var(--p-ink);background:var(--p-ro)}
 @media(max-width:1200px){.pb-split{grid-template-columns:1fr}.pb-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.pb-docs{grid-template-columns:repeat(2,1fr);margin-left:0;width:100%}.pb-passgrid{grid-template-columns:1fr}.pb-post{grid-template-columns:repeat(3,1fr)}}
 @media(max-width:640px){.pb-grid{grid-template-columns:1fr}.pb-s2{grid-column:auto}.pb-gstrip{grid-template-columns:1fr 1fr}.pb-pending-list{width:88vw}}
+.pb-over{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:8px 0 0;padding:10px 12px;border:1px solid #f5c2c0;border-radius:8px;background:#fdecea;color:#9b1c1c;font-size:13px;font-weight:600}
+.pb-amend{flex:none;padding:6px 12px;border-radius:7px;background:#9b1c1c;color:#fff;text-decoration:none;font-weight:700}
+.pb-amend:hover{background:#7f1616}

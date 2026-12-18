@@ -126,7 +126,13 @@ export function purchaseOrderFields(actor, doc, meta, rows) {
   }
   // The delivery date may be at most a few days after the PO date, by location; the page keeps it to that window.
   const savedDays = doc.rev ? deliveryDays(locationName(doc.site)) : null;
-  return `<div class="po-layout">
+  // Amend PO: every field is open; the amendment names the order it amends and why, and takes effect when approved.
+  const amending = doc.amending ?? (d.amendOf ? { id: d.amendOf, number: (doc.number || '').replace(/-A\d+$/, ''), no: doc.amendmentNo } : null);
+  const amendBox = amending ? `<section class="order-card po-amend-box" aria-label="PO amendment"><div class="po-amend-head"><span class="po-amend-tag">Amendment ${esc(amending.no ?? '')}</span>
+      <div><strong>Amending purchase order ${esc(formatIndentNumber(amending.number || ''))}</strong><p>Change any field below. The order stays as it is until this amendment is approved; then the amended details apply to the order, its schedules, GRNs, bills and payments.</p></div></div>
+      <input type="hidden" name="amendOf" value="${esc(amending.id)}">
+      <label class="po-amend-why"><span>Reason for amendment${star}</span><textarea name="amendReason" data-required="true" maxlength="500" placeholder="For example: bill quantity above the PO, revised rate">${esc(d.amendReason ?? '')}</textarea></label></section>` : '';
+  return `${amendBox}<div class="po-layout">
     ${card('details', 'Purchase Order Details', `<div class="order-grid po-detail-grid">
       ${placeFields}
       <label><span>PO Posting Date${star}</span><input name="day" type="date" data-required="true" min="${esc(entryDayMin(actor.businessDay ?? doc.day, doc))}" max="${esc(actor.businessDay ?? doc.day)}" value="${esc(doc.day)}"></label>

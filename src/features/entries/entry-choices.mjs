@@ -2,7 +2,7 @@ import { correctionTypes } from './catalog.mjs';
 import { allocatedToOrder } from '../payment-advice/payment-references.mjs';
 // Filter the local register for the next step. Posting still validates the balances in a transaction.
 export function sourceChoices(field,doc,rows,actor) {
-  const active=rows.filter(r=>r.id!==doc.id && r.site===actor.site && !['Draft','Superseded','Returned'].includes(r.status));
+  const active=rows.filter(r=>r.id!==doc.id && r.site===actor.site && !['Draft','Superseded','Returned'].includes(r.status) && !r.data?.amendOf && !(doc.data?.amendOf && r.id===doc.data.amendOf));
   const posted=active.filter(r=>r.status==='Posted' && r.day<=doc.day);
   const amount=(type,key,id,result,onlyPosted=false)=>(onlyPosted?posted:active)
     .filter(r=>r.type===type && r.data[key]===id).reduce((sum,r)=>sum+Number(r.result[result]??0),0);
