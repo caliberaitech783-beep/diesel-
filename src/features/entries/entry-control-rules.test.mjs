@@ -31,7 +31,7 @@ function setup(t) {
 function receive(w,inspection) {
   const indent=w.approve(w.submit('E1',{litres:2000,requiredBy:0}));
   const po=w.approve(w.submit('E2',{indent:indent.id,type:'Bulk',supplier:review.supplier,depot:review.depot,basis:'Ex-depot',transporter:review.transporter,kl:1,terms:'Advance'}));
-  w.act(w.approve(w.submit('E3',{po:po.id,amount:po.result.value})),'Confirm UTR','Treasury',{utr:'CTRL-UTR-'+randomUUID().slice(0,6),paymentDate:day});
+  w.act(w.approve(w.submit('E3',{po:po.id,amount:po.result.value})),'Confirm UTR','Treasury',{paymentMode:'RTGS',paymentBank:'SBI NAGPUR CA',bankCharges:0,paymentNotes:'Paid by Treasury',utrEvidence:[{name:'utr.png',base64:'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII='}],utr:'CTRL-UTR-'+randomUUID().slice(0,6),paymentDate:day});
   const gate=w.submit('E5',{po:po.id,scenario:'UG tank',transporter:review.transporter,truck:'CTRL101',driver:'Test driver',mobile:'9000000000',
     fitness:'2099-12-31',licence:'2099-12-31',invoice:'CTRL01',invoiceDate:day,litres:1000,eway:'CTRL',seals:'S01',intact:'Yes',sealPhotos:photo,billPhoto:photo});
   return { indent, po, gate, inspection:w.submit('E6',{gate:gate.id,density:830,temperature:25,instrument:review.instrument,tank:review.tank.label,evidence:photo,...inspection}) };

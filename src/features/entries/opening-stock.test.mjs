@@ -169,7 +169,7 @@ test('site Entry reconciles approved opening stock, purchasing and receipts thro
     ['Posted',firstSchedule.number,100,-1.5,order.number]);
   const advice=await approve(await submit('E3','Accounts Executive',{po:order.id,amount:19750}));
   assert.equal(advice.status,'Awaiting Treasury');
-  await action(advice,'Treasury','Confirm UTR',{utr:'TEST-UTR-001',paymentDate:last});
+  await action(advice,'Treasury','Confirm UTR',{paymentMode:'RTGS',paymentBank:'SBI NAGPUR CA',bankCharges:0,paymentNotes:'Paid by Treasury',utrEvidence:[{name:'utr.png',base64:'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII='}],utr:'TEST-UTR-001',paymentDate:last});
   const gate=await submit('E5','Site Store',{po:order.id,scenario:'UG tank',transporter:'LORRY-1',truck:'TEST201',driver:'Test tanker driver',
     mobile:'9000000000',fitness:'2099-12-31',licence:'2099-12-31',invoice:'TEST-001',invoiceDate:last,litres:200,
     eway:'TEST',seals:'TEST1',intact:'Yes',sealPhotos:[proof],billPhoto:[proof]});
@@ -258,7 +258,8 @@ test('site Entry reconciles approved opening stock, purchasing and receipts thro
   assert.equal(close.result.journal[0].account,'EXP');
   assert.equal(close.result.journal[0].debit+close.result.journal[1].debit,close.result.journal[2].credit);
   // Include the optional Delivery \/ Diversion Schedule so its live numbering is covered too.
-  assert.deepEqual(new Set(store.list('Jayant').map(row=>row.type)),new Set(siteEntryTypes.filter(type=>!['E19','E20','E21','E22','E23'].includes(type))));
+  // The UTR is confirmed with its paying bank, so the payment's voucher (E21) is posted too.
+  assert.deepEqual(new Set(store.list('Jayant').map(row=>row.type)),new Set(siteEntryTypes.filter(type=>!['E19','E20','E22','E23'].includes(type))));
   // The two stock transfers work on GRN storage lots and have their own test.
   // The voucher has its own test (voucher.test.mjs).
   assert.equal(createEntryStore(mastersDb).list('Jayant').length,0);
