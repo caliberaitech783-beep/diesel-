@@ -177,7 +177,11 @@ export function registerPage(actor,rows,type,query={},sources=rows) {
   const rowsLink=rows=>esc(path+'?'+new URLSearchParams({...Object.fromEntries(Object.entries(filters).filter(([,value])=>value)),...(wide?{sites:wide}:{}),...(kind?{kind}:{}),rows}));
   const tabLink=to=>esc(path+'?'+new URLSearchParams({...Object.fromEntries(Object.entries(filters).filter(([,value])=>value)),...(wide?{sites:wide}:{}),...(to?{kind:to}:{})}));
   const kinds=type?[]:entries.filter(entry=>matching.some(r=>r.type===entry.id));
-  const tabs=kinds.length>1?`<nav class="entry-tabs" aria-label="Kinds of entry"><a href="${tabLink('')}"${kind?'':' aria-current="page"'}>All<small>${matching.length}</small></a>${kinds.map(entry=>`<a href="${tabLink(entry.id)}"${kind===entry.id?' aria-current="page"':''}>${esc(entry.name)}<small>${matching.filter(r=>r.type===entry.id).length}</small></a>`).join('')}</nav>`:'';
+  // One row of tabs, largest first; past seven, the rest sit under More (the tab in view always stays in the row).
+  const sized=kinds.map(entry=>[entry,matching.filter(r=>r.type===entry.id).length]).sort((a,b)=>b[1]-a[1]);
+  const inRow=sized.length>7?[...sized.slice(0,6),...sized.slice(6).filter(([entry])=>entry.id===kind)]:sized, under=sized.filter(item=>!inRow.includes(item));
+  const tabOf=([entry,count])=>`<a href="${tabLink(entry.id)}"${kind===entry.id?' aria-current="page"':''}>${esc(entry.name)}<small>${count}</small></a>`;
+  const tabs=kinds.length>1?`<nav class="entry-tabs" aria-label="Kinds of entry"><a href="${tabLink('')}"${kind?'':' aria-current="page"'}>All<small>${matching.length}</small></a>${inRow.map(tabOf).join('')}${under.length?`<details class="tab-more"><summary>More <small>${under.length}</small></summary><div>${under.map(tabOf).join('')}</div></details>`:''}</nav>`:'';
   const more=relevant.length>limit?`<p class="register-more">Showing ${limit} of ${relevant.length} records · <a href="${rowsLink(limit+100)}">Show 100 more</a> · <a href="${rowsLink('all')}">Show all</a></p>`:'';
   // The three cards count the tab in view. On the All tab each also says which kinds of entry those records are, so a
   // draft or a waiting approval can be found in one click. An indent waiting for its sanction counts as awaiting approval.
@@ -187,21 +191,26 @@ export function registerPage(actor,rows,type,query={},sources=rows) {
   const stateFor=value=>value==='Awaiting approval'?waiting:value;
   const cardLink=(value,entry)=>esc('/entries?'+new URLSearchParams({status:stateFor(value,entry),...(entry?{kind:entry}:{})}));
   const cards=[['Draft','Drafts','draft'],['Awaiting approval','Awaiting approval','waiting'],['Posted','Posted','posted']];
+  // Each card carries its total and, on the All tab, small chips for the kinds of entry in it (largest first); a long
+  // list keeps its three largest in view and the rest behind "+ N more".
+  const chipsOf=(value,label)=>{
+    const tally=new Map(); for (const r of rows) if (inState[value](r)) tally.set(r.type,(tally.get(r.type)??0)+1);
+    const found=entries.map(entry=>[entry,tally.get(entry.id)??0]).filter(([,count])=>count).sort((a,b)=>b[1]-a[1]);
+    const chip=([entry,count])=>`<a href="${cardLink(value,entry.id)}">${esc(entry.name)} <b>${count}</b></a>`;
+    const shown=found.length>4?found.slice(0,3):found, rest=found.length>4?found.slice(3):[];
+    return `<p aria-label="${label} by entry">${shown.map(chip).join('')}${rest.length?`<details class="chip-more"><summary>+ ${rest.length} more</summary><span>${rest.map(chip).join('')}</span></details>`:''}</p>`;
+  };
   const counts=`<div class="counts">${cards.map(([value,label,tone])=>
-      `<a class="${tone}" href="${cardLink(value,kind)}" ${status===stateFor(value,kind)?'aria-current="true"':''}><span class="count-label">${label}${kind?' · '+esc(byId[kind].name):''}</span><strong>${scope.filter(inState[value]).length}</strong><i class="metric-symbol" aria-hidden="true"></i></a>`).join('')}</div>
-    ${kind?'':`<div class="count-where">${cards.map(([value,label])=>{
-      const tally=new Map(); for (const r of rows) if (inState[value](r)) tally.set(r.type,(tally.get(r.type)??0)+1);
-      const found=entries.map(entry=>[entry,tally.get(entry.id)??0]).filter(([,count])=>count);
-      return `<p aria-label="${label} by entry">${found.map(([entry,count])=>`<a href="${cardLink(value,entry.id)}">${esc(entry.name)} <b>${count}</b></a>`).join('')}</p>`;
-    }).join('')}</div>`}`;
+      `<div class="count-card ${tone}"${status===stateFor(value,kind)?' aria-current="true"':''}><a class="${tone}" href="${cardLink(value,kind)}" ${status===stateFor(value,kind)?'aria-current="true"':''}><span class="count-label">${label}${kind?' · '+esc(byId[kind].name):''}</span><strong>${scope.filter(inState[value]).length}</strong><i class="metric-symbol" aria-hidden="true"></i></a>${kind?'':chipsOf(value,label)}</div>`).join('')}</div>`;
   return page(title,actor,type,path,`${meta?`<div class="bar register-bar">
     ${meta.maker ? (type==='E1'?indentEntryActions(actor,meta):newEntryLink(actor,meta)+(type==='E3'?' <a class="secondary-link to-pay-link" href="/entries/payment-advice/to-pay">Advance POs &amp; bills to pay →</a>':''))
       : '<span>Generated after an accepted tank inspection or approved empty confirmation.</span>'}</div>`:''}
     ${!meta?counts:''}
     <section class="register-panel"><div class="panel-head"><h2>Records <small>${relevant.length}</small></h2><div class="actions">
-    <a class="export" href="${esc('/entries/export.xlsx?'+exportQuery)}">Export Excel</a>
-    <a class="export" href="${esc('/entries/export.csv?'+exportQuery)}">Export CSV</a>
-    <a class="export" href="${esc('/entries/export.pdf?'+exportQuery)}">Export PDF</a></div></div>
+    <details class="export-menu"><summary>Export</summary><div>
+    <a class="export" href="${esc('/entries/export.xlsx?'+exportQuery)}">Excel (.xlsx)</a>
+    <a class="export" href="${esc('/entries/export.csv?'+exportQuery)}">CSV</a>
+    <a class="export" href="${esc('/entries/export.pdf?'+exportQuery)}">PDF</a></div></details></div></div>
     ${tabs}<form class="filters"><label class="search-field"><span>Search</span><input type="search" name="q" value="${esc(text)}" placeholder="${type==='E1'?'Search indent number':'Search number, party or vehicle'}"></label><label><span>Status</span><select name="status">${(type==='E1'?['','Draft','Saved','Approved']:['','Draft',waiting,'Saved','Awaiting approval','Awaiting Treasury','In transit','Receipt review','Requested','Rejected','Returned','Posted','Superseded']).map(s=>option(s,s===waiting?'Waiting (all kinds)':s||'All statuses',s===status)).join('')}</select></label>
     <label><span>Location</span><select name="location" aria-label="Location" multiple data-ticks="All locations">${locationChoices(actor,location)}</select></label>
     <label>From <input name="from" type="date" value="${esc(from)}"></label><label>To <input name="to" type="date" value="${esc(to)}"></label>

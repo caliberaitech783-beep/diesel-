@@ -261,7 +261,7 @@ test('a saved purchase order downloads as a PDF with every section of the form',
   assert.equal(both.getPageCount(),2*(await PDFDocument.load(bytes)).getPageCount());
   const list=await PDFDocument.load(await registerPdf('Diesel entries',['Document','Entry','Site','Date','Status'],Array.from({length:120},(_,index)=>['E1-'+index,'Diesel indent','Jayant',day,'Posted'])));
   assert.equal(list.getPageCount(),3);
-  assert.match(registerPage(maker,store.list('Jayant'),'E2'),/href="\/entries\/export\.pdf\?[^"]*">Export PDF<\/a>/);
+  assert.match(registerPage(maker,store.list('Jayant'),'E2'),/href="\/entries\/export\.pdf\?[^"]*">PDF<\/a>/);
   assert.doesNotMatch(detailPage({...maker,businessDay:day},store.fresh('E2',maker),[],[],null,store.definition('E2','Jayant')),/Download PDF/);
 });
 

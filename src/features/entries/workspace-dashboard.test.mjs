@@ -254,7 +254,7 @@ test('the count cards follow the tab and say which kinds of entry the records ar
   assert.match(all, /<p aria-label="Awaiting approval by entry"><a href="\/entries\?status=Waiting&amp;kind=E1">Diesel indent <b>1<\/b><\/a><a href="\/entries\?status=Waiting&amp;kind=E2">Purchase order <b>1<\/b><\/a><\/p>/);
   const orders = registerPage(actor, rows, null, { kind: 'E2' });
   assert.match(orders, /<a class="posted" href="\/entries\?status=Posted&amp;kind=E2" ><span class="count-label">Posted · Purchase order<\/span><strong>1<\/strong>/);
-  assert.ok(!orders.includes('count-where'), 'a single tab needs no breakdown');
+  assert.ok(!orders.includes('by entry"'), 'a single tab needs no breakdown');
   const waitingList = registerPage(actor, rows, null, { status: 'Waiting' });
   assert.equal(waitingList.match(/class="record-link"/g).length, 2, 'the Waiting filter lists every kind of waiting');
 });
