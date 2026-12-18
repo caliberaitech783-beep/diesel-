@@ -77,22 +77,24 @@ function setup(specs, type = '') {
   return { fields, document, fire, click, tick };
 }
 
-test('one Enter moves to the next editable field after the double-action interval', () => {
+test('one Enter on a completed field moves to the next editable field at once', () => {
   const view = setup([{}, { disabled: true }, { readOnly: true }, { offsetParent: null }, { list: true, name: '' }]);
   const [first, , , , next] = view.fields;
   first.focus();
   assert.equal(view.fire('keydown', first).defaultPrevented, true);
-  view.tick(400); assert.equal(view.document.activeElement, first);
-  view.tick(100); assert.equal(view.document.activeElement, next);
+  assert.equal(view.document.activeElement, next, 'no second press or wait is needed');
 });
 
-test('double Enter opens selects and unnamed lookup suggestions without moving forward', () => {
-  for (const field of [{ tagName: 'SELECT' }, { list: true, name: '' }]) {
+test('one Enter opens an empty select or lookup list; a chosen one moves on', () => {
+  for (const field of [{ tagName: 'SELECT', value: '' }, { list: true, name: '', value: '' }]) {
     const view = setup([field, {}]), [choice] = view.fields;
-    choice.focus(); view.fire('keydown', choice); view.tick(150); view.fire('keydown', choice); view.tick(1000);
+    choice.focus(); view.fire('keydown', choice); view.tick(1000);
     assert.equal(choice.opened, 1);
     assert.equal(view.document.activeElement, choice);
   }
+  const view = setup([{ tagName: 'SELECT' }, {}]), [chosen, after] = view.fields;
+  chosen.focus(); view.fire('keydown', chosen);
+  assert.equal(view.document.activeElement, after);
 });
 
 test('a native dropdown keeps normal single-click opening and never jumps away on click', () => {
@@ -120,26 +122,23 @@ test('an empty dropdown opens on double-click, while an initial click keeps a fi
   assert.equal(view.document.activeElement, view.fields[1]);
 });
 
-test('double actions also open the Delivery \/ Diversion Schedule purchase order list', () => {
+test('one Enter or a double-click opens the Delivery \/ Diversion Schedule purchase order list', () => {
   let opened = 0;
   const view = setup([{}, { readOnly: true, lookup: true, button: { click: () => { opened += 1; } } }, {}]);
   const [first, lookup] = view.fields;
-  first.focus(); view.fire('keydown', first); view.tick(500);
+  first.focus(); view.fire('keydown', first);
   assert.equal(view.document.activeElement, lookup);
-  view.fire('keydown', lookup); view.fire('keydown', lookup); view.tick(500);
+  lookup.value = ''; view.fire('keydown', lookup); view.tick(500);
   assert.equal(opened, 1);
   view.fire('dblclick', lookup); view.tick(500);
   assert.equal(opened, 2);
 });
 
-test('typing, moving focus or another pointer press cancels a pending advance', () => {
-  for (const cancel of ['input', 'focus', 'pointerdown']) {
-    const view = setup([{}, {}]), [first, next] = view.fields;
-    first.focus(); view.fire('keydown', first);
-    if (cancel === 'focus') next.focus(); else view.fire(cancel, first);
-    view.tick(500);
-    assert.equal(view.document.activeElement, cancel === 'focus' ? next : first);
-  }
+test('Enter moves at once, so typing or a later pointer press has nothing pending to cancel', () => {
+  const view = setup([{}, {}]), [first, next] = view.fields;
+  first.focus(); view.fire('keydown', first);
+  assert.equal(view.document.activeElement, next);
+  view.tick(500); assert.equal(view.document.activeElement, next, 'and nothing moves again later');
 });
 
 test('holding Enter cannot count as a double press or submit the form', () => {
@@ -179,8 +178,8 @@ test('list boxes and Enter already handled by another field action are left alon
   view.tick(500); assert.equal(view.document.activeElement, list);
   view.fire('keydown', list, { defaultPrevented: true }); view.tick(500);
   assert.equal(view.document.activeElement, list);
-  view.fire('keydown', list); view.fire('keydown', list, { key: 'ArrowDown', defaultPrevented: true }); view.tick(500);
-  assert.equal(view.document.activeElement, list, 'opening choices cancels any queued forward movement');
+  view.fire('keydown', list); view.tick(500);
+  assert.notEqual(view.document.activeElement, list, 'Enter on a chosen list box moves on');
 });
 
 test('a double action on a plain field never opens a picker or skips two fields', () => {
@@ -201,9 +200,9 @@ test('PO navigation includes its checkboxes and payment choice, and ends by focu
   assert.equal(view.fire('keydown', view.fields.at(-1)).defaultPrevented, undefined, 'Save itself remains an explicit action');
 });
 
-test('the custom PO indent dropdown opens on double Enter and double-click', () => {
+test('the custom PO indent dropdown opens on one Enter when empty and on double-click', () => {
   const view = setup([{ fieldPicker: true }, {}], 'E2'), [indent] = view.fields;
-  indent.focus(); view.fire('keydown', indent); view.fire('keydown', indent); view.tick(500);
+  indent.value = ''; indent.focus(); view.fire('keydown', indent); view.tick(500);
   assert.equal(indent.opened, 1); assert.equal(view.document.activeElement, indent);
   view.fire('dblclick', indent); view.tick(500);
   assert.equal(indent.opened, 2); assert.equal(view.document.activeElement, indent);
@@ -248,10 +247,10 @@ test('optional empty fields remain skippable and completed earlier fields remain
   view.click(optional); assert.equal(view.document.activeElement, optional);
 });
 
-test('an empty current dropdown is selectable with one click or double Enter', () => {
+test('an empty current dropdown is selectable with one click or one Enter', () => {
   const view = setup([{ tagName: 'SELECT', value: '', requiredData: true }, {}]), [choice] = view.fields;
   assert.equal(view.click(choice).defaultPrevented, undefined);
-  view.fire('keydown', choice); view.fire('keydown', choice); view.tick(500);
+  view.fire('keydown', choice); view.tick(500);
   assert.equal(choice.opened, 1); assert.equal(view.document.activeElement, choice);
 });
 
