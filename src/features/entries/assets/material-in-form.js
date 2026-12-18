@@ -48,6 +48,8 @@
       summary.textContent='DS Date: '+indian(schedule.day)+(schedule.deliveryLocation?' · '+schedule.deliveryLocation:'');
       // Transport details are suggested from the schedule and its purchase order; each can be changed.
       for(const [name,value] of [['vehicleNo',schedule.vehicle],['transporter',schedule.transporter],['freightType',schedule.freightType]]) if(value) fill(named(name),value);
+      // The transporter named on the purchase order is fetched from it; the invoice reading does not change it.
+      const carrier=named('transporter'); if(carrier) { if(schedule.transporterFromOrder) carrier.dataset.fromPo='true'; else delete carrier.dataset.fromPo; carrier.title=schedule.transporterFromOrder?'Fetched from the purchase order '+schedule.order:''; }
       day.disabled=false; poDelivery=schedule.poDelivery??''; arrival();
       shown('number').dispatchEvent(new Event('change',{bubbles:true}));
       dialog.close(); day.focus();
@@ -189,7 +191,7 @@
       let count=0;
       // The invoice prints its quantity in kilolitres; the form takes litres.
       if(Number(result.details.invoiceKl)>0) { result.details.invoiceQty=Math.round(Number(result.details.invoiceKl)*100000)/100; delete result.details.invoiceKl; }
-      for(const [key,value] of Object.entries(result.details)) { const box=named(key); if(box) { fill(box,String(value)); box.classList.add('mi-filled'); delete box.dataset.fromOrder; count++; } }
+      for(const [key,value] of Object.entries(result.details)) { const box=named(key); if(box&&!(box.dataset.fromPo==='true'&&box.value.trim())) { fill(box,String(value)); box.classList.add('mi-filled'); delete box.dataset.fromOrder; count++; } }
       compareRates();
       reveal(count+' details filled from the invoice and highlighted. Read by '+(result.by==='gemini'?'Gemini':'the built-in reader')+'. Check each one before saving.'+matched);
       return true;
