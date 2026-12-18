@@ -352,3 +352,15 @@ test('the ledger opening is always the balance on 1 April of the current financi
   assert.deepEqual(ledger.entries.map(row => row.id), ['b'], 'only this year\'s entries are listed');
   assert.deepEqual([ledger.balance.amount, ledger.balance.side, ledger.entries[0].balance.amount], [200, 'Cr', 200]);
 });
+
+test('the Bank Master holds the company bank accounts and a payment advice offers them', async () => {
+  const { companyBanks } = await import('./company-banks.mjs');
+  const banks = companyBanks();
+  assert.equal(banks.length, 24, 'all 24 accounts from the Bank Details workbook');
+  assert.ok(banks.some(row => row.value === 'HDFC BANK LTD · SADAR · 8014' && /A\/c 50200015538014 · HDFC0001248/.test(row.label)));
+  const saved = [{ code: '50200015538014', status: 'approved', values: { 'Account No.': '50200015538014', 'Bank Account': 'HDFC SADAR CA', 'Ledger (Account Master)': 'HDFC BANK', Status: 'Active' } },
+    { code: '923030014643418', status: 'deleted', values: { 'Account No.': '923030014643418', 'Bank Account': 'AXIS', Status: 'Active' } }];
+  const merged = companyBanks(saved);
+  assert.equal(merged.length, 23, 'a deleted saved record hides its built-in account');
+  assert.ok(merged.some(row => row.value === 'HDFC BANK') && !merged.some(row => row.value === 'HDFC BANK LTD · SADAR · 8014'), 'the saved record stands over the built-in one, by its ledger');
+});

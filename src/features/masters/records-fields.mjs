@@ -12,6 +12,7 @@ export class MasterRecordError extends Error {
 const identityFields = {
   'item-master': ['Item Code', 'Item Name'],
   'account-master': ['A/C Code', 'A/C Name'],
+  'bank-master': ['Account No.', 'Bank Account'],
   'cmll-master': ['Company Code', 'Company Name'],
   'cost-centre-vehicle-master': ['Cost Centre Code', 'Cost Centre Name'],
   'location-master': ['Location Code', 'Location Name'],

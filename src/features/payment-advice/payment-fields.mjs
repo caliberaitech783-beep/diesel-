@@ -9,6 +9,7 @@ import { tdsRowFor } from '../entries/assets/purchase-order-rates.js';
 import { formatIndentNumber } from '../entries/indent-details.mjs';
 import { istDateTime } from '../date-format/date-format.mjs';
 import { bankWarning } from './bank-check.mjs';
+import { companyBanks } from './company-banks.mjs';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const money = value => typeof value === 'number' && Number.isFinite(value) ? value.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}) : '—';
@@ -97,9 +98,11 @@ export function paymentAdviceFields(actor,doc,meta,rows,{editable=false,treasury
     <div class="advice-field advice-net"><span>Net amount</span><strong data-payment-net aria-live="polite">₹ ${money(r.net)}</strong><small class="advice-words" data-payment-net-words>${Number(r.net)>0?esc(rupeesInWords(r.net)):''}</small></div></div>${basicTable}
     ${editable?`<input type="hidden" name="tdsPercent" value="${esc(doc.data.tdsPercent??'')}"><input type="hidden" name="tdsBase" value="${esc(doc.data.tdsBase??'')}">`:''}
     <p class="advice-helper" data-payment-calculation role="status">${editable?'Select references to calculate the payment. The TDS amount is fetched; type an amount to change it.':doc.data.tdsPercent!==undefined?'TDS at '+esc(doc.data.tdsPercent)+'% from the Tax Master (TDS).':r.tdsWorked!==undefined?'TDS amount typed by Accounts; the worked-out amount was ₹ '+money(r.tdsWorked)+'.':r.tdsRuleRef?'Calculated from the approved Tax Master (TDS) revision '+esc(r.tdsRuleRevision)+'.':'Deduction retained from the saved advice.'}</p>`;
+  // The company's bank accounts from the Bank Master, offered for Cash / Bank and for the paying bank.
+  const bankList=`<datalist id="pa-company-banks">${(actor.companyBanks??companyBanks()).map(row=>`<option value="${esc(row.value)}" label="${esc(row.label)}"></option>`).join('')}</datalist>`;
   // What the preparer knows of the payment sits with the UTR; Treasury confirms it after approval.
   const payDetails=editable?`<div class="advice-grid advice-grid-4"><label>Mode<select name="mode" data-payment-mode><option value="">Select…</option>${modes.map(mode=>`<option${mode===doc.data.mode?' selected':''}>${mode}</option>`).join('')}</select></label>
-    <label>Cash / Bank<input name="bank" maxlength="160" value="${esc(doc.data.bank??'')}" placeholder="Paying bank account"></label>
+    <label>Cash / Bank<input name="bank" maxlength="160" list="pa-company-banks" value="${esc(doc.data.bank??'')}" placeholder="Select a bank account from the Bank Master"></label>${bankList}
     </div>
     <label class="advice-remarks">Narration<textarea name="narration" maxlength="2000" rows="2" data-payment-narration${doc.data.narration?' data-edited="true"':''}>${esc(doc.data.narration??'')}</textarea></label>`
     // The UTR is Treasury's: it is typed below, after the payment is made, not shown here.
@@ -110,7 +113,7 @@ export function paymentAdviceFields(actor,doc,meta,rows,{editable=false,treasury
     <label>Ch/Ref date <b class="advice-required">*</b><input name="paymentDate" required type="date" min="${esc(doc.day)}" max="${esc(actor.businessDay??doc.day)}" value="${esc(actor.businessDay??doc.day)}"></label>
     <label>Payment mode <b class="advice-required">*</b><select name="paymentMode" required><option value="">Select bank payment mode</option>${['RTGS','NEFT','IMPS','Cheque'].map(mode=>`<option${mode===doc.data.mode?' selected':''}>${mode}</option>`).join('')}</select></label>
     <label>Bank charges (₹)<input name="bankCharges" type="number" min="0" max="100000" step="0.01" inputmode="decimal" placeholder="0.00"></label>
-    <label class="advice-wide">Paying bank (ledger the payment voucher credits) <b class="advice-required">*</b><input name="paymentBank" required maxlength="160" value="${esc(doc.data.bank??'')}" placeholder="Bank ledger, e.g. SBI NAGPUR CA"></label></div>
+    <label class="advice-wide">Paying bank (ledger the payment voucher credits) <b class="advice-required">*</b><input name="paymentBank" required maxlength="160" list="pa-company-banks" value="${esc(doc.data.bank??'')}" placeholder="Select the bank account paid from (Bank Master)"></label></div>${editable?'':bankList}
     <p class="advice-helper" data-utr-hint role="status"></p>
     <label class="advice-remarks">Payment evidence<input name="utrEvidence" type="file" multiple accept="application/pdf,image/png,image/jpeg"><small>PDF, PNG or JPEG · up to 5 MB each</small></label>
     <label class="advice-remarks">Treasury notes<textarea name="paymentNotes" maxlength="2000" rows="2"></textarea></label>
