@@ -190,8 +190,6 @@ export function fuelIssueView(doc) {
   const run = [r.runKm !== undefined ? fmt(r.runKm, 1) + ' km' : '', r.runHr !== undefined ? fmt(r.runHr, 1) + ' hr' : ''].filter(Boolean).join(' · ') || '—';
   const avg = [r.kmPerLitre !== undefined ? fmt(r.kmPerLitre) + ' km/L' : '', r.litresPerHour !== undefined ? fmt(r.litresPerHour) + ' L/hr' : ''].filter(Boolean).join(' · ') || '—';
   const last = [r.lastKmr !== undefined ? fmt(r.lastKmr, 1) + ' km' : '', r.lastHmr !== undefined ? fmt(r.lastHmr, 1) + ' hr' : ''].filter(Boolean).join(' · ') || '—';
-  let sheet = null;
-  try { sheet = d.register ? JSON.parse(d.register) : null; } catch { sheet = null; }
   const lots = r.lots ?? [];
   return `<div class="fir fir-view">
   <div class="panel mform"><div class="panel-head"><h2>Diesel Issue Entry</h2><span class="sub">${esc(d.source ?? '')}${d.reviewedBy ? ' · Reviewed by ' + esc(d.reviewedBy) : ''}</span></div><div class="panel-body">
@@ -200,7 +198,6 @@ export function fuelIssueView(doc) {
      <div class="snum istrip"><div><span>Last Closing</span><b>${esc(last)}</b></div><div><span>Running</span><b>${esc(run)}</b></div><div><span>Average</span><b>${esc(avg)}</b></div></div></div></div>
    <div class="msec"><div class="mh"><i>3</i>Storage &amp; Issue</div><div class="fgrid">${box('Storage Location', d.storage)}${box('Diesel Quantity (L)', fmt(d.litres))}${box('Rate (₹/L)', r.rate === undefined ? '' : fmt(r.rate))}${box('Amount (₹)', r.value === undefined ? '' : fmt(r.value))}${box('Remark', d.remarks)}${d.override ? box('Accepted with reason', d.override) : ''}
      <div class="snum istrip"><div><span>Stock Before</span><b>${r.stockBefore === undefined ? '—' : fmt(r.stockBefore, 1) + ' L'}</b></div><div><span>Stock After</span><b>${r.stockAfter === undefined ? '—' : fmt(r.stockAfter, 1) + ' L'}</b></div><div><span>Value</span><b>₹ ${fmt(r.value)}</b></div></div></div></div>
-   ${sheet ? `<div class="msec"><div class="mh"><i>4</i>Stock Card</div><div class="fgrid">${box('Bowser No. (Storage)', sheet.bowser)}${box('Bowser Driver', sheet.bowserDriver)}${box('Supervisor', sheet.supervisor)}${box('Pump Meter Opening', sheet.pumpOpening)}${box('Pump Meter Closing', sheet.pumpClosing)}${box('Opening HSD (L)', sheet.openingHsd)}${box('Received HSD (L)', sheet.receivedHsd)}${box('Issued HSD (L)', sheet.issuedHsd)}</div></div>` : ''}
   </div></div>
   <div class="panel"><div class="panel-head"><h2>Stock Taken</h2><span class="sub">Oldest GRN first</span></div><div class="panel-body list-body"><div class="table-wrap"><table>
     <thead><tr><th>Material Ref.</th><th>GRN Date</th><th class="n">Diesel Qty (L)</th><th class="n">Rate (₹/L)</th><th class="n">Value (₹)</th></tr></thead>
