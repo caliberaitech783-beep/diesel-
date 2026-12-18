@@ -15,12 +15,12 @@ test('bill footer and pass figures follow the Purchase Bill & Pass template', ()
   const bill = billFigures(lines, { bedRate: 7.8, vatPercent: 14.9 });
   assert.equal(bill.base, 4318109.6);
   assert.equal(bill.bed, 312000);
-  assert.equal(bill.vat, 689886);
-  assert.equal(bill.roundOff, 0.4);
+  assert.equal(bill.vat, 689886.33);
+  assert.equal(bill.roundOff, 0.07);
   assert.equal(bill.pb, 5319996);
   assert.equal(bill.received, 39956);
   const typed = billFigures(lines, { bedRate: 7.8, vatPercent: 14.9, roundOff: '-0.6' });
-  assert.equal(typed.pb, 5319995);
+  assert.equal(typed.pb, 5319995.33);
   assert.equal(typed.typedRoundOff, true);
   const pass = passFigures(bill, { tdsPercent: 0.1 });
   assert.deepEqual([pass.tds, pass.deducted, pass.net], [4318, 4318, 5315678]);
@@ -149,4 +149,12 @@ test('an invoice attached on the Material In or the GRN is carried to the bill, 
   const typed = { ...values };
   accountsAndClose.E8(typed, { doc: { id: 'bill-1', day }, all, linked: () => fromInward });
   assert.deepEqual(typed.invoiceFile, [{ id: 'f1', name: 'invoice.pdf' }]);
+});
+
+test('the purchase bill keeps VAT to the paisa; only the round off rounds', async () => {
+  const { billFigures } = await import('./assets/supplier-bill-figures.js');
+  const bill = billFigures([{ chq: 1000, rate: 92.28703 }], { bedRate: 7.8, vatPercent: 14.9 });
+  assert.equal(bill.vat, Math.round((92287.03 + 7800) * 14.9) / 100);
+  assert.equal(bill.vat, 14912.97);
+  assert.equal(bill.pb, Math.round(bill.base + bill.bed + bill.vat));
 });

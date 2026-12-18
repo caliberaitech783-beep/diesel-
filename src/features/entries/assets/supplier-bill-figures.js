@@ -11,14 +11,14 @@ const typedRoundOff = value => {
   return text === '' || !Number.isFinite(Number(text)) ? null : r2(Number(text));
 };
 
-// Material total, Basic Excise Duty (₹ per litre on the challan quantity), VAT (% of material and duty, to the whole rupee)
+// Material total, Basic Excise Duty (₹ per litre on the challan quantity), VAT (% of material and duty, kept to the paisa, not rounded)
 // and the round off to the whole rupee, giving the P.B. (purchase bill) amount.
 export function billFigures(lines, { bedRate, vatPercent, roundOff } = {}) {
   const rows = Array.isArray(lines) ? lines : [];
   const base = r2(rows.reduce((sum, line) => sum + figure(line.chq) * figure(line.rate), 0));
   const qty = Math.round(rows.reduce((sum, line) => sum + figure(line.chq), 0) * 1e4) / 1e4;
   const received = Math.round(rows.reduce((sum, line) => sum + figure(line.rec), 0) * 1e4) / 1e4;
-  const bed = r2(qty * figure(bedRate)), vat = Math.round((base + bed) * figure(vatPercent) / 100), sub = r2(base + bed + vat);
+  const bed = r2(qty * figure(bedRate)), vat = r2((base + bed) * figure(vatPercent) / 100), sub = r2(base + bed + vat);
   const auto = r2(Math.round(sub) - sub), typed = typedRoundOff(roundOff), rnd = typed ?? auto;
   return { base, qty, received, bed, vat, auto, roundOff: rnd, typedRoundOff: typed !== null && typed !== auto, pb: r2(sub + rnd) };
 }
