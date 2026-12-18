@@ -81,3 +81,10 @@ test('Amend PO opens the order form with its details and every field open, namin
   assert.ok(page.includes('MH34BZ4428'), 'the details are filled in');
   if (process.env.AMEND_SHOT) (await import('node:fs')).writeFileSync(process.env.AMEND_SHOT, page.replace(/(href|src)="\/(entries|theme)\/assets\//g, (m, k, w) => k + '="file:///home/claude/diesel-/src/features/' + w + '/assets/'));
 });
+
+test('the PO quick view shows its Basic rate and Landed rate', async t => {
+  const { quickView } = await import('./quick-view.mjs');
+  const { store, po } = setup(t);
+  const facts = Object.fromEntries(quickView(po, store.list(site)).facts);
+  assert.deepEqual([facts['Basic rate'], facts['Landed rate']], ['₹ 80.00 / L', '₹ 90.00 / L']);
+});

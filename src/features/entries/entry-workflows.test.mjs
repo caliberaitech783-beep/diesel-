@@ -43,7 +43,7 @@ function purchase(w,when=day) {
   const payment=w.approve(w.submit('E3',{po:po.id,amount:po.result.value},undefined,when));
   assert.equal(payment.status,'Awaiting Treasury');
   assert.match(payment.number,/^CMLL\/PAD\/JOC\/\d{2}-\d{2}\/00001$/);
-  const confirmed=w.act(payment,'Confirm UTR','Treasury',{utr:'TEST-UTR-001',paymentDate:when});
+  const confirmed=w.act(payment,'Confirm UTR','Treasury',{paymentMode:'RTGS',paymentBank:'SBI NAGPUR CA',bankCharges:0,paymentNotes:'Paid by Treasury',utrEvidence:[{name:'utr.png',base64:'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII='}],utr:'TEST-UTR-001',paymentDate:when});
   assert.equal(confirmed.number,payment.number,'confirming UTR preserves the payment advice number');
   return po;
 }

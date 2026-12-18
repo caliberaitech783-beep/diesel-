@@ -57,7 +57,7 @@ test('Treasury confirming the UTR posts the payment voucher and keeps the bank d
   const order = w.put('E2', { supplier, terms: 'Advance' }, { value: 1000, vat: 10, litres: 10 });
   let advice = w.store.write(randomUUID(), actor(), { type: 'E3', action: 'Submit', rev: 0, day, data: { references: [{ reference: order.id, kind: 'Order', amount: 1000 }] } });
   while (advice.status === 'Awaiting approval') advice = w.store.write(advice.id, actor(advice.result.approvals[advice.stage]), { action: 'Approve', rev: advice.rev });
-  const paid = w.store.write(advice.id, actor('Treasury'), { action: 'Confirm UTR', rev: advice.rev, utr: 'SBINR52026121600418873', paymentDate: day, paymentMode: 'RTGS',
+  const paid = w.store.write(advice.id, actor('Treasury'), { paymentMode:'RTGS',paymentBank:'SBI NAGPUR CA',bankCharges:0,paymentNotes:'Paid by Treasury',utrEvidence:[{name:'utr.png',base64:'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII='}],action: 'Confirm UTR', rev: advice.rev, utr: 'SBINR52026121600418873', paymentDate: day, paymentMode: 'RTGS',
     paymentBank: 'SBI NAGPUR CA', bankCharges: '29.5', bankDetails: { accountNo: '0012 3456 7788', ifsc: 'hdfc0000123', bankName: 'HDFC' } });
   assert.equal(paid.result.bankCharges, 29.5);
   assert.deepEqual(paid.result.bankAccount, { bankName: 'HDFC', ifsc: 'HDFC0000123', accountNo: '001234567788' });
@@ -100,7 +100,7 @@ test('one advice pays a vendor at two sites: one approval and UTR, one payment v
   const listed = toPayRows(actor(), w.sources).find(row => row.id === sastiDoc.id);
   assert.match(listed.advice, /Awaiting approval/);
   while (advice.status === 'Awaiting approval') advice = w.store.write(advice.id, actor(advice.result.approvals[advice.stage]), { action: 'Approve', rev: advice.rev });
-  const paid = w.store.write(advice.id, actor('Treasury'), { action: 'Confirm UTR', rev: advice.rev, utr: 'TWOSITES12345', paymentDate: day, paymentMode: 'RTGS', paymentBank: 'SBI NAGPUR CA', bankCharges: '10' });
+  const paid = w.store.write(advice.id, actor('Treasury'), { paymentMode:'RTGS',paymentBank:'SBI NAGPUR CA',bankCharges:0,paymentNotes:'Paid by Treasury',utrEvidence:[{name:'utr.png',base64:'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII='}],action: 'Confirm UTR', rev: advice.rev, utr: 'TWOSITES12345', paymentDate: day, paymentMode: 'RTGS', paymentBank: 'SBI NAGPUR CA', bankCharges: '10' });
   const vouchers = [...w.store.list('Jayant'), ...w.store.list('Sasti')].filter(row => row.type === 'E21' && row.data.paymentAdvice === paid.id && row.data.voucherType === 'Payment');
   assert.equal(vouchers.length, 1, 'one voucher, one number');
   assert.equal(vouchers[0].site, 'Jayant');
@@ -237,7 +237,7 @@ test('payment advices paid before get their voucher rebuilt once: one voucher, T
   const order = w.put('E2', { supplier, terms: 'Advance' }, { value: 1000, vat: 10, litres: 10 });
   let advice = w.store.write(randomUUID(), actor(), { type: 'E3', action: 'Submit', rev: 0, day, data: { references: [{ reference: order.id, kind: 'Order', amount: 1000 }] } });
   while (advice.status === 'Awaiting approval') advice = w.store.write(advice.id, actor(advice.result.approvals[advice.stage]), { action: 'Approve', rev: advice.rev });
-  const paid = w.store.write(advice.id, actor('Treasury'), { action: 'Confirm UTR', rev: advice.rev, utr: 'OLDPAY12345', paymentDate: day, paymentMode: 'NEFT', paymentBank: 'SBI NAGPUR CA' });
+  const paid = w.store.write(advice.id, actor('Treasury'), { paymentMode:'RTGS',paymentBank:'SBI NAGPUR CA',bankCharges:0,paymentNotes:'Paid by Treasury',utrEvidence:[{name:'utr.png',base64:'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII='}],action: 'Confirm UTR', rev: advice.rev, utr: 'OLDPAY12345', paymentDate: day, paymentMode: 'NEFT', paymentBank: 'SBI NAGPUR CA' });
   // Make it look like an old posting: an old narration, a second voucher and the layout marker missing.
   const raw = id => JSON.parse(w.db.prepare('SELECT document FROM entry_review_docs WHERE id=?').get(id).document);
   const save = doc => w.db.prepare('UPDATE entry_review_docs SET document=? WHERE id=?').run(JSON.stringify(doc), doc.id);
@@ -270,4 +270,22 @@ test('an advance keeps its Basic amount for TDS as the base before the form has 
   assert.equal(first.tdsBase, 80000, 'the base the form multiplies by the Tax Master percent');
   const worked = w.store.previewPayment(actor(), { day, data: { references: [{ reference: order.id, kind: 'Order', amount: 100000 }], tdsBasic: 80000, tds: 80 } });
   assert.deepEqual([worked.tds, worked.tdsBase, worked.net], [80, 80000, 99920]);
+});
+
+test('Treasury confirms a payment only with every box filled, so the payment always reaches the Ledger', t => {
+  const w = setup(t);
+  const order = w.put('E2', { supplier, terms: 'Advance' }, { value: 10000, vat: 10, litres: 100 });
+  let advice = w.store.write(randomUUID(), actor(), { type: 'E3', action: 'Submit', rev: 0, day, data: { references: [{ reference: order.id, kind: 'Order', amount: 10000 }], tdsBasic: 0 } });
+  while (advice.status === 'Awaiting approval') advice = w.store.write(advice.id, { ...actor(), profile: roleKey(advice.result.approvals[advice.stage] ?? 'Head – Accounts'), id: 'Jayant-' + roleKey(advice.result.approvals[advice.stage] ?? 'Head – Accounts') }, { action: 'Approve', rev: advice.rev });
+  assert.equal(advice.status, 'Awaiting Treasury');
+  const treasury = { ...actor(), profile: roleKey('Treasury'), id: 'Jayant-' + roleKey('Treasury') };
+  const full = { utr: 'UTR55555', paymentDate: day, paymentMode: 'RTGS', paymentBank: 'SBI NAGPUR CA', bankCharges: 0, paymentNotes: 'Paid', utrEvidence: [{ name: 'u.png', base64: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=' }] };
+  const confirm = body => w.store.write(advice.id, treasury, { action: 'Confirm UTR', rev: advice.rev, ...body });
+  for (const [key, why] of [['paymentMode', /payment mode/], ['paymentBank', /paying bank/], ['bankCharges', /bank charges/], ['utrEvidence', /payment evidence/], ['paymentNotes', /Treasury notes/]]) {
+    const { [key]: _gone, ...rest } = full;
+    assert.throws(() => confirm(rest), why, key + ' is required');
+  }
+  const paid = confirm(full);
+  assert.equal(paid.status, 'Posted');
+  assert.ok(paid.result.paymentVouchers?.length || paid.result.paymentVoucher, 'the payment voucher is posted');
 });

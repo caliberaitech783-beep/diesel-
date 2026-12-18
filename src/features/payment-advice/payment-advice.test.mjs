@@ -48,7 +48,7 @@ test('multiple PO references save, approve, confirm UTR and reopen as one advice
   assert.equal(advice.data.evidence[0].name,'payment.pdf');assert.ok(advice.number);
   assert.equal(advice.paymentPreparer.name,'Accounts Executive User');
   const waiting=w.approve(advice);assert.equal(waiting.status,'Awaiting Treasury');
-  const paid=w.store.write(waiting.id,actor('Treasury'),{action:'Confirm UTR',rev:waiting.rev,utr:'TEST-MULTI-UTR',paymentDate:day,
+  const paid=w.store.write(waiting.id,actor('Treasury'),{paymentMode:'RTGS',paymentBank:'SBI NAGPUR CA',bankCharges:0,paymentNotes:'Paid by Treasury',utrEvidence:[{name:'utr.png',base64:'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII='}],action:'Confirm UTR',rev:waiting.rev,utr:'TEST-MULTI-UTR',paymentDate:day,
     paymentMode:'RTGS',paymentBank:'Treasury Bank',paymentNotes:'Paid after approval',utrEvidence:[attachment]});
   assert.equal(paid.status,'Posted');assert.equal(paid.result.utr,'TEST-MULTI-UTR');assert.equal(paid.data.utrEvidence[0].name,'payment.pdf');
   assert.equal(paid.result.confirmedBy,'Treasury User');assert.ok(paid.result.confirmedAt);
@@ -119,7 +119,7 @@ test('multi-reference allocations keep legacy PO payments and gate choices withi
   assert.throws(()=>w.store.write(randomUUID(),actor(),{type:'E3',action:'Submit',rev:0,day,data:{po:order.id,amount:1}}),/unpaid PO balance/);
   const before=sourceChoices({source:'E2'}, {id:'gate',type:'E5',day},w.store.list('Jayant'),actor('Site Store'));
   assert.equal(before.some(row=>row.id===order.id),false,'awaiting Treasury is not a confirmed payment');
-  w.store.write(advice.id,actor('Treasury'),{action:'Confirm UTR',rev:advice.rev,utr:'TEST-GATE-MULTI',paymentDate:day});
+  w.store.write(advice.id,actor('Treasury'),{paymentMode:'RTGS',paymentBank:'SBI NAGPUR CA',bankCharges:0,paymentNotes:'Paid by Treasury',utrEvidence:[{name:'utr.png',base64:'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII='}],action:'Confirm UTR',rev:advice.rev,utr:'TEST-GATE-MULTI',paymentDate:day});
   assert.equal(sourceChoices({source:'E2'},{id:'gate',type:'E5',day},w.store.list('Jayant'),actor('Site Store')).some(row=>row.id===order.id),true);
 });
 
@@ -155,7 +155,7 @@ test('50 references persist without truncation and invalid UTR evidence rolls ba
   const advice=w.store.write(draft.id,actor(),{action:'Submit',rev:draft.rev,day,data:{references:refs}});
   assert.equal(advice.result.allocations.length,50);assert.equal(advice.result.amount,50);
   const pending=w.approve(advice);
-  assert.throws(()=>w.store.write(pending.id,actor('Treasury'),{action:'Confirm UTR',rev:pending.rev,utr:'TEST-EVIDENCE-UTR',paymentDate:day,utrEvidence:[{name:'bad.pdf',base64:'YWJj'}]}),/PDF/);
+  assert.throws(()=>w.store.write(pending.id,actor('Treasury'),{paymentMode:'RTGS',paymentBank:'SBI NAGPUR CA',bankCharges:0,paymentNotes:'Paid by Treasury',utrEvidence:[{name:'utr.png',base64:'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII='}],action:'Confirm UTR',rev:pending.rev,utr:'TEST-EVIDENCE-UTR',paymentDate:day,utrEvidence:[{name:'bad.pdf',base64:'YWJj'}]}),/PDF/);
   assert.equal(w.store.read(pending.id,'Jayant').status,'Awaiting Treasury');
   assert.equal(w.db.prepare('SELECT count(*) AS n FROM entry_review_files').get().n,0);
 });
@@ -201,7 +201,7 @@ test('the new form uses the supplied section layout and escapes party and refere
 test('Treasury rechecks adjusted bills before confirmation and can return an unpaid advice for correction',t=>{
   const w=setup(t),order=w.order(),bill=w.bill(order),pending=w.approve(w.submit([w.choose(bill,440)]));
   bill.result.creditReceived=100;w.db.prepare('UPDATE entry_review_docs SET document=? WHERE id=?').run(JSON.stringify(bill),bill.id);
-  assert.throws(()=>w.store.write(pending.id,actor('Treasury'),{action:'Confirm UTR',rev:pending.rev,utr:'TEST-CREDIT-CHANGED',paymentDate:day}),/available balance/);
+  assert.throws(()=>w.store.write(pending.id,actor('Treasury'),{paymentMode:'RTGS',paymentBank:'SBI NAGPUR CA',bankCharges:0,paymentNotes:'Paid by Treasury',utrEvidence:[{name:'utr.png',base64:'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII='}],action:'Confirm UTR',rev:pending.rev,utr:'TEST-CREDIT-CHANGED',paymentDate:day}),/available balance/);
   assert.throws(()=>w.store.write(pending.id,actor(),{action:'Return to Accounts',rev:pending.rev,reason:'Credit note received'}),/Only Treasury/);
   const returned=w.store.write(pending.id,actor('Treasury'),{action:'Return to Accounts',rev:pending.rev,reason:'Credit note received'});
   assert.equal(returned.status,'Returned');
@@ -214,7 +214,7 @@ test('the PO payment summary reads actual allocations and UTRs without changing 
   const advice=w.approve(w.submit([w.choose(order,300),w.choose(other,100)]));
   const waiting=orderPaymentSummary(order,w.store.list('Jayant'));
   assert.deepEqual([waiting.paid,waiting.pending,waiting.balance],[0,300,700]);
-  w.store.write(advice.id,actor('Treasury'),{action:'Confirm UTR',rev:advice.rev,utr:'TEST-PO-SUMMARY',paymentDate:day});
+  w.store.write(advice.id,actor('Treasury'),{paymentMode:'RTGS',paymentBank:'SBI NAGPUR CA',bankCharges:0,paymentNotes:'Paid by Treasury',utrEvidence:[{name:'utr.png',base64:'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII='}],action:'Confirm UTR',rev:advice.rev,utr:'TEST-PO-SUMMARY',paymentDate:day});
   const after=orderPaymentSummary(order,w.store.list('Jayant'));
   assert.deepEqual([after.paid,after.pending,after.balance],[300,0,700]);
   const panel=paymentOrderPanel(order,w.store.list('Jayant'));
@@ -306,7 +306,7 @@ test('a payment on account needs a party, an amount and a remark, allocates to n
   assert.equal(paymentReferences({id:'next',site:'Jayant',day},w.store.list('Jayant')).find(row=>row.id===order.id).balance,1000);
   const view=detailPage(actor(),advice,w.store.list('Jayant'),[],null,w.store.definition('E3','Jayant'));
   assert.match(view,/advice-on-account">On account<\/span>/);assert.match(view,/On account · no bill or purchase order/);
-  const done=w.store.write(advice.id,actor('Treasury'),{action:'Confirm UTR',rev:w.approve(advice).rev,utr:'UTR-12345',paymentDate:day});
+  const done=w.store.write(advice.id,actor('Treasury'),{paymentMode:'RTGS',paymentBank:'SBI NAGPUR CA',bankCharges:0,paymentNotes:'Paid by Treasury',utrEvidence:[{name:'utr.png',base64:'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII='}],action:'Confirm UTR',rev:w.approve(advice).rev,utr:'UTR-12345',paymentDate:day});
   assert.equal(done.status,'Posted');
 });
 
