@@ -218,6 +218,16 @@ if (form?.querySelector('[name="litres"]')) {
     const remaining = el('indent').dataset.remaining;
     if (remaining) el('litres').max = remaining; else el('litres').removeAttribute('max');
     if (remaining && !el('litres').value) { systemFill(el('litres'), remaining); calculate(); }
+    overIndent();
+  }
+  // A quantity above what is left on the indent says why it is refused and what to do, not the browser's bare limit.
+  function overIndent() {
+    const box = el('litres'), remaining = Number(el('indent').dataset.remaining), typed = Number(box.value);
+    const number = form.querySelector('[data-search-for=indent]')?.value.trim() || 'the indent';
+    const litres = value => value.toLocaleString('en-IN', { maximumFractionDigits: 3 });
+    box.setCustomValidity(remaining > 0 && typed > remaining
+      ? `Not allowed: ${litres(typed)} L is more than the ${litres(remaining)} L left on indent ${number}. Enter ${litres(remaining)} L or less, or raise a new indent for the rest.`
+      : '');
   }
   // The delivery date runs from the PO date to 4 days after it for Chandrapur and Nagpur, and 6 days for Madhya Pradesh.
   const delivery = el('deliveryDate'), windows = JSON.parse(delivery.dataset.deliveryWindow || '{}');
@@ -245,6 +255,7 @@ if (form?.querySelector('[name="litres"]')) {
   form.querySelector('[data-order-site]')?.addEventListener('change', dates);
 
   for (const name of ['litres', 'rateAfter']) el(name).addEventListener('input', calculate);
+  el('litres').addEventListener('input', overIndent);
   el('rateAfter').addEventListener('input', () => shortage(false));
   el('supplier').addEventListener('change', showVendor);
   el('shortageMethod').addEventListener('change', () => shortage(true));

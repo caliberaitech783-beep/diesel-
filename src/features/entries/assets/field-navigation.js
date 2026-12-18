@@ -36,7 +36,7 @@
       || ((field.required || field.hasAttribute('data-required')) && !String(field.value ?? '').trim())); };
     // Two boxes that fill each other (an indent's Required by days and its Required date) are either-or: the second
     // can be typed while the first is still empty, and filling either one fills the other.
-    const either = (item, field) => item.dataset?.either && field.matches(item.dataset.either);
+    const either = (item, field) => { const own = field.classList?.contains('dmy-text') ? field.parentElement?.querySelector('[data-dmy-native]') ?? field : field; return item.dataset?.either && own.matches(item.dataset.either); };
     const blocker = (field, includeSelf = false) => {
       const list = fields(), at = list.indexOf(field);
       return at < 0 ? null : list.slice(0, at + Number(includeSelf)).find(item => incomplete(item) && !either(item, field));
