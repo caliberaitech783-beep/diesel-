@@ -1,11 +1,13 @@
 // The Rate Master follows the owner's rate sheet, all in ₹ per litre:
 //   CST amount        = (basic + excise + additional excise + special additional excise + AID) × CST %, rounded to 4 decimals
-//   Landed Rate       = basic − discount on basic price + excise + additional excise + special additional excise + AID + CST amount
+//   Landed Rate       (5 decimals) = basic − discount on basic price + excise + additional excise + special additional excise + AID + CST amount
 //   Gross landed cost = Landed Rate − CST amount − discount amount (every term but the CST amount)
 //   Net landed cost   = Gross landed cost + freight rate (nil on a Delivered price basis)
 // The CST percent is typed on each rate. A rate saved before the box existed was worked at 14.9%.
 export const cstPercent = 14.9;
 const four = value => Math.round((value + Number.EPSILON) * 10000) / 10000;
+// The Landed Rate and the landed costs are kept to 5 decimals.
+const five = value => Math.round((value + Number.EPSILON) * 100000) / 100000;
 
 export const discountTypes = ['Post sale', 'Delivered'];
 
@@ -24,7 +26,7 @@ export function rateSheet({ basic, discount, excise, additionalExcise, specialEx
   const carriage = basis === 'Delivered' ? 0 : typedFreight;
   const duties = Number(basic) + duty + additional + special + infra;
   const cst = four(duties * percent / 100);
-  const landed = four(duties - less + cst), gross = four(landed - cst - later), net = four(gross + carriage);
+  const landed = five(duties - less + cst), gross = five(landed - cst - later), net = five(gross + carriage);
   if (!(Number(basic) > 0 && landed > 0 && gross > 0 && net > 0)) return null;
   return { cst, landed, gross, net };
 }
