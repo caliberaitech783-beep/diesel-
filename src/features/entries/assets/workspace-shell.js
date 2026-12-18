@@ -537,7 +537,7 @@ if (entryForm) {
       box = make('dialog', { id: 'export-columns', className: 'export-columns' });
       box.innerHTML = '<form method="dialog"><h2>Export</h2><p class="export-count"></p><div class="export-tools"><button type="button" data-all>Tick all</button><button type="button" data-none>Untick all</button></div>'
         + '<fieldset class="export-list"><legend>Columns</legend><div data-list></div></fieldset><div class="export-formats" role="radiogroup" aria-label="File type">'
-        + ['xlsx|Excel', 'csv|CSV', 'pdf|PDF'].map(pair => { const [value, label] = pair.split('|'); return `<label><input type="radio" name="export-format" value="${value}">${label}</label>`; }).join('')
+        + ['xlsx|Excel', 'pdf|PDF'].map(pair => { const [value, label] = pair.split('|'); return `<label><input type="radio" name="export-format" value="${value}">${label}</label>`; }).join('')
         + '</div><fieldset class="export-page" data-pdf-page><legend>PDF page</legend><div class="export-formats" role="radiogroup" aria-label="Page size">'
         + '<label><input type="radio" name="export-size" value="a3">A3</label><label><input type="radio" name="export-size" value="a4">A4</label></div>'
         + '<div class="export-formats" role="radiogroup" aria-label="Orientation"><label><input type="radio" name="export-orient" value="landscape">Landscape</label><label><input type="radio" name="export-orient" value="portrait">Portrait</label></div></fieldset>'

@@ -35,7 +35,7 @@ const shownCodes = { E6:'E5', E7:'E6', E18:'MI' };
 export const entries = [
   ['E1','Diesel indent','Buy','Site In-charge',[number('litres','Quantity'),
     {...pick('unit','Unit',['Litre']),default:'Litre'},
-    {...number('requiredBy','Required by (days)'),step:1,min:0,max:3650},reason,remarks]],
+    {...number('requiredBy','Required by (days)'),step:1,min:0,max:3650},{...number('sanctionQuantity','Sanction quantity',true),min:0},reason,remarks]],
   ['E2','Purchase order','Buy','Procurement Executive',[link('indent','Approved indent','E1'),{...pick('type','PO type',['Bulk','Retail']),default:'Bulk'},party('supplier','Supplier',[review.supplier,review.pump]),text('depot','Lifting location'),pick('basis','Delivery basis',['Delivered','Ex-depot','To Bill']),pick('freightBy','Freight by',['In House','Outsourced'],true),number('kl','Quantity (KL)',true),Object.assign(party('transporter','Transporter',[review.transporter,inHouseTransporter.name]),{optional:true}),text('vehicleNo','Vehicle No.',true),text('amendOf','Amendment of',true),text('amendReason','Reason for amendment',true),number('tolerance','Lower transit tolerance (%)',true),pick('terms','Payment terms',['Advance','Credit'],true),
     // Single-page purchase order. Optional here so earlier KL orders stay valid; purchase-order.mjs requires them on new orders.
     {...date('deliveryDate','Expected Delivery Date'),optional:true},text('undersigned','Undersigned (employee)',true),

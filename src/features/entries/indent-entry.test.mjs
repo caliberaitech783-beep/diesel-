@@ -27,7 +27,7 @@ test('opening an indent does not persist or reserve a number and saving keeps it
   assert.match(saved.number,/\/00001$/);
   assert.deepEqual(saved.requester,maker.employee);
   assert.equal(saved.data.litres,1250);assert.equal(saved.data.unit,'Litre');assert.equal(saved.data.priority,undefined);
-  assert.equal(saved.data.sanctionQuantity,undefined);
+  assert.equal(saved.data.sanctionQuantity,900,'a sanction quantity typed on the indent is kept for its approval');
   assert.equal(saved.result.litres,1250);assert.equal(saved.status,'Saved');
   assert.deepEqual(saved.result.approvals,[]);
   const revised=store.write(saved.id,maker,{rev:saved.rev,day:saved.day,action:'Save indent',
@@ -73,4 +73,21 @@ test('opening or refreshing a new indent keeps location and number blank without
   assert.doesNotMatch(html,/Priority<select|value="Urgent"/,'the indent has no Priority');
   assert.equal(createEntryStore(db).list('Jayant').length,0);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM entry_review_numbers').get().n,0);
+});
+
+test('an approved indent stays approved until it is saved again after Edit; then it goes for approval with its new sanction',t=>{
+  const db=openDieselDatabase(':memory:');t.after(()=>db.close());
+  const store=createEntryStore(db), opened=store.openIndent(maker);
+  const saved=store.write(opened.id,maker,{type:'E1',rev:0,day:opened.day,action:'Save indent',data:{litres:1000,unit:'Litre',requiredBy:2}});
+  assert.ok(store.approveIndent(saved.id,{sanctioned:800,by:'approver'}));
+  const approved=store.read(saved.id,maker.site);
+  assert.equal(store.editRefusal(saved.id,maker),'','the maker may edit an approved indent');
+  // Opening Edit and leaving changes nothing: it is still approved.
+  assert.deepEqual([store.read(saved.id,maker.site).status,store.read(saved.id,maker.site).result.sanctioned],['Posted',800]);
+  // Saving it again (with a changed sanction quantity) sends it for approval again.
+  const again=store.write(saved.id,maker,{type:'E1',rev:approved.rev,day:approved.day,action:'Save indent',reopen:true,data:{litres:1200,unit:'Litre',requiredBy:2,sanctionQuantity:1100}});
+  assert.notEqual(again.status,'Posted');
+  assert.deepEqual([again.data.litres,again.data.sanctionQuantity,again.result.sanctioned],[1200,1100,undefined]);
+  assert.ok(store.approveIndent(saved.id,{sanctioned:1100,by:'approver'}),'it is approved again');
+  assert.throws(()=>store.write(saved.id,maker,{type:'E1',rev:store.read(saved.id,maker.site).rev,day:approved.day,action:'Save indent',data:{litres:1,unit:'Litre',requiredBy:2}}),/approved and cannot be edited/,'without Edit an approved indent is not changed');
 });
