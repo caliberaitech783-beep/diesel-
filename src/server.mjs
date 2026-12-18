@@ -61,10 +61,15 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     } catch (error) {
       console.error('Could not open Diesel Item Master storage:', error.code);
     }
-    try {
-      sharedMasterDb = openHostedMasterDatabase('/home/data/diesel-master-data/masters.sqlite');
-    } catch (error) {
-      console.error('Could not open shared Diesel Master Data storage:', error.code ?? error.message);
+    // While a release swaps in, the instance it replaces may still hold the file for a few seconds: try again before
+    // starting without the shared Master Data.
+    for (let attempt = 1; attempt <= 20 && !sharedMasterDb; attempt++) {
+      try {
+        sharedMasterDb = openHostedMasterDatabase('/home/data/diesel-master-data/masters.sqlite');
+      } catch (error) {
+        console.error('Could not open shared Diesel Master Data storage (attempt ' + attempt + ' of 20):', error.code ?? error.message);
+        if (attempt < 20) await new Promise(resolve => setTimeout(resolve, 1500));
+      }
     }
   }
   const entryReviewDirectory = itemSubmissions || sharedMasterDb ? '/home/data/diesel-entry-review' : undefined;
