@@ -86,8 +86,20 @@ test('Vehicle fuel issue opens the Diesel Issue Register and saves against the m
   assert.equal(refused.code,422); assert.match(refused.error,/Entry 2 \(T-10\) was not posted: Not enough stock in B13.*Nothing on this card was posted/);
   const unknown=await post('/entries/fuel-issue/register',{actor:operator.id,day,sheet,rows:[row({vehicle:'2467'})]});
   assert.match(unknown.error,/2467 is not in the Equipment Master/);
-  const done=await post('/entries/fuel-issue/register',{actor:operator.id,day,sheet,rows:[row(),row({vehicle:'T-10',hmr:510,litres:60,group:'Excavator'}),row({vehicle:'2467',override:'Code to be added to Equipment Master',litres:10})]});
+  const done=await post('/entries/fuel-issue/register',{actor:operator.id,day,sheet,rows:[row({cardSerial:'1'}),row({vehicle:'T-10',hmr:510,litres:60,group:'Excavator',cardSerial:'2'}),row({vehicle:'2467',override:'Code to be added to Equipment Master',flags:'Not in Equipment Master',litres:10,cardSerial:'3'})],
+    scans:[{name:'card.jpg',mime:'image/jpeg',data:Buffer.from([0xff,0xd8,0xff,1]).toString('base64')}]});
   assert.equal(done.code,200,done.error); assert.deepEqual([done.count,done.litres],[3,120]);
+  // The posted card: listed, viewed with its review and scan, exported as a PDF, and found by a vehicle search.
+  const cardsPage=await (await fetch(origin+'/entries/fuel-issue/cards')).text();
+  assert.match(cardsPage,/Posted stock cards/); assert.ok(cardsPage.includes('/entries/fuel-issue/card/'+done.ref));
+  const cardPage=await (await fetch(origin+'/entries/fuel-issue/card/'+done.ref)).text();
+  for (const part of ['Sheet details','Manish Kumar','Not in Equipment Master · Accepted: Code to be added to Equipment Master','/scan/0','Export PDF']) assert.ok(cardPage.includes(part),part);
+  const scan=await fetch(origin+'/entries/fuel-issue/card/'+done.ref+'/scan/0'); assert.equal(scan.headers.get('content-type'),'image/jpeg');
+  const pdf=await fetch(origin+'/entries/fuel-issue/card/'+done.ref+'.pdf'); assert.equal(pdf.headers.get('content-type'),'application/pdf');
+  assert.equal(Buffer.from(await pdf.arrayBuffer()).subarray(0,4).toString(),'%PDF');
+  const search=await (await fetch(origin+'/entries/fuel-issue/cards?q=v335')).text();
+  assert.match(search,/V335 · \d+ fuel issues?/); assert.ok(search.includes('View card'));
+  assert.equal((await fetch(origin+'/entries/fuel-issue/card/nope')).status,404);
   // The same card is not posted twice: the same rows again are refused until confirmed as another card; the same file always.
   const again=await post('/entries/fuel-issue/register',{actor:operator.id,day,sheet,rows:[row(),row({vehicle:'T-10',hmr:510,litres:60,group:'Excavator'}),row({vehicle:'2467',override:'Code to be added to Equipment Master',litres:10})]});
   assert.equal(again.code,409); assert.match(again.error,/3 of 3 entries on this card are already posted/);

@@ -30,7 +30,7 @@ export function fuelIssuePage(actor, data) {
   // Two ways in: Scan & Review of a shift's stock card, and Manual Entry. The page opens on Manual Entry.
   return `<div class="fir manual" id="fir" data-actor="${esc(actor.actionContext ?? actor.id)}">
 <script type="application/json" id="fir-data">${json(page)}</script>
-<div class="pages" id="pages" role="tablist" aria-label="Entry method"><button type="button" role="tab" data-p="scan">⎙ Scan &amp; Review</button><button type="button" role="tab" class="on" data-p="manual">✎ Manual Entry</button></div>
+<div class="pages" id="pages" role="tablist" aria-label="Entry method"><button type="button" role="tab" data-p="scan">⎙ Scan &amp; Review</button><button type="button" role="tab" class="on" data-p="manual">✎ Manual Entry</button><a class="pages-link" href="/entries/fuel-issue/cards">▤ Posted cards &amp; vehicle search</a></div>
 
 <div id="scanPage">
 <nav class="track" aria-label="Steps">
@@ -78,14 +78,14 @@ export function fuelIssuePage(actor, data) {
   </div>
 
   <div class="panel" id="gridPanel" hidden>
-    <div class="panel-head"><h2>Issue Entries</h2><button class="btn sm" type="button" id="bScan">Hide scan</button>
+    <div class="panel-head"><h2>Issue Entries</h2><button class="btn sm" type="button" id="bScan">Hide scan</button><button class="btn sm" type="button" id="bView" aria-pressed="false">Manual view</button>
       <div class="filters" id="filters">
         <button type="button" class="on" data-f="all">All <span id="cAll"></span></button>
         <button type="button" data-f="need">Needs review <span id="cNeed"></span></button>
         <button type="button" data-f="ok">OK <span id="cOk"></span></button>
       </div></div>
     <div class="panel-body">
-      <div class="table-wrap"><table id="grid">
+      <div class="mview" id="mview" hidden></div><div class="table-wrap"><table id="grid">
         <colgroup><col class="c-idx"><col class="c-csn"><col class="c-time"><col class="c-eq"><col class="c-hmr"><col class="c-kmr"><col class="c-qty"><col class="c-op"><col class="c-run"><col class="c-avg"><col class="c-st"><col class="c-act"><col class="c-del"></colgroup>
         <thead><tr><th class="idx">S.No.</th><th class="csn">Card S.No.</th><th>Time</th><th>Equipment</th><th class="n">HMR</th><th class="n">KMR</th><th class="n">Qty (L)</th><th>Operator / Driver</th><th class="n">Run</th><th class="n">Average</th><th>Status</th><th></th><th class="del"></th></tr></thead>
         <tbody id="rows"></tbody>

@@ -16,7 +16,8 @@ import { entrySiteDirectory } from './entry-sites.mjs';
 import { workspacePage } from './workspace-page.mjs';
 import { entryCreationContext, mayStartEntry } from './entry-creation.mjs';
 import { deliveryScheduleSites, deliveryScheduleOrders, deliveryScheduleSelection, deliveryScheduleActor, scheduleLocation } from './delivery-schedule-orders.mjs';
-import { shellParts } from './entry-shell.mjs';
+import { shellParts, page as shellPage } from './entry-shell.mjs';
+import { cardPdf, cardView, cardsList, postedCards, vehicleIssues } from './fuel-cards.mjs';
 import { pendingWork, searchRecords } from './record-search.mjs';
 import { dashboardPage } from './dashboard-page.mjs';
 import { lowStorage } from './storage-levels.mjs';
@@ -395,7 +396,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     res.json({read:true,card,fingerprint,...(similar?{duplicate:similar}:{})});
   });
   // A reviewed stock card is posted as one Vehicle fuel issue per line, all together or none.
-  router.post('/fuel-issue/register',express.json({limit:'2mb'}),async (req,res)=>{
+  router.post('/fuel-issue/register',express.json({limit:'32mb'}),async (req,res)=>{
     const a=req.dieselActor;
     if (req.body?.actor!==(a.actionContext ?? a.id)) return res.status(403).json({error:'This page was opened under another site or role. Refresh the page and try again.'});
     if (!fuelForm(a)) return res.sendStatus(403);
@@ -422,11 +423,43 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
           try { saved.push(store.write(randomUUID(),a,{type:'E11',action:'Submit',rev:0,day:req.body.day,data})); }
           catch (error) { throw Error(named(index,data)+error.message+' Nothing on this card was posted.'); }
         }
+        // The scan of the card is kept with it (up to four pages), so the posted card can be viewed and exported with it.
+        const scans=Array.isArray(req.body.scans)?req.body.scans.slice(0,4):[];
+        scans.forEach((scan,index)=>{
+          const mime=['application/pdf','image/jpeg','image/png'].includes(scan?.mime)?scan.mime:'';
+          if (!mime||typeof scan.data!=='string'||scan.data.length>7_200_000||!/^[A-Za-z0-9+/]*={0,2}$/.test(scan.data)) return;
+          db.prepare('INSERT INTO entry_review_files VALUES(?,?,?,?,?)').run(randomUUID(),'card:'+ref,String(scan.name||'Page '+(index+1)).slice(0,120),mime,Buffer.from(scan.data,'base64'));
+        });
         db.exec('COMMIT');
       } catch (error) { db.exec('ROLLBACK'); throw error; }
-      res.json({count:saved.length,litres:saved.reduce((sum,doc)=>sum+doc.data.litres,0),first:formatIndentNumber(saved[0].number),
+      res.json({ref,count:saved.length,litres:saved.reduce((sum,doc)=>sum+doc.data.litres,0),first:formatIndentNumber(saved[0].number),
         last:formatIndentNumber(saved.at(-1).number),at:saved.at(-1).created,entries:saved.map(shiftRow)});
     } catch (error) { res.status(422).json({error:error.message}); }
+  });
+  // Posted stock cards: the list with a vehicle search, one card with its scan and review, the card as a PDF, a scan page.
+  const cardScans=ref=>db.prepare("SELECT name,mime,bytes FROM entry_review_files WHERE doc=? ORDER BY rowid").all('card:'+ref);
+  const cardOf=(a,ref)=>postedCards(store.list(a.site)).find(card=>card.ref===ref);
+  router.get('/fuel-issue/cards',(req,res)=>{
+    const a=req.dieselActor;
+    if (!allowedType('E11')) return res.sendStatus(404);
+    const rows=store.list(a.site), q=typeof req.query.q==='string'?req.query.q.trim().slice(0,40):'';
+    res.send(shellPage('Posted stock cards',a,'E11','/entries/type/E11',cardsList(postedCards(rows),{q,issues:q?vehicleIssues(rows,q):[]})));
+  });
+  router.get('/fuel-issue/card/:ref.pdf',async (req,res)=>{
+    const card=allowedType('E11')&&cardOf(req.dieselActor,req.params.ref);
+    if (!card) return res.status(404).type('text').send('This stock card is not posted at your site, so it cannot be exported. Open it from Posted stock cards.');
+    const file=await cardPdf(card,cardScans(card.ref));
+    res.type('application/pdf').set('Content-Disposition',`attachment; filename="Stock card ${card.location} ${String(card.day).split('-').reverse().join('-')} ${card.shift}.pdf"`).send(file);
+  });
+  router.get('/fuel-issue/card/:ref/scan/:n',(req,res)=>{
+    const card=allowedType('E11')&&cardOf(req.dieselActor,req.params.ref), scan=card&&cardScans(card.ref)[Number(req.params.n)];
+    if (!scan) return res.sendStatus(404);
+    res.type(scan.mime).set('Cache-Control','private, max-age=86400').send(scan.bytes);
+  });
+  router.get('/fuel-issue/card/:ref',(req,res)=>{
+    const a=req.dieselActor, card=allowedType('E11')&&cardOf(a,req.params.ref);
+    if (!card) return res.status(404).type('text').send('This stock card is not posted at your site. Open it from Posted stock cards.');
+    res.set('Content-Security-Policy',fuelPolicy).send(shellPage('Stock card '+card.location,a,'E11','/entries/fuel-issue/cards',cardView(card,cardScans(card.ref))));
   });
   // A payment advice may hold one vendor's references at several sites: its page reads the entries of every site the person pays for.
   const paymentRows=(person,site)=>[...new Map([...store.list(site),...paymentSites(person).flatMap(place=>store.list(place.site))].map(row=>[row.id,row])).values()];
