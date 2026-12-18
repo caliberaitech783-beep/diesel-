@@ -1,3 +1,4 @@
+import { cardFingerprint, sameCard } from './fuel-card-duplicates.mjs';
 import { freightDebitNote } from './freight-debit-note.mjs';
 import { isFreightAdvice } from './freight-advice.mjs';
 import { freightDebitNotePdf } from './freight-debit-note-pdf.mjs';
@@ -382,10 +383,16 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     if (!Array.isArray(pages)||!pages.length||pages.length>4||pages.some(page=>typeof page!=='string'||page.length>7_200_000||!/^[A-Za-z0-9+/]*={0,2}$/.test(page))) {
       return res.status(422).json({error:'Choose up to four pages of the stock card, each a PDF, JPG or PNG up to 5 MB.'});
     }
+    // The same file is refused before it is read: it is already posted, and reading it again costs a call.
+    const buffers=pages.map(page=>Buffer.from(page,'base64')), fingerprint=cardFingerprint(buffers), posted=store.list(req.dieselActor.site);
+    const again=sameCard({fingerprint},posted);
+    if (again) return res.json({read:false,duplicate:again,reason:'This stock card is already uploaded and posted.'});
     if (!stockCardAi.enabled) return res.json({read:false,reason:'Reading a stock card needs the AI reading service, which is not set up on this server. Use Manual Entry, or ask the administrator to add the reading key.'});
-    const card=await stockCardAi.read(pages.map(page=>Buffer.from(page,'base64')));
+    const card=await stockCardAi.read(buffers);
     if (!card) return res.json({read:false,reason:'Diesel could not read this stock card. Check that the photo is sharp, straight and shows the whole sheet, then try again, or use Manual Entry.'});
-    res.json({read:true,card});
+    // Another photo or scan of a posted card reads the same: the page warns before anything is reviewed.
+    const similar=sameCard({day:card.header?.date,shift:card.header?.shift,bowser:card.header?.bowser,lines:card.rows.map(row=>({vehicle:row.equipment,litres:row.qty}))},posted);
+    res.json({read:true,card,fingerprint,...(similar?{duplicate:similar}:{})});
   });
   // A reviewed stock card is posted as one Vehicle fuel issue per line, all together or none.
   router.post('/fuel-issue/register',express.json({limit:'2mb'}),async (req,res)=>{
@@ -395,6 +402,12 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     const rows=req.body.rows;
     if (!Array.isArray(rows)||!rows.length) return res.status(422).json({error:'The stock card has no entries to post. Read a card or add the entries first.'});
     if (rows.length>200) return res.status(422).json({error:'A stock card can post up to 200 entries at a time. Split the card and post it in parts.'});
+    // One card is posted once: the same file always, and a card that reads the same unless the person said it is another card.
+    const fingerprint=/^[a-f0-9]{64}$/.test(req.body.sheet?.cardHash??'')?req.body.sheet.cardHash:'';
+    const again=sameCard({fingerprint,day:req.body.day,shift:rows[0]?.shift,bowser:req.body.sheet?.bowser,lines:rows.map(row=>({vehicle:row?.vehicle,litres:row?.litres}))},store.list(a.site));
+    if (again&&(again.how==='file'||req.body.notDuplicate!==true)) return res.status(409).json({duplicate:again,error:again.how==='file'
+      ?'This stock card is already posted as '+(again.first===again.last?again.first:again.first+' – '+again.last)+'. Nothing was posted again.'
+      :again.matched+' of '+again.total+' entries on this card are already posted as '+(again.first===again.last?again.first:again.first+' – '+again.last)+'. If it is a different card, confirm it and post again.'});
     const fleet=await fleetOf(req,false), vehicles=fleetVehicles(fleet.equipment,fleet.drivers), ref=randomUUID();
     const named=(index,row)=>'Entry '+(index+1)+(row?.vehicle?' ('+String(row.vehicle).slice(0,40)+')':'')+' was not posted: ';
     try {

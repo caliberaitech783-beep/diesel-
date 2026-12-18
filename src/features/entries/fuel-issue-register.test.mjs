@@ -88,6 +88,9 @@ test('Vehicle fuel issue opens the Diesel Issue Register and saves against the m
   assert.match(unknown.error,/2467 is not in the Equipment Master/);
   const done=await post('/entries/fuel-issue/register',{actor:operator.id,day,sheet,rows:[row(),row({vehicle:'T-10',hmr:510,litres:60,group:'Excavator'}),row({vehicle:'2467',override:'Code to be added to Equipment Master',litres:10})]});
   assert.equal(done.code,200,done.error); assert.deepEqual([done.count,done.litres],[3,120]);
+  // The same card is not posted twice: the same rows again are refused until confirmed as another card; the same file always.
+  const again=await post('/entries/fuel-issue/register',{actor:operator.id,day,sheet,rows:[row(),row({vehicle:'T-10',hmr:510,litres:60,group:'Excavator'}),row({vehicle:'2467',override:'Code to be added to Equipment Master',litres:10})]});
+  assert.equal(again.code,409); assert.match(again.error,/3 of 3 entries on this card are already posted/);
   const after=JSON.parse((await (await fetch(origin+'/entries/new/E11')).text()).match(/id="fir-data">([\s\S]*?)<\/script>/)[1]);
   assert.equal(after.storages['Jayant OC'].find(s=>s.code==='B13').stock,1000-100-40-120,'every issue takes its litres out of the bowser');
   assert.equal(after.last.V335.hmr,1060); assert.equal(after.entries.length,5);

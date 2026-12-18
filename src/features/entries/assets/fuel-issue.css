@@ -360,3 +360,13 @@ html[data-theme=dark] .fir .field.twice select { background: #3a2c18; border-col
 .fir .help .warn{color:var(--amber,#a15c00);font-weight:600}
 .fir-top .docs:empty { display: none; }
 .fir .docs b a{color:inherit;text-decoration:underline;text-decoration-style:dotted}
+/* The same stock card twice: a notice over the page. */
+dialog.dup-card{max-width:520px;width:calc(100% - 32px);border:0;border-radius:16px;padding:24px 26px 20px;box-shadow:0 24px 60px #0b1f3a40;color:#1f2a44}
+dialog.dup-card::backdrop{background:#0b1f3a66}
+.dup-card .dup-icon{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#fff4e5;color:#b45309;font-size:22px;font-weight:800;margin-bottom:10px}
+.dup-card h2{margin:0 0 6px;font-size:18px;color:#14213d}
+.dup-card p{margin:0 0 14px;color:#4b5563;font-size:14px;line-height:1.45}
+.dup-card dl{display:grid;grid-template-columns:1fr 1fr;gap:10px 18px;margin:0 0 18px;padding:12px 14px;border:1px solid #e3e8ef;border-radius:10px;background:#f7f9fc}
+.dup-card dt{font-size:11.5px;font-weight:600;color:#6b7280;text-transform:uppercase;letter-spacing:.4px}
+.dup-card dd{margin:2px 0 0;font-size:13.5px;font-weight:600}
+.dup-card .dup-actions{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap}

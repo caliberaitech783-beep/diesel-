@@ -33,7 +33,7 @@ async function send(url, body) {
   if (response.status === 401) throw Error('You are signed out. Sign in to Pulse again, then try again.');
   if (response.status === 403) throw Error('This page was opened under another site or role. Refresh the page and try again.');
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw Error(data.error || 'Diesel could not save just now. Try again in a moment.');
+  if (!response.ok) throw Object.assign(Error(data.error || 'Diesel could not save just now. Try again in a moment.'), data.duplicate ? { duplicate: data.duplicate } : {});
   return data;
 }
 
@@ -67,7 +67,7 @@ $('pages')?.addEventListener('click', e => { const b = e.target.closest('button'
 /* =========================================== SCAN & REVIEW =========================================== */
 const OVR = ['Meter replaced / reset', 'Code to be added to Equipment Master', 'Confirmed with supervisor', 'Other'];
 const SHEET_OVR = ['Card total written wrong', 'Pump meter misread', 'Entries corrected after review', 'Confirmed with supervisor', 'Other'];
-let LEFT = { need: 0, err: 0, sheetBad: 0 }, R = [], filter = 'all', uploaded = [], previews = []; const ACC = {};
+let LEFT = { need: 0, err: 0, sheetBad: 0 }, R = [], filter = 'all', uploaded = [], previews = [], fingerprint = '', notDuplicate = false; const ACC = {};
 
 function renderDocs() {
   // The same three as every form: number, created on, created by.
@@ -99,7 +99,13 @@ $('bRead').onclick = async () => {
   $('bRead').disabled = true; note('Reading the stock card… this can take up to a minute.');
   try {
     const data = await send('/entries/fuel-issue/read-card', { pages: await Promise.all(uploaded.map(base64)) });
+    if (!data.read && data.duplicate) { await sameCardNotice(data.duplicate); note('This stock card is already uploaded. Choose another card.', true); $('bRead').disabled = false; return; }
     if (!data.read) { note(data.reason, true); $('bRead').disabled = false; return; }
+    fingerprint = data.fingerprint || ''; notDuplicate = false;
+    if (data.duplicate) {
+      if (!(await sameCardNotice(data.duplicate))) { note('Not loaded: this card reads the same as one already posted.', true); $('bRead').disabled = false; return; }
+      notDuplicate = true;
+    }
     previews = uploaded.map(f => ({ url: URL.createObjectURL(f), pdf: /pdf$/i.test(f.type) }));
     loadCard(data.card, previews); note('');
     toast('Card read · ' + data.card.rows.length + ' entries. Check every flagged entry against the scan.');
@@ -246,7 +252,14 @@ $('bPost').onclick = async () => {
   if (globalThis.confirmSave && !(await globalThis.confirmSave(`Post ${rows.length} entries from this card?`))) return;
   $('bPost').disabled = true; toast('Posting ' + rows.length + ' entries…');
   try {
-    const done = await send('/entries/fuel-issue/register', { actor, day: $('h_date').value, sheet, rows });
+    let done;
+    try { done = await send('/entries/fuel-issue/register', { actor, day: $('h_date').value, sheet: { ...sheet, cardHash: fingerprint || undefined }, rows, notDuplicate }); }
+    catch (error) {
+      if (!error.duplicate) throw error;
+      if (!(await sameCardNotice(error.duplicate))) { $('bPost').disabled = false; toast('Not posted: this card is already posted.', true); return; }
+      notDuplicate = true;
+      done = await send('/entries/fuel-issue/register', { actor, day: $('h_date').value, sheet: { ...sheet, cardHash: fingerprint || undefined }, rows, notDuplicate });
+    }
     posted = { no: done.first === done.last ? done.first : done.first + ' – ' + done.last, at: stamp(done.at), by };
     for (const e of done.entries) { ENTRIES.unshift(e); const L = (LAST[plate(e.veh)] ??= {}); if (e.kmr != null) L.kmr = e.kmr; if (e.hmr != null) L.hmr = e.hmr; }
     const s = STORE.find(x => x.at === $('h_loc').value && x.code === $('h_bowser').value); if (s) { s.stock = +(s.stock - done.litres).toFixed(2); takeFifo(s, done.litres); }
@@ -523,4 +536,29 @@ showSto(); calc(); renderList();
 // The page opens on Manual Entry; Scan & Review is the other tab.
 setPage('manual');
 }
+}
+
+/* ---------- the same card twice ----------
+   The same file is refused outright. A card that reads the same as a posted one (another photo of it) is held until
+   the person says it is a different card. Resolves true only for "It is a different card". */
+function sameCardNotice(dup) {
+  return new Promise(resolve => {
+    const file = dup.how === 'file', day = String(dup.day || '').replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$3-$2-$1');
+    const when = dup.at ? new Date(dup.at).toLocaleString('en-IN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(/\//g, '-') : '';
+    const numbers = dup.first === dup.last ? dup.first : dup.first + ' – ' + dup.last;
+    const box = document.createElement('dialog'); box.className = 'dup-card';
+    box.innerHTML = `<div class="dup-icon" aria-hidden="true">!</div><h2>${file ? 'This stock card is already uploaded' : 'This looks like a card already posted'}</h2>
+      <p>${file ? 'The same file was uploaded and posted before, so it is not read or posted again.' : `${dup.matched} of ${dup.total} entries on this card — same vehicle and litres — are already posted from one card.`}</p>
+      <dl><div><dt>Posted as</dt><dd><a href="/entries/record/${esc(dup.firstId)}" target="_blank" rel="noopener">${esc(numbers)}</a></dd></div>
+        <div><dt>Card date</dt><dd>${esc(day)}${dup.shift ? ' · ' + esc(dup.shift) : ''}${dup.bowser ? ' · Bowser ' + esc(dup.bowser) : ''}</dd></div>
+        <div><dt>Entries</dt><dd>${dup.entries} · ${fmt(dup.litres, 0)} L</dd></div>
+        <div><dt>Posted</dt><dd>${esc(when)}${dup.by ? ' by ' + esc(dup.by) : ''}</dd></div></dl>
+      <div class="dup-actions">${file ? '<button type="button" class="btn primary" data-dup="no">OK</button>'
+        : '<button type="button" class="btn" data-dup="yes">It is a different card — continue</button><button type="button" class="btn primary" data-dup="no">Do not load it</button>'}</div>`;
+    document.body.append(box);
+    const close = answer => { box.close(); box.remove(); resolve(answer); };
+    box.addEventListener('click', event => { const pick = event.target.closest('[data-dup]'); if (pick) close(pick.dataset.dup === 'yes'); });
+    box.addEventListener('cancel', event => { event.preventDefault(); close(false); });
+    box.showModal(); box.querySelector('[data-dup="no"]').focus();
+  });
 }
