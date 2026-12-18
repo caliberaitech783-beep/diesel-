@@ -1,5 +1,6 @@
 // Quick view: the main facts of a document, shown in a side panel when its number is clicked on another page (a GRN
 // on its Purchase Bill, say), so it can be checked without leaving the page. The full record is one click away.
+import { freightTypeName, inHouseTransporter } from './freight-modes.mjs';
 import { byId } from './catalog.mjs';
 import { formatIndentNumber, indentStatus } from './indent-details.mjs';
 import { entrySites } from './entry-sites.mjs';
@@ -24,7 +25,8 @@ function facts(doc, all) {
   switch (doc.type) {
     case 'E1': return [['Quantity', litres(r.litres ?? d.litres ?? d.quantity)], ['Sanctioned', litres(r.sanctioned ?? d.sanction)], ['Priority', text(d.priority)], ['Required by', dmy(d.requiredDate ?? r.requiredDate)]];
     case 'E2': return [['Supplier', supplier], ['Indent', numberOf(find(d.indent)?.number)], ['Quantity', litres(r.litres)], ['Basic rate', rate(r.basicRate ?? per(r.basic, r.litres))],
-      ['Landed rate', rate(r.landedRate)], ['PO value', rupees(r.value ?? r.amount)], ['Expected delivery', dmy(d.deliveryDate)]];
+      ['Landed rate', rate(r.landedRate)], ['PO value', rupees(r.value ?? r.amount)], ['Freight type', text(freightTypeName(d))],
+      ['Transporter', text(d.transporter === inHouseTransporter.code ? inHouseTransporter.name : d.transporter)], ['Vehicle', text(d.vehicleNo)], ['Expected delivery', dmy(d.deliveryDate)]];
     case 'E4': return [['Purchase order', numberOf(find(d.po)?.number)], ['Quantity', litres(d.litres)], ['Vehicle', vehicle], ['Expected delivery', dmy(d.deliveryDate)]];
     case 'E18': return [['Supplier', supplier], ['Vehicle', vehicle], ['Invoice No.', text(d.invoiceNo) || text(d.refDocNo)], ['Invoice qty', litres(d.invoiceQty ?? r.invoiceQty)]];
     case 'E7': return [['Supplier', supplier], ['Purchase order', numberOf(find(d.po)?.number)], ['Material In', text(d.materialIn)], ['Vehicle', vehicle],
