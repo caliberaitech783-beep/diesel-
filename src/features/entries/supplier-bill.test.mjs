@@ -117,10 +117,15 @@ test('Basic Excise Duty and VAT come from the purchase order\'s Rate Master brea
   const rateBreakup = [{ label: 'Basic rate', rate: 92.28703 }, { label: 'Less: Discount on Basic price', rate: 0 }, { label: 'Excise duty', rate: 1.8 },
     { label: 'Additional Excise duty', rate: 2 }, { label: 'Special Additional Excise duty', rate: 0 }, { label: 'AID', rate: 4 }, { label: 'CST', rate: 14.91297 }, { label: 'Landed Rate', rate: 115 }];
   const order = { id: 'po', type: 'E2', number: 'CMLL/POD/SCO/26-27/00005', data: { rateBreakup, transactionType: 'Inter State' } };
-  assert.deepEqual(orderDuties(order), { bedRate: 7.8, vatPercent: 14.9 });
+  assert.deepEqual(orderDuties(order), { bedRate: 7.8, vatPercent: 14.9000025278 }, 'VAT % as it is, not rounded to 14.9');
   const grn = { id: 'g', type: 'E7', site: 'Sasti OC', day, number: 'CMLL/GRN/SCO/26-27/00003', data: { po: 'po', supplier: 'RELIANCE INDUSTRIES LTD(BG)', refDocNo: '118211', materials: [{ material: 'Diesel (HSD BS VI)', invoiceQty: 35000, receivedQty: 35000, rate: 92.28703 }] } };
   const bill = grnBill(grn, [order, grn]);
-  assert.deepEqual([bill.bedRate, bill.vatPercent], [7.8, 14.9]);
+  assert.deepEqual([bill.bedRate, bill.vatPercent], [7.8, 14.9000025278]);
+  // CST ₹2.20 on ₹87.80: 2.5056947608 %, not 2.51 %, so 20 kL bills ₹18,00,000 like its order, not ₹18,00,076.
+  const plain = { id: 'p2', type: 'E2', number: 'P2', data: { rateBreakup: [{ label: 'Basic rate', rate: 80 }, { label: 'Excise duty', rate: 7.8 }, { label: 'CST', rate: 2.2 }] } };
+  const duties = orderDuties(plain);
+  assert.equal(duties.vatPercent, 2.5056947608);
+  assert.equal(billFigures([{ chq: 20000, rec: 20000, rate: 80 }], { bedRate: duties.bedRate, vatPercent: duties.vatPercent }).pb, 1800000);
   const figures = billFigures(bill.lines, { bedRate: bill.bedRate, vatPercent: bill.vatPercent });
   assert.equal(figures.pb, 4025000, '35,000 L at the landed ₹115');
   assert.deepEqual(orderDuties({ data: { exciseRate: 5, vatPercent: 12 } }), { bedRate: 5, vatPercent: 12 }, 'an older order keeps its typed figures');

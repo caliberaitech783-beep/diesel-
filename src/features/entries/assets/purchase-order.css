@@ -303,3 +303,17 @@ dialog.po-preview .po-preview-body :is(dt, dd) { border: 0; padding: 0; min-heig
 @media (max-width:520px) { .po-layout .po-detail-grid, .po-layout .po-vendor-grid { grid-template-columns:minmax(0,1fr); } }
 /* To Pay (In House): the transporter is fixed to the company. */
 .po-layout select.is-fixed { background: var(--surface-2, #f1f4f9); pointer-events: none; color: var(--ink, #1f2a44); font-weight: 600; }
+/* PO amendment */
+.po-amend-box{margin:0 0 14px;padding:14px 18px;border:1px solid #f3d38a;background:#fffaf0;border-radius:14px}
+.po-amend-head{display:flex;gap:14px;align-items:flex-start}
+.po-amend-head strong{color:#14213d;font-size:15px}
+.po-amend-head p{margin:3px 0 0;color:#6b5a2a;font-size:13px;line-height:1.45}
+.po-amend-tag{flex:none;padding:4px 10px;border-radius:999px;background:#b45309;color:#fff;font-weight:700;font-size:12px;letter-spacing:.3px}
+.po-amend-why{display:flex;flex-direction:column;gap:5px;margin-top:12px;font-size:13px;font-weight:600;color:#4b5563}
+.po-amend-why textarea{min-height:56px;padding:8px 10px;border:1px solid #d6dbe3;border-radius:8px;font:inherit;font-weight:500}
+.po-amendments{margin:0 0 14px;padding:12px 16px;border:1px solid #e3e8ef;border-radius:14px;background:#fff}
+.po-amendments h2{margin:0 0 8px;font-size:14px;color:#14213d}
+.po-amendments table{width:100%;border-collapse:collapse;font-size:13px}
+.po-amendments th,.po-amendments td{text-align:left;padding:6px 8px;border-bottom:1px solid #eef1f5}
+.po-amendments th{color:#6b7280;font-weight:600;font-size:12px}
+.po-amend-button{background:#b45309!important;border-color:#b45309!important;color:#fff!important}

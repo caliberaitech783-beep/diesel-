@@ -508,7 +508,44 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     replacement.result=calculate(replacement); book(replacement,replacement.result.moves); assignNumber(replacement);
     persist(replacement,doc.maker,'Corrected version'); doc.result.replacement=replacement.id;
   }
+  // PO amendment. Amend PO opens the approved order's form with every field editable; the amendment is a purchase order
+  // of its own (number of the order and -A1, -A2…) that goes through the same approvals. Until it is approved the order
+  // stands as it was; once approved, the order takes the amended details and figures (same record, so its schedules,
+  // GRNs, bills and payments follow it), the earlier version is kept in its amendment history, and the amendment closes.
+  function openAmendment(doc) {
+    return all().find(row=>row.id!==doc.id&&row.type==='E2'&&row.data?.amendOf===doc.data.amendOf&&['Awaiting approval'].includes(row.status));
+  }
+  function amendmentNumber(doc) {
+    const order=get(doc.data.amendOf);
+    check(order&&order.type==='E2'&&order.status==='Posted','The purchase order being amended is not approved. Only an approved purchase order can be amended.');
+    check(!order.data?.amendOf,'Amend the purchase order itself, not one of its amendments.');
+    const open=openAmendment(doc);
+    check(!open,'Amendment '+formatIndentNumber(open?.number||'')+' of this purchase order is awaiting approval. Approve or return it before making another.');
+    if (!doc.number||!doc.result?.amendment) { const no=(Number(order.amendmentNo)||0)+1; doc.number=order.number+'-A'+no; doc.amendmentNo=no; }
+  }
+  function checkAmendment(doc) {
+    const order=get(doc.data.amendOf), shown=v=>'₹ '+Number(v).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}), litres=v=>Number(v).toLocaleString('en-IN')+' L';
+    const live=row=>!['Draft','Returned','Superseded','Rejected','Cancelled'].includes(row.status);
+    const received=all().filter(row=>row.type==='E7'&&live(row)&&row.data?.po===order.id).reduce((sum,row)=>sum+(Number(row.result?.received)||0),0);
+    check(!(Number(doc.result.litres)<received),'The amended quantity '+litres(doc.result.litres)+' is less than the '+litres(received)+' already received on this order.');
+    const paid=all().filter(row=>row.type==='E3'&&live(row)).reduce((sum,row)=>sum+(row.result?.allocations??[]).filter(item=>item.po===order.id||item.reference===order.id).reduce((s,item)=>s+(Number(item.amount)||0),0)+(row.data?.po===order.id&&!(row.result?.allocations??[]).length?Number(row.result?.amount)||0:0),0);
+    check(!(Number(doc.result.value)+1<paid),'The amended PO amount '+shown(doc.result.value)+' is less than the '+shown(paid)+' already paid or in payment on this order.');
+    doc.result={...doc.result,amendment:{of:order.id,number:formatIndentNumber(order.number),no:doc.amendmentNo??((Number(order.amendmentNo)||0)+1),reason:String(doc.data.amendReason??'').trim(),
+      before:{value:order.result.value,litres:order.result.litres}}};
+  }
+  function applyAmendment(doc) {
+    const order=get(doc.data.amendOf), now=new Date().toISOString();
+    check(order&&order.status==='Posted','The purchase order being amended is no longer approved.');
+    const { amendOf: _of, amendReason: _why, ...data }=doc.data, { amendment, approvals, ...result }=doc.result;
+    order.amendments=[...(order.amendments??[]),{no:amendment.no,number:formatIndentNumber(doc.number),amendment:doc.id,reason:amendment.reason,at:now,by:doc.createdBy??doc.maker,
+      before:{data:order.data,result:order.result},after:{value:result.value,litres:result.litres}}];
+    order.data={...data}; order.result={...result,approvals:order.result.approvals??approvals,amended:{no:amendment.no,at:now,amendment:doc.id,number:formatIndentNumber(doc.number)}};
+    order.amendmentNo=amendment.no;
+    persist(order,doc.createdBy??doc.maker,'Amended by '+formatIndentNumber(doc.number)+(amendment.reason?' · '+amendment.reason:''));
+    doc.status='Superseded'; doc.result={...doc.result,appliedTo:{id:order.id,number:formatIndentNumber(order.number)}};
+  }
   function finish(doc) {
+    if (doc.type==='E2'&&doc.data?.amendOf) { applyAmendment(doc); return; }
     // With people on the Payment approver list, an advice waits for their OTPs before it reaches Treasury.
     if (doc.type==='E3' && !doc.result.paymentApprovedBy && holdPayment(doc)) { doc.status='Awaiting approval'; return; }
     if (doc.type==='E3') { doc.status='Awaiting Treasury';doc.result.bankFileAt=new Date().toISOString(); return; }
@@ -597,7 +634,10 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
           if (siteFor && doc.type==='E8') doc.billChecksVersion=1;
           if (doc.type==='E1' && config && !doc.indentItem) doc.indentItem={...config.item};
           if (doc.type==='E3') checkPaymentSites(doc,actor);
-          doc.result=calculate(doc);assignNumber(doc);doc.stage=0;
+          if (doc.type==='E2'&&doc.data.amendOf) amendmentNumber(doc);
+          doc.result=calculate(doc);
+          if (doc.type==='E2'&&doc.data.amendOf) checkAmendment(doc);
+          assignNumber(doc);doc.stage=0;
           if (saveIndent) {
             doc.result={...doc.result,approvals:[],telegramAllowed:false};
             doc.status='Saved';
@@ -632,6 +672,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
         if (action==='Return') { check(typeof body.reason==='string' && body.reason.trim() && body.reason.length<=2000,'Give a return reason.'); doc.status='Returned';log+=' · '+body.reason.trim(); }
         else {
           const updated=calculate(doc);
+          if (doc.result.amendment) updated.amendment=doc.result.amendment;
           check(JSON.stringify(updated)===JSON.stringify(doc.result),'Source balances or limits changed. Return this entry to the maker to recalculate.');
           doc.stage++;
           if (doc.stage===doc.result.approvals.length) finish(doc);

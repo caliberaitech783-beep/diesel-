@@ -22,7 +22,9 @@ export function orderDuties(order) {
   const duty = rate(/^excise duty$/i) + rate(/^additional excise duty$/i) + rate(/^special additional excise duty$/i) + rate(/^aid$/i);
   const before = (Number(rows.find(item => isBasic(item.label))?.rate) || 0) - rate(/discount/i) + duty, cst = rate(/^cst$/i);
   const round = (value, places) => Math.round(value * 10 ** places) / 10 ** places;
-  return { bedRate: typedExcise ?? round(duty, 4), vatPercent: typedVat ?? (before > 0 ? round(cst / before * 100, 2) : 0) };
+  // The percent is not rounded (10 places only drop floating-point noise), so the bill's VAT equals the PO's CST:
+  // 2.2 on 87.8 is 2.5056947608 %, not 2.51 %.
+  return { bedRate: typedExcise ?? round(duty, 4), vatPercent: typedVat ?? (before > 0 ? round(cst / before * 100, 10) : 0) };
 }
 // The bill's material rate: the order's basic rate less its discount on the basic price. An order without a Rate Master
 // breakup bills at the rate typed on it (after its discount), before the excise, VAT and round off of its footer.
@@ -63,6 +65,16 @@ export function earlierInvoice(grn, rows) {
 // Payment Advices paid in advance (each advance's Basic amount for TDS, shared by its PO allocations), less what its
 // earlier bills used. A bill deducts TDS only on its basic above this, so TDS 194Q is deducted once per rupee.
 const live = row => !['Draft', 'Returned', 'Rejected', 'Cancelled', 'Superseded'].includes(row.status);
+// What the purchase order still allows to be billed: its amount less the P.B. amount of its other passed bills. A bill
+// above it is refused until the PO is amended.
+export function poLimit(order, rows, exceptBill) {
+  if (!order?.result || !(Number(order.result.value) > 0)) return null;
+  const number = formatIndentNumber(order.number || '');
+  const billed = rows.filter(row => row.type === 'E8' && row.id !== exceptBill && live(row) && row.status !== 'Draft'
+    && (row.result?.tdsPo === order.id || (row.result?.order && formatIndentNumber(row.result.order) === number))).reduce((sum, row) => sum + (Number(row.result?.pbAmount ?? row.result?.payable) || 0), 0);
+  const value = Math.round(Number(order.result.value) * 100) / 100;
+  return { value, billed: Math.round(billed * 100) / 100, left: Math.round((value - billed) * 100) / 100, amendment: Number(order.amendmentNo) || 0 };
+}
 export function advanceTaxed(order, rows, exceptBill) {
   if (!order) return { left: 0, advances: [] };
   const advances = rows.filter(row => row.type === 'E3' && live(row) && Number(row.result?.tdsBasic) > 0).flatMap(row => {
@@ -88,7 +100,7 @@ export function grnBill(grn, rows, siteName = grn.site, exceptBill, orderOf) {
     city: vendor?.city ?? '', gstin: vendor?.gstin ?? '', pan: vendor?.pan ?? '', tdsNature: vendor?.tdsNature ?? '', tdsPayee: vendor?.tdsPayee ?? '',
     bill: String(d.refDocNo ?? grn.result?.invoice ?? ''), billDate: d.refDocDate ?? '', day: grn.day,
     po: order ? formatIndentNumber(order.number) : formatIndentNumber(grn.result?.order ?? ''), transactionType: order?.data?.transactionType ?? '',
-    ...orderDuties(order), invoice: earlierInvoice(grn, rows), orderId: order?.id ?? '', advanceTaxed: advanceTaxed(order, rows, exceptBill),
+    ...orderDuties(order), invoice: earlierInvoice(grn, rows), orderId: order?.id ?? '', advanceTaxed: advanceTaxed(order, rows, exceptBill), poLimit: poLimit(order, rows, exceptBill),
     grn: { no: formatIndentNumber(grn.number || ''), day: grn.day, challan: String(d.refDocNo ?? ''), vehicle: d.vehicleNo ?? grn.result?.vehicle ?? '' },
     lines: rowsOf(d.materials).map(line => ({ po: order ? formatIndentNumber(order.number) : '', material: materialName(line.material), hsn: hsnOf(line.material), unit: 'Litre',
       rate: basic ?? (Number(line.rate) || 0), rateSource: basic ? 'Basic rate' : 'GRN rate', chq: Number(line.invoiceQty) || 0, rec: Number(line.receivedQty) || 0 })) };

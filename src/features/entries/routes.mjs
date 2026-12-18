@@ -502,6 +502,20 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
       catch(error) { return res.status(422).send(error.message); }
     }
     const blank=store.fresh(t.id,a);
+    // Amend PO: the approved order's form with all its details, every field editable, saved as its amendment.
+    if (t.id==='E2'&&typeof req.query.amend==='string') {
+      let order;
+      try { order=store.read(req.query.amend,a.site); } catch { order=null; }
+      if (!order||order.type!=='E2') return res.status(404).send('That purchase order was not found at this site. Open Amend PO from the approved purchase order.');
+      if (order.status!=='Posted'||order.data?.amendOf) return res.status(409).send('Only an approved purchase order can be amended.');
+      if (order.site!==a.site) return res.status(409).send('Open the purchase order from its own site ('+order.site+') to amend it.');
+      const open=store.list(a.site).find(row=>row.type==='E2'&&row.data?.amendOf===order.id&&['Draft','Returned','Awaiting approval'].includes(row.status));
+      if (open) return res.redirect(303,'/entries/record/'+open.id);
+      blank.data={...order.data,amendOf:order.id,amendReason:''};
+      blank.selectedSite=order.site;
+      blank.amending={id:order.id,number:order.number,no:(Number(order.amendmentNo)||0)+1};
+      return res.send(detailPage(a,blank,store.list(a.site),[],null,store.definition(t.id,a.site)));
+    }
     // The transfers show the stock lots of each storage location.
     if (['E19','E20','E22'].includes(t.id)) a.transferStock=store.transferStock();
     // A new purchase order shows a site only after the person has picked it on the form.

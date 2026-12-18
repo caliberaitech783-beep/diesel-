@@ -100,6 +100,17 @@ import { billFigures, passFigures } from './supplier-bill-figures.js';
       // Where the PO's advances already carried TDS, the base says so: bill basic less what was taxed on the advances.
       const on = sheet.querySelector('[data-pb="tdsOn"]');
       if (on && pass.taxedBefore) { on.textContent = two(pass.tdsOn) + ' (basic ' + two(bill.base) + ' − ' + two(pass.taxedBefore) + ' taxed on advance ' + chosen.advanceTaxed.advances.map(item => item.number).join(', ') + ')'; }
+      // A bill above what its PO allows is refused: the warning offers Amend PO.
+      let over = sheet.querySelector('[data-pb-over]');
+      const limit = chosen?.poLimit, excess = limit ? Math.round((bill.pb - limit.left) * 100) / 100 : 0;
+      if (limit && excess > 1) {
+        if (!over) { over = document.createElement('div'); over.className = 'pb-over'; over.dataset.pbOver = ''; sheet.querySelector('[data-pb="pb"]')?.closest('.pb-srow')?.after(over); }
+        over.replaceChildren();
+        const text = document.createElement('span');
+        text.textContent = 'P.B. amount is ₹ ' + two(excess) + ' more than PO ' + chosen.po + ' allows (₹ ' + two(limit.left) + '). The bill cannot be passed until the PO is amended.';
+        const link = document.createElement('a'); link.className = 'pb-amend'; link.href = '/entries/new/E2?amend=' + encodeURIComponent(chosen.orderId); link.target = '_blank'; link.rel = 'noopener'; link.textContent = 'Amend PO';
+        over.append(text, link);
+      } else over?.remove();
       return { bill, pass };
     }
 

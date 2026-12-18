@@ -69,7 +69,9 @@ export function evaluate(doc, all, moves, policy = entryPolicy(), siteConfig) {
   const { site, day, id } = doc;
   const records = all.filter(row => row.id !== id && row.site === site && row.day <= day);
   const posted = type => records.filter(row => row.type === type && row.status === 'Posted');
-  const reserved = type => all.filter(row => row.site === site && row.id !== id && row.type === type && !['Draft','Returned','Superseded'].includes(row.status));
+  // A PO amendment awaiting approval does not hold indent quantity of its own, and the order it amends gives way to it.
+  const reserved = type => all.filter(row => row.site === site && row.id !== id && row.type === type && !['Draft','Returned','Superseded'].includes(row.status)
+    && !row.data?.amendOf && !(doc.data?.amendOf && row.id === doc.data.amendOf));
   function linked(key,type) {
     const found = posted(type).find(row => row.id === doc.data[key]);
     if (found) return found;

@@ -7,7 +7,7 @@ export function purchaseOrderIndents(doc, rows, actor) {
   if (!site || site !== doc.site || site !== actor.site) return [];
   const local = rows.filter(row => row.site === site);
   return sourceChoices({ source: 'E1' }, doc, local, actor).map(row => {
-    const ordered = local.filter(order => order.type === 'E2' && order.id !== doc.id && order.data.indent === row.id
+    const ordered = local.filter(order => order.type === 'E2' && order.id !== doc.id && order.data.indent === row.id && !order.data?.amendOf && order.id !== doc.data?.amendOf
       && !['Draft', 'Returned', 'Superseded'].includes(order.status)).reduce((sum, order) => sum + Number(order.result.litres ?? 0), 0);
     // The indent's required date becomes the order's delivery date when the indent is chosen.
     return { value: row.id, label: formatIndentNumber(row.number), site, day: row.day, required: indentDueDate(row),
