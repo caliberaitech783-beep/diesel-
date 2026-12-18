@@ -101,6 +101,7 @@ export function cardsList(cards, { q = '', issues = [] } = {}) {
 }
 
 // A posted card as a PDF on A4 landscape: letterhead, sheet details and checks, every entry, and the scan pages after.
+// The downloaded card carries no entry numbers.
 export async function cardPdf(card, scans = []) {
   const pdf = await PDFDocument.create(), regular = await pdf.embedFont(StandardFonts.Helvetica), bold = await pdf.embedFont(StandardFonts.HelveticaBold);
   const ink = rgb(0.08, 0.1, 0.14), line = rgb(0.6, 0.64, 0.7), red = rgb(0.64, 0.17, 0.17), W = 841.89, H = 595.28, left = 30, right = W - 30;
@@ -112,14 +113,14 @@ export async function cardPdf(card, scans = []) {
   const fit = (value, width, size = 8, font = regular) => { let v = latin(value); while (v && font.widthOfTextAtSize(v, size) > width) v = v.slice(0, -1); return v; };
   fresh();
   text('DIESEL ISSUE REGISTER - STOCK CARD', left, y, 12, bold); y -= 16;
-  text(`${card.location} - ${dmy(card.day)} - ${card.shift} shift - Bowser ${card.bowser} - ${card.entries.length} entries - ${fmt(card.litres, 0)} L - ${card.first === card.last ? card.first : card.first + ' to ' + card.last}`, left, y, 9); y -= 16;
+  text(`${card.location} - ${dmy(card.day)} - ${card.shift} shift - Bowser ${card.bowser} - ${card.entries.length} entries - ${fmt(card.litres, 0)} L`, left, y, 9); y -= 16;
   const pairs = sheetRows(card), colW = (right - left) / 4;
   pairs.forEach(([k, v], i) => { const x = left + (i % 4) * colW, yy = y - Math.floor(i / 4) * 22; text(k, x, yy, 7, regular, line); text(v || '-', x, yy - 10, 9, bold); });
   y -= Math.ceil(pairs.length / 4) * 22 + 6;
   const notes = accepted(card);
   text(notes.length ? 'Sheet checks accepted: ' + notes.map(([c, r]) => c + ' (' + r + ')').join('; ') : 'All four sheet checks matched.', left, y, 8, regular, notes.length ? red : ink); y -= 12;
   text(`Reviewed by ${card.reviewedBy || '-'} - posted by ${card.createdBy || '-'} on ${when(card.at)}`, left, y, 8); y -= 16;
-  const cols = [['S.No.', 30], ['Card S.No.', 44], ['Time', 36], ['Vehicle', 80], ['HMR', 56, 1], ['KMR', 62, 1], ['Qty (L)', 44, 1], ['Operator / Driver', 92], ['Run', 58, 1], ['Average', 70, 1], ['On review', 150], ['Entry No.', 0]];
+  const cols = [['S.No.', 30], ['Card S.No.', 44], ['Time', 36], ['Vehicle', 80], ['HMR', 56, 1], ['KMR', 62, 1], ['Qty (L)', 44, 1], ['Operator / Driver', 92], ['Run', 58, 1], ['Average', 70, 1], ['On review', 0]];
   const last = right - left - cols.slice(0, -1).reduce((s, c) => s + c[1], 0); cols[cols.length - 1][1] = last;
   const header = () => { let x = left; page.drawRectangle({ x: left, y: y - 4, width: right - left, height: 15, color: rgb(0.93, 0.95, 0.97) });
     for (const [label, w, num] of cols) { const v = latin(label); text(v, num ? x + w - 4 - bold.widthOfTextAtSize(v, 7.5) : x + 3, y, 7.5, bold); x += w; } y -= 16; };
@@ -127,7 +128,7 @@ export async function cardPdf(card, scans = []) {
   card.entries.forEach((doc, i) => {
     if (y < 40) { fresh(); header(); }
     const d = doc.data, r = doc.result ?? {}, flag = [d.flags, d.override ? 'Accepted: ' + d.override : ''].filter(Boolean).join(' - ');
-    const values = [i + 1, d.cardSerial ?? '', d.time ?? '', d.vehicle, fmt(d.hmr, 1), fmt(d.kmr, 1), fmt(d.litres, 0), d.driver ?? '', run(r) || '-', average(r) || '-', flag || 'OK', formatIndentNumber(doc.number)];
+    const values = [i + 1, d.cardSerial ?? '', d.time ?? '', d.vehicle, fmt(d.hmr, 1), fmt(d.kmr, 1), fmt(d.litres, 0), d.driver ?? '', run(r) || '-', average(r) || '-', flag || 'OK'];
     let x = left;
     cols.forEach(([, w, num], c) => { const v = fit(values[c], w - 6, 7.5); text(v, num ? x + w - 4 - regular.widthOfTextAtSize(v, 7.5) : x + 3, y, 7.5, regular, c === 10 && flag ? red : ink); x += w; });
     page.drawLine({ start: { x: left, y: y - 4 }, end: { x: right, y: y - 4 }, thickness: 0.4, color: line });
