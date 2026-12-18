@@ -1,5 +1,5 @@
 // Dropdowns keep their normal single-click opening. Moving forward requires a complete field.
-// A quick second Enter can still open choices before focus moves to the next field.
+// One Enter on a completed field moves to the next field; on an empty dropdown it opens the choices.
 {
   const form = document.querySelector('#entry-form');
   if (form) {
@@ -119,10 +119,10 @@
       if (!next(field) && !picker(field) && !incomplete(field)) return;
       event.preventDefault();
       if (event.repeat) return;
-      if (pending?.field === field && pending.source === 'keyboard') {
-        cancel();
-        if (!open(field)) move(field);
-      } else wait(field, 'keyboard');
+      // One Enter: a completed field moves straight to the next one; an empty list opens its choices to pick from.
+      cancel();
+      if ((incomplete(field) || !String(field.value ?? '').trim()) && open(field)) return;
+      move(field);
     });
     document.addEventListener('pointerdown', () => { cancel(); mouse = null; }, true);
     form.addEventListener('pointerdown', event => {
