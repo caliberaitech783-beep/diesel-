@@ -183,3 +183,24 @@ test('the card serial number of each line is read from the stock card', async ()
   assert.equal(card.rows[0].serial, '17');
 });
 
+
+test('a downloaded stock card PDF shows no entry numbers', async () => {
+  const { cardPdf, postedCards } = await import('./fuel-cards.mjs');
+  const { PDFDocument } = await import('pdf-lib');
+  const register = JSON.stringify({ ref: 'r1', bowser: 'B13' });
+  const rows = [{ id: 'a', type: 'E11', status: 'Posted', number: 'CMLL/VFI/JOC/26-27/00777', day: '2026-12-18', created: '2026-12-18T07:00:00Z', data: { register, location: 'Jayant OC', shift: 'Morning', vehicle: 'V333', litres: 100 }, result: {} }];
+  const bytes = await cardPdf(postedCards(rows)[0], []);
+  const { inflateSync } = await import('node:zlib');
+  const file = Buffer.from(bytes), parts = [];
+  for (let at = file.indexOf('stream'); at >= 0; at = file.indexOf('stream', at + 6)) {
+    const start = at + (file[at + 6] === 13 ? 8 : 7), end = file.indexOf('endstream', start);
+    if (end < 0) break;
+    try { parts.push(inflateSync(file.subarray(start, end)).toString('latin1')); } catch { /* not a compressed stream */ }
+    at = end;
+  }
+  const raw = parts.join('\n');
+  assert.ok((await PDFDocument.load(bytes)).getPageCount() >= 1);
+  const hex = value => Buffer.from(value, 'latin1').toString('hex').toUpperCase();
+  assert.ok(raw.toUpperCase().includes(hex('V333')), 'the vehicle is on the card');
+  assert.ok(!raw.toUpperCase().includes(hex('00777')) && !raw.toUpperCase().includes(hex('Entry No')), 'no entry number on the card');
+});
