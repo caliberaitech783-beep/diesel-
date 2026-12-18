@@ -98,7 +98,7 @@ export function materialInView(doc, link) {
   const shown = value => value === undefined || value === null || value === '' ? '—' : esc(figure(value));
   const list = rows => `<dl class="order-view-list">${rows.map(([label, value]) => `<div><dt>${esc(label)}</dt><dd>${value}</dd></div>`).join('')}</dl>`;
   const files = (Array.isArray(d.invoiceFile) ? d.invoiceFile : []).map(file => `<a href="/entries/file/${esc(file.id)}">${esc(file.name)}</a>`).join(', ');
-  return `<div class="order-view"><div class="ds-shell order-dispatch order-view-record"><div class="ds-top"><strong>Material In/Gate Entry</strong></div><div class="ds-body">
+  return `<div class="order-view mi-view"><div class="ds-shell order-dispatch order-view-record"><div class="ds-top"><strong>Material In/Gate Entry</strong></div><div class="ds-body">
     <section class="ds-section"><h2 class="ds-head">Delivery reference</h2>${list([['Site', shown(d.receivingSite ?? r.site ?? d.location ?? doc.site)], ['Posting Date', shown(date(doc.day))], ['Gate Entry Time (IST)', shown(d.gateTime ? d.gateTime + ' ' + (d.gateAmPm ?? '') : '')],
       ['Delivery / Diversion Schedule No.', link(d.ds) || shown(r.schedule)], ['Dispatched Quantity (L)', shown(r.scheduled)], ['Party Name', shown(r.party)], ['Purchase Order No.', link(r.orderId) || shown(r.order)], ['Material Name', shown(r.material)]])}</section>
     <section class="ds-section"><h2 class="ds-head">Invoice details</h2>${list([['Invoice No.', shown(d.invoiceNo)], ['Invoice Date', shown(date(d.invoiceDate))], ['Invoice Amount (₹)', shown(d.invoiceAmount)],
