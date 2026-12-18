@@ -251,3 +251,14 @@ test('payment advices paid before get their voucher rebuilt once: one voucher, T
   assert.equal(after.result.paymentVoucher.id, voucher.id, 'the voucher keeps its number');
   assert.ok(again);
 });
+
+test('an advance PO offers its basic value for TDS however its basic row is labelled, and from the typed rate of a footer PO', t => {
+  const w = setup(t);
+  const labelled = w.put('E2', { supplier, terms: 'Advance', litres: 1000, rateBreakup: JSON.stringify([{ label: 'Basic Rate (₹/Ltr)', rate: 80 }, { label: 'Basic Excise Duty', rate: 10 }, { label: 'VAT', rate: 10 }]) }, { value: 100000, vat: 10, litres: 1000 });
+  const footer = w.put('E2', { supplier, terms: 'Advance', litres: 500, rateAfter: 84.5, footerRows: JSON.stringify([{ head: 'Basic Excise Duty', legend: 'OQA', rate: 7.8 }]) }, { value: 50000, vat: 10, litres: 500 });
+  const offered = new Map(w.store.paymentReferences(actor(), { day }).map(row => [row.id, row]));
+  assert.equal(offered.get(labelled.id).basic, 80000);
+  assert.equal(offered.get(footer.id).basic, 42250);
+  const preview = w.store.previewPayment(actor(), { day, data: { references: [{ reference: labelled.id, kind: 'Order', amount: 100000 }], tdsPercent: 0.1, tdsBasic: 80000 } });
+  assert.deepEqual([preview.tdsBase, preview.tds], [80000, 80]);
+});

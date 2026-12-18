@@ -1,3 +1,4 @@
+import { basicRate as orderBasicRate } from '../entries/supplier-bills.mjs';
 import { breakupOf } from '../entries/assets/purchase-order-rates.js';
 const cents = value => Math.round((value + Number.EPSILON) * 100) / 100;
 const active = doc => !['Draft', 'Returned', 'Superseded'].includes(doc.status);
@@ -46,8 +47,9 @@ export function paymentReferences(doc, rows, sites = adviceSites(doc, rows)) {
   const anyOrder = new Map(rows.filter(row => row.type === 'E2' && row.status === 'Posted').map(row => [row.id, row]));
   const orderRow = row => {
     const paid = total(item => item.po === row.id, true), reserved = total(item => item.po === row.id, false);
-    // The PO's basic value (basic rate × litres, without excise and VAT): the suggested Basic amount for TDS on an advance.
-    const basicRate = Number(breakupOf(row.data?.rateBreakup).find(item => /^basic rate$/i.test(item.label ?? ''))?.rate), litres = Number(row.result?.litres ?? row.data?.litres);
+    // The PO's basic value (basic rate less discount × litres, without excise and VAT): the suggested Basic amount for TDS on
+    // an advance. The basic row is found however it is labelled, and a PO with footer duties uses its typed rate.
+    const basicRate = Number(orderBasicRate(row)), litres = Number(row.result?.litres ?? row.data?.litres);
     return { id: row.id, kind: 'Order', module: 'Purchase order', number: row.number, entryNumber: row.number, poNumber: row.number, day: row.day, po: row.id, site: row.site,
       ...(basicRate > 0 && litres > 0 ? { basic: cents(basicRate * litres) } : {}),
       supplier: row.data.supplier, total: Number(row.result.value), vat: Number(row.result.vat ?? 0), paid, reserved,
