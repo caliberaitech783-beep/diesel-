@@ -46,7 +46,9 @@ test('passing a bill posts it at its P.B. amount and refuses mismatches with the
   assert.throws(() => accountsAndClose.E8({ ...values, companyGstin: '27AAF' }, context()), /company GSTIN 27AAF is not 15 characters/);
   assert.throws(() => accountsAndClose.E8({ ...values, invoiceFile: undefined }, context()), /Attach the supplier invoice/);
   assert.throws(() => accountsAndClose.E8({ ...values, passDate: undefined }, context()), /Select the pass date/);
-  assert.throws(() => accountsAndClose.E8({ ...values, bill: 'OTHER' }, context()), /bill number on the GRN CMLL\/GRN\/JOC\/26-27\/00001 is 606189449/);
+  // The bill number can be typed to the supplier's own number; an empty one is refused.
+  assert.doesNotThrow(() => accountsAndClose.E8({ ...values, bill: 'INV/26-27/778' }, context()));
+  assert.throws(() => accountsAndClose.E8({ ...values, bill: '  ' }, context()), /Enter the bill number/);
   const passed = { id: 'bill-0', type: 'E8', status: 'Posted', number: 'CMLL/SBM/JOC/26-27/00001', data: { grn: 'grn-1', party: 'SANA PETROLEUM', bill: '606189449', billDate: day }, result: {} };
   assert.throws(() => accountsAndClose.E8(values, context([grn, order, passed])), /already passed for the GRN/);
 });

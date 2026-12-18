@@ -14,7 +14,10 @@ export function supplierBillPass(d, c) {
   const location = locationName(grn.site) || grn.site;
   check(d.location === location, 'The bill ' + bill.bill + ' belongs to ' + location + ', not ' + d.location + '. Choose ' + location + ' as the location.');
   check(d.party === bill.party, 'The party on ' + which + ' is ' + bill.party + '. Choose that party for its bill.');
-  check(bill.bill && d.bill === bill.bill, 'The bill number on ' + which + ' is ' + (bill.bill || 'missing') + '. Pick the bill again from the pending bills.');
+  // The bill number starts from the GRN's challan and may be typed to the supplier's own bill number.
+  d.bill = String(d.bill ?? '').trim();
+  check(d.bill, 'Enter the bill number.');
+  check(d.bill.length <= 60, 'The bill number can be at most 60 characters.');
   check(d.billDate === bill.billDate, 'The bill date on ' + which + ' is ' + shown(bill.billDate) + '. Pick the bill again from the pending bills.');
   check(d.billDate <= c.doc.day, 'The bill is dated ' + shown(d.billDate) + ', after the receiving date ' + shown(c.doc.day) + '. Choose a receiving date on or after the bill date.');
   check(bill.lines.length, which + ' has no material lines, so there is nothing to bill. Open the GRN and check its material details.');
