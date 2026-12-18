@@ -16,8 +16,9 @@ import { dmy, isoDay, istDate } from '../date-format/date-format.mjs';
 const text = value => typeof value === 'string' ? value.trim().slice(0, 100) : '';
 const date = value => validDate(value) ? value : '';
 
-// Indents are listed once saved (Saved, then Approved when sanctioned); drafts only when the Draft filter is chosen.
-export const isRegisterRecord = (row, filters) => row.type!=='E1' || indentStatus(row)==='Saved' || (filters?.status==='Draft' && row.status==='Draft');
+// Indents are listed once saved (Saved, then Approved when sanctioned). A new draft shows only under the Draft filter, but an
+// indent that was saved and then opened with Edit stays in the list as Draft, so Edit never makes it look deleted.
+export const isRegisterRecord = (row, filters) => row.type!=='E1' || indentStatus(row)==='Saved' || (row.status==='Draft' && (filters?.status==='Draft' || (row.reopened===true && !filters?.status)));
 // The three states an indent register filters by.
 export const indentState = row => row.status==='Draft'?'Draft':row.status==='Posted'?'Approved':'Saved';
 

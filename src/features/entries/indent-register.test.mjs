@@ -8,7 +8,7 @@ import { createLocalWorkspace } from '../local-workspace/app.mjs';
 import { createEntryStore } from './entry-store.mjs';
 import { filterRegister,registerFilters } from './entry-register.mjs';
 import { businessDay } from './entry-rules.mjs';
-import { roleKey } from './review-masters.mjs';
+import { roleKey, review } from './review-masters.mjs';
 
 test('indent registers include saved and earlier submitted indents while excluding drafts and keeping other entry workflows',()=>{
   const rows=['Draft','Saved','Awaiting approval','Posted','Returned','Superseded'].map((status,index)=>({
@@ -63,4 +63,16 @@ test('indent records, totals and exports leave drafts out unless the Draft filte
   assert.equal(response.status,200,await response.clone().text());
   const html=await (await fetch(origin+'/entries/type/E1',{headers})).text();
   assert.match(html,new RegExp(draft.number));assert.match(html,/Records <small>2<\/small>/);
+});
+
+test('an indent opened with Edit stays in the indent list as Draft instead of looking deleted', t => {
+  const db = openDieselDatabase(':memory:'); t.after(() => db.close());
+  const role = roleKey('Site In-charge'), actor = { site: 'Jayant', id: 'Jayant-' + role, profile: role }, store = createEntryStore(db), day = businessDay();
+  const saved = store.write(randomUUID(), actor, { type: 'E1', day, action: 'Save indent', rev: 0, data: { litres: 70000, requiredBy: 2, reason: review.reasons[0] } });
+  const edited = store.write(saved.id, actor, { action: 'Edit', rev: saved.rev });
+  assert.equal(edited.status, 'Draft');
+  const listed = filterRegister(store.list('Jayant'), 'E1', registerFilters({}));
+  assert.deepEqual(listed.map(row => [row.id, row.status]), [[saved.id, 'Draft']], 'still listed, marked Draft');
+  const draft = store.write(randomUUID(), actor, { type: 'E1', day, action: 'Save draft', rev: 0, data: { litres: 100, requiredBy: 2 } });
+  assert.ok(!filterRegister(store.list('Jayant'), 'E1', registerFilters({})).some(row => row.id === draft.id), 'a new draft still shows only under the Draft filter');
 });
