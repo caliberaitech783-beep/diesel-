@@ -654,3 +654,17 @@ section.ws-group { margin: 0 0 18px; }
 .ws-card-actions .ws-new, .ws-card-actions button.ws-new { padding: 5px 12px; font-size: 13px; }
 .ws-card:not(:has(.ws-card-actions)) .ws-card-open { padding-bottom: 14px; }
 @media (max-width: 640px) { .ws-card { min-height: 0; } }
+
+/* Every area on its own line, no counts; cards of a row share one height with New entry level at the bottom. */
+.ws-board { display: block; }
+.ws-board > .ws-group { margin: 0 0 22px; }
+.ws-group > h2 { margin: 0 0 10px; }
+.ws-board .ws-cards, .ws-board .ws-span-1 .ws-cards, .ws-board .ws-span-2 .ws-cards, .ws-board .ws-span-3 .ws-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.ws-card { height: 100%; }
+.ws-card-open { padding: 16px 16px 0; }
+.ws-card .ws-text small { margin-top: 2px; }
+.ws-card-actions { margin-top: auto; padding: 14px 16px 16px 68px; }
+.ws-card:not(:has(.ws-card-actions)) .ws-card-open { padding-bottom: 16px; }
+@media (max-width: 1280px) { .ws-board .ws-cards, .ws-board .ws-span-1 .ws-cards, .ws-board .ws-span-2 .ws-cards, .ws-board .ws-span-3 .ws-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 900px) { .ws-board .ws-cards, .ws-board .ws-span-1 .ws-cards, .ws-board .ws-span-2 .ws-cards, .ws-board .ws-span-3 .ws-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .ws-board .ws-cards, .ws-board .ws-span-1 .ws-cards, .ws-board .ws-span-2 .ws-cards, .ws-board .ws-span-3 .ws-cards { grid-template-columns: minmax(0, 1fr); } }
