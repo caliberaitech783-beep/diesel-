@@ -9,7 +9,7 @@ import { mayApproveEntry } from './approval-roles.mjs';
 import { entryPolicy } from './entry-policy.mjs';
 import { siteDefinition, siteEntryTypes } from './site-masters.mjs';
 import { siteDocumentSeries } from './site-document-number.mjs';
-import { indentSeries, requiredDays, formatIndentNumber } from './indent-details.mjs';
+import { indentSeries, requiredDays, formatIndentNumber, indentFormData, indentDueDate } from './indent-details.mjs';
 import { documentLocationCode, documentNumberLabel } from './document-numbering.mjs';
 import { migrateHistoricalDocumentNumbers } from './historical-document-numbering.mjs';
 import { transferTarget } from './transfer-destination.mjs';
@@ -609,8 +609,12 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
         const refusal=changeRefusal(doc,actor,{admin:body.admin===true,verb:'edited'});
         check(!refusal,refusal);
         checkLocks(doc);
+        // The indent as it was approved, so the new approval request can say what changed.
+        const was=indentFormData(doc), previous={litres:Number(doc.result?.requested??was.litres),sanctioned:doc.result?.sanctioned,approvedBy:doc.result?.approvedBy,approvedAt:doc.result?.approvedAt,
+          sanctionQuantity:was.sanctionQuantity,requiredBy:was.requiredBy,requiredDate:indentDueDate({...doc,data:was}),reason:was.reason,remarks:was.remarks,day:doc.day};
         if (doc.result) { if (doc.result.sanctioned!=null && doc.data?.sanctionQuantity==null) doc.data={...doc.data,sanctionQuantity:doc.result.sanctioned};
           doc.result={...doc.result,litres:doc.result.requested??doc.result.litres,approvedBy:undefined,sanctioned:undefined,previousSanction:doc.result.sanctioned}; }
+        doc.result={...doc.result,previous,editedBy:actor.employee?.name??actor.requestedBy??actor.name??actor.id,editedAt:new Date().toISOString()};
         if (doc.maker!==actor.id) { doc.result={...doc.result,editedFrom:doc.maker}; doc.maker=actor.id; }
         doc.status='Draft'; doc.stage=0; doc.reopened=true;
       }
@@ -874,7 +878,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
   function approveIndent(id,{sanctioned,by}) {
     const doc=get(id);
     if (!doc || doc.type!=='E1' || doc.status!=='Saved' || !(sanctioned>0)) return false;
-    doc.result={...doc.result,requested:doc.result.requested??doc.result.litres,litres:sanctioned,sanctioned,approvedBy:by};
+    doc.result={...doc.result,requested:doc.result.requested??doc.result.litres,litres:sanctioned,sanctioned,approvedBy:by,approvedAt:new Date().toISOString()};
     doc.status='Posted';
     persist(doc,by||'Approver','Approved · sanctioned '+sanctioned+' L');
     return true;
