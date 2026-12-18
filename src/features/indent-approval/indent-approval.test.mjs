@@ -468,3 +468,16 @@ test('Save PO asks the listed approvers, and their decision posts or returns the
   assert.doesNotMatch(page, /value="Edit"/);
   assert.equal((await write(id, { action: 'Edit', rev: po.rev })).status, 422);
 });
+
+test('an edited indent goes to Telegram again saying what was approved, what changed and what is asked now', () => {
+  const edited = doc({ data: { litres: 12000, requiredBy: 3, reason: 'Operational demand', sanctionQuantity: 20000 },
+    result: { litres: 12000, editedBy: 'Praful', editedAt: '2026-12-18T11:40:00.000Z',
+      previous: { litres: 10000, sanctioned: 15000, approvedBy: 'Suyog', approvedAt: '2026-12-18T10:30:00.000Z', requiredDate: '2026-11-26', reason: 'Operational demand', remarks: '' } } });
+  const { caption, rows } = indentSummary(edited);
+  assert.match(caption, /^✏️ Diesel indent .* · EDITED, approve again/);
+  assert.match(caption, /Earlier\nRequested: 10,000 litres\nApproved by Suyog · .*\nSanctioned: 15,000 litres \(5,000 L more than requested\)/);
+  assert.match(caption, /Changed by Praful on .*\nQuantity: 10,000 litres → 12,000 litres\nSanction quantity \(proposed\): 15,000 litres → 20,000 litres/);
+  assert.match(caption, /Now asked\nQuantity: 12,000 litres\nSanction proposed: 20,000 litres \(8,000 L more than requested\)/);
+  assert.match(caption, /The earlier approval no longer stands\.$/);
+  assert.ok(new Map(rows).has('Earlier'));
+});

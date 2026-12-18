@@ -20,9 +20,31 @@ export function indentSummary(doc) {
   const rows = [['Indent number', number], ['Indent date', formatIndentDate(doc.day)], ['Site / location', doc.site], ['Requested by', requester],
     ['Item', doc.indentItem?.name ?? doc.result?.item ?? 'Diesel'], ['Quantity', quantity], ...(Number(data.sanctionQuantity) > 0 ? [['Sanction quantity (proposed)', Number(data.sanctionQuantity).toLocaleString('en-IN') + ' litres']] : []),
     ['Required date', due], ['Reason', data.reason ?? ''], ['Remarks', data.remarks ?? '']];
+  const previous = doc.result?.previous;
+  if (previous) return { number, ...editedSummary(doc, { number, data, litres, due, requester, rows }), litres: Number.isFinite(litres) && litres > 0 ? litres : null };
   const caption = ['Diesel indent ' + number, 'Site: ' + doc.site, 'Quantity: ' + quantity,
     due && 'Required: ' + due, requester && 'Requested by: ' + requester].filter(Boolean).join('\n').slice(0, 700);
   return { number, rows, caption, litres: Number.isFinite(litres) && litres > 0 ? litres : null };
+}
+
+// An approved indent edited and saved again: what was approved, what changed (old → new) and what is asked now.
+const L = value => Number(value).toLocaleString('en-IN', { maximumFractionDigits: 2 }) + ' litres';
+const beyond = (sanction, asked) => Number(sanction) > Number(asked) ? ' (' + Number(Number(sanction) - Number(asked)).toLocaleString('en-IN', { maximumFractionDigits: 2 }) + ' L more than requested)' : '';
+function editedSummary(doc, { number, data, litres, due, requester, rows }) {
+  const p = doc.result.previous, proposed = Number(data.sanctionQuantity) > 0 ? Number(data.sanctionQuantity) : null;
+  const earlier = ['Requested: ' + L(p.litres),
+    p.approvedBy ? 'Approved by ' + p.approvedBy + (p.approvedAt ? ' · ' + when(p.approvedAt) : '') : '',
+    p.sanctioned != null ? 'Sanctioned: ' + L(p.sanctioned) + beyond(p.sanctioned, p.litres) : ''].filter(Boolean);
+  const pairs = [['Quantity', L(p.litres), L(litres)], ['Sanction quantity (proposed)', p.sanctioned != null ? L(p.sanctioned) : '—', proposed != null ? L(proposed) : '—'],
+    ['Required date', formatIndentDate(p.requiredDate), due], ['Reason', p.reason ?? '', data.reason ?? ''], ['Remarks', p.remarks ?? '', data.remarks ?? '']];
+  const changed = pairs.filter(([, before, after]) => String(before ?? '') !== String(after ?? '')).map(([label, before, after]) => label + ': ' + (before || '—') + ' → ' + (after || '—'));
+  const by = doc.result.editedBy ? ' by ' + doc.result.editedBy : '', at = doc.result.editedAt ? ' on ' + when(doc.result.editedAt) : '';
+  const now = ['Quantity: ' + L(litres), proposed != null ? 'Sanction proposed: ' + L(proposed) + beyond(proposed, litres) : '', due && 'Required: ' + due, data.reason && 'Reason: ' + data.reason].filter(Boolean);
+  const caption = ['✏️ Diesel indent ' + number + ' · EDITED, approve again', 'Site: ' + doc.site, requester && 'Requested by: ' + requester, '',
+    'Earlier', ...earlier, '', 'Changed' + by + at, ...(changed.length ? changed : ['Saved again with no change']), '', 'Now asked', ...now, '',
+    'The earlier approval no longer stands.'].filter(line => line !== false && line !== undefined).join('\n').slice(0, 1000);
+  const extra = [['Edited', 'Approve again · the earlier approval no longer stands'], ['Earlier', earlier.join(' · ')], ['Changed' + by + at, changed.join(' · ') || 'No change']];
+  return { rows: [...rows.slice(0, 4), ...extra, ...rows.slice(4)], caption };
 }
 
 export const litresText = value => Number(value).toLocaleString('en-IN', { maximumFractionDigits: 2 }) + ' litres';
