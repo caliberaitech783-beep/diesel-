@@ -86,7 +86,7 @@ export function fuelIssuePage(actor, data) {
       </div></div>
     <div class="panel-body">
       <div class="table-wrap"><table id="grid">
-        <colgroup><col class="c-idx"><col class="c-time"><col class="c-eq"><col class="c-hmr"><col class="c-kmr"><col class="c-qty"><col class="c-op"><col class="c-run"><col class="c-avg"><col class="c-st"><col class="c-act"><col class="c-del"></colgroup>
+        <colgroup><col class="c-idx"><col class="c-csn"><col class="c-time"><col class="c-eq"><col class="c-hmr"><col class="c-kmr"><col class="c-qty"><col class="c-op"><col class="c-run"><col class="c-avg"><col class="c-st"><col class="c-act"><col class="c-del"></colgroup>
         <thead><tr><th class="idx">S.No.</th><th class="csn">Card S.No.</th><th>Time</th><th>Equipment</th><th class="n">HMR</th><th class="n">KMR</th><th class="n">Qty (L)</th><th>Operator / Driver</th><th class="n">Run</th><th class="n">Average</th><th>Status</th><th></th><th class="del"></th></tr></thead>
         <tbody id="rows"></tbody>
         <tfoot><tr><td></td><td></td><td colspan="4">Total issued (entries)</td><td class="n" id="totQty">0</td><td colspan="6"></td></tr></tfoot>

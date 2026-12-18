@@ -393,3 +393,15 @@ dialog.dup-card::backdrop{background:#0b1f3a66}
 
 /* S.No. is the line on this screen; Card S.No. is the serial written on the stock card, read from the scan. */
 .fir th.idx{width:52px;white-space:nowrap}.fir th.csn,.fir td.csn{width:74px}.fir td.csn input{text-align:center}
+
+/* Review with the scan beside it: the page widens, the scan column is a little narrower and the entries table has set
+   column widths, so every column of the entries shows without scrolling sideways on a laptop or desktop screen. */
+.fir:has(#layout:not(.noscan):not(.hidescan)){max-width:min(1760px,100%)}
+.fir .layout{grid-template-columns:minmax(0,1fr) 290px}
+.fir #grid{min-width:1060px}
+.fir .c-idx{width:46px}.fir .c-csn{width:66px}.fir .c-time{width:62px}.fir .c-eq{width:112px}.fir .c-hmr{width:84px}.fir .c-kmr{width:96px}
+.fir .c-qty{width:64px}.fir .c-op{width:auto}.fir .c-run{width:70px}.fir .c-avg{width:78px}.fir .c-st{width:170px}.fir .c-act{width:104px}.fir .c-del{width:34px}
+.fir #grid td input{padding:0 6px}
+.fir #grid td .ovr{max-width:100%}
+.fir .c-run{width:62px}.fir .c-avg{width:70px}.fir .c-st{width:158px}.fir .c-kmr{width:92px}.fir .c-csn{width:72px}
+.fir #grid thead th{white-space:nowrap}.fir #grid th.csn{text-align:center}
