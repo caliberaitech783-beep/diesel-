@@ -91,7 +91,7 @@ eqOptions(); $('h_loc').addEventListener('change', eqOptions);
 // Each chosen file is one stock card; a file marked "Same card as above" is another page of the card before it. The
 // cards are read two at a time; each is then reviewed and posted on its own (all its lines or none), as one card is.
 const MAX_CARDS = 20, MAX_PAGES = 4;
-let picked = [], joined = new Set(), batch = [], current = null;
+let picked = [], joined = new Set(), batch = [], current = null, cardFiles = [];
 const cardsOf = () => { const cards = []; picked.forEach((file, i) => { if (i && joined.has(i) && cards.at(-1).length < MAX_PAGES) cards.at(-1).push(file); else cards.push([file]); }); return cards; };
 function renderFiles() {
   const box = $('batchFiles'), cards = cardsOf();
@@ -135,7 +135,7 @@ $('bRead').onclick = async () => {
   if (!current && first) openCard(first);
 };
 async function readSingle(files) {
-  uploaded = files; note('Reading the stock card… this can take up to a minute.');
+  uploaded = files; cardFiles = files; note('Reading the stock card… this can take up to a minute.');
   try {
     const data = await send('/entries/fuel-issue/read-card', { pages: await Promise.all(uploaded.map(base64)) });
     if (!data.read && data.duplicate) { await sameCardNotice(data.duplicate); note('This stock card is already uploaded. Choose another card.', true); $('bRead').disabled = false; return; }
@@ -290,7 +290,7 @@ function build() {
     html += `<tr class="grp"><td colspan="13">${esc(g)}<span>${list.length} entries · ${fmt(s, 0)} L</span></td></tr>`;
     list.forEach(r => html += rowHtml(r, ++n)); });
   $('rows').innerHTML = html;
-  applyFilter(); summary();
+  applyFilter(); summary(); if (typeof renderManual === 'function') renderManual();
 }
 function refreshRow(r) { check(r); const tr = document.querySelector(`tr[data-i="${r.id}"]`); const i = tr.cells[0].textContent;
   const tmp = document.createElement('tbody'); tmp.innerHTML = rowHtml(r, i); tr.replaceWith(tmp.firstElementChild); }
@@ -352,17 +352,20 @@ async function postCard({ quiet = false } = {}) {
   const sheet = { bowser: $('h_bowser').value, bowserDriver: $('h_driver').value.trim(), supervisor: $('h_sup').value.trim(), pumpOpening: n($('h_mo').value), pumpClosing: n($('h_mc').value),
     openingHsd: n($('h_op').value), receivedHsd: n($('h_rc').value), issuedHsd: n($('h_is').value), balanceHsd: n($('h_bal').value), accepted: { ...ACC } };
   const rows = R.map(r => Object.fromEntries(Object.entries({ location: $('h_loc').value, shift: $('h_shift').value, vehicle: r.eq, driver: r.op || undefined, kmr: n(r.kmr), hmr: n(r.hmr),
-    storage: $('h_bowser').value, litres: n(r.qty), cardSerial: r.sn || undefined, time: r.time || undefined, group: r.g, override: r.override || undefined, reviewedBy: by }).filter(([, v]) => v !== undefined)));
+    storage: $('h_bowser').value, litres: n(r.qty), cardSerial: r.sn || undefined, flags: [...(r.problems ?? []), ...(r.warns ?? [])].join(' · ') || undefined, time: r.time || undefined, group: r.g, override: r.override || undefined, reviewedBy: by }).filter(([, v]) => v !== undefined)));
   if (!quiet && globalThis.confirmSave && !(await globalThis.confirmSave(`Post ${rows.length} entries from this card?`))) return false;
   $('bPost').disabled = true; toast('Posting ' + rows.length + ' entries…');
   try {
     let done;
-    try { done = await send('/entries/fuel-issue/register', { actor, day: $('h_date').value, sheet: { ...sheet, cardHash: fingerprint || undefined }, rows, notDuplicate }); }
+    // The scan pages go with the card, so the posted card can be viewed and exported with its scan.
+    const files = current ? current.files : cardFiles, scans = [];
+    for (const f of files.slice(0, 4)) { try { scans.push({ name: f.name, mime: f.type, data: await base64(f) }); } catch { /* the page is left out */ } }
+    try { done = await send('/entries/fuel-issue/register', { actor, day: $('h_date').value, sheet: { ...sheet, cardHash: fingerprint || undefined }, rows, notDuplicate, scans }); }
     catch (error) {
       if (!error.duplicate) throw error;
       if (quiet || !(await sameCardNotice(error.duplicate))) { $('bPost').disabled = false; toast('Not posted: this card is already posted.', true); return false; }
       notDuplicate = true;
-      done = await send('/entries/fuel-issue/register', { actor, day: $('h_date').value, sheet: { ...sheet, cardHash: fingerprint || undefined }, rows, notDuplicate });
+      done = await send('/entries/fuel-issue/register', { actor, day: $('h_date').value, sheet: { ...sheet, cardHash: fingerprint || undefined }, rows, notDuplicate, scans });
     }
     posted = { no: done.first === done.last ? done.first : done.first + ' – ' + done.last, at: stamp(done.at), by };
     for (const e of done.entries) { ENTRIES.unshift(e); const L = (LAST[plate(e.veh)] ??= {}); if (e.kmr != null) L.kmr = e.kmr; if (e.hmr != null) L.hmr = e.hmr; }
@@ -371,6 +374,7 @@ async function postCard({ quiet = false } = {}) {
     $('t2').classList.add('done'); $('t2').classList.remove('on', 'ready'); $('t3').classList.add('done', 'on'); $('t3s').textContent = 'Posted · ' + posted.at;
     try { localStorage.removeItem(DKEY); } catch { /* nothing kept */ }
     summary(); toast(`Posted ${done.count} entries · ${fmt(done.litres, 0)} L issued from bowser ${$('h_bowser').value}`);
+    if (done.ref) { $('t3s').innerHTML = esc('Posted · ' + posted.at) + ` · <a href="/entries/fuel-issue/card/${esc(done.ref)}" target="_blank" rel="noopener">View card</a> · <a href="/entries/fuel-issue/card/${esc(done.ref)}.pdf">PDF</a>`; }
     if (current) {
       current.status = 'posted'; current.posted = posted; current.snap = null; renderBatch();
       const next = batch.find(item => ['ready', 'duplicate', 'open', 'reviewed'].includes(item.status));
@@ -379,6 +383,23 @@ async function postCard({ quiet = false } = {}) {
     return true;
   } catch (error) { $('bPost').disabled = false; toast(error.message, true); return false; }
 }
+/* ---------- manual view: the card's lines one by one in the Manual Entry layout, edited in place ---------- */
+var manualView = false;
+function renderManual() {
+  const box = $('mview'); if (!manualView) { box.hidden = true; return; }
+  box.hidden = false;
+  box.innerHTML = R.map((r, i) => { const v = findVeh(r.eq), L = lastOf(r.eq), tone = { err: 'err', warn: 'warn', ok: 'ok', done: 'done' }[r.state] ?? 'ok';
+    return `<article class="mv-card ${tone}" data-i="${r.id}"><header><b>${i + 1}</b><span>Card S.No. ${esc(r.sn || '—')}</span><span class="st ${tone === 'done' ? 'done' : tone}">${{ err: 'Fix', warn: 'Check', ok: 'OK', done: 'Reviewed' }[tone]}</span>
+      <small>${esc([...(r.problems ?? []), ...(r.verified ? [] : r.warns ?? [])].join(' · '))}</small></header>
+      <div class="mv-grid"><label>Vehicle No.<input data-k="eq" value="${esc(r.eq)}" list="eqList"></label><label>Time<input data-k="time" value="${esc(r.time)}" placeholder="hh:mm"></label>
+      <label>Operator / Driver<input data-k="op" value="${esc(r.op)}"></label><label>HMR (Closing)<input data-k="hmr" type="number" step="any" min="0" value="${esc(r.hmr)}"></label>
+      <label>KMR (Closing)<input data-k="kmr" type="number" step="any" min="0" value="${esc(r.kmr)}"></label><label>Diesel Quantity (L)<input data-k="qty" type="number" step="any" min="0" value="${esc(r.qty)}"></label></div>
+      <p class="mv-info">${v ? esc([v.type, v.name, v.loc ? 'at ' + v.loc : '', v.cap ? 'tank ' + fmt(v.cap, 0) + ' L' : ''].filter(Boolean).join(' · ')) : 'Not found in the Equipment Master'}${L.hmr != null || L.kmr != null ? ' · last ' + [L.hmr != null ? 'HMR ' + fmt(L.hmr, 1) : '', L.kmr != null ? 'KMR ' + fmt(L.kmr, 1) : ''].filter(Boolean).join(', ') : ''}${r.run ? ' · run ' + fmt(r.run.v, 1) + ' ' + r.run.u : ''}${r.avg ? ' · ' + fmt(r.avg.v, 2) + ' ' + r.avg.u : ''}</p></article>`; }).join('');
+}
+$('mview').addEventListener('change', e => { const k = e.target.dataset.k; if (!k) return; const r = R.find(x => x.id == e.target.closest('[data-i]').dataset.i);
+  r[k] = e.target.value.trim(); r.low.delete(k); r.verified = false; build(); });
+$('bView').onclick = () => { manualView = !manualView; $('bView').setAttribute('aria-pressed', String(manualView)); $('bView').textContent = manualView ? 'Table view' : 'Manual view';
+  document.querySelector('#gridPanel .table-wrap').hidden = manualView; build(); };
 $('bScan').onclick = () => { const l = $('layout'); l.classList.toggle('hidescan'); $('bScan').textContent = l.classList.contains('hidescan') ? 'Show scan' : 'Hide scan'; };
 $('revBy').addEventListener('input', () => $('revBy').style.borderColor = '');
 const DKEY = 'dieselIssueDraft:' + (D.scope || actor);

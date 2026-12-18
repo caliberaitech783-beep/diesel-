@@ -676,3 +676,32 @@ section.ws-group { margin: 0 0 18px; }
 .ws-card-open { flex: none; }
 .ws-card .ws-text small { min-height: 0; }
 .ws-card-actions { padding: 10px 16px 16px 68px; }
+
+/* Posted stock cards: list with vehicle search, one card with its scan and review. */
+.fuel-card { display: grid; gap: 14px; }
+.fuel-card .fc-head { display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+.fuel-card .fc-head > div:first-child { flex: 1; min-width: 260px; }
+.fuel-card .fc-eyebrow { margin: 0; color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.fuel-card h1 { margin: 2px 0 4px; font-size: 24px; } .fuel-card .fc-sub { margin: 0; color: var(--muted); }
+.fuel-card .fc-actions { display: flex; gap: 8px; }
+.fuel-card .fc-btn { display: inline-flex; align-items: center; padding: 8px 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--blue); font-weight: 600; text-decoration: none; }
+.fuel-card .fc-btn.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+.fuel-card .fc-panel { padding: 16px 18px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); box-shadow: var(--card-shadow); min-width: 0; }
+.fuel-card .fc-panel h2 { margin: 0 0 12px; font-size: 16px; } .fuel-card .fc-panel h3 { margin: 14px 0 6px; font-size: 13.5px; }
+.fuel-card .fc-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 14px; align-items: start; }
+.fuel-card .fc-layout > div { display: grid; gap: 14px; min-width: 0; }
+.fuel-card .fc-sheet { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 16px; margin: 0; }
+.fuel-card .fc-sheet dt { color: var(--muted); font-size: 12px; } .fuel-card .fc-sheet dd { margin: 2px 0 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.fuel-card .fc-notes { margin: 0; padding-left: 18px; color: #a23c55; } .fuel-card .fc-okline { margin: 14px 0 0; color: #176953; font-weight: 600; }
+.fuel-card .fc-by { margin: 12px 0 0; color: var(--muted); font-size: 13px; }
+.fuel-card .fc-table { overflow-x: auto; } .fuel-card table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.fuel-card th { padding: 8px; border-bottom: 1px solid var(--border); color: var(--muted); font-size: 12px; text-align: left; white-space: nowrap; }
+.fuel-card td { padding: 7px 8px; border-bottom: 1px solid var(--border); vertical-align: top; } .fuel-card td.n, .fuel-card th.n { text-align: right; font-variant-numeric: tabular-nums; } .fuel-card td.c { text-align: center; }
+.fuel-card tfoot td { font-weight: 700; border-bottom: 0; } .fuel-card tr.flagged td { background: #fff7f7; }
+.fuel-card .fc-flag { color: #a23c55; font-size: 12.5px; } .fuel-card .fc-ok { color: #176953; font-weight: 700; font-size: 12px; }
+.fuel-card .fc-scan { position: sticky; top: 12px; } .fuel-card .fc-scan img { width: 100%; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 8px; }
+.fuel-card .fc-scan iframe { width: 100%; height: 70vh; border: 0; } .fuel-card .fc-none { color: var(--muted); margin: 0; }
+.fuel-card .fc-search { display: flex; gap: 8px; align-items: center; } .fuel-card .fc-search input { flex: 0 1 360px; height: 40px; }
+.fuel-card .fc-row-actions { display: flex; gap: 12px; white-space: nowrap; }
+@media (max-width: 1100px) { .fuel-card .fc-layout { grid-template-columns: 1fr; } .fuel-card .fc-scan { position: static; } .fuel-card .fc-sheet { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.fuel-card td.n, .fuel-card td:last-child { white-space: nowrap; }
