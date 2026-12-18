@@ -18,10 +18,12 @@ import { toleranceAndAlertMaster } from './tolerance-and-alert-master.mjs';
 import { reasonCodeMaster } from './reason-code-master.mjs';
 import { shiftMaster } from './shift-master.mjs';
 import { documentNumberingMaster } from './document-numbering-master.mjs';
+import { bankMaster } from './bank-master.mjs';
 
 const catalog = [
   ['Item Master', itemMaster],
   ['Account Master', accountMaster],
+  ['Bank Master', bankMaster],
   ['Company Master', cmllMaster, 'cmll-master'],
   ['Cost Centre Master', costCentreVehicleMaster, 'cost-centre-vehicle-master'],
   ['Storage Location Master', storageLocationMaster],

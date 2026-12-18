@@ -1,3 +1,4 @@
+import { companyBanks } from '../payment-advice/company-banks.mjs';
 import { refreshLiveMasters } from './live-masters.mjs';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdirSync, readdirSync } from 'node:fs';
@@ -206,6 +207,10 @@ export function registerHostedReview(app, { directory, publicOrigin, getProfile,
       // It shows the party's bank details from the Account Master, on a new advice and on a saved one.
       if (readAccounts && (['/new/E3','/new/E8'].includes(req.path) || req.path.startsWith('/record/'))) {
         try { req.dieselActor.accountBanks=accountBankRows(await readAccounts(profile)); } catch { req.dieselActor.accountBanks={}; }
+      }
+      // and offers the company's bank accounts from the Bank Master.
+      if (readSavedMaster && (req.path==='/new/E3' || req.path.startsWith('/record/'))) {
+        try { req.dieselActor.companyBanks=companyBanks(await readSavedMaster(profile,'bank-master')); } catch { delete req.dieselActor.companyBanks; }
       }
       if (readTaxRules && ['/new/E3','/new/E8'].includes(req.path)) {
         try { req.dieselActor.tdsRates=tdsRateRows(await readTaxRules(profile)); } catch { req.dieselActor.tdsRates=[]; }
