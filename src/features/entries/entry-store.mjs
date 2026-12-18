@@ -228,7 +228,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
   function openIndent(actor) {
     const doc=fresh('E1',actor);
     checkMaker(doc,actor);
-    doc.data={unit:'Litre',priority:'Normal'};
+    doc.data={unit:'Litre'};
     return doc;
   }
   function files(doc,field,raw) {

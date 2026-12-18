@@ -9,7 +9,7 @@ import { roleKey } from './review-masters.mjs';
 
 const maker={site:'Jayant',id:'maker',profile:roleKey('Site In-charge'),employee:{empId:'E001',name:'Test requester'}};
 
-test('opening an indent does not persist or reserve a number and saving keeps its number, unit and priority',t=>{
+test('opening an indent does not persist or reserve a number and saving keeps its number and unit',t=>{
   const db=openDieselDatabase(':memory:');t.after(()=>db.close());
   let store=createEntryStore(db);
   const first=store.openIndent(maker),second=store.openIndent(maker);
@@ -18,22 +18,22 @@ test('opening an indent does not persist or reserve a number and saving keeps it
   assert.equal(store.list(maker.site).length,0);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM entry_review_numbers').get().n,0);
   assert.throws(()=>store.read(first.id,maker.site),/unavailable/);
-  assert.deepEqual(first.data,{unit:'Litre',priority:'Normal'});
+  assert.deepEqual(first.data,{unit:'Litre'});
   assert.throws(()=>store.openIndent({...maker,profile:roleKey('Project Manager')}),/initiator role/);
   store=createEntryStore(db);
   assert.equal(store.openIndent(maker).number,'');
   const saved=store.write(first.id,maker,{type:'E1',rev:first.rev,day:first.day,action:'Save indent',
-    number:'FORGED',data:{litres:1250,unit:'Litre',priority:'Urgent',requiredBy:2,sanctionQuantity:900}});
+    number:'FORGED',data:{litres:1250,unit:'Litre',requiredBy:2,sanctionQuantity:900}});
   assert.match(saved.number,/\/00001$/);
   assert.deepEqual(saved.requester,maker.employee);
-  assert.equal(saved.data.litres,1250);assert.equal(saved.data.unit,'Litre');assert.equal(saved.data.priority,'Urgent');
+  assert.equal(saved.data.litres,1250);assert.equal(saved.data.unit,'Litre');assert.equal(saved.data.priority,undefined);
   assert.equal(saved.data.sanctionQuantity,undefined);
   assert.equal(saved.result.litres,1250);assert.equal(saved.status,'Saved');
   assert.deepEqual(saved.result.approvals,[]);
   const revised=store.write(saved.id,maker,{rev:saved.rev,day:saved.day,action:'Save indent',
-    data:{litres:1250,unit:'Litre',priority:'Normal',requiredBy:2}});
+    data:{litres:1250,unit:'Litre',requiredBy:2}});
   assert.equal(revised.number,saved.number);assert.equal(revised.result.litres,1250);
-  for(const data of [{litres:1,unit:'Gallon',priority:'Normal'},{litres:1,unit:'KL',priority:'Normal'},{litres:1,unit:'Litre',priority:'Immediate'}]) {
+  for(const data of [{litres:1,unit:'Gallon'},{litres:1,unit:'KL'}]) {
     assert.throws(()=>store.write(second.id,maker,{type:'E1',rev:second.rev,day:second.day,action:'Save indent',data:{...data,requiredBy:2}}),/Unit must be Litre|Choose a listed/);
   }
   assert.equal(store.list(maker.site).length,1);
@@ -64,14 +64,13 @@ test('opening or refreshing a new indent keeps location and number blank without
     assert.doesNotMatch(html,/value="Jayant" selected|HSN code|CMLL\/IND\/JOC/);
   }
   const html=pages[0];
-  const labels=['Posting Date<input','Site<select','Location<input','Item name<input','Quantity<input','Sanction quantity<input','Unit<input','Priority<select','Required by (days)<input'];
+  const labels=['Posting Date<input','Site<select','Location<input','Item name<input','Quantity<input','Sanction quantity<input','Unit<input','Required by (days)<input'];
   let prior=-1;
   for(const label of labels) { const at=html.indexOf(label);assert.ok(at>prior,label+' follows the preceding field');prior=at; }
   assert.doesNotMatch(html,/<option value="KL"|<select name="unit"/);
   assert.match(html,/Unit<input name="unit" type="text" readonly value="Litre"/);
   assert.match(html,/Sanction quantity<input type="text" readonly value=""/);
-  assert.match(html,/<option value="Normal" selected>Normal<\/option>/);
-  assert.match(html,/<option value="Urgent">Urgent<\/option>/);
+  assert.doesNotMatch(html,/Priority<select|value="Urgent"/,'the indent has no Priority');
   assert.equal(createEntryStore(db).list('Jayant').length,0);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM entry_review_numbers').get().n,0);
 });
