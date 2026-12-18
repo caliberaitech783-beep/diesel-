@@ -722,6 +722,9 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
         if (body.utrEvidence?.length) doc.data.utrEvidence=files(doc,'utrEvidence',body.utrEvidence);
         Object.assign(doc.result,{utr,paymentDate:body.paymentDate,confirmedBy:actor.employee?.name??actor.requestedBy??actor.name??actor.id,confirmedAt:now.toISOString(),
           ...(paymentMode?{paymentMode}:{}),...(paymentBank||doc.data.bank?{paymentBank:paymentBank||String(doc.data.bank).trim()}:{}),...(paymentNotes?{paymentNotes}:{}),...(bankCharges>0?{bankCharges:money(bankCharges)}:{}),...(bankOf(body.bankDetails)?.accountNo||bankOf(body.bankDetails)?.ifsc?{bankAccount:bankOf(body.bankDetails)}:{})});doc.status='Posted';
+        // The narration carries the actual payment: its mode and the payment date (dd/mm/yyyy) Treasury confirmed.
+        { const said=String(doc.data.narration??'').trim(), dated=body.paymentDate.split('-').reverse().join('/');
+          if (said) doc.data.narration=said.replace(/(,\s*vide\s+\S+)?(\s*dated on\s+\d{2}\/\d{2}\/\d{4})?\s*$/i,'')+(paymentMode?', vide '+paymentMode:'')+' dated on '+dated; }
         // The TDS deducted sits on the payment voucher itself (Supplier Dr gross · TDS payable Cr · Bank Cr net), so no
         // separate TDS journal is posted for it.
         // The bank payment goes into the books as Payment vouchers: the supplier Dr, the paying bank Cr, one per site paid.

@@ -275,7 +275,7 @@ test('an advance keeps its Basic amount for TDS as the base before the form has 
 test('Treasury confirms a payment only with every box filled, so the payment always reaches the Ledger', t => {
   const w = setup(t);
   const order = w.put('E2', { supplier, terms: 'Advance' }, { value: 10000, vat: 10, litres: 100 });
-  let advice = w.store.write(randomUUID(), actor(), { type: 'E3', action: 'Submit', rev: 0, day, data: { references: [{ reference: order.id, kind: 'Order', amount: 10000 }], tdsBasic: 0 } });
+  let advice = w.store.write(randomUUID(), actor(), { type: 'E3', action: 'Submit', rev: 0, day, data: { references: [{ reference: order.id, kind: 'Order', amount: 10000 }], tdsBasic: 0, narration: 'Being amount paid against X Amt : 10000.00, vide NEFT' } });
   while (advice.status === 'Awaiting approval') advice = w.store.write(advice.id, { ...actor(), profile: roleKey(advice.result.approvals[advice.stage] ?? 'Head – Accounts'), id: 'Jayant-' + roleKey(advice.result.approvals[advice.stage] ?? 'Head – Accounts') }, { action: 'Approve', rev: advice.rev });
   assert.equal(advice.status, 'Awaiting Treasury');
   const treasury = { ...actor(), profile: roleKey('Treasury'), id: 'Jayant-' + roleKey('Treasury') };
@@ -289,5 +289,6 @@ test('Treasury confirms a payment only with every box filled, so the payment alw
   const { paymentNotes: _notes, ...noNotes } = full;
   const paid = confirm(noNotes);
   assert.equal(paid.status, 'Posted');
+  assert.equal(paid.data.narration, 'Being amount paid against X Amt : 10000.00, vide RTGS dated on ' + day.split('-').reverse().join('/'), 'the narration carries the mode and the payment date');
   assert.ok(paid.result.paymentVouchers?.length || paid.result.paymentVoucher, 'the payment voucher is posted');
 });
