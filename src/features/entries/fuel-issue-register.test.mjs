@@ -98,6 +98,10 @@ test('Vehicle fuel issue opens the Diesel Issue Register and saves against the m
   assert.match(first.url,/^\/entries\/record\//);
   const view=await (await fetch(origin+'/entries/record/'+db.prepare("SELECT id FROM entry_review_docs WHERE document LIKE '%Manual Entry%' LIMIT 1").get().id)).text();
   for (const part of ['Diesel Issue Entry','Stock Taken','CMLL/GRN/JOC/26-27/00001','V-335','B13']) assert.ok(view.includes(part),part);
+  // A single entry shows its own issue only: the stock card's bowser, pump meter and HSD figures stay on the register.
+  const scanned=await (await fetch(origin+'/entries/record/'+db.prepare("SELECT id FROM entry_review_docs WHERE document LIKE '%Scan & Review%' LIMIT 1").get().id)).text();
+  for (const page of [view,scanned]) for (const part of ['>Stock Card<','Pump Meter Opening','Opening HSD (L)','Bowser Driver']) assert.ok(!page.includes(part),part+' is not on a single entry');
+  assert.ok(scanned.includes('Diesel Issue Entry'));
 });
 
 test('the Diesel Issue Register has dark-mode colours and no fixed white panels',async()=>{
@@ -153,3 +157,4 @@ test('the card serial number of each line is read from the stock card', async ()
   const card = soundCard({ header: {}, rows: [{ serial: '17', group: 'Dumpers', equipment: 'V513', qty: 200 }] }, '2026-12-18');
   assert.equal(card.rows[0].serial, '17');
 });
+
