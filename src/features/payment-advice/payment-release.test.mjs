@@ -262,3 +262,12 @@ test('an advance PO offers its basic value for TDS however its basic row is labe
   const preview = w.store.previewPayment(actor(), { day, data: { references: [{ reference: labelled.id, kind: 'Order', amount: 100000 }], tdsPercent: 0.1, tdsBasic: 80000 } });
   assert.deepEqual([preview.tdsBase, preview.tds], [80000, 80]);
 });
+
+test('an advance keeps its Basic amount for TDS as the base before the form has the Tax Master percent, so TDS is worked on it', t => {
+  const w = setup(t);
+  const order = w.put('E2', { supplier, terms: 'Advance', litres: 1000, rateBreakup: JSON.stringify([{ label: 'Basic rate', rate: 80 }]) }, { value: 100000, vat: 10, litres: 1000 });
+  const first = w.store.previewPayment(actor(), { day, data: { references: [{ reference: order.id, kind: 'Order', amount: 100000 }], tdsBasic: 80000 } });
+  assert.equal(first.tdsBase, 80000, 'the base the form multiplies by the Tax Master percent');
+  const worked = w.store.previewPayment(actor(), { day, data: { references: [{ reference: order.id, kind: 'Order', amount: 100000 }], tdsBasic: 80000, tds: 80 } });
+  assert.deepEqual([worked.tds, worked.tdsBase, worked.net], [80, 80000, 99920]);
+});

@@ -140,8 +140,13 @@ export const purchasing = {
         return { ...rest,tds,tdsBase:basic,tdsBasic:basic,tdsRate:rate,...(d.tds===undefined?{}:{tdsWorked:worked}),...onTds(tds) };
       }
       const rate=Number(result.tdsRate??d.tdsPercent??(result.tds>0&&result.tdsBase>0?result.tds/result.tdsBase*100:0));
-      // No TDS percent and no TDS: nothing is deductible, so the deductible amount is nil.
-      if (!(rate>0)&&!(result.tds>0)) return { ...result,tdsBase:0 };
+      // No TDS percent and no TDS yet. The percent may come from the Tax Master on the form (TDS nature), which the server
+      // is not sent until the TDS is worked, so an advance keeps its Basic amount for TDS as the base and the form works
+      // the TDS on it; with no advance there is nothing deductible.
+      if (!(rate>0)&&!(result.tds>0)) {
+        const typed=orderShare>0&&d.tdsBasic!==undefined&&d.tdsBasic!==null&&d.tdsBasic!=='';
+        return typed?{ ...result,tdsBase:money(d.tdsBasic),tdsBasic:money(d.tdsBasic),tdsAdvance:true }:{ ...result,tdsBase:0 };
+      }
       let basic=0;
       if (orderShare>0) {
         check(d.tdsBasic!==undefined&&d.tdsBasic!==null&&d.tdsBasic!=='','Enter the Basic amount for TDS: the basic value of this advance of ₹ '+orderShare.toLocaleString('en-IN',{minimumFractionDigits:2})+', without excise and VAT. TDS is worked on it.');
