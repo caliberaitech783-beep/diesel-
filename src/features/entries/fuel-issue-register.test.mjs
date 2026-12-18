@@ -138,3 +138,12 @@ test('a card\'s vehicle code finds the Pulse door number "V335 - 2330926" (code 
   const script = await readFile(new URL('./assets/fuel-issue-register.js', import.meta.url), 'utf8');
   assert.match(script, /v\.full && plate\(v\.full\) === key/);
 });
+
+test('a door number written without spaces round the dash (V513-94998) matches the card\'s V513', async () => {
+  const { fleetVehicles, findVehicle } = await import('./fuel-issue-masters.mjs');
+  const vehicles = fleetVehicles([{ door: 'V513-94998', currentLocation: 'Majri OC' }, { door: 'V390 - 2330926' }, { door: 'MH-34-AB-1234' }]);
+  assert.equal(findVehicle(vehicles, 'V513')?.no, 'V513');
+  assert.equal(findVehicle(vehicles, 'V513-94998')?.no, 'V513', 'the full door number still matches');
+  assert.equal(findVehicle(vehicles, 'V390')?.no, 'V390');
+  assert.ok(findVehicle(vehicles, 'MH34AB1234'), 'a registration as door number is kept whole');
+});
