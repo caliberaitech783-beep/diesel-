@@ -39,7 +39,7 @@ test('Material In takes party, material, quantity and order from its Delivery \/
   assert.deepEqual(new Set(offered.map(row=>row.id)),new Set([jay.schedule.id,dudh.schedule.id]),'only schedules delivering to the chosen site');
   const mine=offered.find(row=>row.id===jay.schedule.id);
   assert.deepEqual([mine.litres,mine.party,mine.material,mine.vehicle,mine.transporter,mine.freightType,mine.order,mine.selectable],
-    [500,review.supplier,review.item,'MH34BZ4428','SANDEEP GASOLENES','To Pay (Outsourced)',jay.order.number,true]);
+    [500,review.supplier,review.item,'MH34BZ4428','Sample carrier','To Pay (Outsourced)',jay.order.number,true]);
   assert.equal(materialInSelection(actor,rows,{ds:dudh.schedule.id,site,day}).site,'Dudhichua OC');
   assert.throws(()=>materialInSelection(actor,rows,{ds:jay.schedule.id,site:'Sasti OC',day}),/selected site/);
   assert.throws(()=>materialInSelection(actor,rows,{ds:jay.order.id,site,day}),/permitted site/);
@@ -232,4 +232,14 @@ test('every Freight Type box offers the purchase order three, and older values r
   assert.deepEqual(['FOR', 'Paid', 'To Pay', 'EX-PLANT', 'To Be Billed'].map(freightTypeOf), ['FOR (Delivered)', 'FOR (Delivered)', 'To Pay (Outsourced)', 'To Pay (Outsourced)', 'To Bill']);
   assert.deepEqual(['FOR (Delivered)', 'To Pay (In House)', 'To Pay', 'To Bill'].map(freightPaidByBuyer), [false, true, true, false]);
   assert.deepEqual(freightChoices('To Bill').at(-1), 'To Bill');
+});
+
+test('the transporter on a Material In is fetched from the purchase order, then the schedule', async () => {
+  const { scheduleDetails } = await import('./material-in-schedules.mjs');
+  const po = { id: 'po', type: 'E2', number: 'CMLL/POD/GPO2/26-27/00003', data: { supplier: 'NAYARA ENERGY LIMITED', transporter: 'SHREE BHAGWATI HANDLING', basis: 'To Pay (Outsourced)' } };
+  const schedule = { id: 'ds', type: 'E4', site: 'Gauri', data: { po: 'po', transporter: 'OTHER CARRIER', vehicleNo: 'GJ12BY3800' }, result: {} };
+  const picked = scheduleDetails(schedule, [po, schedule]);
+  assert.deepEqual([picked.transporter, picked.transporterFromOrder], ['SHREE BHAGWATI HANDLING', true]);
+  const noPo = scheduleDetails({ ...schedule, data: { ...schedule.data, po: 'none' } }, [schedule]);
+  assert.deepEqual([noPo.transporter, noPo.transporterFromOrder], ['OTHER CARRIER', false]);
 });

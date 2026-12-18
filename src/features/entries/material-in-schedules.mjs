@@ -38,7 +38,8 @@ export function scheduleDetails(schedule, rows) {
   return { id:schedule.id, site:schedule.site, number:schedule.number||'Draft', day:schedule.data?.deliveryDate??schedule.day,
     litres:Number(schedule.result?.litres??schedule.data?.litres)||0, order:schedule.result?.order??po?.number??'',
     party:schedule.result?.supplier??po?.data?.supplier??'', material:schedule.data?.item??'',
-    vehicle:schedule.result?.vehicle??schedule.data?.vehicleNo??'', transporter:schedule.data?.transporter??'',
+    vehicle:schedule.result?.vehicle??schedule.data?.vehicleNo??'', // The transporter is the purchase order's (its Account Master name), then its schedule's.
+    transporter:[po?.data?.transporter,schedule.data?.transporter].map(value=>String(value??'').trim()).find(Boolean)??'', transporterFromOrder:Boolean(String(po?.data?.transporter??'').trim()),
     freightType:po?.data?.basis?freightTypeName(po.data):'', deliveryLocation:schedule.data?.deliveryLocation??'', rates:orderRates(po), poDelivery:po?.data?.deliveryDate??'' };
 }
 
