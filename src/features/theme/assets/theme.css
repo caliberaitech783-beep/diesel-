@@ -191,3 +191,6 @@ mark.search-hit { background: #fde68a; color: inherit; padding: 0 1px; border-ra
 :root[data-theme="dark"] mark.search-hit { background: #854f0b; color: #fff; }
 #global-search-records .search-group { padding: 8px 10px 2px; font-size: 11px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; opacity: .7; list-style: none; }
 #global-search a.is-active { outline: 2px solid #185fa5; outline-offset: -2px; background: rgba(24,95,165,.08); border-radius: 6px; }
+/* Number boxes show no up/down arrows anywhere in Diesel */
+input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;appearance:none;margin:0}
+input[type=number]{-moz-appearance:textfield;appearance:textfield}

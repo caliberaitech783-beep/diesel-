@@ -99,7 +99,8 @@ import { billFigures, passFigures } from './supplier-bill-figures.js';
       put('pass', two(pass.pass)); put('tdsOn', two(pass.tdsOn)); put('tds', two(pass.tds)); put('net', two(pass.net));
       // Where the PO's advances already carried TDS, the base says so: bill basic less what was taxed on the advances.
       const on = sheet.querySelector('[data-pb="tdsOn"]');
-      if (on && pass.taxedBefore) { on.textContent = two(pass.tdsOn) + ' (basic ' + two(bill.base) + ' − ' + two(pass.taxedBefore) + ' taxed on advance ' + chosen.advanceTaxed.advances.map(item => item.number).join(', ') + ')'; }
+      // Only the figure is shown; how it was reached is in the tooltip.
+      if (on) on.title = pass.taxedBefore ? 'Basic ' + two(bill.base) + ' less ' + two(pass.taxedBefore) + ' taxed on advance ' + chosen.advanceTaxed.advances.map(item => item.number).join(', ') : '';
       // A bill above what its PO allows is refused: the warning offers Amend PO.
       let over = sheet.querySelector('[data-pb-over]');
       const limit = chosen?.poLimit, excess = limit ? Math.round((bill.pb - limit.left) * 100) / 100 : 0;
@@ -127,7 +128,11 @@ import { billFigures, passFigures } from './supplier-bill-figures.js';
     const close = () => { list.hidden = true; };
     if (!locked) {
       search.addEventListener('focus', () => { search.select(); openList(); });
-      search.addEventListener('input', () => { if (chosen) pick(null, true); openList(); });
+      // Once a GRN bill is picked, the box keeps it and the text typed is the bill number (the supplier's own); clearing it un-picks.
+      search.addEventListener('input', () => {
+        if (chosen && search.value.trim()) { box('bill').value = search.value.trim(); search.setCustomValidity(''); openList(); return; }
+        if (chosen) pick(null, true); openList();
+      });
       search.addEventListener('blur', () => setTimeout(() => {
         close();
         if (!chosen && search.value.trim()) {
@@ -250,7 +255,7 @@ import { billFigures, passFigures } from './supplier-bill-figures.js';
         form.querySelector(sheet.dataset.saved === 'true' ? 'button[type=submit][value="Submit"]' : 'button[type=submit][value="Save draft"]')?.click();
       });
     }
-    if (chosen) { search.value = chosen.bill; lines(); }
+    if (chosen) { search.value = box('bill').value || chosen.bill; box('bill').value = search.value; lines(); }
     partyNote(); refresh();
   }
 }
