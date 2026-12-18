@@ -40,15 +40,20 @@ export function fuelIssuePage(actor, data) {
 </nav>
 
 <div class="panel" id="upPanel">
-  <div class="panel-head"><h2>Upload Stock Card</h2><span class="sub">One shift's issue sheet · up to 4 pages</span></div>
+  <div class="panel-head"><h2>Upload Stock Cards</h2><span class="sub">One card or many at once · up to 20 cards, 4 pages a card</span></div>
   <div class="panel-body">
-    <label class="drop upzone" id="drop"><span class="upicon" aria-hidden="true">⎙</span><span class="uptext"><b>Stock card</b><small>PDF, JPG or PNG · up to 5 MB a page · choose both pages together</small></span><span class="pick">📎 Choose scan</span><input type="file" id="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" multiple></label>
+    <label class="drop upzone" id="drop"><span class="upicon" aria-hidden="true">⎙</span><span class="uptext"><b>Stock card</b><small>PDF, JPG or PNG · up to 5 MB a page · choose many cards together; each file is one card</small></span><span class="pick">📎 Choose scans</span><input type="file" id="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" multiple></label>
     <ol class="upsteps"><li><b>Read Scan</b> fills Sheet Details and every issue line from the card.</li><li><b>Review</b> each line marked Fix or Check against the scan on the right.</li><li><b>Post</b> saves every line together and takes the litres out of the bowser.</li></ol>
+    <div class="batch-files" id="batchFiles" hidden></div>
     <p class="upnote" id="upNote" role="status"></p>
   </div>
   <div class="panel-foot"><span class="grow"></span><button class="btn primary" type="button" id="bRead" disabled>Read Scan</button></div>
 </div>
 
+<div class="panel batch-bar" id="batchBar" hidden>
+  <div class="panel-head"><h2>Stock cards in this batch</h2><span class="sub" id="batchSum"></span><span class="grow"></span><button class="btn primary" type="button" id="bPostAll" disabled>Post all reviewed</button></div>
+  <div class="batch-list" id="batchList" role="list"></div>
+</div>
 <div class="layout noscan" id="layout">
  <div>
   <div class="panel" id="hdrPanel" hidden>

@@ -370,3 +370,23 @@ dialog.dup-card::backdrop{background:#0b1f3a66}
 .dup-card dt{font-size:11.5px;font-weight:600;color:#6b7280;text-transform:uppercase;letter-spacing:.4px}
 .dup-card dd{margin:2px 0 0;font-size:13.5px;font-weight:600}
 .dup-card .dup-actions{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap}
+
+/* A batch of stock cards: the files chosen (with "Same card as above"), then the list of cards to review and post. */
+.fir .batch-files{margin:0 16px 12px;border:1px solid var(--line);border-radius:10px;max-height:260px;overflow:auto}
+.fir .batch-files .bf{display:flex;align-items:center;gap:12px;padding:7px 12px;border-bottom:1px solid var(--line);font-size:13px}
+.fir .batch-files .bf-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fir .batch-files .bf-join{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:12.5px;white-space:nowrap}
+.fir .batch-files .bf-sum{margin:0;padding:8px 12px;font-weight:600;font-size:12.5px}
+.fir .batch-bar .panel-head{display:flex;align-items:center;gap:12px}
+.fir .batch-bar .grow{flex:1}
+.fir .batch-list{display:grid;max-height:300px;overflow:auto}
+.fir .batch-list .bc{display:grid;grid-template-columns:32px minmax(120px,1.2fr) minmax(140px,1.4fr) 170px 92px;align-items:center;gap:10px;padding:8px 16px;border-top:1px solid var(--line);font-size:13px}
+.fir .batch-list .bc.on{background:var(--blue-soft,#eef4ff)}
+.fir .batch-list .bc-n{font-weight:700;color:var(--muted)}
+.fir .batch-list .bc-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.fir .batch-list .bc-info{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fir .batch-list .bc-st{font-size:12px;font-weight:600;padding:3px 8px;border-radius:999px;background:#eef1f5;justify-self:start}
+.fir .batch-list .bc-st.blue{background:#e6efff;color:#1d4ed8}.fir .batch-list .bc-st.green{background:#e3f6ea;color:#15803d}
+.fir .batch-list .bc-st.amber{background:#fff4dc;color:#a16207}.fir .batch-list .bc-st.red{background:#fde8e8;color:#b91c1c}
+.fir .batch-list .bc-st.busy{background:#eef1f5;color:#475569}
+@media (max-width:760px){.fir .batch-list .bc{grid-template-columns:24px 1fr auto;}.fir .batch-list .bc-info{grid-column:2/4}.fir .batch-list .bc .btn{grid-column:3}}

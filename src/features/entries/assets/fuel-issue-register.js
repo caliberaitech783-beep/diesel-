@@ -87,16 +87,55 @@ $('h_bowser').addEventListener('change', () => { bowserHint(); summary(); });
 const eqOptions = () => { $('eqList').innerHTML = VEH.filter(v => atLoc(v, $('h_loc').value)).map(v => `<option value="${esc(v.no)}">`).join(''); };
 eqOptions(); $('h_loc').addEventListener('change', eqOptions);
 
-/* ---------- upload ---------- */
+/* ---------- upload: one card or a batch of cards ---------- */
+// Each chosen file is one stock card; a file marked "Same card as above" is another page of the card before it. The
+// cards are read two at a time; each is then reviewed and posted on its own (all its lines or none), as one card is.
+const MAX_CARDS = 20, MAX_PAGES = 4;
+let picked = [], joined = new Set(), batch = [], current = null;
+const cardsOf = () => { const cards = []; picked.forEach((file, i) => { if (i && joined.has(i) && cards.at(-1).length < MAX_PAGES) cards.at(-1).push(file); else cards.push([file]); }); return cards; };
+function renderFiles() {
+  const box = $('batchFiles'), cards = cardsOf();
+  box.hidden = picked.length < 2;
+  box.innerHTML = picked.map((file, i) => `<div class="bf"><span class="bf-name">${esc(file.name)}</span>${i ? `<label class="bf-join"><input type="checkbox" data-join="${i}"${joined.has(i) ? ' checked' : ''}> Same card as above</label>` : ''}</div>`).join('')
+    + `<p class="bf-sum">${cards.length} card${cards.length === 1 ? '' : 's'} · ${picked.length} file${picked.length === 1 ? '' : 's'}${cards.length > MAX_CARDS ? ` · only the first ${MAX_CARDS} cards are read` : ''}</p>`;
+  $('bRead').textContent = cards.length > 1 ? 'Read ' + Math.min(cards.length, MAX_CARDS) + ' cards' : 'Read Scan';
+  $('drop').querySelector('b').textContent = picked.length === 1 ? picked[0].name : picked.length ? picked.length + ' files chosen' : 'Stock card';
+}
 $('file').addEventListener('change', e => {
-  uploaded = [...e.target.files].slice(0, 4);
-  $('drop').querySelector('b').textContent = uploaded.map(f => f.name).join(', ') || 'Stock card';
-  $('bRead').disabled = !uploaded.length; $('upNote').textContent = ''; $('upNote').classList.remove('bad');
+  picked = [...e.target.files]; joined = new Set();
+  renderFiles();
+  $('bRead').disabled = !picked.length; $('upNote').textContent = ''; $('upNote').classList.remove('bad');
 });
+$('batchFiles').addEventListener('change', e => { const i = Number(e.target.dataset.join); if (!i) return; if (e.target.checked) joined.add(i); else joined.delete(i); renderFiles(); });
 const base64 = file => new Promise((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(String(r.result).split(',')[1] ?? ''); r.onerror = () => reject(r.error); r.readAsDataURL(file); });
+async function readOne(item) {
+  item.status = 'reading'; renderBatch();
+  try {
+    const data = await send('/entries/fuel-issue/read-card', { pages: await Promise.all(item.files.map(base64)) });
+    if (!data.read && data.duplicate) { item.status = 'posted-before'; item.duplicate = data.duplicate; item.reason = 'Already uploaded and posted'; }
+    else if (!data.read) { item.status = 'failed'; item.reason = data.reason; }
+    else if (batch.some(other => other !== item && other.data?.fingerprint && other.data.fingerprint === data.fingerprint)) { item.status = 'failed'; item.reason = 'The same file is chosen twice in this batch'; }
+    else { item.data = data; item.status = data.duplicate ? 'duplicate' : 'ready'; }
+  } catch (error) { item.status = 'failed'; item.reason = error.message; }
+  renderBatch();
+}
 $('bRead').onclick = async () => {
-  if (uploaded.some(f => f.size > 5 * 1024 * 1024)) { note('Each page must be a PDF, JPG or PNG up to 5 MB. Choose a smaller file.', true); return; }
-  $('bRead').disabled = true; note('Reading the stock card… this can take up to a minute.');
+  const cards = cardsOf().slice(0, MAX_CARDS);
+  if (picked.some(f => f.size > 5 * 1024 * 1024)) { note('Each page must be a PDF, JPG or PNG up to 5 MB. Choose a smaller file.', true); return; }
+  if (cards.some(files => files.length > MAX_PAGES)) { note('A card can have up to 4 pages.', true); return; }
+  $('bRead').disabled = true;
+  if (cards.length === 1) return readSingle(cards[0]);
+  batch = cards.map((files, i) => ({ n: i + 1, files, name: files[0].name, status: 'waiting', previews: files.map(f => ({ url: URL.createObjectURL(f), pdf: /pdf$/i.test(f.type) })) }));
+  note('Reading ' + batch.length + ' stock cards… you can start reviewing as soon as the first is read.');
+  $('upPanel').hidden = true; $('batchBar').hidden = false; renderBatch();
+  let next = 0;
+  const worker = async () => { while (next < batch.length) await readOne(batch[next++]); };
+  await Promise.all([worker(), worker()]);
+  note(''); const first = batch.find(item => ['ready', 'duplicate'].includes(item.status));
+  if (!current && first) openCard(first);
+};
+async function readSingle(files) {
+  uploaded = files; note('Reading the stock card… this can take up to a minute.');
   try {
     const data = await send('/entries/fuel-issue/read-card', { pages: await Promise.all(uploaded.map(base64)) });
     if (!data.read && data.duplicate) { await sameCardNotice(data.duplicate); note('This stock card is already uploaded. Choose another card.', true); $('bRead').disabled = false; return; }
@@ -110,6 +149,69 @@ $('bRead').onclick = async () => {
     loadCard(data.card, previews); note('');
     toast('Card read · ' + data.card.rows.length + ' entries. Check every flagged entry against the scan.');
   } catch (error) { note(error.message, true); $('bRead').disabled = false; }
+}
+const STATUS = { waiting: ['Waiting', ''], reading: ['Reading…', 'busy'], ready: ['Ready to review', 'blue'], duplicate: ['Possible duplicate', 'amber'], reviewing: ['Reviewing', 'blue'],
+  reviewed: ['Reviewed · ready to post', 'green'], open: ['To fix or check', 'amber'], posted: ['Posted', 'green'], 'posted-before': ['Already posted', 'red'], failed: ['Could not read', 'red'], skipped: ['Not loaded', 'red'] };
+function renderBatch() {
+  if (!batch.length) return;
+  $('batchList').innerHTML = batch.map(item => { const [label, tone] = STATUS[item.status] ?? [item.status, ''];
+    const opens = ['ready', 'duplicate', 'reviewed', 'open', 'reviewing'].includes(item.status);
+    return `<div class="bc${item === current ? ' on' : ''}" role="listitem"><span class="bc-n">${item.n}</span><span class="bc-name" title="${esc(item.files.map(f => f.name).join(', '))}">${esc(item.name)}${item.files.length > 1 ? ' +' + (item.files.length - 1) : ''}</span>
+      <span class="bc-info">${esc(item.posted ? item.posted.no : item.data ? (item.data.card.header?.date ? item.data.card.header.date.split('-').reverse().join('-') + ' · ' : '') + (item.data.card.header?.shift || '') + ' · ' + item.data.card.rows.length + ' entries' : item.reason ?? '')}</span>
+      <span class="bc-st ${tone}">${label}</span>${opens && item !== current ? `<button type="button" class="btn" data-card="${item.n}">Review</button>` : ''}</div>`; }).join('');
+  const count = status => batch.filter(item => item.status === status).length;
+  $('batchSum').textContent = `${batch.length} cards · ${count('posted')} posted · ${count('reviewed')} ready to post · ${batch.filter(item => ['waiting', 'reading'].includes(item.status)).length} reading`;
+  $('bPostAll').disabled = !batch.some(item => item.status === 'reviewed');
+}
+// What the review screen holds for a card, kept while another card is open.
+const snapshot = () => ({ hdr: Object.fromEntries(['loc', 'date', 'shift', 'bowser', 'driver', 'sup', 'mo', 'mc', 'op', 'rc', 'is', 'bal'].map(k => [k, $('h_' + k).value])),
+  low: [...document.querySelectorAll('#hdrPanel .field.low select, #hdrPanel .field.low input')].map(el => el.id),
+  acc: { ...ACC }, rev: $('revBy').value, rows: R.map(r => ({ ...r, low: new Set(r.low) })), fingerprint, notDuplicate });
+function keepCurrent() {
+  if (!current || current.status === 'posted') return;
+  current.snap = snapshot(); summary();
+  current.status = LEFT.need || LEFT.sheetBad || !$('revBy').value.trim() ? 'open' : 'reviewed';
+}
+function unlockReview() {
+  posted = null;
+  document.querySelectorAll('#scanPage input,#scanPage select,#scanPage button').forEach(e => { e.disabled = false; });
+  $('t2').classList.remove('done'); $('t3').classList.remove('done', 'on'); $('t3s').textContent = 'Stock and meter readings update';
+}
+async function openCard(item, { quiet = false } = {}) {
+  if (item === current) return true;
+  keepCurrent(); const reviewer = $('revBy').value;
+  if (!item.snap && item.status === 'duplicate' && !quiet) {
+    if (!(await sameCardNotice(item.data.duplicate))) { item.status = 'skipped'; item.reason = 'Reads the same as a card already posted'; renderBatch(); return false; }
+  }
+  current = item; unlockReview();
+  if (item.snap) {
+    const d = item.snap; showScans(item.previews);
+    $('upPanel').hidden = true; $('hdrPanel').hidden = false; $('gridPanel').hidden = false; $('scanFoot').hidden = false;
+    $('h_loc').value = d.hdr.loc; bowsers(d.hdr.bowser); eqOptions();
+    Object.entries(d.hdr).forEach(([k, v]) => { if (!['loc', 'bowser'].includes(k)) $('h_' + k).value = v; });
+    document.querySelectorAll('#hdrPanel .field').forEach(f => f.classList.remove('low')); d.low.forEach(id => $(id)?.closest('.field')?.classList.add('low'));
+    R = d.rows.map(r => ({ ...r, low: new Set(r.low) })); for (const k of Object.keys(ACC)) delete ACC[k]; Object.assign(ACC, d.acc);
+    $('revBy').value = d.rev; fingerprint = d.fingerprint; notDuplicate = d.notDuplicate; build();
+  } else {
+    for (const k of Object.keys(ACC)) delete ACC[k];
+    fingerprint = item.data.fingerprint || ''; notDuplicate = item.status === 'duplicate';
+    loadCard(item.data.card, item.previews); if (reviewer) $('revBy').value = reviewer;
+  }
+  item.status = 'reviewing'; renderBatch();
+  if (!quiet) { $('batchBar').scrollIntoView({ behavior: 'smooth', block: 'start' }); toast('Card ' + item.n + ' · ' + R.length + ' entries. Check every flagged entry against the scan.'); }
+  return true;
+}
+$('batchList').addEventListener('click', e => { const b = e.target.closest('[data-card]'); if (b) openCard(batch.find(item => item.n === Number(b.dataset.card))); });
+$('bPostAll').onclick = async () => {
+  keepCurrent(); const ready = batch.filter(item => item.status === 'reviewed');
+  if (!ready.length) return;
+  if (globalThis.confirmSave && !(await globalThis.confirmSave(`Post ${ready.length} reviewed card${ready.length === 1 ? '' : 's'}? Each card posts all its entries together.`))) { renderBatch(); return; }
+  $('bPostAll').disabled = true; let done = 0;
+  for (const item of ready) {
+    current = null; await openCard(item, { quiet: true });
+    if (await postCard({ quiet: true })) done++; else { item.status = 'open'; break; }
+  }
+  renderBatch(); toast(done + ' of ' + ready.length + ' cards posted' + (done < ready.length ? ' · the card on screen needs attention' : ''), done < ready.length);
 };
 function note(m, bad) { $('upNote').textContent = m || ''; $('upNote').classList.toggle('bad', Boolean(bad)); $('upNote').classList.toggle('scan-busy', /^Reading/.test(m || '')); }
 const matchLoc = name => { const k = String(name ?? '').toLowerCase().replace(/[^a-z0-9]/g, ''); return k ? LOCS.find(l => { const x = l.toLowerCase().replace(/[^a-z0-9]/g, ''); return x.includes(k) || k.includes(x.replace(/oc|ob/g, '')); }) ?? '' : ''; };
@@ -229,8 +331,9 @@ function summary() {
 }
 
 /* ---------- post ---------- */
-$('bPost').onclick = async () => {
-  if (!R.length) { toast('Read a stock card first'); return; }
+$('bPost').onclick = () => postCard();
+async function postCard({ quiet = false } = {}) {
+  if (!R.length) { toast('Read a stock card first'); return false; }
   if (LEFT.need || LEFT.sheetBad) {
     const parts = []; if (LEFT.err) parts.push(`${LEFT.err} red “Fix” entr${LEFT.err > 1 ? 'ies' : 'y'} (correct it, choose a reason in “Accept…”, or delete with ×)`);
     if (LEFT.need - LEFT.err) parts.push(`${LEFT.need - LEFT.err} amber “Check” entr${LEFT.need - LEFT.err > 1 ? 'ies' : 'y'} (click Confirm)`);
@@ -240,35 +343,41 @@ $('bPost').onclick = async () => {
       const first = document.querySelector('#rows tr.r-err:not(.hide), #rows tr[data-i]:not(.hide)');
       if (first) { first.scrollIntoView({ behavior: 'smooth', block: 'center' }); first.style.outline = '2px solid var(--blue)'; setTimeout(() => first.style.outline = '', 2500); } }
     else $('checks').scrollIntoView({ behavior: 'smooth', block: 'center' });
-    return; }
+    return false; }
   const missing = [['h_loc', 'Select the location'], ['h_date', 'Enter the date'], ['h_bowser', 'Select the bowser (storage)'], ['h_sup', 'Enter the supervisor']].find(([id]) => !$(id).value.trim());
-  if (missing) { $(missing[0]).focus(); $(missing[0]).closest('.field').classList.add('low'); toast(missing[1] + ' in Sheet Details.'); return; }
-  const by = $('revBy').value.trim(); if (!by) { $('revBy').focus(); $('revBy').style.borderColor = 'var(--red)'; toast('Enter your name in Reviewed by'); return; }
+  if (missing) { $(missing[0]).focus(); $(missing[0]).closest('.field').classList.add('low'); toast(missing[1] + ' in Sheet Details.'); return false; }
+  const by = $('revBy').value.trim(); if (!by) { $('revBy').focus(); $('revBy').style.borderColor = 'var(--red)'; toast('Enter your name in Reviewed by'); return false; }
   const n = v => v === '' || v == null || isNaN(Number(v)) ? undefined : Number(v);
   const sheet = { bowser: $('h_bowser').value, bowserDriver: $('h_driver').value.trim(), supervisor: $('h_sup').value.trim(), pumpOpening: n($('h_mo').value), pumpClosing: n($('h_mc').value),
     openingHsd: n($('h_op').value), receivedHsd: n($('h_rc').value), issuedHsd: n($('h_is').value), balanceHsd: n($('h_bal').value), accepted: { ...ACC } };
   const rows = R.map(r => Object.fromEntries(Object.entries({ location: $('h_loc').value, shift: $('h_shift').value, vehicle: r.eq, driver: r.op || undefined, kmr: n(r.kmr), hmr: n(r.hmr),
     storage: $('h_bowser').value, litres: n(r.qty), time: r.time || undefined, group: r.g, override: r.override || undefined, reviewedBy: by }).filter(([, v]) => v !== undefined)));
-  if (globalThis.confirmSave && !(await globalThis.confirmSave(`Post ${rows.length} entries from this card?`))) return;
+  if (!quiet && globalThis.confirmSave && !(await globalThis.confirmSave(`Post ${rows.length} entries from this card?`))) return false;
   $('bPost').disabled = true; toast('Posting ' + rows.length + ' entries…');
   try {
     let done;
     try { done = await send('/entries/fuel-issue/register', { actor, day: $('h_date').value, sheet: { ...sheet, cardHash: fingerprint || undefined }, rows, notDuplicate }); }
     catch (error) {
       if (!error.duplicate) throw error;
-      if (!(await sameCardNotice(error.duplicate))) { $('bPost').disabled = false; toast('Not posted: this card is already posted.', true); return; }
+      if (quiet || !(await sameCardNotice(error.duplicate))) { $('bPost').disabled = false; toast('Not posted: this card is already posted.', true); return false; }
       notDuplicate = true;
       done = await send('/entries/fuel-issue/register', { actor, day: $('h_date').value, sheet: { ...sheet, cardHash: fingerprint || undefined }, rows, notDuplicate });
     }
     posted = { no: done.first === done.last ? done.first : done.first + ' – ' + done.last, at: stamp(done.at), by };
     for (const e of done.entries) { ENTRIES.unshift(e); const L = (LAST[plate(e.veh)] ??= {}); if (e.kmr != null) L.kmr = e.kmr; if (e.hmr != null) L.hmr = e.hmr; }
     const s = STORE.find(x => x.at === $('h_loc').value && x.code === $('h_bowser').value); if (s) { s.stock = +(s.stock - done.litres).toFixed(2); takeFifo(s, done.litres); }
-    document.querySelectorAll('#scanPage input,#scanPage select,#scanPage button').forEach(e => { if (!e.closest('#filters') && e.id !== 'bReset') e.disabled = true; });
+    document.querySelectorAll('#scanPage input,#scanPage select,#scanPage button').forEach(e => { if (!e.closest('#filters') && !e.closest('#batchBar') && e.id !== 'bReset') e.disabled = true; });
     $('t2').classList.add('done'); $('t2').classList.remove('on', 'ready'); $('t3').classList.add('done', 'on'); $('t3s').textContent = 'Posted · ' + posted.at;
     try { localStorage.removeItem(DKEY); } catch { /* nothing kept */ }
     summary(); toast(`Posted ${done.count} entries · ${fmt(done.litres, 0)} L issued from bowser ${$('h_bowser').value}`);
-  } catch (error) { $('bPost').disabled = false; toast(error.message, true); }
-};
+    if (current) {
+      current.status = 'posted'; current.posted = posted; current.snap = null; renderBatch();
+      const next = batch.find(item => ['ready', 'duplicate', 'open', 'reviewed'].includes(item.status));
+      if (next && !quiet) toast(`Card ${current.n} posted · ${done.count} entries. Next: card ${next.n} — click Review.`);
+    }
+    return true;
+  } catch (error) { $('bPost').disabled = false; toast(error.message, true); return false; }
+}
 $('bScan').onclick = () => { const l = $('layout'); l.classList.toggle('hidescan'); $('bScan').textContent = l.classList.contains('hidescan') ? 'Show scan' : 'Hide scan'; };
 $('revBy').addEventListener('input', () => $('revBy').style.borderColor = '');
 const DKEY = 'dieselIssueDraft:' + (D.scope || actor);
