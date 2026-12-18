@@ -106,19 +106,19 @@ import { stockStatement } from './stock-statement-figures.js';
     $('ss-modal').addEventListener('click', e => { if (e.target.id === 'ss-modal') shut(); });
     document.addEventListener('keydown', e => { if (e.key === 'Escape') shut(); });
 
-    // Excel (CSV) holds the shown columns; the movements follow under the stock line.
+    // Excel holds the shown columns; the movements follow under the stock line.
     $('ss-xls').addEventListener('click', () => {
       if (!LAST) { toast('Enter dates and select a storage location first'); return; }
-      const q = view !== 'v', v = view !== 'q', cell = s => `"${String(s).replace(/"/g, '""')}"`;
+      const q = view !== 'v', v = view !== 'q', cell = s => '<td>' + String(s ?? '').replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]) + '</td>';
       const head = ['Item', 'Specification', 'Storage Location', 'Location', 'Unit', ...(q ? ['Opening Qty', 'Stock In Qty', 'Stock Out Qty', 'Closing Qty'] : []), ...(v ? ['Opening Value', 'Stock In Value', 'Stock Out Value', 'Closing Value'] : []), 'Below Minimum'];
       const stock = [ITEM.name, ITEM.spec, label(chosen), chosen.loc, ITEM.unit, ...(q ? [LAST.opening.qty, LAST.stockIn.qty, LAST.stockOut.qty, LAST.closing.qty] : []),
         ...(v ? [LAST.opening.value, LAST.stockIn.value, LAST.stockOut.value, LAST.closing.value].map(x => x.toFixed(2)) : []), LAST.low ? 'Yes' : ''];
       const moves = [['Date', 'Type', 'Document No.', 'Party / Vehicle', 'In', 'Out', 'Balance', 'Value (Rs.)'],
         ...LAST.lines.map(x => [dmy(x.date), x.type, x.doc, x.party, x.qty > 0 ? x.qty : '', x.qty < 0 ? -x.qty : '', x.balance, Math.abs(x.value).toFixed(2)])];
-      const text = [head, stock, [], ...moves].map(row => row.map(cell).join(',')).join('\r\n');
+      const text = '<html><head><meta charset="utf-8"></head><body><table>' + [head, stock, [], ...moves].map(row => '<tr>' + row.map(cell).join('') + '</tr>').join('') + '</table></body></html>';
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob(['﻿' + text], { type: 'text/csv' }));
-      a.download = `Stock_Statement_${chosen.code}_${to()}.csv`; a.click(); toast('Exported the stock statement of ' + chosen.code);
+      a.href = URL.createObjectURL(new Blob([text], { type: 'application/vnd.ms-excel' }));
+      a.download = `Stock_Statement_${chosen.code}_${to()}.xls`; a.click(); toast('Exported the stock statement of ' + chosen.code);
     });
     $('ss-print').addEventListener('click', () => window.print());
     $('ss-reset').addEventListener('click', () => { $('ss-loc').value = ''; $('ss-from').value = ''; $('ss-to').value = ''; pick(null); $('ss-loc').focus(); });

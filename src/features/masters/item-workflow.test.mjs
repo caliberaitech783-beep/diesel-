@@ -151,7 +151,7 @@ test('Azure Item Master saves to app storage and every signed-in Pulse account s
     for (const label of ['Download', 'Import', 'Export']) {
       const menu = masterData.split('<summary>' + label + '</summary>')[1]?.split('</details>')[0];
       assert.ok(menu, label + ' has its own dropdown');
-      for (const format of ['Excel', 'CSV', 'PDF']) assert.match(menu, new RegExp('aria-label="' + label + ' ' + format + '"'));
+      for (const format of label === 'Import' ? ['Excel', 'CSV', 'PDF'] : ['Excel', 'PDF']) assert.match(menu, new RegExp('aria-label="' + label + ' ' + format + '"'));
     }
     const newForm = await (await restarted('/records?master=item-master&new=1', maker)).text();
     const scope = masterData.match(/data-scope="([a-f0-9]+)"/)?.[1];

@@ -16,11 +16,13 @@ test('indent registers include saved and earlier submitted indents while excludi
   }));
   const purchaseDraft={...rows[0],id:'purchase',type:'E2'};
   assert.deepEqual(filterRegister([...rows,purchaseDraft],undefined,registerFilters({})).map(row=>row.id).toSorted(),[...rows.slice(1,4),purchaseDraft].map(row=>row.id).toSorted());
-  // The indent register filters by Draft, Saved and Approved: Draft lists the drafts, Saved those sent for sanction,
-  // Approved the sanctioned ones.
-  assert.deepEqual(filterRegister(rows,'E1',registerFilters({status:'Draft'})).map(row=>row.status),['Draft']);
-  assert.deepEqual(filterRegister(rows,'E1',registerFilters({status:'Saved'})).map(row=>row.status).toSorted(),['Awaiting approval','Saved']);
-  assert.deepEqual(filterRegister(rows,'E1',registerFilters({status:'Approved'})).map(row=>row.status),['Posted']);
+  // The indent register filters by Draft (made, not approved yet), Open (approved, no PO yet) and Close (made into a PO).
+  assert.deepEqual(filterRegister(rows,'E1',registerFilters({status:'Draft'})).map(row=>row.status).toSorted(),['Awaiting approval','Draft','Saved']);
+  assert.deepEqual(filterRegister(rows,'E1',registerFilters({status:'Open'})).map(row=>row.status),['Posted']);
+  assert.deepEqual(filterRegister(rows,'E1',registerFilters({status:'Close'})),[]);
+  const order={id:'po',type:'E2',status:'Awaiting approval',day:'2026-11-23',data:{indent:'3'},result:{}};
+  assert.deepEqual(filterRegister(rows,'E1',registerFilters({status:'Close'}),[...rows,order]).map(row=>row.id),['3'],'an indent with a PO started from it is Close');
+  assert.deepEqual(filterRegister(rows,'E1',registerFilters({status:'Open'}),[...rows,order]),[]);
   assert.deepEqual(filterRegister(rows,'E1',registerFilters({q:'IND-0'})),[]);
 });
 
@@ -45,7 +47,7 @@ test('indent records, totals and exports leave drafts out unless the Draft filte
     if(path.startsWith('/entries/type/E1')) {
       assert.match(html,new RegExp(saved.number));
       assert.match(html,/Records <small>1<\/small>/);
-      assert.match(html,/<option value="Draft">Draft<\/option><option value="Saved">Saved<\/option><option value="Approved">Approved<\/option>/,"the indent register filters by Draft, Saved and Approved");
+      assert.match(html,/<option value=""( selected)?>All<\/option><option value="Draft">Draft · not approved yet<\/option><option value="Open">Open · approved, no PO yet<\/option><option value="Close">Close · converted to PO<\/option>/,"the indent register filters by Draft, Open and Close");
       assert.doesNotMatch(html,/<option value="Returned"/);
     }
     if(path==='/entries') assert.match(html,/<h1>All entries<\/h1>/);

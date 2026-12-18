@@ -603,6 +603,17 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
       const action=body.action,role=entryRole(actor);
       const now = new Date();
       let log=action;
+      // An approved indent changed after Edit: only now is it reopened, and saving sends it for approval again. Leaving the
+      // form without saving leaves it approved as it was.
+      if (action==='Save indent' && doc.type==='E1' && doc.status==='Posted' && body.reopen===true) {
+        const refusal=changeRefusal(doc,actor,{admin:body.admin===true,verb:'edited'});
+        check(!refusal,refusal);
+        checkLocks(doc);
+        if (doc.result) { if (doc.result.sanctioned!=null && doc.data?.sanctionQuantity==null) doc.data={...doc.data,sanctionQuantity:doc.result.sanctioned};
+          doc.result={...doc.result,litres:doc.result.requested??doc.result.litres,approvedBy:undefined,sanctioned:undefined,previousSanction:doc.result.sanctioned}; }
+        if (doc.maker!==actor.id) { doc.result={...doc.result,editedFrom:doc.maker}; doc.maker=actor.id; }
+        doc.status='Draft'; doc.stage=0; doc.reopened=true;
+      }
       if (action==='Save draft' || action==='Submit' || action==='Save indent') {
         const saveIndent=action==='Save indent';
         check(!saveIndent || doc.type==='E1','Save indent is only available for Diesel indent.');
@@ -1033,7 +1044,8 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
   mergeBillTdsVouchers();
   rebuildPaymentVouchers();
   retireFreightAdvices(['CMLL/DNF/MOB/26-27/00001']);
-  return {read,write,remove,removeFreightAdvice,fresh,openIndent,definition,stockPicture,storageBalances,dayFor,approveIndent,decideOrder,decidePayment,decideTransfer,savePayment,previewPayment,
+  const editRefusal=(id,actor,{admin=false}={})=>{ const doc=get(id); return doc?changeRefusal(doc,actor,{admin,verb:'edited'}):'This entry is no longer there.'; };
+  return {read,write,remove,editRefusal,removeFreightAdvice,fresh,openIndent,definition,stockPicture,storageBalances,dayFor,approveIndent,decideOrder,decidePayment,decideTransfer,savePayment,previewPayment,
     paymentReferences:(actor,query)=>paymentReferences(paymentContext(actor,query),all()),
     transferStock:exclude=>stockNow(exclude),
     // Every movement in or out of a storage, in date order, for the Stock Statement.

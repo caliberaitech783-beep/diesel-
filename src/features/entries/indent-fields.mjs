@@ -40,7 +40,14 @@ export function indentFields(actor,doc,meta,render) {
       ${readOnly('Item name',selectedSite?(item?.name??review.item):'Select a location first')}
     </div></fieldset>
     <fieldset class="indent-card"><legend>Quantity &amp; delivery</legend><div class="indent-delivery-grid">
-      ${take('litres')}<label>Sanction quantity<input type="text" readonly value="${esc(doc.approval?.sanctioned??'')}" placeholder="Filled by the approver"></label><label>Unit<input name="unit" type="text" readonly value="Litre"></label>
+      ${take('litres')}${(()=>{
+        // An indent approved before and opened again to edit: its sanction quantity can be changed, as often as needed, and
+        // goes for approval again with the rest. A new indent's sanction is filled by the approver.
+        const before=doc.data?.sanctionQuantity??doc.result?.sanctioned??doc.approval?.sanctioned;
+        return doc.result?.sanctioned!=null||doc.data?.sanctionQuantity!=null
+          ?`<label>Sanction quantity<input name="sanctionQuantity" type="number" min="0" step="any" inputmode="decimal" value="${esc(before??'')}" placeholder="Sanction quantity (litres)"></label>`
+          :`<label>Sanction quantity<input type="text" readonly value="${esc(doc.approval?.sanctioned??'')}" placeholder="Filled by the approver"></label>`;
+      })()}<label>Unit<input name="unit" type="text" readonly value="Litre"></label>
       ${take('requiredBy')}<label>Required date<span class="indent-date-picker"><output data-indent-due aria-live="polite">${formatIndentDate(due)||'DD-MM-YYYY'}</output><input type="date" required data-indent-date aria-label="Required date" min="${esc(doc.day)}" max="${requiredDate(doc.day,3650)}" value="${due}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg></span></label>
     </div></fieldset>
     <fieldset class="indent-card"><legend>Reason &amp; remarks</legend><div class="indent-reason-grid">${take('reason')}

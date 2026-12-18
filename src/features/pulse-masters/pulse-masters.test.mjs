@@ -97,7 +97,8 @@ test('Master Data lists the Pulse Location, Region, Equipment, Employee and Driv
   assert.doesNotMatch(equipment, /<label>Search|<button>Search<\/button>/);
   assert.match(equipment, /data-export-source="\/pulse-masters\/records\?master=equipment"/);
   assert.match(equipment, /<summary>Download<\/summary>/);
-  for (const format of ['CSV', 'Excel', 'PDF']) assert.match(equipment, new RegExp('aria-label="Download ' + format + '"'));
+  for (const format of ['Excel', 'PDF']) assert.match(equipment, new RegExp('aria-label="Download ' + format + '"'));
+  assert.doesNotMatch(equipment, /aria-label="Download CSV"/, 'no CSV download');
   assert.doesNotMatch(equipment, /data-live-status|>Live</);
   assert.doesNotMatch(equipment, /From Pulse|Fetched|Refresh from Pulse|Make changes in Pulse/);
   assert.doesNotMatch(equipment, /Save for review|data-import-format/);

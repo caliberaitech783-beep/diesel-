@@ -145,7 +145,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     for (const doc of store.list(site)) if (doc.type==='E1' && doc.status==='Saved') {
       const decision=indentApproval.decision(doc.id);
       // An approval taken before the sanction quantity was asked for stands for the quantity requested.
-      if (decision?.status==='approved') store.approveIndent(doc.id,{sanctioned:decision.sanctioned??doc.result?.litres,by:decision.by});
+      if (decision?.status==='approved') store.approveIndent(doc.id,{sanctioned:decision.sanctioned??(Number(doc.data?.sanctionQuantity)>0?Number(doc.data.sanctionQuantity):doc.result?.litres),by:decision.by});
     }
   };
   const visibleRecords = actor => store.list(actor.site).filter(doc=>canRead(doc,actor));
@@ -632,7 +632,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
       if (places.has(where.site)) a.site=where.site;
     }
     let doc;
-    try { doc=store.read(req.params.id,a.site,a); }
+    try { doc=store.read(req.params.id,a.site,a); if (doc.type==='E1'&&doc.status==='Posted'&&req.query.edit==='1'&&!store.editRefusal(doc.id,a,{admin:a.admin===true})) doc={...doc,editing:true}; }
     catch { return recordNotice(res,404,'This record is filed under '+where.site+', which your login is not working in. Choose '+where.site+' in the site and role picker, then open it again.'); }
     // An Inter Unit Transfer opens for the people who approve or receive it, whatever role they are working in.
     // Every saved record ends with its Document Reference strip: the earlier and later documents of its chain.
@@ -746,6 +746,24 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
       res.attachment(orders?'diesel-purchase-orders.pdf':'diesel-entries.pdf').type('application/pdf').send(Buffer.from(bytes));
     } catch(error) { next(error); }
   });
+  // CSV downloads are not offered: a table goes out as Excel or PDF. The month-end journal is its CSV as an Excel sheet.
+  const csvAsExcel=text=>{
+    const rows=[]; let row=[], cell='', quoted=false;
+    for (let i=0;i<text.length;i++) { const c=text[i];
+      if (quoted) { if (c==='"'&&text[i+1]==='"') { cell+='"'; i++; } else if (c==='"') quoted=false; else cell+=c; }
+      else if (c==='"') quoted=true; else if (c===',') { row.push(cell); cell=''; } else if (c==='\n') { row.push(cell.replace(/\r$/,'')); rows.push(row); row=[]; cell=''; } else cell+=c; }
+    if (cell||row.length) { row.push(cell); rows.push(row); }
+    const html=value=>String(value).replace(/^\uFEFF/,'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'})[c]);
+    return '<html><head><meta charset="utf-8"></head><body><table>'+rows.map(r=>'<tr>'+r.map(v=>'<td>'+html(v)+'</td>').join('')+'</tr>').join('')+'</table></body></html>';
+  };
+  router.get('/accounting/:id.xls',(req,res)=>{
+    const actor = req.dieselActor;
+    if (!['Head – Accounts','CFO'].includes(entryRole(actor))) return res.sendStatus(403);
+    let close;
+    try { close=store.read(req.params.id,actor.site); } catch { return res.sendStatus(404); }
+    if (close.type !== 'E17' || close.status !== 'Posted') return res.sendStatus(404);
+    res.attachment(close.number+'-review-journal.xls').type('application/vnd.ms-excel').send(csvAsExcel(closeJournalCsv(close)));
+  });
   router.get('/accounting/:id.csv',(req,res)=>{
     const actor = req.dieselActor;
     if (!['Head – Accounts','CFO'].includes(entryRole(actor))) return res.sendStatus(403);
@@ -811,7 +829,16 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
       }
       const doc=store.read(req.params.id,where.site,writer);
       if (doc.type==='E4'&&doc.result?.auto) return res.status(422).json({error:'This Delivery / Diversion Schedule is made from its PO. Change where it goes with Update Route, or edit the PO.'});
+      // An approved indent opens its form to edit and stays approved until it is saved again (then it goes for approval).
+      if (doc.type==='E1' && doc.status==='Posted') {
+        const refusal=store.editRefusal(doc.id,writer,{admin:actor.admin===true});
+        if (refusal) return res.status(422).json({error:refusal});
+        if (where.site!==actor.site) req.activateEntryContext?.({site:where.site,role:actor.profile});
+        return res.json({url:'/entries/record/'+doc.id+'?edit=1'});
+      }
       if (doc.status!=='Draft') store.write(doc.id,writer,{action:'Edit',rev:doc.rev,admin:actor.admin===true});
+      if (doc.type==='E1') indentApproval?.withdraw?.(doc.id);
+      if (doc.type==='E2') orderApproval?.withdraw?.(doc.id);
       if (where.site!==actor.site) req.activateEntryContext?.({site:where.site,role:actor.profile});
       res.json({url:'/entries/record/'+doc.id});
     }
@@ -937,7 +964,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
       const doc=store.write(req.params.id,writer,req.body);
       if(['E3','E4','E8','E9','E18','E21','E23'].includes(doc.type)&&(writer.site!==actor.site||writer.profile!==actor.profile)) req.activateEntryContext({site:writer.site,role:writer.profile});
       // A saved indent goes to its approvers on Telegram. Delivery never holds up or fails the save.
-      if (req.body.action==='Save indent' && doc.type==='E1') indentApproval?.requested(doc);
+      if (req.body.action==='Save indent' && doc.type==='E1') { if (req.body.reopen===true) await indentApproval?.withdraw?.(doc.id); indentApproval?.requested(doc); }
       // A saved purchase order goes to its own approvers with its PDF. Taking it back to edit withdraws the request.
       if (doc.type==='E2' && req.body.action==='Submit' && doc.status==='Awaiting approval') orderApproval?.requested(doc,store.list(doc.site));
       if (doc.type==='E2' && req.body.action==='Edit') orderApproval?.withdraw(doc.id);

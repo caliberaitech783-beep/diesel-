@@ -21,6 +21,14 @@ const date = value => validDate(value) ? value : '';
 export const isRegisterRecord = (row, filters) => row.type!=='E1' || indentStatus(row)==='Saved' || (row.status==='Draft' && (filters?.status==='Draft' || (row.reopened===true && !filters?.status)));
 // The three states an indent register filters by.
 export const indentState = row => row.status==='Draft'?'Draft':row.status==='Posted'?'Approved':'Saved';
+// The Status filter of the Diesel indent register: Draft (made, not approved yet), Open (approved, no purchase order made
+// or started from it), Close (a purchase order is made from it).
+export const indentStages = ['Draft', 'Open', 'Close'];
+const deadOrder = status => ['Superseded', 'Rejected', 'Cancelled'].includes(status);
+export function indentStage(row, sources) {
+  if (row.status !== 'Posted') return 'Draft';
+  return (sources ?? []).some(order => order.type === 'E2' && order.data?.indent === row.id && !deadOrder(order.status)) ? 'Close' : 'Open';
+}
 
 // "Waiting" gathers everything that waits on someone: an indent saved for sanction, an entry awaiting approval, a
 // payment awaiting Treasury.
@@ -80,7 +88,7 @@ export function filterRegister(rows, type, filters, sources=rows) {
     || String(b.number ?? '').localeCompare(String(a.number ?? ''));
   return rows.filter(row => {
     if (!isRegisterRecord(row, filters)) return false;
-    if ((type && row.type !== type) || (filters.status && (filters.status===waiting ? !waitingStates.includes(row.status) : (row.type==='E1'&&['Draft','Saved','Approved'].includes(filters.status)?indentState(row):filters.status==='Saved'?indentStatus(row):row.status) !== filters.status))
+    if ((type && row.type !== type) || (filters.status && (filters.status===waiting ? !waitingStates.includes(row.status) : (row.type==='E1'&&indentStages.includes(filters.status)?indentStage(row,sources):row.type==='E1'&&['Saved','Approved'].includes(filters.status)?indentState(row):filters.status==='Saved'?indentStatus(row):row.status) !== filters.status))
       || (filters.from && row.day < filters.from) || (filters.to && row.day > filters.to)) return false;
     if (filters.location || filters.site) {
       const locations = filters.location ? filters.location.split(',') : [], sites = filters.site ? filters.site.split(',') : [];

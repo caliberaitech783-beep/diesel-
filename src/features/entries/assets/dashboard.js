@@ -72,7 +72,7 @@
   } catch { /* Storage is not available: the choice holds for this visit. */ }
 }
 
-// Download a chart's figures as a CSV file that opens in Excel: the date and each series, from the chart's hover data.
+// Download a chart's figures as an Excel file: the date and each series, from the chart's hover data.
 {
   for (const chart of document.querySelectorAll('svg.chart[data-tip]')) {
     const card = chart.closest('.dash-card'), header = card?.querySelector('header');
@@ -83,11 +83,11 @@
     button.type = 'button'; button.className = 'chart-download'; button.textContent = '⇩ Download';
     button.addEventListener('click', () => {
       const names = [...new Set(tips.flatMap(tip => tip.v.map(([name]) => name)))];
-      const cell = value => '"' + String(value ?? '').replaceAll('"', '""') + '"';
+      const cell = value => '<td>' + String(value ?? '').replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]) + '</td>';
       const lines = [['Date', ...names], ...tips.map(tip => [tip.l, ...names.map(name => tip.v.find(([series]) => series === name)?.[1] ?? '')])];
-      const blob = new Blob(['﻿' + lines.map(line => line.map(cell).join(',')).join('\r\n')], { type: 'text/csv' });
+      const blob = new Blob(['<html><head><meta charset="utf-8"></head><body><table>' + lines.map(line => '<tr>' + line.map(cell).join('') + '</tr>').join('') + '</table></body></html>'], { type: 'application/vnd.ms-excel' });
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob); a.download = (header.querySelector('h2')?.textContent || 'chart').trim().replace(/[^\w ]+/g, '').replace(/\s+/g, ' ') + '.csv';
+      a.href = URL.createObjectURL(blob); a.download = (header.querySelector('h2')?.textContent || 'chart').trim().replace(/[^\w ]+/g, '').replace(/\s+/g, ' ') + '.xls';
       a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     });
     header.prepend(button);

@@ -256,7 +256,7 @@ form?.addEventListener('submit',async event=>{
         values[input.name]=input.files.length?await Promise.all([...input.files].map(fileData)):saved;
       } else values[input.name]=input.value;
     }
-    const record={...values,...(selectedSite?{site:selectedSite.value}:{}),token:crypto.randomUUID(),id:form.dataset.id,actor,offlineScope,action,rev:Number(form.dataset.rev),type:form.dataset.type,data:values,device:navigator.userAgent,queued:Date.now()};
+    const record={...values,...(selectedSite?{site:selectedSite.value}:{}),token:crypto.randomUUID(),id:form.dataset.id,actor,offlineScope,action,rev:Number(form.dataset.rev),...(form.dataset.reopen==='true'?{reopen:true}:{}),type:form.dataset.type,data:values,device:navigator.userAgent,queued:Date.now()};
     if(form.dataset.position) record.position=JSON.parse(form.dataset.position);
     try {
       const path=await transmit(record);
