@@ -281,11 +281,13 @@ test('Treasury confirms a payment only with every box filled, so the payment alw
   const treasury = { ...actor(), profile: roleKey('Treasury'), id: 'Jayant-' + roleKey('Treasury') };
   const full = { utr: 'UTR55555', paymentDate: day, paymentMode: 'RTGS', paymentBank: 'SBI NAGPUR CA', bankCharges: 0, paymentNotes: 'Paid', utrEvidence: [{ name: 'u.png', base64: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=' }] };
   const confirm = body => w.store.write(advice.id, treasury, { action: 'Confirm UTR', rev: advice.rev, ...body });
-  for (const [key, why] of [['paymentMode', /payment mode/], ['paymentBank', /paying bank/], ['bankCharges', /bank charges/], ['utrEvidence', /payment evidence/], ['paymentNotes', /Treasury notes/]]) {
+  for (const [key, why] of [['paymentMode', /payment mode/], ['paymentBank', /paying bank/], ['bankCharges', /bank charges/], ['utrEvidence', /payment evidence/]]) {
     const { [key]: _gone, ...rest } = full;
     assert.throws(() => confirm(rest), why, key + ' is required');
   }
-  const paid = confirm(full);
+  // Treasury notes are optional: the payment confirms without them.
+  const { paymentNotes: _notes, ...noNotes } = full;
+  const paid = confirm(noNotes);
   assert.equal(paid.status, 'Posted');
   assert.ok(paid.result.paymentVouchers?.length || paid.result.paymentVoucher, 'the payment voucher is posted');
 });
