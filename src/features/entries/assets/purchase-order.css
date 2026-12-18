@@ -318,3 +318,8 @@ dialog.po-preview .po-preview-body :is(dt, dd) { border: 0; padding: 0; min-heig
 .po-amendments th{color:#6b7280;font-weight:600;font-size:12px}
 .po-amend-button{background:#b45309!important;border-color:#b45309!important;color:#fff!important}
 .po-preview-table .po-landed-cell { color: var(--blue, #185FA5); font-weight: 600; white-space: nowrap; }
+/* PO amendment: the fields that can be changed are coloured */
+.po-amending :is(input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([readonly]):not([disabled]),select:not([disabled]),textarea:not([readonly]):not([disabled])),.po-amend-why textarea{background:#fff4d6!important;border-color:#e8a93a!important;box-shadow:inset 3px 0 0 #e8a93a}
+.po-amending :is(input:not([readonly]),select,textarea):focus{background:#fffbea!important;border-color:#b45309!important;outline:2px solid rgba(180,83,9,.25);outline-offset:1px}
+.po-amend-key{display:flex;align-items:center;gap:7px;margin-top:6px!important;font-weight:600;color:#92400e!important}
+.po-amend-swatch{display:inline-block;width:22px;height:13px;border-radius:4px;background:#fff4d6;border:1px solid #e8a93a;box-shadow:inset 3px 0 0 #e8a93a}
