@@ -61,7 +61,8 @@ export function fleetVehicles(equipment = [], drivers = [], capacities = new Map
     .sort((a, b) => clean(b.lastDate).localeCompare(clean(a.lastDate))).map(driver => clean(driver.name)))];
   // Pulse keeps a door number as "V335 - 2330926" (vehicle code - engine number); the card says V335. The code before
   // " - " is the vehicle's number in Diesel, unless two vehicles share it: then the full door number is kept.
-  const codeOf = door => clean(door).split(/\s+-\s+/)[0];
+  // "V513-94998" (no spaces) is read the same as "V513 - 94998"; a door that is a registration (MH-34-AB-1234) is not split.
+  const codeOf = door => { const text = clean(door), tight = /^([A-Za-z]{1,4}\d{1,5})\s*-\s*\d+$/.exec(text); return tight ? tight[1] : text.split(/\s+-\s+/)[0]; };
   const codes = new Map();
   for (const row of equipment ?? []) { const code = plate(codeOf(row?.door)); if (code) codes.set(code, (codes.get(code) ?? 0) + 1); }
   const seen = new Set(), list = [];
