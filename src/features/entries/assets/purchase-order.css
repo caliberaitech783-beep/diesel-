@@ -317,3 +317,4 @@ dialog.po-preview .po-preview-body :is(dt, dd) { border: 0; padding: 0; min-heig
 .po-amendments th,.po-amendments td{text-align:left;padding:6px 8px;border-bottom:1px solid #eef1f5}
 .po-amendments th{color:#6b7280;font-weight:600;font-size:12px}
 .po-amend-button{background:#b45309!important;border-color:#b45309!important;color:#fff!important}
+.po-preview-table .po-landed-cell { color: var(--blue, #185FA5); font-weight: 600; white-space: nowrap; }
