@@ -272,3 +272,12 @@ if(sheet?.dataset.editable==='true'&&form) {
   dialog.addEventListener('keydown',event=>{if(event.key==='Enter'&&event.target.matches('input')){event.preventDefault();event.stopPropagation();}});
   renderSelected();if(selected.size||Number(field('amount').value)>0)schedule();
 }
+
+// A × beside a box clears it and puts the cursor back, so the list opens for a new choice.
+document.addEventListener('click', event => {
+  const button = event.target.closest('[data-clear-input]');
+  if (!button) return;
+  const box = button.closest('form, section, div')?.querySelector(`[name="${button.dataset.clearInput}"]`) ?? document.querySelector(`[name="${button.dataset.clearInput}"]`);
+  if (!box) return;
+  box.value = ''; box.dispatchEvent(new Event('input', { bubbles: true })); box.dispatchEvent(new Event('change', { bubbles: true })); box.focus();
+});
