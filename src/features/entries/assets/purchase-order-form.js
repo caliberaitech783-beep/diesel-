@@ -345,6 +345,15 @@ if (previewDialog) {
         const originals = [...table.querySelectorAll('input, select, textarea')], copies = [...copy.querySelectorAll('input, select, textarea')];
         copies.forEach((control, index) => control.replaceWith(document.createTextNode(shown(originals[index]) || '—')));
         for (const button of copy.querySelectorAll('button')) button.remove();
+        // The material line also shows the Landed Rate and the Landed Amount (Diesel Qty × Landed Rate), before GRN No.
+        const heads = [...copy.querySelectorAll('thead th')], grn = heads.findIndex(th => /GRN No/i.test(th.textContent));
+        if (heads.some(th => /Basic Amount/i.test(th.textContent)) && grn >= 0) {
+          const qty = Number(previewForm.querySelector('[name=litres]')?.value), landed = Number(previewForm.querySelector('[name=rateAfter]')?.value);
+          const rate = Number.isFinite(landed) && landed > 0 ? landed.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 5 }) : '—';
+          const amount = qty > 0 && landed > 0 ? '₹ ' + (Math.round(qty * landed * 100) / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—';
+          heads[grn].before(text('th', 'Landed Rate'), text('th', 'Landed Amount'));
+          for (const row of copy.querySelectorAll('tbody tr')) { const cell = row.children[grn]; if (cell) cell.before(text('td', rate, 'po-landed-cell'), text('td', amount, 'po-landed-cell')); }
+        }
         const wrap = document.createElement('div'); wrap.className = 'po-preview-table'; wrap.append(copy); section.append(wrap);
       }
       // Figures the page works out (amounts, totals) that sit outside a table.
