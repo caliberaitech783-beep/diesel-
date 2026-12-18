@@ -658,6 +658,8 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
         checkLocks(doc);
         // A Vehicle fuel issue reopened by another user opens as theirs to save; who first made it is kept.
         if (doc.type==='E11') { releaseFuelIssue(doc,actor,'Reopened for editing'); if (doc.maker!==actor.id) { doc.result={...doc.result,editedFrom:doc.maker}; doc.maker=actor.id; } }
+        // A reopened indent keeps its place in the indent list (as Draft) until it is saved again.
+        if (doc.type==='E1') doc.reopened=true;
         doc.status='Draft';doc.stage=0;log='Reopened for editing';
       } else if (action==='Edit') {
         // The maker takes a purchase order back to change it while it still awaits approval. Saving it again asks for approval afresh.
