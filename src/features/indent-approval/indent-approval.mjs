@@ -18,9 +18,9 @@ export function indentSummary(doc) {
   const quantity = Number.isFinite(litres) ? litres.toLocaleString('en-IN') + ' litres' : '';
   const due = formatIndentDate(indentDueDate({ ...doc, data }));
   const rows = [['Indent number', number], ['Indent date', formatIndentDate(doc.day)], ['Site / location', doc.site], ['Requested by', requester],
-    ['Item', doc.indentItem?.name ?? doc.result?.item ?? 'Diesel'], ['Quantity', quantity], ['Priority', data.priority ?? ''],
+    ['Item', doc.indentItem?.name ?? doc.result?.item ?? 'Diesel'], ['Quantity', quantity],
     ['Required date', due], ['Reason', data.reason ?? ''], ['Remarks', data.remarks ?? '']];
-  const caption = ['Diesel indent ' + number, 'Site: ' + doc.site, 'Quantity: ' + quantity + (data.priority ? ' · ' + data.priority : ''),
+  const caption = ['Diesel indent ' + number, 'Site: ' + doc.site, 'Quantity: ' + quantity,
     due && 'Required: ' + due, requester && 'Requested by: ' + requester].filter(Boolean).join('\n').slice(0, 700);
   return { number, rows, caption, litres: Number.isFinite(litres) && litres > 0 ? litres : null };
 }

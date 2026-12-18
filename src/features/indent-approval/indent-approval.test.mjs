@@ -80,7 +80,7 @@ test('a saved indent goes to every linked approver as a PDF, and the first decis
   assert.deepEqual(sent.map(call => call.chatId).sort(), ['11', '22']);
   assert.equal(sent[0].fileName, 'CMLL-JOC-IND-26-27-001.pdf');
   assert.equal(Buffer.from(sent[0].bytes).subarray(0, 5).toString(), '%PDF-');
-  assert.equal(sent[0].caption, 'Diesel indent CMLL/JOC/IND/26-27/001\nSite: Jayant OC\nQuantity: 12,000 litres · Urgent\nRequired: 26-11-2026\nRequested by: Ravi Kumar · E001');
+  assert.equal(sent[0].caption, 'Diesel indent CMLL/JOC/IND/26-27/001\nSite: Jayant OC\nQuantity: 12,000 litres\nRequired: 26-11-2026\nRequested by: Ravi Kumar · E001');
   assert.deepEqual(sent[0].keyboard[0].map(button => button.callback_data), ['indent:approve:' + indent.id, 'indent:decline:' + indent.id]);
   assert.equal(approval.decision(indent.id).detail, 'Sent to 2 approvers on Telegram');
 
@@ -146,7 +146,7 @@ test('a decline may carry a reason, and an edited indent asks again', async () =
 
 test('the indent summary reads older and incomplete indents without failing', () => {
   const summary = indentSummary(doc({ requester: undefined, requestedBy: 'maker', data: { litres: 2, unit: 'KL', requiredBy: '2026-11-30' } }));
-  assert.match(summary.caption, /Quantity: 2,000 litres · Normal\nRequired: 30-11-2026\nRequested by: maker/);
+  assert.match(summary.caption, /Quantity: 2,000 litres\nRequired: 30-11-2026\nRequested by: maker/);
   assert.equal(new Map(summary.rows).get('Reason'), '');
 });
 

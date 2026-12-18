@@ -25,7 +25,7 @@ function facts(doc, all) {
   const supplier = text(r.supplier) || text(d.supplier) || text(d.party);
   const vehicle = text(r.vehicle) || text(d.vehicleNo) || text(d.vehicle);
   switch (doc.type) {
-    case 'E1': return [['Quantity', litres(r.litres ?? d.litres ?? d.quantity)], ['Sanctioned', litres(r.sanctioned ?? d.sanction)], ['Priority', text(d.priority)], ['Required by', dmy(d.requiredDate ?? r.requiredDate)]];
+    case 'E1': return [['Quantity', litres(r.litres ?? d.litres ?? d.quantity)], ['Sanctioned', litres(r.sanctioned ?? d.sanction)], ['Required by', dmy(d.requiredDate ?? r.requiredDate)]];
     case 'E2': return [['Supplier', supplier], ['Indent', numberOf(find(d.indent)?.number)], ['Quantity', litres(r.litres)], ['Basic rate', rate(r.basicRate ?? per(r.basic, r.litres) ?? orderBasicRate(doc))],
       ['Landed rate', rate(r.landedRate ?? (purchaseOrderFigures(doc).landed || undefined))], ['PO value', rupees(r.value ?? r.amount)], ['Freight type', text(freightTypeName(d))],
       ['Transporter', text(d.transporter === inHouseTransporter.code ? inHouseTransporter.name : d.transporter)], ['Vehicle', text(d.vehicleNo)], ['Expected delivery', dmy(d.deliveryDate)]];
