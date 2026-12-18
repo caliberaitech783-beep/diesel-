@@ -390,3 +390,6 @@ dialog.dup-card::backdrop{background:#0b1f3a66}
 .fir .batch-list .bc-st.amber{background:#fff4dc;color:#a16207}.fir .batch-list .bc-st.red{background:#fde8e8;color:#b91c1c}
 .fir .batch-list .bc-st.busy{background:#eef1f5;color:#475569}
 @media (max-width:760px){.fir .batch-list .bc{grid-template-columns:24px 1fr auto;}.fir .batch-list .bc-info{grid-column:2/4}.fir .batch-list .bc .btn{grid-column:3}}
+
+/* S.No. is the line on this screen; Card S.No. is the serial written on the stock card, read from the scan. */
+.fir th.idx{width:52px;white-space:nowrap}.fir th.csn,.fir td.csn{width:74px}.fir td.csn input{text-align:center}

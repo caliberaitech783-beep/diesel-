@@ -233,8 +233,8 @@ function loadCard(card, imgs) {
   for (const key of h.unclear ?? []) $('h_' + unclear[key])?.closest('.field').classList.add('low');
   if (!loc) $('h_loc').closest('.field').classList.add('low');
   if (!$('h_bowser').value) $('h_bowser').closest('.field').classList.add('low');
-  const rowKey = { equipment: 'eq', operator: 'op', time: 'time', hmr: 'hmr', kmr: 'kmr', qty: 'qty' };
-  R = card.rows.map((r, i) => ({ id: i, g: r.group || 'Dumpers', time: r.time || '', eq: r.equipment || '', hmr: r.hmr ?? '', kmr: r.kmr ?? '', qty: r.qty == null ? '' : String(r.qty), op: r.operator || '',
+  const rowKey = { serial: 'sn', equipment: 'eq', operator: 'op', time: 'time', hmr: 'hmr', kmr: 'kmr', qty: 'qty' };
+  R = card.rows.map((r, i) => ({ id: i, sn: r.serial || '', g: r.group || 'Dumpers', time: r.time || '', eq: r.equipment || '', hmr: r.hmr ?? '', kmr: r.kmr ?? '', qty: r.qty == null ? '' : String(r.qty), op: r.operator || '',
     low: new Set((r.unclear ?? []).map(k => rowKey[k]).filter(Boolean)), verified: false }));
   $('upPanel').hidden = true; $('hdrPanel').hidden = false; $('gridPanel').hidden = false; $('scanFoot').hidden = false;
   $('t1').classList.add('done'); $('t1').classList.remove('on', 'ready'); $('t2').classList.add('on', 'ready'); $('t2').disabled = false;
@@ -269,6 +269,7 @@ function rowHtml(r, i) {
   const why = r.override ? 'Accepted: ' + r.override + ' (' + r.problems.join(', ') + ')' : [...r.problems, ...(r.verified ? [] : r.warns)].join(' · ');
   return `<tr data-i="${r.id}" class="${r.state === 'err' ? 'r-err' : ''}">
    <td class="idx">${i}</td>
+   <td class="csn${c('sn')}"><input data-k="sn" value="${esc(r.sn ?? '')}" placeholder="—" aria-label="Card serial number"></td>
    <td class="${c('time')}"><input data-k="time" value="${esc(r.time)}" placeholder="hh:mm" aria-label="Time"></td>
    <td class="${c('eq')}"><input data-k="eq" value="${esc(r.eq)}" list="eqList" placeholder="Door no." aria-label="Equipment"></td>
    <td class="${c('hmr')}"><input data-k="hmr" type="number" step="any" min="0" value="${esc(r.hmr)}" aria-label="HMR"></td>
@@ -286,7 +287,7 @@ function build() {
   R.forEach(check);
   let html = '', n = 0; const groups = [...new Set(R.map(r => r.g))];
   groups.forEach(g => { const list = R.filter(r => r.g === g); const s = list.reduce((a, r) => a + (num(r.qty) || 0), 0);
-    html += `<tr class="grp"><td colspan="12">${esc(g)}<span>${list.length} entries · ${fmt(s, 0)} L</span></td></tr>`;
+    html += `<tr class="grp"><td colspan="13">${esc(g)}<span>${list.length} entries · ${fmt(s, 0)} L</span></td></tr>`;
     list.forEach(r => html += rowHtml(r, ++n)); });
   $('rows').innerHTML = html;
   applyFilter(); summary();
@@ -302,7 +303,7 @@ $('rows').addEventListener('click', e => { const tr = e.target.closest('tr[data-
   if (e.target.closest('[data-v]')) { r.verified = !r.verified; refreshRow(r); summary(); applyFilter(); }
   if (e.target.closest('[data-x]')) { R = R.filter(x => x !== r); build(); toast(`Entry ${r.eq || '(blank)'} removed`); } });
 $('bAdd').onclick = () => { const g = $('addGrp').value;
-  R.push({ id: Date.now(), g, time: '', eq: '', hmr: '', kmr: '', qty: '', op: '', low: new Set(), verified: false }); build(); };
+  R.push({ id: Date.now(), sn: '', g, time: '', eq: '', hmr: '', kmr: '', qty: '', op: '', low: new Set(), verified: false }); build(); };
 $('filters').onclick = e => { const b = e.target.closest('button'); if (!b) return; filter = b.dataset.f; document.querySelectorAll('#filters button').forEach(x => x.classList.toggle('on', x === b)); applyFilter(); };
 function applyFilter() { document.querySelectorAll('#rows tr[data-i]').forEach(tr => { const r = R.find(x => x.id == tr.dataset.i);
   const need = r.state === 'err' || r.state === 'warn'; tr.classList.toggle('hide', filter === 'need' ? !need : filter === 'ok' ? need : false); });
@@ -351,7 +352,7 @@ async function postCard({ quiet = false } = {}) {
   const sheet = { bowser: $('h_bowser').value, bowserDriver: $('h_driver').value.trim(), supervisor: $('h_sup').value.trim(), pumpOpening: n($('h_mo').value), pumpClosing: n($('h_mc').value),
     openingHsd: n($('h_op').value), receivedHsd: n($('h_rc').value), issuedHsd: n($('h_is').value), balanceHsd: n($('h_bal').value), accepted: { ...ACC } };
   const rows = R.map(r => Object.fromEntries(Object.entries({ location: $('h_loc').value, shift: $('h_shift').value, vehicle: r.eq, driver: r.op || undefined, kmr: n(r.kmr), hmr: n(r.hmr),
-    storage: $('h_bowser').value, litres: n(r.qty), time: r.time || undefined, group: r.g, override: r.override || undefined, reviewedBy: by }).filter(([, v]) => v !== undefined)));
+    storage: $('h_bowser').value, litres: n(r.qty), cardSerial: r.sn || undefined, time: r.time || undefined, group: r.g, override: r.override || undefined, reviewedBy: by }).filter(([, v]) => v !== undefined)));
   if (!quiet && globalThis.confirmSave && !(await globalThis.confirmSave(`Post ${rows.length} entries from this card?`))) return false;
   $('bPost').disabled = true; toast('Posting ' + rows.length + ' entries…');
   try {

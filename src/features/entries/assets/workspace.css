@@ -668,3 +668,11 @@ section.ws-group { margin: 0 0 18px; }
 @media (max-width: 1280px) { .ws-board .ws-cards, .ws-board .ws-span-1 .ws-cards, .ws-board .ws-span-2 .ws-cards, .ws-board .ws-span-3 .ws-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 900px) { .ws-board .ws-cards, .ws-board .ws-span-1 .ws-cards, .ws-board .ws-span-2 .ws-cards, .ws-board .ws-span-3 .ws-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 600px) { .ws-board .ws-cards, .ws-board .ws-span-1 .ws-cards, .ws-board .ws-span-2 .ws-cards, .ws-board .ws-span-3 .ws-cards { grid-template-columns: minmax(0, 1fr); } }
+/* One even gap between the text and New entry: the description always keeps two lines' room, so every button sits at the same place. */
+.ws-card .ws-text small { min-height: 2.8em; }
+.ws-card-actions { margin-top: 0; padding: 10px 16px 14px 68px; }
+/* New entry sits right under the text with the same small gap in every card. */
+.ws-card { min-height: 0; justify-content: flex-start; }
+.ws-card-open { flex: none; }
+.ws-card .ws-text small { min-height: 0; }
+.ws-card-actions { padding: 10px 16px 16px 68px; }

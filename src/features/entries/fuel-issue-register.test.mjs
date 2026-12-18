@@ -26,7 +26,7 @@ test('a stock card read by the service keeps only sound values',()=>{
   const card=soundCard({header:{location:'Jayant OC',date:'2026-12-01',shift:'evening',bowser:'B13',pumpOpening:100,pumpClosing:-5,unclear:['pumpOpening','nonsense']},
     rows:[{group:'Dumpers',time:'5:46',equipment:'V-335',hmr:17656,qty:132,operator:'<b>x</b>',unclear:['qty']},{group:'Dumpers'}]},'2026-12-02');
   assert.deepEqual([card.header.shift,card.header.pumpClosing,card.header.unclear],['Evening',null,['pumpOpening']]);
-  assert.deepEqual(card.rows,[{group:'Dumpers',time:'5:46',equipment:'V-335',operator:'',hmr:17656,kmr:null,qty:132,unclear:['qty']}]);
+  assert.deepEqual(card.rows,[{serial:'',group:'Dumpers',time:'5:46',equipment:'V-335',operator:'',hmr:17656,kmr:null,qty:132,unclear:['qty']}]);
   assert.equal(createStockCardAi({key:''}).enabled,false);
 });
 
@@ -146,4 +146,10 @@ test('a door number written without spaces round the dash (V513-94998) matches t
   assert.equal(findVehicle(vehicles, 'V513-94998')?.no, 'V513', 'the full door number still matches');
   assert.equal(findVehicle(vehicles, 'V390')?.no, 'V390');
   assert.ok(findVehicle(vehicles, 'MH34AB1234'), 'a registration as door number is kept whole');
+});
+
+test('the card serial number of each line is read from the stock card', async () => {
+  const { soundCard } = await import('./stock-card-ai.mjs');
+  const card = soundCard({ header: {}, rows: [{ serial: '17', group: 'Dumpers', equipment: 'V513', qty: 200 }] }, '2026-12-18');
+  assert.equal(card.rows[0].serial, '17');
 });

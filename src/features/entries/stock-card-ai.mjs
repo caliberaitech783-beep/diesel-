@@ -6,7 +6,7 @@ const endpoint = 'https://generativelanguage.googleapis.com/v1beta/interactions'
 const nullable = type => ({ type: [type, 'null'] });
 const headerWords = ['location', 'date', 'shift', 'bowser', 'driver', 'supervisor'];
 const headerFigures = ['pumpOpening', 'pumpClosing', 'openingHsd', 'receivedHsd', 'issuedHsd', 'balanceHsd'];
-const rowWords = ['group', 'time', 'equipment', 'operator'];
+const rowWords = ['serial', 'group', 'time', 'equipment', 'operator'];
 const rowFigures = ['hmr', 'kmr', 'qty'];
 const unclear = { type: 'array', items: { type: 'string' } };
 const schema = { type: 'object', properties: {
@@ -16,7 +16,7 @@ const schema = { type: 'object', properties: {
 const ask = `These are photos or scans of a handwritten diesel stock card from an opencast coal mine in India: one bowser's diesel issue sheet for one shift, possibly over two pages. Read it and return JSON. Use null for anything not written; never guess a number.
 header: location (mine or site name), date as YYYY-MM-DD, shift (Morning, Evening or Night), bowser (the bowser number), driver (the bowser driver), supervisor (issuing authority),
 pumpOpening and pumpClosing (the pump meter readings), openingHsd, receivedHsd, issuedHsd and balanceHsd (litres of HSD as written on the card).
-rows: one object per issue line, in the order written. group: the section heading the line is under (for example Dumpers, Tippers, Drill Machine, Grader, Dozer, Excavator). time as HH:MM. equipment: the door or registration number exactly as written (for example V-335, E-45, T-10, MH34BZ5822). hmr and kmr: the hour and kilometre meter readings. qty: litres issued. operator: the operator or driver name.
+rows: one object per issue line, in the order written. serial: the serial number written for that line on the card (its S.No. column), as written. group: the section heading the line is under (for example Dumpers, Tippers, Drill Machine, Grader, Dozer, Excavator). time as HH:MM. equipment: the door or registration number exactly as written (for example V-335, E-45, T-10, MH34BZ5822). hmr and kmr: the hour and kilometre meter readings. qty: litres issued. operator: the operator or driver name.
 In each unclear list, name the keys of that header or row that are hard to read (for example ["qty"] or ["pumpOpening"]).`;
 
 const text = value => typeof value === 'string' ? value.replace(/[\x00-\x1f]/g, ' ').trim() : '';
