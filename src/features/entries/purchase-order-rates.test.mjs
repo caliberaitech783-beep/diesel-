@@ -260,6 +260,16 @@ test('the payment section opens from the purchase order and saves on its own pag
   const after = store.read(order.id, 'Jayant');
   assert.deepEqual([after.status, after.data.terms, after.data.advanceAmount, after.data.paymentRef, after.result.netPayable, after.result.value], [order.status, 'Advance', 100000, 'UTR9', 99900, 142650]);
   assert.match(await (await fetch(origin + path + '?saved=1')).text(), /Payment details saved\./);
+  // Once approved, the link opens a new Payment Advice (the Workspace form) with this PO chosen for its balance.
+  let approved = store.read(order.id, 'Jayant');
+  while (approved.status === 'Awaiting approval') approved = store.write(approved.id, actor(approved.result.approvals[approved.stage]), { action: 'Approve', rev: approved.rev });
+  assert.equal(approved.status, 'Posted');
+  const jump = await fetch(origin + path, { redirect: 'manual' });
+  assert.equal(jump.status, 303);
+  const target = new URL(jump.headers.get('location'), origin);
+  assert.equal(target.pathname, '/entries/new/E3');
+  assert.deepEqual(JSON.parse(target.searchParams.get('refs')), [{ reference: order.id, kind: 'Order', amount: 142650 }]);
+  assert.equal((await fetch(target)).status, 200);
 });
 
 test('a rate component of zero is saved with the order, and a negative one is refused', () => {

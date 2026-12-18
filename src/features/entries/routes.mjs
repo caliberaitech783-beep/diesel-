@@ -580,6 +580,15 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     let doc;
     try { doc=store.read(req.params.id,a.site); } catch { return res.sendStatus(404); }
     if (doc.type!=='E2' || !doc.rev || !canRead(doc,a)) return res.sendStatus(404);
+    // Open the payment section of a PO = a new Payment Advice, the same form as in Workspace, with this PO chosen for its balance.
+    if (req.query.old!=='1') {
+      const writer=paymentActor(a,doc.site);
+      if (!writer) return res.status(403).send('Only Accounts can prepare a payment advice for this purchase order. Ask a Diesel administrator for the Accounts role at this site.');
+      let ref;
+      try { ref=store.paymentReferences(writer,{day:store.dayFor(doc.site)}).find(row=>row.kind==='Order'&&(row.id===doc.id||row.po===doc.id)); } catch {}
+      if (ref&&ref.balance>0) return res.redirect(303,'/entries/new/E3?'+new URLSearchParams({site:doc.site,refs:JSON.stringify([{reference:ref.id,kind:'Order',amount:Math.round(ref.balance*100)/100}])}));
+      if (ref) return res.status(409).type('html').send('<!doctype html><meta charset="utf-8"><title>Already paid</title><link rel="stylesheet" href="/theme/assets/fonts.css"><style>body{font:14px var(--font);margin:48px auto;max-width:640px;padding:0 20px;color:#1f2937}a{color:#4c1d95}</style><h1 style="font-size:20px">Nothing left to pay on this purchase order</h1><p>Its full amount is already paid or sits in a payment advice.</p><p><a href="/entries/type/E3">Open Payment advices →</a> · <a href="/entries/record/'+encodeURIComponent(doc.id)+'">← Back to the purchase order</a></p>');
+    }
     const payments=store.list(a.site).filter(row=>row.type==='E3'&&canRead(row,a));
     res.send(paymentPage(a,doc,{saved:req.query.saved==='1',payments:!enforceVisibility||mayViewEntryType('E3',a)||payments.length?payments:undefined}));
   });
