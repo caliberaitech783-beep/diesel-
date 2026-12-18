@@ -8,7 +8,7 @@ import { validDate } from './entry-rules.mjs';
 import { utils, write } from 'xlsx';
 import { indentStatus, formatIndentNumber } from './indent-details.mjs';
 import { rupeesInWords } from './assets/purchase-order-totals.js';
-import { purchaseOrderFigures } from './purchase-order-pdf.mjs';
+import { purchaseOrderFigures, transporterName } from './purchase-order-pdf.mjs';
 import { review } from './review-masters.mjs';
 import { locationName } from './site-locations.mjs';
 import { dmy, isoDay, istDate } from '../date-format/date-format.mjs';
@@ -174,13 +174,13 @@ export function purchaseOrderExportRows(rows, sources = rows) {
   const components = [...new Set(figures.flatMap(figure => figure.breakup.slice(0, -1).map(part => part.label)))];
   const head = ['PO No.', ...(hasLegacy?['Previous PO No.']:[]), 'PO Posting Date', 'Status', 'Location', 'Site', 'Expected Delivery Date', 'Undersigned (Employee)', 'Indent No.', 'Lifting Location', 'Party / Vendor Name',
     'Transaction Type', 'Supply Nature', 'PO Type', 'Material', 'Diesel Qty (L)', 'Landed Rate', 'P.O. Amount', 'PO Amount in Words',
-    ...components.map(label => label + ' (₹/L)'), 'Freight Type', 'Freight Rate (₹/L)', 'Landing on Gross', 'Tolerance (%)', 'Shortage Deduction From', 'Shortage Deduction Method',
+    ...components.map(label => label + ' (₹/L)'), 'Freight Type', 'Transporter Name', 'Vehicle No.', 'Freight Rate (₹/L)', 'Landing on Gross', 'Tolerance (%)', 'Shortage Deduction From', 'Shortage Deduction Method',
     'Freight Deduction Rate', 'Creation Date', 'Creation Time', 'Created By'];
   return [head, ...rows.map((row, index) => {
     const d = row.data ?? {}, figure = figures[index], rates = new Map(figure.breakup.slice(0, -1).map(part => [part.label, part.rate]));
     return [formatIndentNumber(row.number), ...(hasLegacy?[(row.legacyNumbers??[]).join(' | ')]:[]), dmy(row.day), row.status, locationName(row.site), row.site, dmy(d.deliveryDate), d.undersigned, numberOf(d.indent), d.depot, d.supplier,
       d.transactionType, d.supplyNature, d.type, review.item, figure.litres || '', figure.landed || '', figure.total, rupeesInWords(figure.total),
-      ...components.map(label => rates.get(label) ?? ''), freightTypeName(d), d.freightRate, d.loadingOnGross, d.tolerance, d.shortageFrom, d.shortageMethod,
+      ...components.map(label => rates.get(label) ?? ''), freightTypeName(d), transporterName(d), d.vehicleNo ?? '', d.freightRate, d.loadingOnGross, d.tolerance, d.shortageFrom, d.shortageMethod,
       d.freightDeductionRate,
       istDate(row.created), ist(row.created, { hour: '2-digit', minute: '2-digit', hour12: true }).toUpperCase(), row.createdBy ?? ''];
   })];

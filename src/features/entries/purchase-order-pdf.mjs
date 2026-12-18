@@ -1,6 +1,8 @@
 // A purchase order as a PDF, section by section in the order of the form.
 import { breakupAmounts } from './assets/purchase-order-rates.js';
-import { freightTypeName } from './freight-modes.mjs';
+import { freightTypeName, inHouseTransporter } from './freight-modes.mjs';
+// The transporter as saved, with the company's own code shown as its name.
+export const transporterName = d => d?.transporter === inHouseTransporter.code ? inHouseTransporter.name : d?.transporter ?? '';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import { purchaseOrderTotals, rupeesInWords } from './assets/purchase-order-totals.js';
 import { accountVendor } from './account-vendors.mjs';
@@ -51,7 +53,7 @@ export function purchaseOrderSheet(doc, sources = []) {
     // The rate components: label, rate per litre and amount for the order's quantity.
     breakup: figures.breakup.map(row => [row.label, row.rate.toFixed(4), money(row.amount)]),
     closing: [
-      ['Freight & Logistics', [['Lifting Location', d.depot], ['Freight Type', freightTypeName(d)], ['Freight Rate (Rs./L)', d.freightRate], ['Landing on Gross', d.loadingOnGross]]],
+      ['Freight & Logistics', [['Lifting Location', d.depot], ['Freight Type', freightTypeName(d)], ['Transporter Name', transporterName(d)], ['Vehicle No.', d.vehicleNo], ['Freight Rate (Rs./L)', d.freightRate], ['Landing on Gross', d.loadingOnGross]]],
       ['Tolerance & Shortage', [['Tolerance (%)', d.tolerance], ['Shortage Deduction From', d.shortageFrom], ['Shortage Deduction Method', d.shortageMethod], ['Freight Deduction Rate', d.freightDeductionRate]]],
       ['Record Information', [['Creation Date', istDate(doc.created)],
         ['Creation Time', ist(doc.created, { hour: '2-digit', minute: '2-digit', hour12: true }).toUpperCase()], ['Created By', doc.createdBy]]],
