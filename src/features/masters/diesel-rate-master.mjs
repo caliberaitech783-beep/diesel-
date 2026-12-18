@@ -34,8 +34,8 @@ export const dieselRateMaster = [
       { label: 'Discount type', required: false, options: ['Post sale', 'Delivered'], key: 'rate-discount-type' },
       { label: 'Discount amount (₹/Ltr)', required: false, type: 'number', key: 'post-sale-discount', aliases: ['Discount type (invoice discount / post-sale discount)', 'Post-sale discount (₹/Ltr)'] },
       { label: 'Freight rate (₹/Ltr)', required: false, type: 'number', key: 'transport-rate' },
-      { label: 'Gross landed cost (₹/Ltr)', required: false, type: 'number', readOnly: true, key: 'landed-cost', hint: 'Landed Rate less the discount amount.' },
-      { label: 'Net landed cost (₹/Ltr)', required: false, type: 'number', readOnly: true, key: 'net-landed-cost', hint: 'Gross landed cost plus the freight rate.' },
+      { label: 'Gross landed cost (₹/Ltr)', required: false, type: 'number', readOnly: true, key: 'landed-cost', hint: 'Landed Rate less the CST amount and the discount amount.' },
+      { label: 'Net landed cost (₹/Ltr)', required: false, type: 'number', readOnly: true, key: 'net-landed-cost', hint: 'Gross landed cost (without CST) plus the freight rate.' },
     ],
   },
 ];
