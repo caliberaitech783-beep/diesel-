@@ -26,7 +26,7 @@ export function orderDuties(order) {
 }
 // The bill's material rate: the order's basic rate less its discount on the basic price. An order without a Rate Master
 // breakup bills at the rate typed on it (after its discount), before the excise, VAT and round off of its footer.
-const basicRate = order => {
+export const basicRate = order => {
   const rows = breakupOf(order?.data?.rateBreakup), row = rows.find(item => isBasic(item.label));
   const discount = Number(rows.find(item => /discount/i.test(item.label ?? ''))?.rate) || 0;
   if (row && Number(row.rate) > 0) return Math.round((Number(row.rate) - discount) * 1e5) / 1e5;
