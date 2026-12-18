@@ -616,6 +616,8 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
         const refusal=changeRefusal(doc,actor,{admin:body.admin===true,verb:'opened for editing'});
         check(!refusal,refusal);
         checkLocks(doc);
+        // A Vehicle fuel issue reopened by another user opens as theirs to save; who first made it is kept.
+        if (doc.type==='E11') { releaseFuelIssue(doc,actor,'Reopened for editing'); if (doc.maker!==actor.id) { doc.result={...doc.result,editedFrom:doc.maker}; doc.maker=actor.id; } }
         doc.status='Draft';doc.stage=0;log='Reopened for editing';
       } else if (action==='Edit') {
         // The maker takes a purchase order back to change it while it still awaits approval. Saving it again asks for approval afresh.
@@ -731,11 +733,22 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
   }
   // The entry that is made against this one, if any. A superseded entry no longer counts.
   // A later document that uses this one: it names this document's id or number anywhere in its boxes or rows.
+  // A Vehicle fuel issue's own Consumption voucher is part of the issue, not a later entry made from it.
+  const ownVoucher = (doc,row) => doc.type==='E11' && row.type==='E21' && (row.id===doc.result?.voucher?.id || row.createdByRole==='Auto · Vehicle fuel issue' && row.data?.autoRef===formatIndentNumber(doc.number));
   const usedBy = doc => {
     const keys=new Set([doc.id,...(doc.number?[formatIndentNumber(doc.number)]:[])]);
-    return all().find(row=>row.id!==doc.id && row.status!=='Superseded'
+    return all().find(row=>row.id!==doc.id && row.status!=='Superseded' && !ownVoucher(doc,row)
       && (row.result?.sources?.includes(doc.id) || [...referenceTexts(row.data)].some(text=>keys.has(text))));
   };
+  // Takes a posted Vehicle fuel issue out of the books before it is edited or deleted: its stock movement is undone and
+  // its Consumption voucher superseded; a new voucher is made when the edited issue is posted again.
+  function releaseFuelIssue(doc,actor,why) {
+    if (doc.type!=='E11') return;
+    db.prepare('DELETE FROM entry_review_moves WHERE doc=?').run(doc.id);
+    const voucher=all().find(row=>ownVoucher(doc,row)&&row.status==='Posted');
+    if (voucher) { const v=get(voucher.id); v.status='Superseded'; v.result={...v.result,supersededBy:why}; persist(v,actor.requestedBy??actor.id,why+' · '+formatIndentNumber(doc.number)); }
+    if (doc.result) delete doc.result.voucher;
+  }
   // Entries that move stock. A posted one is changed only while it is the last stock entry of its site, so the stock
   // that later entries took is never undone under them.
   const stockTypes=['E7','E11','E19','E20','E22'];
@@ -750,12 +763,14 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     const madeBySystem=!doc.maker || doc.maker==='Pulse' || /^pulse/i.test(String(doc.createdBy??'')) || doc.data?.auto===true || doc.result?.auto===true;
     // Every Procurement Executive of the site may edit or delete its Delivery / Diversion Schedules, whoever made them.
     const anyBuyer=doc.type==='E4' && entryRole(actor)==='Procurement Executive';
-    if (!(admin || doc.maker===actor.id || anyBuyer || (madeBySystem && byId[doc.type].maker===entryRole(actor))))
+    // Every Pulse user who can open a Vehicle fuel issue may edit or delete it, whoever made it.
+    const anyUser=doc.type==='E11';
+    if (!(admin || doc.maker===actor.id || anyBuyer || anyUser || (madeBySystem && byId[doc.type].maker===entryRole(actor))))
       return name+' was not '+verb+' because only the person who made it, or a Diesel administrator, can do that. Ask '+(doc.createdBy||'that person')+' or an administrator.';
     const user=usedBy(doc);
     if (user) return name+' was not '+verb+' because '+named(user)+' was made from it. Delete that later entry first, then come back to this one.';
     if (closed(doc.site,doc.day)) return name+' was not '+verb+' because the month of its date is closed. A closed month cannot be changed.';
-    const later=stockAfter(doc);
+    const later=doc.type==='E11'?null:stockAfter(doc);
     if (later) return name+' was not '+verb+' because '+named(later)+' moved stock after it. Only the latest stock entry of a site can be changed.';
     return '';
   }
@@ -770,6 +785,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
       const name=doc.number?'The '+byId[doc.type].name+' '+formatIndentNumber(doc.number):'This draft '+byId[doc.type].name;
       const refusal=changeRefusal(doc,actor,{admin,verb:'deleted'});
       check(!refusal,refusal);
+      if (doc.type==='E11') releaseFuelIssue(doc,actor,'Vehicle fuel issue deleted');
       check(!db.prepare('SELECT 1 FROM entry_review_moves WHERE doc=?').get(id),name+' was not deleted because stock has been booked against it.');
       if (doc.number) {
         // The last number given out is given again to the next entry of the series.

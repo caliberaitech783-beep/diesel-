@@ -36,7 +36,7 @@ test('Vehicle fuel issue opens the Diesel Issue Register and saves against the m
   db.prepare('INSERT INTO entry_review_docs VALUES(?,?)').run('grn',JSON.stringify({id:'grn',type:'E7',site:'Jayant',status:'Posted',number:'CMLL/GRN/JOC/26-27/00001',day,created:new Date(Date.parse(day)-3600e3).toISOString(),rev:1,
     data:{receivingSite:'Jayant OC',storage:[{storage:'B13',litres:1000}]},result:{landedRate:95}}));
   const send=async()=>({ok:true,json:async()=>({output_text:JSON.stringify({header:{location:'Jayant OC',date:day,shift:'Evening',bowser:'B13'},rows:[{group:'Dumpers',time:'06:10',equipment:'V-335',hmr:1060,qty:50},{group:'Excavator',time:'06:20',equipment:'T-10',hmr:510,qty:60}]})})});
-  const app=express(); app.use((req,res,next)=>{req.dieselActor={...operator,businessDay:day};next();});
+  let as=operator; const app=express(); app.use((req,res,next)=>{req.dieselActor={...as,businessDay:day};next();});
   app.use('/entries',createEntriesRouter(db,{readFleet:async()=>({equipment,drivers}),stockCardAi:createStockCardAi({key:'k',send})}));
   const server=app.listen(0,'127.0.0.1'); await once(server,'listening'); t.after(()=>new Promise(resolve=>server.close(resolve)));
   const origin='http://127.0.0.1:'+server.address().port;
@@ -114,6 +114,19 @@ test('Vehicle fuel issue opens the Diesel Issue Register and saves against the m
   const scanned=await (await fetch(origin+'/entries/record/'+db.prepare("SELECT id FROM entry_review_docs WHERE document LIKE '%Scan & Review%' LIMIT 1").get().id)).text();
   for (const page of [view,scanned]) for (const part of ['>Stock Card<','Pump Meter Opening','Opening HSD (L)','Bowser Driver']) assert.ok(!page.includes(part),part+' is not on a single entry');
   assert.ok(scanned.includes('Diesel Issue Entry'));
+  // Any Pulse user may edit or delete a Vehicle fuel issue, even an earlier one: its stock comes back and its voucher is superseded.
+  as={...operator,id:'other-user',requestedBy:'Other User'};
+  const firstId=first.url.split('/').pop(), firstDoc=()=>db.prepare('SELECT document FROM entry_review_docs WHERE id=?').get(firstId);
+  const voucherId=JSON.parse(firstDoc().document).result.voucher.id;
+  const edit=await post('/entries/record/'+firstId+'/edit',{actor:as.id});
+  assert.equal(edit.code,200,edit.error);
+  const reopened=JSON.parse(firstDoc().document);
+  assert.deepEqual([reopened.status,reopened.maker,reopened.result.voucher],['Draft','other-user',undefined]);
+  assert.equal(JSON.parse(db.prepare('SELECT document FROM entry_review_docs WHERE id=?').get(voucherId).document).status,'Superseded');
+  const removed=await post('/entries/record/'+firstId+'/delete',{actor:as.id});
+  assert.equal(removed.code,200,removed.error); assert.equal(firstDoc(),undefined);
+  const stockNow=JSON.parse((await (await fetch(origin+'/entries/new/E11')).text()).match(/id="fir-data">([\s\S]*?)<\/script>/)[1]);
+  assert.equal(stockNow.storages['Jayant OC'].find(s=>s.code==='B13').stock,1000-40-120,'the deleted issue gives its 100 L back');
 });
 
 test('the Diesel Issue Register has dark-mode colours and no fixed white panels',async()=>{
