@@ -156,9 +156,11 @@ test('a register of one entry type shows quantity and amount with a total', asyn
     { ...row('E2', '2026-11-22', 'Returned', { litres: 999, value: 999 }), maker: 'a' }];
   const html = registerPage(actor, rows, 'E2');
   assert.match(html, /<th class="number">Quantity \(L\)<\/th><th class="number">Amount \(₹\)<\/th>/);
-  assert.match(html, /<tfoot><tr><th scope="row" colspan="3">Total · 3 records .*<td class="number">25,000<\/td><td class="number">22,50,000<\/td>/);
+  assert.match(html, /<tfoot><tr><th scope="row" colspan="1">Total · 3 records .*<td class="number">25,000<\/td><td class="number">22,50,000<\/td>/);
   assert.ok(!registerPage(actor, rows, null).includes('<tfoot>'), 'the mixed entry register keeps its columns');
-  assert.match(html, /<a class="record-link" href="\/entries\/record\/[^"]+"><span>Open<\/span><span class="sr-only"> Purchase order /, 'a one-type register opens each row with a short Open link');
+  assert.match(html, /<td class="doc-number"><a class="record-link" href="\/entries\/record\/[^"]+" title="Open Purchase order /, 'a one-type register opens each row from its document number, with no Entry column');
+  assert.doesNotMatch(html, /<th>Entry<\/th>|Truck \/ vehicle|Vehicle No\./, 'a purchase order register has no Entry or vehicle column');
+  assert.match(html, /href="\/entries\/record\/[^"]+#edit">Edit<\/a><a class="row-action danger" href="\/entries\/record\/[^"]+#delete">Delete<\/a>/, 'each row has Edit and Delete');
   // An empty register says why and what to do next.
   const empty = registerPage(actor, [], 'E2'), filtered = registerPage(actor, rows, 'E2', { q: 'nothing like this' });
   assert.match(empty, /<div class="empty empty-state"><p><strong>No entries match this view\.<\/strong><span>No Purchase order has been saved yet\. Press New entry to make the first one\.<\/span>/);
@@ -216,7 +218,7 @@ test('a register opened across sites shows the site of each record and carries t
   assert.match(wide, /<td>Sasti<\/td>/);
   assert.match(wide, /<input type="hidden" name="sites" value="all"><\/form><p class="register-wide">Showing every site you can open · <a href="\/entries\/type\/E2\?sites=Jayant">Show only Jayant<\/a><\/p>/);
   assert.match(wide, /href="\/entries\/export\.xlsx\?type=E2&amp;[^"]*sites=all"/);
-  assert.match(wide, /<th scope="row" colspan="4">Total · 2 records/);
+  assert.match(wide, /<th scope="row" colspan="2">Total · 2 records/);
   const own = registerPage(actor, rows.slice(0, 1), 'E2', { sites: 'Jayant' });
   assert.ok(!own.includes('<th>Site</th>') && !own.includes('register-wide'), 'the signed-in site alone is the ordinary register');
   // Master pages borrow the same top bar tools.

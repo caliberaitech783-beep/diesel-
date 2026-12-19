@@ -77,9 +77,26 @@ function paymentCell(order, sources) {
 const quantityOf = r => [r.result?.accepted, r.result?.litres, r.data?.litres].find(value => typeof value === 'number');
 const amountOf = r => [r.result?.value, r.result?.amount].find(value => typeof value === 'number');
 const figure = value => typeof value === 'number' ? value.toLocaleString('en-IN', { maximumFractionDigits: 2 }) : '—';
+// Vehicle No. of a record: its own, else the vehicle in the transporter details of the purchase order it comes from.
+function vehicleNumbers(sources) {
+  const byId = new Map(sources.map(row => [row.id, row]));
+  const own = row => row?.data?.vehicleNo ?? row?.data?.vehicle ?? row?.result?.vehicle ?? row?.data?.truck;
+  return row => {
+    let at = row, seen = 0;
+    while (at && seen++ < 4) {
+      const plate = own(at);
+      if (plate) return String(plate);
+      at = byId.get(at.data?.po ?? at.result?.orderId ?? at.data?.gate ?? at.data?.grn);
+    }
+    return '';
+  };
+}
+// Edit and Delete at the end of each row of a module's records: both open the document, Edit ready to change and save,
+// Delete asking first whether to delete it.
+const rowButtons = r => `<a class="row-action" href="${recordPath(r)}#edit">Edit</a><a class="row-action danger" href="${recordPath(r)}#delete">Delete</a>`;
 function table(rows, sources = rows, transport = true, figures = false, listed = rows, sites = false, actions = false) {
   if (!rows.length) return '<p class="empty">No entries match this view.</p>';
-  const trace = traceEntries(sources);
+  const trace = traceEntries(sources), vehicleOf = vehicleNumbers(sources);
   // A register of one entry type also shows quantity and amount, with a total of the records listed.
   // listed: the records drawn on this page. The total always covers every record that matches, drawn or not.
   const quantity = figures && rows.some(r => quantityOf(r) !== undefined), amount = figures && rows.some(r => amountOf(r) !== undefined);
@@ -87,11 +104,13 @@ function table(rows, sources = rows, transport = true, figures = false, listed =
   const payments = figures && rows.every(r => r.type === 'E2');
   // A Delivery / Diversion Schedule register names the purchase order each schedule delivers, with a link to open it.
   const orders = figures && rows.every(r => r.type === 'E4');
+  // A module's records open from the document number, so they have no Entry column; a purchase order has no vehicle.
+  const entryCol = !figures; if (payments) transport = false; actions = actions || figures;
   const sum = pick => rows.filter(r => !['Draft', 'Returned'].includes(r.status)).reduce((total, r) => total + (pick(r) ?? 0), 0);
-  const totals = quantity || amount ? `<tfoot><tr><th scope="row" colspan="${(transport ? 3 : 2) + (sites ? 1 : 0) + (orders ? 1 : 0)}">Total · ${rows.length} record${rows.length === 1 ? '' : 's'} <small>drafts and returned entries not added</small></th>${quantity ? `<td class="number">${figure(sum(quantityOf))}</td>` : ''}${amount ? `<td class="number">${figure(sum(amountOf))}</td>` : ''}<td colspan="${(actions ? 3 : 2) + (payments ? 1 : 0)}"></td></tr></tfoot>` : '';
-  return `<div class="scroll" role="region" aria-label="Entry records" tabindex="0"><table class="register-table"><thead><tr><th>Entry</th><th>Document</th>${orders?'<th>Purchase Order</th>':''}${sites?'<th>Site</th>':''}${transport?'<th>Truck / vehicle</th>':''}${quantity?'<th class="number">Quantity (L)</th>':''}${amount?'<th class="number">Amount (₹)</th>':''}<th>Posting Date</th><th>Status</th>${payments?'<th>Payment</th>':''}${actions?'<th class="row-actions-head">Actions</th>':''}</tr></thead>${totals}<tbody>${listed.map(r=>
-    `<tr data-record="${esc(r.id)}" data-kind="${esc(r.type)}" data-number="${esc(formatIndentNumber(r.number||'Draft'))}"><td><a class="record-link" href="${recordPath(r)}">${figures?`<span>Open</span><span class="sr-only"> ${esc(byId[r.type].name)} ${esc(formatIndentNumber(r.number||'Draft'))}</span>`:`<span>${esc(byId[r.type].name)}</span>`}</a></td>
-    <td class="doc-number">${esc(formatIndentNumber(r.number||'Draft'))}${r.legacyNumbers?.length?`<small>Former: ${r.legacyNumbers.map(number=>esc(formatIndentNumber(number))).join(', ')}</small>`:''}</td>${orders?`<td class="doc-number">${r.data?.po?`<a href="/entries/record/${esc(r.data.po)}" title="Open the purchase order">${esc(r.result?.order||'Purchase order')}</a>`:'—'}</td>`:''}${sites?`<td>${esc(r.site)}</td>`:''}${transport?`<td>${traceLinks(trace(r)) || '—'}</td>`:''}${quantity?`<td class="number">${figure(quantityOf(r))}</td>`:''}${amount?`<td class="number">${figure(amountOf(r))}</td>`:''}<td><time datetime="${esc(r.day)}">${formatDay.format(new Date(r.day+'T00:00:00Z'))}</time></td><td>${statusCell(r)}</td>${payments?`<td>${paymentCell(r, sources)}</td>`:''}${actions?`<td class="row-actions">${scheduleButtons}</td>`:''}</tr>`).join('')}</tbody></table></div>`;
+  const totals = quantity || amount ? `<tfoot><tr><th scope="row" colspan="${(transport ? 2 : 1) + (entryCol ? 1 : 0) + (sites ? 1 : 0) + (orders ? 1 : 0)}">Total · ${rows.length} record${rows.length === 1 ? '' : 's'} <small>drafts and returned entries not added</small></th>${quantity ? `<td class="number">${figure(sum(quantityOf))}</td>` : ''}${amount ? `<td class="number">${figure(sum(amountOf))}</td>` : ''}<td colspan="${(actions ? 3 : 2) + (payments ? 1 : 0)}"></td></tr></tfoot>` : '';
+  return `<div class="scroll" role="region" aria-label="Entry records" tabindex="0"><table class="register-table"><thead><tr>${entryCol?'<th>Entry</th>':''}<th>Document</th>${orders?'<th>Purchase Order</th>':''}${sites?'<th>Site</th>':''}${transport?'<th>Vehicle No.</th>':''}${quantity?'<th class="number">Quantity (L)</th>':''}${amount?'<th class="number">Amount (₹)</th>':''}<th>Posting Date</th><th>Status</th>${payments?'<th>Payment</th>':''}${actions?'<th class="row-actions-head">Actions</th>':''}</tr></thead>${totals}<tbody>${listed.map(r=>
+    `<tr data-record="${esc(r.id)}" data-kind="${esc(r.type)}" data-number="${esc(formatIndentNumber(r.number||'Draft'))}">${entryCol?`<td><a class="record-link" href="${recordPath(r)}"><span>${esc(byId[r.type].name)}</span></a></td>`:''}
+    <td class="doc-number">${entryCol?esc(formatIndentNumber(r.number||'Draft')):`<a class="record-link" href="${recordPath(r)}" title="Open ${esc(byId[r.type].name)} ${esc(formatIndentNumber(r.number||'Draft'))}">${esc(formatIndentNumber(r.number||'Draft'))}</a>`}${r.legacyNumbers?.length?`<small>Former: ${r.legacyNumbers.map(number=>esc(formatIndentNumber(number))).join(', ')}</small>`:''}</td>${orders?`<td class="doc-number">${r.data?.po?`<a href="/entries/record/${esc(r.data.po)}" title="Open the purchase order">${esc(r.result?.order||'Purchase order')}</a>`:'—'}</td>`:''}${sites?`<td>${esc(r.site)}</td>`:''}${transport?`<td>${esc(vehicleOf(r)) || traceLinks(trace(r)) || '—'}</td>`:''}${quantity?`<td class="number">${figure(quantityOf(r))}</td>`:''}${amount?`<td class="number">${figure(amountOf(r))}</td>`:''}<td><time datetime="${esc(r.day)}">${formatDay.format(new Date(r.day+'T00:00:00Z'))}</time></td><td>${statusCell(r)}</td>${payments?`<td>${paymentCell(r, sources)}</td>`:''}${actions?`<td class="row-actions">${r.type==='E4'?scheduleButtons:rowButtons(r)}</td>`:''}</tr>`).join('')}</tbody></table></div>`;
 }
 // Edit and Delete sit at the end of each Delivery / Diversion Schedule row, and at the foot of a saved schedule.
 // Delete asks once in a small window over the page; that window also says why an edit or delete was refused.
@@ -99,8 +118,8 @@ const scheduleButtons='<button type="button" class="row-action" data-schedule-ed
 const scheduleActions=`<dialog class="ds-actions" id="schedule-actions" aria-labelledby="schedule-actions-title">
     <div class="ds-actions-head"><strong id="schedule-actions-title">Delete Delivery / Diversion Schedule</strong><button type="button" data-schedule-close aria-label="Close">×</button></div>
     <p class="ds-actions-number" data-schedule-number></p>
-    <div class="ds-actions-confirm" data-schedule-confirm><p>Delete this Delivery / Diversion Schedule? It is removed completely and cannot be brought back.</p>
-      <div class="ds-actions-buttons"><button type="button" class="secondary" data-schedule-delete-no>No, keep it</button><button type="button" class="danger" data-schedule-delete-yes>Yes, delete</button></div></div>
+    <div class="ds-actions-confirm" data-schedule-confirm><p><strong>Are you sure you want to delete the document?</strong> It is removed completely and cannot be brought back.</p>
+      <div class="ds-actions-buttons"><button type="button" class="secondary" data-schedule-delete-no>No</button><button type="button" class="danger" data-schedule-delete-yes>Yes</button></div></div>
     <output data-schedule-message role="status"></output></dialog>`;
 export function approvalsPage(actor, rows, type, notices = []) {
   const module=typeof type==='string'&&Object.hasOwn(byId,type)?byId[type]:null;
@@ -210,7 +229,7 @@ export function registerPage(actor,rows,type,query={},sources=rows) {
     <details class="export-menu"><summary>Export</summary><div>
     <a class="export" href="${esc('/entries/export.xlsx?'+exportQuery)}">Excel (.xlsx)</a>
     <a class="export" href="${esc('/entries/export.pdf?'+exportQuery)}">PDF</a></div></details></div></div>
-    ${tabs}<form class="filters"><label class="search-field"><span>Search</span><input type="search" name="q" value="${esc(text)}" placeholder="${type==='E1'?'Search indent number':'Search number, party or vehicle'}"></label><label><span>Status</span><select name="status">${(type==='E1'?['','Draft','Open','Close']:['','Draft',waiting,'Saved','Awaiting approval','Awaiting Treasury','In transit','Receipt review','Requested','Rejected','Returned','Posted','Superseded']).map(s=>option(s,s===waiting?'Waiting (all kinds)':type==='E1'?({'':'All',Draft:'Draft · not approved yet',Open:'Open · approved, no PO yet',Close:'Close · converted to PO'}[s]):s||'All statuses',s===status)).join('')}</select></label>
+    ${tabs}<form class="filters"><label class="search-field"><span>Search</span><input type="search" name="q" value="${esc(text)}" placeholder="${type==='E1'?'Search indent number':'Search number, party or vehicle'}"></label><label><span>Status</span><select name="status">${(type==='E1'?['','Draft','Open','Close']:type==='E2'||!type?['','Draft','Awaiting approval','Posted']:['','Draft','Posted']).map(s=>option(s,s===waiting?'Waiting (all kinds)':type==='E1'?({'':'All',Draft:'Draft · not approved yet',Open:'Open · approved, no PO yet',Close:'Close · converted to PO'}[s]):s||'All statuses',s===status)).join('')}</select></label>
     <label><span>Location</span><select name="location" aria-label="Location" multiple data-ticks="All locations">${locationChoices(actor,location)}</select></label>
     <label>From <input name="from" type="date" value="${esc(from)}"></label><label>To <input name="to" type="date" value="${esc(to)}"></label>
     ${truck ? `<input type="hidden" name="truck" value="${esc(truck)}"><span>Truck · ${esc(truck)}</span>` : ''}

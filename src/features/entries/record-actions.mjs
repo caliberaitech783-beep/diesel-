@@ -17,8 +17,8 @@ export function recordActionTools(doc, refusal = '') {
       <p class="ds-actions-number">${esc(number)}</p>
       ${refusal ? `<p class="record-actions-why" data-record-actions-why>${esc(refusal)}</p>` : `<p class="record-actions-hint">${doc.status === 'Draft' ? 'This draft can be deleted.' : 'Edit opens it again to change and save. Delete removes it completely.'}</p>`}
       <div class="ds-actions-buttons" data-record-actions-choose>${doc.status === 'Draft' ? '' : `<button type="button" class="secondary" data-record-edit${off}>Edit</button>`}<button type="button" class="danger" data-record-delete${off}>Delete</button></div>
-      <div class="ds-actions-confirm" data-record-confirm hidden><p>Delete this ${esc(name)}? It is removed completely and cannot be brought back.</p>
-        <div class="ds-actions-buttons"><button type="button" class="secondary" data-record-delete-no>No, keep it</button><button type="button" class="danger" data-record-delete-yes>Yes, delete</button></div></div>
+      <div class="ds-actions-confirm" data-record-confirm hidden><p><strong>Are you sure you want to delete the document?</strong> It is removed completely and cannot be brought back.</p>
+        <div class="ds-actions-buttons"><button type="button" class="secondary" data-record-delete-no>No</button><button type="button" class="danger" data-record-delete-yes>Yes</button></div></div>
       <output data-record-message role="status"></output></dialog>`,
   };
 }

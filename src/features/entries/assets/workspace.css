@@ -705,3 +705,10 @@ section.ws-group { margin: 0 0 18px; }
 .fuel-card .fc-row-actions { display: flex; gap: 12px; white-space: nowrap; }
 @media (max-width: 1100px) { .fuel-card .fc-layout { grid-template-columns: 1fr; } .fuel-card .fc-scan { position: static; } .fuel-card .fc-sheet { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .fuel-card td.n, .fuel-card td:last-child { white-space: nowrap; }
+/* Edit and Delete at the end of each row of a module's records */
+.register-table .row-actions-head{text-align:right}
+.register-table .row-actions{text-align:right;white-space:nowrap}
+.register-table .row-action{display:inline-flex;align-items:center;min-height:28px;padding:3px 11px;margin-left:6px;border:1px solid var(--border);border-radius:7px;background:var(--surface);color:var(--ink);font:inherit;font-size:13px;font-weight:600;text-decoration:none;cursor:pointer}
+.register-table .row-action:hover{background:var(--surface-2,#f3f4f6)}
+.register-table .row-action.danger{border-color:#f0c4be;color:#b42318}
+.register-table td.doc-number a.record-link{font-weight:600}
