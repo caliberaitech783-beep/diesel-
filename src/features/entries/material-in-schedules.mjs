@@ -102,7 +102,8 @@ export function materialInNumbers(actor, rows, {site,recordId}={}) {
       orderId:r.orderId??'',order:r.order??'',transporter:[order?.data?.transporter,schedule?.data?.transporter,d.transporter].map(value=>String(value??'').trim()).find(Boolean)??'',driverName:d.driverName??'',lrNo:d.lrNo??'',lrDate:d.lrDate??'',
       freightType:(d.freightType?freightTypeOf(d.freightType):'')||(order?.data?.basis?freightTypeName(order.data):''),
       freightRate:order?.data?.freightRate??'',landedRate:orderLandedRate(order),invoiceNo:d.invoiceNo??'',invoiceDate:d.invoiceDate??'',invoiceAmount:d.invoiceAmount??'',
-      invoiceLitres:Number(d.invoiceQty)>0?Number(d.invoiceQty):d.invoiceKl?Math.round(d.invoiceKl*100000)/100:r.litres??'',loadingDensity:d.loadingDensity??'',loadingTemperature:d.loadingTemperature??''};
+      invoiceLitres:Number(d.invoiceQty)>0?Number(d.invoiceQty):d.invoiceKl?Math.round(d.invoiceKl*100000)/100:r.litres??'',loadingDensity:d.loadingDensity??'',loadingTemperature:d.loadingTemperature??'',
+      invoiceFiles:(Array.isArray(d.invoiceFile)?d.invoiceFile:[]).filter(file=>file?.id).map(file=>({id:file.id,name:file.name??'Invoice'}))};
   })
     .sort((a,b)=>b.number.localeCompare(a.number));
 }

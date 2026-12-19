@@ -128,6 +128,10 @@ test('the Material In form lists the site\'s schedules and saves under the sched
   assert.deepEqual([fetched.orderId,fetched.order,fetched.party,fetched.freightType,fetched.invoiceNo,fetched.invoiceLitres],[dudh.order.id,dudh.order.number,review.supplier,'To Pay (Outsourced)','INV-88',750]);
   assert.equal(fetched.landedRate,orderLandedRate(dudh.order),'the Diesel Rate the GRN takes is the Landed Rate of the purchase order');
   assert.equal(fetched.transporter,review.transporter,'the transporter comes from the purchase order');
+  // The GRN shows the Material In's invoice under its Invoice box; the GRN save attaches it when no new file is chosen.
+  const withInvoice=materialInNumbers(account('Dudhichua OC','Site Store'),store.list('Dudhichua OC').map(row=>row.number===doc.number?{...row,data:{...row.data,invoiceFile:[{id:'f-inv',name:'invoice.pdf',type:'application/pdf'}]}}:row),{site})[0];
+  assert.deepEqual(withInvoice.invoiceFiles,[{id:'f-inv',name:'invoice.pdf'}]);
+  assert.deepEqual(fetched.invoiceFiles,[],'no invoice on the Material In: nothing to show');
   const typed=materialInNumbers(account('Dudhichua OC','Site Store'),store.list('Dudhichua OC').map(row=>row.number===doc.number?{...row,data:{...row.data,transporter:'Ashok Roadways'}}:row),{site})[0];
   assert.equal(typed.transporter,review.transporter,'a name typed at the gate does not hide the PO\'s transporter');
   assert.ok(fetched.landedRate>0);
