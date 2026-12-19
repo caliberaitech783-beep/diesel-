@@ -161,6 +161,8 @@ export function registerIndentApproval(app, { db, env, fetcher, publicOrigin, ge
     resend: (doc, sources) => approval.resend(doc, sources),
     otpView: doc => approval.otpView(doc),
     status: () => ({ bot: { ...bot }, failures: [...failures] }),
+    // The people on this list, with their Telegram chat where linked (a breakdown fuel issue OTP is sent to them).
+    people: () => store.approvers().map(person => ({ name: person.name, chat: person.chat_id ?? (person.phone ? store.contactChat(person.phone) : null) })),
     // The bot itself, for lists that send on it (payment groups). Holds no token in view.
     telegram,
   };

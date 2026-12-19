@@ -33,7 +33,7 @@ async function send(url, body) {
   if (response.status === 401) throw Error('You are signed out. Sign in to Pulse again, then try again.');
   if (response.status === 403) throw Error('This page was opened under another site or role. Refresh the page and try again.');
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw Object.assign(Error(data.error || 'Diesel could not save just now. Try again in a moment.'), data.duplicate ? { duplicate: data.duplicate } : {});
+  if (!response.ok) throw Object.assign(Error(data.error || 'Diesel could not save just now. Try again in a moment.'), data.duplicate ? { duplicate: data.duplicate } : {}, data.otpRequired ? { otpRequired: true } : {});
   return data;
 }
 
@@ -455,7 +455,7 @@ function typeahead(input, items, id) {
     const found = all.filter(item => words.every(word => item.find.includes(word)) || Boolean(globalThis.dieselSmart?.match(item.find + ' ' + item.value, input.value)));
     found.sort((a, b) => Number(!(typed && key(b.value).startsWith(typed))) - Number(!(typed && key(a.value).startsWith(typed))) || Number(Boolean(a.off)) - Number(Boolean(b.off)));
     shown = found.slice(0, 60);
-    list.innerHTML = shown.length ? shown.map((item, i) => `<div class="ta-item${item.off ? ' off' : ''}" id="${id}-${i}" role="option"${item.off ? ' aria-disabled="true"' : ''}><b>${esc(item.value)}</b>${item.note ? `<small>${esc(item.note)}</small>` : ''}${item.off ? `<em>${esc(item.off)}</em>` : ''}</div>`).join('')
+    list.innerHTML = shown.length ? shown.map((item, i) => `<div class="ta-item${item.off ? ' off' : ''}${item.warn ? ' warn' : ''}" id="${id}-${i}" role="option"${item.off ? ' aria-disabled="true"' : ''}><b>${esc(item.value)}</b>${item.note ? `<small>${esc(item.note)}</small>` : ''}${item.off ? `<em>${esc(item.off)}</em>` : ''}${item.warn ? `<em class="ta-warn">${esc(item.warn)}</em>` : ''}</div>`).join('')
       + (found.length > shown.length ? `<div class="ta-more">${found.length - shown.length} more · keep typing to narrow</div>` : '')
       : `<div class="ta-more">No match for “${esc(input.value.trim())}”</div>`;
     at = shown.findIndex(item => !item.off && input.value.trim()); list.hidden = false; input.setAttribute('aria-expanded', 'true'); mark();
@@ -480,8 +480,8 @@ function typeahead(input, items, id) {
     else if (event.key === 'Tab') { if (!list.hidden && at >= 0 && input.value.trim()) pick(at); close(); }
   }, true);
 }
-// A vehicle under breakdown in BDMS shows greyed with the reason and cannot be picked.
-typeahead($('m_veh'), () => VEH.filter(v => atLoc(v, $('m_loc').value)).map(v => ({ value: v.no, note: [v.type, v.reg].filter(Boolean).join(' · '), off: v.down ? 'Under breakdown' : '',
+// A vehicle under breakdown in BDMS shows in red; it can be picked, and saving it needs an OTP from the Indent approvers.
+typeahead($('m_veh'), () => VEH.filter(v => atLoc(v, $('m_loc').value)).map(v => ({ value: v.no, note: [v.type, v.reg].filter(Boolean).join(' · '), warn: v.down ? 'Breakdown · OTP needed' : '',
   find: [v.no, v.reg, v.type].join(' ').toLowerCase().replace(/[\s\-./]+/g, '') })), 'm_vehTa');
 // The drivers the Driver Master links to the chosen vehicle, the latest first. A vehicle with none: the name is typed.
 typeahead($('m_drv'), () => (V()?.drvs ?? []).map((name, i) => ({ value: name, note: i === 0 ? 'Latest' : '', find: String(name).toLowerCase().replace(/[\s\-./]+/g, '') })), 'm_drvTa');
@@ -497,7 +497,8 @@ $('m_shift').addEventListener('keydown', e => { const k = e.key.toLowerCase();
 /* ----- vehicle & reading ----- */
 function onVehicle() {
   const v = V(), L = v ? lastOf(v.no) : {}; clr($('m_veh')); twice();
-  if (v?.down) { bad($('m_veh'), v.down); toast(v.down, true); }
+  if (v?.down) toast(v.no + ' is under breakdown in BDMS. Saving it sends an OTP on Telegram to the Indent approvers.', true);
+  $('m_veh').classList.toggle('veh-down', Boolean(v?.down));
   if (v && v.drv && (!$('m_drv').value || $('m_drv').dataset.auto)) { $('m_drv').value = v.drv; $('m_drv').dataset.auto = '1'; }
   else if ($('m_drv').dataset.auto && !v?.drv) { $('m_drv').value = ''; delete $('m_drv').dataset.auto; }
   // No driver linked to the vehicle in the Driver Master: the name is typed by hand.
@@ -597,7 +598,7 @@ function validate() { const er = [], v = V(), q = num($('m_qty').value);
   if (!$('m_date').value) er.push([$('m_date'), 'Select date']);
   else if ($('m_date').value > D.today || $('m_date').value < D.earliest) er.push([$('m_date'), 'Date from ' + dmy(D.earliest) + ' to ' + dmy(D.today)]);
   if (!mShift) er.push([$('m_shift'), 'Select shift']);
-  if (!$('m_veh').value.trim()) er.push([$('m_veh'), 'Enter vehicle']); else if (!v) er.push([$('m_veh'), 'Not in Equipment Master']); else if (v.down) er.push([$('m_veh'), v.down]);
+  if (!$('m_veh').value.trim()) er.push([$('m_veh'), 'Enter vehicle']); else if (!v) er.push([$('m_veh'), 'Not in Equipment Master']); 
   else if ($('m_loc').value && !atLoc(v, $('m_loc').value)) er.push([$('m_veh'), v.loc ? 'At ' + v.loc + ', not ' + $('m_loc').value : 'No Current location in Equipment Master']);
   if (!$('m_drv').value.trim()) er.push([$('m_drv'), 'Enter driver name']);
   { const r = RD(), L = v ? lastOf(v.no) : {};
@@ -621,7 +622,21 @@ async function mSave(andNew) {
   if (globalThis.confirmSave && !(await globalThis.confirmSave(`Save ${fmt(q, 0)} L to ${v.no}?`))) return;
   saving = true; ['mSave', 'mSaveNew'].forEach(id => $(id).disabled = true);
   try {
-    const done = await send('/entries/record/' + uuid(), { actor, type: 'E11', action: 'Submit', rev: 0, day: $('m_date').value, data });
+    const id = uuid(), body = { actor, type: 'E11', action: 'Submit', rev: 0, day: $('m_date').value, data };
+    let done;
+    try { done = await send('/entries/record/' + id, body); }
+    catch (error) {
+      if (!error.otpRequired) throw error;
+      // A vehicle under breakdown: the OTP the Indent approvers got on Telegram lets this one issue be saved.
+      let message = error.message, typed;
+      for (let tries = 0; tries < 3 && !done; tries++) {
+        typed = window.prompt(message + '\n\nOTP:');
+        if (!typed) throw Error('Not saved: ' + v.no + ' is under breakdown and needs the OTP.');
+        try { done = await send('/entries/record/' + id, { ...body, breakdownOtp: typed.trim() }); }
+        catch (again) { if (!again.otpRequired) throw again; message = again.message; }
+      }
+      if (!done) throw Error('Not saved: the OTP was not accepted.');
+    }
     const e = done.entry;
     sto.stock = +(sto.stock - q).toFixed(2); takeFifo(sto, q);
     const L = (LAST[plate(v.no)] ??= {}); if (data.kmr != null) { L.kmr = data.kmr; L.kmrAt = $('m_date').value; } if (data.hmr != null) { L.hmr = data.hmr; L.hmrAt = $('m_date').value; }

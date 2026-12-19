@@ -205,3 +205,29 @@ test('a downloaded stock card PDF shows no entry numbers', async () => {
   assert.ok(raw.toUpperCase().includes(hex('V333')), 'the vehicle is on the card');
   assert.ok(!raw.toUpperCase().includes(hex('00777')) && !raw.toUpperCase().includes(hex('Entry No')), 'no entry number on the card');
 });
+
+test('diesel to a vehicle under breakdown is saved only with the OTP the Indent approvers get on Telegram', async t => {
+  const { _setBreakdowns } = await import('./vehicle-breakdowns.mjs');
+  const db=openDieselDatabase(':memory:'); createEntryStore(db); t.after(()=>db.close());
+  db.prepare('INSERT INTO entry_review_docs VALUES(?,?)').run('grn',JSON.stringify({id:'grn',type:'E7',site:'Jayant',status:'Posted',number:'CMLL/GRN/JOC/26-27/00001',day,created:new Date(Date.parse(day)-3600e3).toISOString(),rev:1,
+    data:{receivingSite:'Jayant OC',storage:[{storage:'B13',litres:1000}]},result:{landedRate:95}}));
+  const sent=[];
+  const indentApproval={ people:()=>[{name:'Project Manager',chat:'42'}], telegram:{ send:async(method,body)=>{ sent.push(body); return {}; } } };
+  _setBreakdowns([{ reference:'BD-9', door:'V-335', status:'In progress', since:'2026-12-14T03:00:00.000Z' }]);
+  t.after(()=>_setBreakdowns([]));
+  const app=express(); app.use((req,res,next)=>{req.dieselActor={...operator,businessDay:day};next();});
+  app.use('/entries',createEntriesRouter(db,{readFleet:async()=>({equipment,drivers}),indentApproval}));
+  const server=app.listen(0,'127.0.0.1'); await once(server,'listening'); t.after(()=>new Promise(resolve=>server.close(resolve)));
+  const origin='http://127.0.0.1:'+server.address().port, id=randomUUID();
+  const save=async extra=>{ const response=await fetch(origin+'/entries/record/'+id,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({actor:operator.id,type:'E11',action:'Submit',rev:0,day,
+    data:{source:'Manual Entry',location:'Jayant OC',shift:'Morning',vehicle:'V-335',driver:'Nijamudin Ansari',hmr:1000,storage:'B13',litres:100,time:'06:00'},...extra})}); return {...await response.json(),code:response.status}; };
+  const asked=await save();
+  assert.equal(asked.code,409); assert.equal(asked.otpRequired,true);
+  assert.match(asked.error,/V-335 is under breakdown in BDMS\. An OTP was sent on Telegram to Project Manager\. Enter it to save\./);
+  const code=/OTP (\d{6})/.exec(sent[0].text)[1];
+  assert.equal(sent[0].chat_id,'42');
+  const wrong=await save({breakdownOtp:'000000'===code?'111111':'000000'});
+  assert.equal(wrong.code,409); assert.match(wrong.error,/wrong or has expired/);
+  const done=await save({breakdownOtp:code});
+  assert.equal(done.code,200,done.error);
+});
