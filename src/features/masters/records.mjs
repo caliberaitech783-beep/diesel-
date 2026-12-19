@@ -152,6 +152,9 @@ export function createMasterStore(db, enabledMasters = ['item-master']) {
 
   function cleanValues(master, id, input) {
     if (!isObject(input)) throw new MasterRecordError('Supply the master fields.');
+    // A rate sent under the old CST names is taken under the VAT names.
+    if (master.slug === 'diesel-rate-master') for (const [before, after] of [['CST (%)', 'VAT (%)'], ['CST (₹/Ltr)', 'VAT (₹/Ltr)']])
+      if (before in input) { const { [before]: value, ...rest } = input; input = { ...rest, [after]: input[after] ?? value }; }
     const known = new Set(master.fields.map(field => field.key));
     if (Object.keys(input).some(key => !known.has(key))) throw new MasterRecordError('The record contains unknown fields.');
     const values = {};
@@ -178,12 +181,14 @@ export function createMasterStore(db, enabledMasters = ['item-master']) {
       // A Delivered price includes freight, so no freight rate is kept on it.
       if (values['Price basis (EXMI / Delivered)'] === 'Delivered') delete values['Freight rate (₹/Ltr)'];
       const input = { basic: values['Basic rate (₹/Ltr)'], discount: values['Discount (₹/Ltr) on Basic price'], excise: values['Excise duty (₹/Ltr)'],
-        additionalExcise: values['Additional Excise duty (₹/Ltr)'], specialExcise: values['Special Additional Excise duty (₹/Ltr)'], aid: values['AID (₹/Ltr)'], cstRate: values['CST (%)'],
+        additionalExcise: values['Additional Excise duty (₹/Ltr)'], specialExcise: values['Special Additional Excise duty (₹/Ltr)'], aid: values['AID (₹/Ltr)'], cstRate: values['VAT (%)'] ?? values['CST (%)'],
         discountType: values['Discount type'], postSaleDiscount: values['Discount amount (₹/Ltr)'], freight: values['Freight rate (₹/Ltr)'], basis: values['Price basis (EXMI / Delivered)'] };
       const rate = rateSheet(input);
       if (!rate) throw new MasterRecordError(rateProblem(input));
       // The worked-out boxes are always set here, so a typed or stale figure never reaches the record.
-      values['CST (₹/Ltr)'] = String(rate.cst);
+      values['VAT (₹/Ltr)'] = String(rate.cst);
+      if (values['VAT (%)'] === undefined && values['CST (%)'] !== undefined) values['VAT (%)'] = values['CST (%)'];
+      delete values['CST (%)']; delete values['CST (₹/Ltr)'];
       values['Landed Rate (₹/Ltr)'] = String(rate.landed);
       values['Gross landed cost (₹/Ltr)'] = String(rate.gross);
       values['Net landed cost (₹/Ltr)'] = String(rate.net);

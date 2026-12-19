@@ -51,13 +51,15 @@ export function rateBreakup(rate, landedRate) {
   return [{ label: 'Basic rate', rate: number(rate.basic) }, { label: 'Less: Discount on Basic price', rate: number(rate.discount) },
     { label: 'Excise duty', rate: number(rate.excise) }, { label: 'Additional Excise duty', rate: number(rate.additionalExcise) },
     { label: 'Special Additional Excise duty', rate: number(rate.specialExcise) }, { label: 'AID', rate: number(rate.aid) },
-    { label: 'CST', rate: number(rate.cst) }, { label: 'Landed Rate', rate: number(rate.diesel) }];
+    { label: 'VAT', rate: number(rate.cst) }, { label: 'Landed Rate', rate: number(rate.diesel) }];
 }
 // Each row with its amount for the order's quantity. The last row is the Landed Rate and the P.O. Amount.
 // A draft keeps its rows as the text the form sent; a saved order keeps them as a list.
+// A row saved as CST is the VAT row: CST is called VAT, in old orders too.
+const asVat = rows => rows.map(row => row?.label === 'CST' ? { ...row, label: 'VAT' } : row);
 export function breakupOf(saved) {
-  if (Array.isArray(saved)) return saved;
-  try { const rows = JSON.parse(saved || '[]'); return Array.isArray(rows) ? rows : []; } catch { return []; }
+  if (Array.isArray(saved)) return asVat(saved);
+  try { const rows = JSON.parse(saved || '[]'); return Array.isArray(rows) ? asVat(rows) : []; } catch { return []; }
 }
 export function breakupAmounts(rows, litres, total) {
   const paise = value => Math.round((value + Number.EPSILON) * 100) / 100, quantity = Number(litres) || 0;

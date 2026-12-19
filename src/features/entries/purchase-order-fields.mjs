@@ -20,8 +20,11 @@ const money = value => '₹ ' + Number(value || 0).toLocaleString('en-IN', { min
 // The Basic Rate in the material row shows 5 decimals.
 const rate5 = value => value === undefined ? '' : Number(value).toLocaleString('en-IN', { minimumFractionDigits: 5, maximumFractionDigits: 5 });
 const rate4 = value => value === undefined ? '' : Number(value).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
-export const breakupRows = (rows, litres, total) => breakupAmounts(rows, litres, total).map(row =>
-  `<tr${row.total ? ' class="total"' : ''}><th scope="row">${esc(row.total ? 'Landed Rate / P.O. Amount' : row.label)}</th><td>${esc(Number(row.rate).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 4 }))}</td><td>${esc(Number(row.amount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))}</td></tr>`).join('');
+// Round Off sits just above the Landed Rate / P.O. Amount row; on the form a double-click lets it be typed.
+export const breakupRows = (rows, litres, total, roundOff) => { const lines = breakupRowsOnly(rows, litres, total); if (roundOff === undefined || lines.length < 1) return lines.join('');
+  lines.splice(lines.length - 1, 0, `<tr class="po-roundoff"><th scope="row">Round Off</th><td></td><td>${esc(Number(roundOff).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))}</td></tr>`); return lines.join(''); };
+const breakupRowsOnly = (rows, litres, total) => breakupAmounts(rows, litres, total).map(row =>
+  `<tr${row.total ? ' class="total"' : ''}><th scope="row">${esc(row.total ? 'Landed Rate / P.O. Amount' : row.label)}</th><td>${esc(Number(row.rate).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 4 }))}</td><td>${esc(Number(row.amount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))}</td></tr>`);
 
 const star = '<b class="req" aria-hidden="true">*</b>';
 const icon = path => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`;
@@ -170,7 +173,7 @@ export function purchaseOrderFields(actor, doc, meta, rows) {
     <input type="hidden" name="footerRows" value="${esc(JSON.stringify(saved.filter(row => row.head)))}">
     <div class="order-table po-breakup" data-breakup${breakupOf(d.rateBreakup).length ? '' : ' hidden'}><table><caption>Breakup of the P.O. Amount</caption>
       <thead><tr><th scope="col">Component</th><th scope="col">₹ per litre</th><th scope="col">Amount (₹)</th></tr></thead>
-      <tbody>${breakupRows(d.rateBreakup, d.litres, totals.total)}</tbody></table>
+      <tbody>${breakupRows(d.rateBreakup, d.litres, totals.total, totals.roundOff)}</tbody></table>
       <input type="hidden" name="rateBreakup" value="${esc(JSON.stringify(breakupOf(d.rateBreakup)))}"></div>
     <div class="order-totals po-total"><div class="grand"><span>P.O. Amount</span><output data-order="total">${rupee(totals.total)}</output></div>
       <label class="po-landed"><span>Landed Rate (₹/L)${star}</span><input name="rateAfter" type="number" step="any" min="0" inputmode="decimal" data-required="true" aria-label="Landed Rate" value="${esc(d.rateAfter ?? '')}"><input type="hidden" name="landedRate" value="${esc(d.landedRate ?? '')}"></label>

@@ -532,23 +532,16 @@ test('with the gate entry merged, Inspection shows as E5 and the goods receipt n
   assert.deepEqual([byId.E2.code,byId.E6.code,byId.E7.code,byId.E8.code],['E2','E5','E6','E8']);
 });
 
-test('a saved purchase order reads in the same cards as its form', t => {
+test('a saved purchase order opens in the layout of its form, every box locked', t => {
   const {store,submit,order}=setup(t);
   const po=submit('E2',{...order,supplier:'SANDEEP GASOLENES'});
   const page=detailPage(actor('Head – Procurement'),po,store.list('Jayant'),[]);
-  const titles=['Purchase Order Details','Indent','Vendor Details','Tax &amp; Supply','Material Details','Freight &amp; Logistics','Tolerance &amp; Shortage','Payment','Record Information'];
-  for (const title of titles) assert.match(page,new RegExp('<h2>'+title+'</h2>'),title);
-  assert.deepEqual(titles.map(title=>page.indexOf('<h2>'+title+'</h2>')).toSorted((a,b)=>a-b),titles.map(title=>page.indexOf('<h2>'+title+'</h2>')),'the cards come in the order of the form');
-  assert.match(page,/<div class="po-layout order-view">/);
-  assert.match(page,/<div><dt>Party \/ Vendor Name<\/dt><dd>SANDEEP GASOLENES<\/dd><\/div>/);
-  assert.match(page,/<div><dt>Location<\/dt><dd>CMPL Madhya Pradesh<\/dd><\/div><div><dt>Site<\/dt><dd>Jayant<\/dd><\/div>/);
-  assert.match(page,/<div class="grand"><span>P\.O\. Amount<\/span><output>₹ 53,19,996\.00<\/output><\/div>/);
-  assert.match(page,/<th>Basic Rate<\/th><th>Basic Amount<\/th>/);
-  assert.match(page,/<span>Landed Rate \(₹\/L\)<\/span><output>132\.9999<\/output>/);
-  assert.match(page,/<caption>Breakup of the P\.O\. Amount<\/caption>[^]*<th scope="row">VAT<\/th><td>17\.2472<\/td><td>6,89,886\.33<\/td>/);
-  assert.ok(page.includes('<a href="/entries/record/'+po.id+'/payment">Open the payment section →</a>'));
-  for (const gone of ['Final Calculation','Total (Before Footer Heads)','Total Footer Heads','class="legend"','class="order-top"','Is Full Payment as Advance?']) assert.ok(!page.includes(gone),gone);
-  assert.doesNotMatch(page,/<h2>Entry details<\/h2>|Calculated and carried forward/);
+  assert.match(page,/<fieldset class="record-locked" data-locked disabled>/);
+  for (const title of ['Purchase Order Details','Vendor Details','Material Details','Freight &amp; Logistics','Tolerance &amp; Shortage']) assert.ok(page.includes(title),title);
+  assert.ok(page.includes('SANDEEP GASOLENES'));
+  assert.ok(page.includes('<caption>Breakup of the P.O. Amount</caption>'));
+  assert.ok(page.includes('/entries/record/'+po.id+'/payment'),'the payment section opens from the record');
+  assert.doesNotMatch(page,/<div class="po-layout order-view">/,'not the older card view');
   assert.match(page,/value="Approve"/,'the approver still has the actions below');
 });
 

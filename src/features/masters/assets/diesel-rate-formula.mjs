@@ -1,9 +1,9 @@
 // The Rate Master follows the owner's rate sheet, all in ₹ per litre:
-//   CST amount        = (basic + excise + additional excise + special additional excise + AID) × CST %, rounded to 4 decimals
-//   Landed Rate       (5 decimals) = basic − discount on basic price + excise + additional excise + special additional excise + AID + CST amount
-//   Gross landed cost = Landed Rate − CST amount − discount amount (every term but the CST amount)
+//   VAT amount        = (basic + excise + additional excise + special additional excise + AID) × VAT %, rounded to 4 decimals
+//   Landed Rate       (5 decimals) = basic − discount on basic price + excise + additional excise + special additional excise + AID + VAT amount
+//   Gross landed cost = Landed Rate − VAT amount − discount amount (every term but the VAT amount)
 //   Net landed cost   = Gross landed cost + freight rate (nil on a Delivered price basis)
-// The CST percent is typed on each rate. A rate saved before the box existed was worked at 14.9%.
+// The VAT percent is typed on each rate. A rate saved before the box existed was worked at 14.9%.
 export const cstPercent = 14.9;
 const four = value => Math.round((value + Number.EPSILON) * 10000) / 10000;
 // The Landed Rate and the landed costs are kept to 5 decimals.
@@ -36,7 +36,7 @@ export function rateProblem(input) {
   const number = value => value === undefined || value === null || String(value).trim() === '' ? 0 : Number(value);
   if (!(number(input.basic) > 0)) return 'Basic rate must be greater than 0.';
   if (number(input.discount) > number(input.basic)) return 'The discount on basic price cannot be more than the basic rate.';
-  if (number(input.cstRate) > 100) return 'CST (%) cannot be more than 100.';
+  if (number(input.cstRate) > 100) return 'VAT (%) cannot be more than 100.';
   if (number(input.postSaleDiscount) > 0 && !discountTypes.includes(input.discountType)) return 'Choose the discount type for the discount amount.';
   if (!rateSheet(input)) return 'The rate cannot be saved: rates cannot be negative, and the gross and net landed cost must stay above 0.';
   return '';

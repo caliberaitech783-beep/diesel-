@@ -49,7 +49,7 @@ export function orderRates(po) {
   if (!rows.has('Basic rate')) return null;
   const figure=label=>Number.isFinite(rows.get(label))?rows.get(label):0;
   return { rateBasic:Math.round((figure('Basic rate')-figure('Less: Discount on Basic price'))*1e5)/1e5, rateExcise:figure('Excise duty'),
-    rateAddlExcise:figure('Additional Excise duty'), rateSpecial:figure('Special Additional Excise duty'), rateAid:figure('AID'), rateCst:figure('CST') };
+    rateAddlExcise:figure('Additional Excise duty'), rateSpecial:figure('Special Additional Excise duty'), rateAid:figure('AID'), rateCst:figure('VAT') };
 }
 
 const plate=value=>String(value??'').toUpperCase().replace(/[^A-Z0-9]/g,'');

@@ -75,7 +75,7 @@ export function materialInFields(actor, doc, _meta, rows) {
     <section class="ds-section">${head('04', 'Quality and rates on the invoice', 'Each invoice rate is compared with the purchase order. A difference is shown in red and does not stop the save.')}<div class="order-grid mi-five">
       ${amount('loadingDensity', 'Density at 15 °C', '0.01')}${amount('loadingTemperature', 'Loading temperature (°C)', '0.01')}
       ${rate('rateBasic', 'Basic rate (₹/L)')}${rate('rateExcise', 'Excise duty (₹/L)')}${rate('rateAddlExcise', 'Additional excise (₹/L)')}
-      ${rate('rateSpecial', 'Special additional duty (₹/L)')}${rate('rateAid', 'AID cess (₹/L)')}${amount('rateCstPercent', 'CST (%)', '0.001')}${rate('rateCst', 'CST (₹/L)')}
+      ${rate('rateSpecial', 'Special additional duty (₹/L)')}${rate('rateAid', 'AID cess (₹/L)')}${amount('rateCstPercent', 'VAT (%)', '0.001')}${rate('rateCst', 'VAT (₹/L)')}
     </div></section>
     <section class="ds-section mi-attachment">${head('05', 'Attachment')}
       <div class="mi-attach"><span class="mi-attach-label">Invoice document / QR<b class="mi-file" data-mi-file${invoice.length ? '' : ' hidden'}>${esc(invoice.map(item => item.name).join(', '))}</b></span>
@@ -106,6 +106,6 @@ export function materialInView(doc, link) {
     <section class="ds-section"><h2 class="ds-head">Transport details</h2>${list([['Vehicle No.', shown(r.vehicle ?? d.vehicleNo)], ['Freight Type', shown(d.freightType)], ['Transporter', shown(d.transporter)], ['LR No.', shown(d.lrNo)], ['LR Date', shown(date(d.lrDate))],
       ['Seal numbers', shown(d.sealNos)], ['Driver name', shown(d.driverName)], ['Driver licence No.', shown(d.driverLicence)]])}</section>
     <section class="ds-section"><h2 class="ds-head">Quality and rates on the invoice</h2>${list([['Density at 15 °C', shown(d.loadingDensity)], ['Loading temperature (°C)', shown(d.loadingTemperature)], ['Basic rate (₹/L)', shown(d.rateBasic)], ['Excise duty (₹/L)', shown(d.rateExcise)],
-      ['Additional excise (₹/L)', shown(d.rateAddlExcise)], ['Special additional duty (₹/L)', shown(d.rateSpecial)], ['AID cess (₹/L)', shown(d.rateAid)], ['CST (%)', shown(d.rateCstPercent)], ['CST (₹/L)', shown(d.rateCst)]])}</section>
+      ['Additional excise (₹/L)', shown(d.rateAddlExcise)], ['Special additional duty (₹/L)', shown(d.rateSpecial)], ['AID cess (₹/L)', shown(d.rateAid)], ['VAT (%)', shown(d.rateCstPercent)], ['VAT (₹/L)', shown(d.rateCst)]])}</section>
     <section class="ds-section"><h2 class="ds-head">Attachment</h2>${list([['Invoice document', files || '—']])}</section></div></div></div>`;
 }

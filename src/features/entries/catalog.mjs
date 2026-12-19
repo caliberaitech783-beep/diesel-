@@ -75,7 +75,7 @@ export const entries = [
     text('deliveryNo','Delivery No.',true),text('shipmentNo','Shipment No.',true),text('sealNos','Seal numbers',true),text('driverName','Driver name',true),text('driverLicence','Driver licence No.',true),
     number('loadingDensity','Density at 15 °C',true),number('loadingTemperature','Loading temperature (°C)',true),
     number('rateBasic','Basic rate (₹/L)',true),number('rateExcise','Excise duty (₹/L)',true),number('rateAddlExcise','Additional excise duty (₹/L)',true),
-    number('rateSpecial','Special additional duty (₹/L)',true),number('rateAid','AID cess (₹/L)',true),number('rateCstPercent','CST (%)',true),number('rateCst','CST (₹/L)',true),
+    number('rateSpecial','Special additional duty (₹/L)',true),number('rateAid','AID cess (₹/L)',true),number('rateCstPercent','VAT (%)',true),number('rateCst','VAT (₹/L)',true),
     number('litres','Dispatched quantity (L)',true),{...photo('invoiceFile','Invoice document'),optional:true}]],
   // Gate entry and goods receipt in one entry, raised by the store. An older note generated from a gate entry keeps its own details.
   // The form asks for more than the rule insists on: what the form marks as required is checked there, so receipts saved before these boxes existed stay valid.
