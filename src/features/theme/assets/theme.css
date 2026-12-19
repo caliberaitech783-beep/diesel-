@@ -194,3 +194,10 @@ mark.search-hit { background: #fde68a; color: inherit; padding: 0 1px; border-ra
 /* Number boxes show no up/down arrows anywhere in Diesel */
 input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;appearance:none;margin:0}
 input[type=number]{-moz-appearance:textfield;appearance:textfield}
+/* Master Data: the Workspace's top line (Back, then where you are) */
+.master-crumb{display:flex;align-items:center;gap:10px;margin:0 0 12px}
+.master-crumb .crumb{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.master-crumb .crumb-path{display:inline-flex;align-items:center;flex-wrap:wrap;gap:10px;font-size:14px}
+.master-crumb .crumb-path a{color:var(--muted,#64748b);text-decoration:none;padding:0;margin:0;min-height:0;background:none;border:0}.master-crumb .crumb-path a:hover{text-decoration:underline}
+.master-crumb .crumb-path i{font-style:normal;color:var(--muted,#64748b)}.master-crumb .crumb-path span{font-weight:600}
+.has-master-crumb a.masters-back:not([data-sidebar-toggle]){display:none}

@@ -40,6 +40,34 @@
 // A box too narrow for what it holds shows the whole of it on hover.
 (() => {
   document.addEventListener('DOMContentLoaded', () => {
+    // Master Data pages get the same top line as the Workspace: Back, then Home › Master Data › the master › the record.
+    const params = new URLSearchParams(location.search), slug = params.get('master') ?? '';
+    const masterPage = /^\/(master-data|pulse-masters|master-insights)\b/.test(location.pathname) || ((location.pathname === '/' || location.pathname === '/records') && slug)
+      || /^\/(masters|sites\/[^/]+)\/(records|master-data)/.test(location.pathname);
+    const main = document.querySelector('main#workspace');
+    if (masterPage && main && !document.querySelector('.context-bar')) {
+      const titled = slug ? slug.replace(/-/g, ' ').replace(/\b\w/g, char => char.toUpperCase()) : '';
+      const heading = document.querySelector('#workspace-title')?.textContent.trim() ?? '';
+      const record = (location.pathname === '/' || location.pathname === '/records') && (params.get('id') || params.get('new') || location.pathname === '/records') ? (params.get('id') ? heading : 'New record') : '';
+      // The master's own name, as its records page showed it.
+      let named = titled;
+      try { if (slug && !record && heading) sessionStorage.setItem('master-name:' + slug, heading); named = (slug && sessionStorage.getItem('master-name:' + slug)) || titled; } catch { /* storage unavailable */ }
+      const steps = [['Home', '/'], ['Master Data', '/master-data']];
+      if (location.pathname.startsWith('/master-insights')) steps.push(['Data overview']);
+      else if (location.pathname.startsWith('/pulse-masters')) steps.push([heading || 'Pulse masters']);
+      else if (slug) steps.push(record ? [named, '/master-data?master=' + encodeURIComponent(slug)] : [heading || named]);
+      if (record) steps.push([record]);
+      const bar = document.createElement('div'); bar.className = 'context-bar master-crumb';
+      const crumb = document.createElement('div'); crumb.className = 'crumb';
+      crumb.append(Object.assign(document.createElement('button'), { type: 'button', id: 'go-back', textContent: '← Back', title: 'Back to the screen you came from' }));
+      const path = document.createElement('nav'); path.className = 'crumb-path'; path.setAttribute('aria-label', 'You are here');
+      steps.forEach(([label, href], index) => {
+        if (index) path.append(Object.assign(document.createElement('i'), { textContent: '›', ariaHidden: 'true' }));
+        path.append(href && index < steps.length - 1 ? Object.assign(document.createElement('a'), { href, textContent: label }) : Object.assign(document.createElement('span'), { textContent: label }));
+      });
+      crumb.append(path); bar.append(crumb); main.prepend(bar);
+      document.body.classList.add('has-master-crumb');
+    }
     let back = document.querySelector('#go-back');
     if (!back && location.pathname !== '/') {
       const heading = document.querySelector('main .workspace-heading, main .editor-heading, main .item-form-header');
@@ -51,7 +79,9 @@
     // The pages visited in this tab, one per page: a page opened again with other filters replaces its earlier visit,
     // so Back never steps through filter changes. A new-entry form that was saved is skipped, so Back from the saved
     // record goes to where the person was before the form, not to a blank form.
-    const here = location.pathname + location.search, page = location.pathname;
+    // A master, a record and a new record are pages of their own, though they share one path.
+    const keyed = new URLSearchParams(location.search), key = ['master', 'id', 'new'].map(name => keyed.get(name) ? name + '=' + keyed.get(name) : '').filter(Boolean).join('&');
+    const here = location.pathname + location.search, page = location.pathname + (key ? '?' + key : '');
     let trail = [];
     try { trail = JSON.parse(sessionStorage.getItem('pulse-trail') || '[]'); } catch { trail = []; }
     const going = sessionStorage.getItem('pulse-back');
@@ -67,7 +97,7 @@
     back?.addEventListener('click', () => {
       const previous = trail.slice(0, -1).findLast(step => step.page !== page);
       try { sessionStorage.setItem('pulse-back', '1'); } catch { /* storage unavailable */ }
-      location.href = previous ? previous.url : back.dataset.fallback || '/';
+      location.href = previous ? previous.url : back.dataset.fallback || (masterPage ? (slug && keyed.get('id') || keyed.get('new') ? '/master-data?master=' + encodeURIComponent(slug) : '/master-data') : '/');
     });
   });
   document.addEventListener('mouseover', event => {
