@@ -22,6 +22,7 @@ import { pendingWork, searchRecords } from './record-search.mjs';
 import { dashboardPage } from './dashboard-page.mjs';
 import { lowStorage } from './storage-levels.mjs';
 import express from 'express';
+import { randomInt } from 'node:crypto';
 import { supplierBillChoices, supplierBillWriter } from './supplier-bills.mjs';
 import { freightAdviceChoices, freightAdviceWriter } from './freight-advice.mjs';
 import { voucherChoices, voucherWriter } from './voucher-choices.mjs';
@@ -80,6 +81,8 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
   // The Pulse usernames that approve an Inter Unit Transfer for a site; none when no list is kept.
   const approverLogins=site=>transferApprovers?.logins(site)??[];
   const paymentApproval=otpApprovals.payment, transferOtp=otpApprovals.transfer;
+  // OTPs for diesel to a vehicle under breakdown: one per person and vehicle, for 10 minutes.
+  const breakdownOtps=new Map();
   // A Payment Advice waits for its approvers' OTPs when anyone is on the Payment approver list.
   const store=createEntryStore(db,{policyFor,siteFor,calendarFor,approverLogins,holdPayment:()=>Boolean(paymentApproval?.active())});
   // Telegram notices were withdrawn. Remove the chat IDs they stored.
@@ -936,8 +939,30 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
       // A Vehicle fuel issue on the Diesel Issue Register form is checked against the masters first.
       if(req.body.type==='E11' && isFuelIssueData('E11',req.body.data) && ['Submit','Save draft'].includes(req.body.action)) {
         if(!fuelForm(actor)) throw Error('Vehicle fuel issue is entered in the Bowser operator role. Open it from Workspace, New entry.');
-        const fleet=await fleetOf(req,false);
-        req.body.data=checkFuelIssue(actor,req.body.data,fleetVehicles(fleet.equipment,fleet.drivers),await currentBreakdowns());
+        const fleet=await fleetOf(req,false), vehicles=fleetVehicles(fleet.equipment,fleet.drivers);
+        let down=await currentBreakdowns();
+        // A vehicle under breakdown in BDMS can still be given diesel, but only with an OTP the Indent approvers get on Telegram.
+        const listed=vehicles.find(v=>String(v.no).toUpperCase()===String(req.body.data?.vehicle??'').toUpperCase());
+        const broken=req.body.action==='Submit'?breakdownOf(req.body.data?.vehicle,down,listed?.reg??''):null;
+        if (broken) {
+          const otpKey=actor.id+'|'+String(req.body.data.vehicle).toUpperCase(), held=breakdownOtps.get(otpKey), typed=String(req.body.breakdownOtp??'').trim();
+          if (held && held.expires>Date.now() && typed && typed===held.code) {
+            breakdownOtps.delete(otpKey);
+            down=down.filter(row=>row!==broken);
+            req.body.data={...req.body.data,breakdownIssue:{reference:broken.reference??'',status:broken.status??'',since:broken.since??'',otpTo:held.to,at:new Date().toISOString()}};
+          } else {
+            if (typed) return res.status(409).json({otpRequired:true,error:'That OTP is wrong or has expired. Enter the OTP sent on Telegram, or ask for a new one.'});
+            const people=(indentApproval?.people?.()??[]).filter(person=>person.chat), bot=indentApproval?.telegram;
+            if (!people.length||!bot) return res.status(422).json({error:breakdownMessage(req.body.data.vehicle,broken)+' No Indent approver has Telegram linked to receive the OTP, so it cannot be issued now.'});
+            const code=String(randomInt(100000,1000000));
+            breakdownOtps.set(otpKey,{code,expires:Date.now()+10*60_000,to:people.map(person=>person.name)});
+            const text='🔧 OTP '+code+' to issue diesel to '+req.body.data.vehicle+', under breakdown in BDMS'+(broken.reference?' ('+broken.reference+(broken.status?', '+broken.status:'')+')':'')+'.\n'
+              +'Asked by '+(actor.employee?.name??actor.requestedBy??'a Diesel user')+' at '+(req.body.data.location??actor.site)+' for '+Number(req.body.data.litres||0).toLocaleString('en-IN')+' L.\nValid 10 minutes. Share it only if this issue is allowed.';
+            await Promise.all(people.map(person=>bot.send('sendMessage',{chat_id:person.chat,text}).catch(()=>null)));
+            return res.status(409).json({otpRequired:true,error:req.body.data.vehicle+' is under breakdown in BDMS. An OTP was sent on Telegram to '+people.map(person=>person.name).join(', ')+'. Enter it to save.'});
+          }
+        }
+        req.body.data=checkFuelIssue(actor,req.body.data,vehicles,down);
       }
       // A Delivery / Diversion Schedule is never made without a purchase order, not even as a draft.
       if(req.body.type==='E4' && ['Submit','Save draft'].includes(req.body.action) && !req.body.data?.po) throw Error('Choose a purchase order. A Delivery / Diversion Schedule cannot be saved without one.');
