@@ -44,8 +44,8 @@ function showRates() {
   if (breakup) {
     const disc = num(inputs.postSaleDiscount), freight = delivered ? 0 : num(inputs.freight);
     breakup.innerHTML = result ? [['Basic', num(inputs.basic)], ['− Disc. on basic', num(inputs.discount)], ['+ Excise', num(inputs.excise)], ['+ Addl. Excise', num(inputs.additionalExcise)],
-      ['+ SAED', num(inputs.specialExcise)], ['+ AID', num(inputs.aid)], ['+ CST ' + num(inputs.cstRate) + '%', result.cst], ['= Landed', result.landed],
-      ['− CST (not in landed cost)', result.cst], ['− Discount' + (type ? ' (' + type + ')' : ''), disc], ['= Gross Landed', result.gross], ['+ Freight', freight], ['= Net Landed', result.net]]
+      ['+ SAED', num(inputs.specialExcise)], ['+ AID', num(inputs.aid)], ['+ VAT ' + num(inputs.cstRate) + '%', result.cst], ['= Landed', result.landed],
+      ['− VAT (not in landed cost)', result.cst], ['− Discount' + (type ? ' (' + type + ')' : ''), disc], ['= Gross Landed', result.gross], ['+ Freight', freight], ['= Net Landed', result.net]]
       .map(([label, value]) => `<span>${label}: <b>${/Landed/.test(label) ? f5(value) : f4(value)}</b></span>`).join('<span class="rm-pipe">|</span>')
       : `<span class="field-hint">${inputs.basic?.value ? 'Check the figures: a rate cannot be negative and the landed cost must stay above 0.' : 'Enter Basic rate to see the cost break-up.'}</span>`;
   }
@@ -98,7 +98,8 @@ if (page) {
   const v = (row, key) => row.values?.[key] ?? '';
   const status = row => { const t = today(); if (v(row, 'Effective from') > t) return 'Future'; if (v(row, 'Effective to') && v(row, 'Effective to') < t) return 'Expired'; return 'Active'; };
   const link = id => { const url = new URL(home, location.origin); url.searchParams.set('id', id); return url.pathname + url.search; };
-  const cst = row => v(row, 'CST (%)') !== '' ? v(row, 'CST (%)') : v(row, 'CST (₹/Ltr)') !== '' ? '14.9' : '';
+  const vatOf = (row, name) => v(row, 'VAT ' + name) !== '' ? v(row, 'VAT ' + name) : v(row, 'CST ' + name);
+const cst = row => vatOf(row, '(%)') !== '' ? vatOf(row, '(%)') : vatOf(row, '(₹/Ltr)') !== '' ? '14.9' : '';
   function render() {
     const q = (text.value || '').toLowerCase(), wanted = state.value;
     const line = row => [v(row, 'Supplier'), v(row, 'Depot'), v(row, 'Location'), row.code].join(' ');
@@ -109,7 +110,7 @@ if (page) {
       <td><b>${esc(row.code)}</b></td><td>${esc(v(row, 'Location') || '-')}</td><td>${esc(v(row, 'Supplier'))}</td><td>${esc(v(row, 'Depot'))}</td><td>${esc(v(row, 'Price basis (EXMI / Delivered)'))}</td>
       <td>${dmy(v(row, 'Effective from'))}</td><td>${v(row, 'Effective to') ? dmy(v(row, 'Effective to')) : 'Open'}</td>
       ${['Basic rate (₹/Ltr)', 'Discount (₹/Ltr) on Basic price', 'Excise duty (₹/Ltr)', 'Additional Excise duty (₹/Ltr)', 'Special Additional Excise duty (₹/Ltr)', 'AID (₹/Ltr)'].map(key => `<td class="n">${f4(v(row, key))}</td>`).join('')}
-      <td class="n">${esc(cst(row))}</td><td class="n">${f4(v(row, 'CST (₹/Ltr)'))}</td><td class="n"><b>${f5(v(row, 'Landed Rate (₹/Ltr)'))}</b></td>
+      <td class="n">${esc(cst(row))}</td><td class="n">${f4(vatOf(row, '(₹/Ltr)'))}</td><td class="n"><b>${f5(v(row, 'Landed Rate (₹/Ltr)'))}</b></td>
       <td class="n">${f4(v(row, 'Discount amount (₹/Ltr)'))}</td><td class="n">${f4(v(row, 'Freight rate (₹/Ltr)'))}</td><td class="n"><b>${f5(v(row, 'Net landed cost (₹/Ltr)'))}</b></td>
       <td><span class="rm-tag ${s === 'Active' ? 'a' : s === 'Future' ? 'f' : 'x'}">${s}</span></td>
       <td class="rm-links"><a class="rm-lnk" href="${esc(link(row.id))}">Edit</a><button type="button" class="rm-lnk" data-copy="${esc(row.id)}">Copy</button><a class="rm-lnk d" href="${esc(link(row.id))}&amp;delete=1">Delete</a></td></tr>`; }).join('')
@@ -130,7 +131,7 @@ if (page) {
       if (!box || box.type === 'file') continue;
       box.disabled = false; box.value = value ?? '';
     }
-    const percent = form.querySelector('[name="CST (%)"]'); if (percent && !percent.value) percent.value = cst(row);
+    const percent = form.querySelector('[name="VAT (%)"]'); if (percent && !percent.value) percent.value = cst(row);
     if (from) from.value = today(); if (to) to.value = '';
     showDepots(); showRates(); checkDates();
     note(`Copied from ${row.code}. Change the rates and Effective from, then Save Rate.`);

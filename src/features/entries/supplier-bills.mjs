@@ -20,7 +20,7 @@ export function orderDuties(order) {
   const typedExcise = order?.data?.exciseRate, typedVat = order?.data?.vatPercent;
   if (!rows.some(item => isBasic(item.label))) return { bedRate: typedExcise ?? '', vatPercent: typedVat ?? '' };
   const duty = rate(/^excise duty$/i) + rate(/^additional excise duty$/i) + rate(/^special additional excise duty$/i) + rate(/^aid$/i);
-  const before = (Number(rows.find(item => isBasic(item.label))?.rate) || 0) - rate(/discount/i) + duty, cst = rate(/^cst$/i);
+  const before = (Number(rows.find(item => isBasic(item.label))?.rate) || 0) - rate(/discount/i) + duty, cst = rate(/^(vat|cst)$/i);
   const round = (value, places) => Math.round(value * 10 ** places) / 10 ** places;
   // The percent is not rounded (10 places only drop floating-point noise), so the bill's VAT equals the PO's CST:
   // 2.2 on 87.8 is 2.5056947608 %, not 2.51 %.

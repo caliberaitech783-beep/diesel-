@@ -20,7 +20,7 @@ if (form?.querySelector('[name="litres"]')) {
     out('total').textContent = rupee(t.total);
     out('words').textContent = rupeesInWords(t.total);
     // Basic Rate is the Rate Master's basic rate; Basic Amount is quantity × Basic Rate.
-    const basic = breakup(t.total).find(row => /^basic rate$/i.test(row.label ?? ''));
+    const basic = breakup(t.total, t.roundOff, kept.some(row => row.head === 'Round Off' && row.rate !== undefined && row.rate !== null && row.rate !== '')).find(row => /^basic rate$/i.test(row.label ?? ''));
     const litres = Number(el('litres').value) || 0;
     out('basicRate').textContent = basic ? fiveDp(basic.rate) : '';
     out('amount').textContent = basic && litres > 0 ? rupee(Math.round(litres * Number(basic.rate) * 100) / 100) : '';
@@ -30,7 +30,7 @@ if (form?.querySelector('[name="litres"]')) {
   function fiveDp(value) { return Number(value).toLocaleString('en-IN', { minimumFractionDigits: 5, maximumFractionDigits: 5 }); }
   const breakupBox = form.querySelector('[data-breakup]'), fourDp = value => Number(value).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
   let masterRate = null, opened = true;
-  function breakup(total) {
+  function breakup(total, roundOff = 0, typed = false) {
     // An order reopened keeps the breakup it was saved with until its rate is looked up again.
     const rows = opened && !masterRate && el('rateBreakup').value !== '[]' ? JSON.parse(el('rateBreakup').value) : rateBreakup(masterRate, el('rateAfter').value);
     el('rateBreakup').value = JSON.stringify(rows.map(({ label, rate }) => ({ label, rate })));
@@ -42,7 +42,32 @@ if (form?.querySelector('[name="litres"]')) {
       line.append(head, Object.assign(document.createElement('td'), { textContent: fourDp(row.rate) }), Object.assign(document.createElement('td'), { textContent: plain(row.amount) }));
       return line;
     }));
+    // Round Off, worked out to bring the P.O. Amount to a whole rupee; a double-click lets it be typed.
+    if (rows.length) {
+      const line = document.createElement('tr'), cell = Object.assign(document.createElement('td'), { textContent: plain(roundOff), title: 'Double-click to type the round off' });
+      line.className = 'po-roundoff'; line.dataset.roundoff = typed ? 'typed' : 'auto';
+      line.append(Object.assign(document.createElement('th'), { scope: 'row', textContent: typed ? 'Round Off (typed)' : 'Round Off' }), document.createElement('td'), cell);
+      cell.addEventListener('dblclick', () => editRoundOff(cell, roundOff));
+      breakupBox.querySelector('tbody').lastElementChild?.before(line);
+    }
     return rows;
+  }
+  // Typing a round off keeps it on the order's Round Off row; clearing the box goes back to the worked-out one.
+  function editRoundOff(cell, value) {
+    const box = Object.assign(document.createElement('input'), { type: 'text', inputMode: 'decimal', value: String(value), className: 'po-roundoff-input' });
+    box.setAttribute('aria-label', 'Round Off (₹)');
+    cell.replaceChildren(box); box.focus(); box.select();
+    const done = () => {
+      let kept = []; try { kept = JSON.parse(footStore.value || '[]'); } catch { kept = []; }
+      const text = box.value.replace(/,/g, '').trim(), figure = Number(text);
+      kept = kept.filter(row => row.head !== 'Round Off');
+      if (text !== '' && Number.isFinite(figure)) kept.push({ head: 'Round Off', legend: figure < 0 ? 'LSD' : 'LSA', rate: String(Math.abs(Math.round(figure * 100) / 100)) });
+      else kept.push({ head: 'Round Off', legend: 'LSA' });
+      footStore.value = JSON.stringify(kept);
+      calculate();
+    };
+    box.addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); box.blur(); } if (event.key === 'Escape') { box.value = String(value); box.blur(); } });
+    box.addEventListener('blur', done, { once: true });
   }
 
   // Location, then site. The site list shows the sites under the chosen location; choosing a site reopens the form

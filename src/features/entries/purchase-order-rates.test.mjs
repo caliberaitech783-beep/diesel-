@@ -90,7 +90,7 @@ test('an order chooses its lifting location from the vendor’s depots and saves
 
   const rows = rateBreakup(rates[0]);
   assert.deepEqual(rows.map(row => [row.label, row.rate]), [['Basic rate', 117.22176], ['Less: Discount on Basic price', 1], ['Excise duty', 1.8], ['Additional Excise duty', 2],
-    ['Special Additional Excise duty', 0], ['AID', 4], ['CST', 18.62824], ['Landed Rate', 142.65]]);
+    ['Special Additional Excise duty', 0], ['AID', 4], ['VAT', 18.62824], ['Landed Rate', 142.65]]);
   const worked = breakupAmounts(rows, 1000, 142650);
   assert.deepEqual([worked[0].amount, worked[1].amount, worked.at(-1).amount, worked.at(-1).total], [117221.76, 1000, 142650, true]);
   assert.deepEqual(rateBreakup(null, 95), [{ label: 'Landed Rate', rate: 95 }], 'a typed rate has no components');
@@ -277,4 +277,10 @@ test('a rate component of zero is saved with the order, and a negative one is re
   const rows = [{ label: 'Basic rate', rate: 90 }, { label: 'Discount', rate: 0 }];
   assert.deepEqual(validateFields(type, { rateBreakup: rows }).rateBreakup, rows);
   assert.throws(() => validateFields(type, { rateBreakup: [{ label: 'Discount', rate: -1 }] }), /Rate breakup row 1: Rate \(₹\/L\) cannot be negative\./);
+});
+
+test('the breakup shows Round Off just above the Landed Rate / P.O. Amount row, and a CST row of an older order reads as VAT', async () => {
+  const { breakupRows } = await import('./purchase-order-fields.mjs');
+  const html = breakupRows([{ label: 'Basic rate', rate: 92.28 }, { label: 'CST', rate: 13.75 }, { label: 'Landed Rate', rate: 106.03 }], 1000, 106030, 0.4);
+  assert.match(html, /<th scope="row">VAT<\/th>[^]*<tr class="po-roundoff"><th scope="row">Round Off<\/th><td><\/td><td>0\.40<\/td><\/tr><tr class="total">/);
 });
