@@ -497,7 +497,9 @@ test('E7 Goods receipt note is the merged gate entry and GRN form, and Gate entr
   assert.match(opened,/Purchase Voucher No\.<\/span><b>CMLL\/VCH\/JOC\/26-27\/\d+<\/b><small>Journal · GR\/IR<\/small>/,'the GRN shows its purchase voucher, which opens on double-click');
   // The document number sits at the top right with the site, and dates read as DD-MM-YYYY.
   const short=day.replace(/^(\d{4})-(\d{2})-(\d{2})$/,'$3-$2-$1');
-  assert.ok(opened.includes('<strong class="record-number">'+done.number.replaceAll('&','&amp;')+'</strong> · Jayant · '+short+'</span>'),'number, site and date at the right');
+  // The number shows once, in the document strip; the bar keeps the site and date.
+  assert.ok(opened.includes('<span>Jayant · '+short+'</span>'),'site and date at the right');
+  assert.ok(!opened.includes('class="record-number"'),'the number is not repeated in the bar');
   assert.ok(opened.includes('<div class="bar record-bar"><strong><span class="status-pill posted">Posted</span></strong>'));
   assert.match(opened,new RegExp('<input name="day" type="text" data-required="true" value="'+short+'">'));
   assert.doesNotMatch(opened.match(/<fieldset class="record-locked"[\s\S]*?<\/fieldset>/)[0],/type="date"/);
@@ -616,7 +618,7 @@ test('a purchase order is approved or declined by its listed approvers, and an a
   assert.doesNotMatch(forOthers,/Approve this purchase order|value="Approve"/);
   assert.match(detailPage(maker,{...waiting,approval:pending},store.list('Jayant'),[]),/value="Edit">Edit PO<\/button>/,'the maker may still take it back while it waits');
   const done=detailPage(maker,{...store.read(po.id,'Jayant'),approval:{status:'approved',label:'Approved',detail:'by Asha Rao · 25 Nov 2026'}},store.list('Jayant'),[]);
-  assert.match(done,/· <span class="status-pill posted">Approved<\/span><\/strong>/);
+  assert.match(done,/<strong><span class="status-pill posted">Approved<\/span><\/strong>/);
   assert.match(done,/class="approval-banner is-approved"[\s\S]*Approved by Asha Rao/);
 });
 

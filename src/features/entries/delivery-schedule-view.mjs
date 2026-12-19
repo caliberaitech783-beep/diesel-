@@ -26,7 +26,7 @@ export function scheduleView(doc, { po, mayRoute, routeRefusal, sites }) {
   <p class="ds-sub"><a href="/entries/type/E4">← All Delivery / Diversion Schedules</a>${status}</p>
   <section class="ds-card">
     <div class="ds-ch"><span class="ds-n">01</span><h2>Schedule Details</h2><span class="ds-sp"></span>
-      <button type="button" class="ds-print" data-print>Print</button>${button}</div>
+      ${button}</div>
     <div class="ds-grid">
       ${field('Site', esc(current || '—'), diverted ? 'PO site ' + from : 'From purchase order')}
       ${field('Posting Date', esc(dmy(doc.day) || '—'))}

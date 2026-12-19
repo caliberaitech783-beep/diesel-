@@ -249,7 +249,7 @@ if (form?.querySelector('[name="litres"]')) {
     const day = el('day').value, place = form.querySelector('[data-order-location]')?.value || delivery.dataset.savedLocation || '';
     const fromDepot = depotDays(), days = fromDepot ?? windows[place];
     delivery.value = day && days ? later(day, days) : '';
-    if (deliveryNote) deliveryNote.textContent = fromDepot ? 'PO Date + ' + days + ' days (Depot Master)' : days ? 'PO Date + ' + days + ' days' : 'Fills from the PO Date and the depot';
+    if (deliveryNote) deliveryNote.textContent = fromDepot ? 'PO Date + ' + days + ' days (Depot Master)' : days ? 'PO Date + ' + days + ' days' : '';
   }
   form.querySelector('[data-order-location]')?.addEventListener('change', dates);
   form.querySelector('[data-order-site]')?.addEventListener('change', dates);
