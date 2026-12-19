@@ -12,7 +12,7 @@ export const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({
 export const option = (value, label, selected) =>
   `<option value="${esc(value)}"${selected ? ' selected' : ''}>${esc(label)}</option>`;
 const groups = ['Buy', 'Receive', 'Store and issue', 'Money', 'Control'];
-const sections = { workspace: 'Workspace', dashboard: 'Dashboard', 'stock-statement': 'Stock Statement', ledger: 'Ledger', approvals: 'My approvals', alerts: 'My alerts', home: 'My work',
+const sections = { workspace: 'Workspace', dashboard: 'Dashboard', 'stock-statement': 'Stock Statement', 'inventory-opening': 'Inventory opening', ledger: 'Ledger', approvals: 'My approvals', alerts: 'My alerts', home: 'My work',
   'opening-stock': 'Opening stock' };
 
 // The page path, as the Diesel Department prototype shows it: Home › Diesel Workspace › BUY › Purchase Order.
@@ -29,6 +29,7 @@ export function crumbs(active, back) {
     if (path.startsWith('/entries/record/') || path.startsWith('/entries/new/')) steps.push([byId[active].name, register], [path.startsWith('/entries/new/') ? 'New entry' : 'Saved record']);
     else steps.push([byId[active].name]);
   } else if (active === 'stock-statement') steps.push(workspace, ['Stock Statement']);
+  else if (active === 'inventory-opening') steps.push(workspace, ['Inventory opening']);
   else if (active === 'ledger') steps.push(workspace, ['Ledger']);
   else if (active) steps.push([sections[active] ?? active]);
   return steps;
@@ -56,6 +57,7 @@ function navigation(active, actor) {
   // Diesel Workspace. A person with an assigned role or a site stock workspace keeps the full list of their own entries.
   const simple = !types && !actor.assignments, masters = canOpenMasters !== false;
   const shortMenu = `<a class="nav-main" href="/entries" ${active ? '' : 'aria-current="page"'}>${icons.module}All entries</a>
+    <a class="nav-main" href="/entries/inventory-opening" ${active === 'inventory-opening' ? 'aria-current="page"' : ''}>${icons.stock}Inventory opening</a>
     ${masters ? `<a class="nav-main" href="/master-data">${icons.masters}Master Data</a>` : ''}
     ${masters && hosted ? `<a class="nav-main" href="/master-insights">${icons.control}Data overview</a>
     <p class="rail-label">Approvers &amp; Telegram</p><a class="nav-home" href="/indent-approvers">Indent approvers</a><a class="nav-home" href="/po-approvers">PO approvers</a><a class="nav-home" href="/payment-approvers">Payment approvers</a><a class="nav-home" href="/iut-approvers">IUT approvers</a><a class="nav-home" href="/summary-recipients">Summary recipients</a><a class="nav-home" href="/payment-groups">Payment groups</a>` : ''}`;
@@ -65,6 +67,7 @@ function navigation(active, actor) {
     <a class="nav-home" href="/entries/home" ${active === 'home' ? 'aria-current="page"' : ''}>My work</a>
     ${active==='E1'?'':`<a class="nav-home" href="/entries/approvals" ${active === 'approvals' ? 'aria-current="page"' : ''}>My approvals</a>`}
     <a class="nav-home" href="/entries/alerts" ${active === 'alerts' ? 'aria-current="page"' : ''}>My alerts</a>
+    <a class="nav-home" href="/entries/inventory-opening" ${active==='inventory-opening'?'aria-current="page"':''}>Inventory opening</a>
     ${types || hosted ? `<a class="nav-home" href="/entries/opening-stock" ${active==='opening-stock'?'aria-current="page"':''}>Opening stock</a>` : ''}
     ${groups.filter(group => visible.some(entry => entry.group === group)).map(group => `<details ${(!active && group === 'Buy') || byId[active]?.group === group ? 'open' : ''}>
       <summary><span>${group}</span><small>${visible.filter(e => e.group === group).length}</small></summary>
@@ -149,9 +152,10 @@ function pageHtml(title, actor, active, back, body, heading, remoteApproval = fa
     ${['E19','E20'].includes(active)?'<link rel="stylesheet" href="/entries/assets/purchase-order.css"><link rel="stylesheet" href="/entries/assets/transfer.css"><script type="module" src="/entries/assets/transfer-form.js"></script>':''}
     <link rel="stylesheet" href="/entries/assets/standard.css">
     ${active==='stock-statement' ? '<link rel="stylesheet" href="/entries/assets/stock-statement.css"><script type="module" src="/entries/assets/stock-statement.js"></script>' : ''}
+    ${active==='inventory-opening' ? '<link rel="stylesheet" href="/entries/assets/inventory-opening.css"><script type="module" src="/entries/assets/inventory-opening.js"></script>' : ''}
     ${active==='E11' && !actor.siteEntryTypes ? '<link rel="stylesheet" href="/entries/assets/fuel-issue.css"><script type="module" src="/entries/assets/fuel-issue-register.js"></script>' : ''}
     <link rel="stylesheet" href="/entries/assets/compact.css"><script defer src="/entries/assets/page-layout.js"></script>
-    </head><body${byId[active]?` data-dept="${esc(categoryOf(active)?.id??'')}"`:active==='stock-statement'?' data-dept="stock"':active==='ledger'?' data-dept="accounts"':''} class="${active==='E1'?'indent-workspace':['E2','E4','E7','E8','E9','E18','E19','E20','E21','E22'].includes(active)?'order-workspace':''}${active === 'E21' ? ' voucher-workspace' : ''}${active === 'E8' ? ' supplier-bill-workspace' : ''}${active === 'E9' ? ' supplier-bill-workspace freight-advice-workspace' : ''}${active === 'E2' ? ' purchase-order-workspace' : ''}${active === 'E3' ? ' payment-workspace' : ''}${active === 'E18' ? ' material-in-workspace' : ''}" data-actor="${esc(actor.actionContext ?? actor.id)}" data-hosted="${Boolean(actor.hosted)}" data-offline-scope="${esc(actor.offlineScope)}">
+    </head><body${byId[active]?` data-dept="${esc(categoryOf(active)?.id??'')}"`:['stock-statement','inventory-opening'].includes(active)?' data-dept="stock"':active==='ledger'?' data-dept="accounts"':''} class="${active==='E1'?'indent-workspace':['E2','E4','E7','E8','E9','E18','E19','E20','E21','E22'].includes(active)?'order-workspace':''}${active === 'E21' ? ' voucher-workspace' : ''}${active === 'E8' ? ' supplier-bill-workspace' : ''}${active === 'E9' ? ' supplier-bill-workspace freight-advice-workspace' : ''}${active === 'E2' ? ' purchase-order-workspace' : ''}${active === 'E3' ? ' payment-workspace' : ''}${active === 'E18' ? ' material-in-workspace' : ''}" data-actor="${esc(actor.actionContext ?? actor.id)}" data-hosted="${Boolean(actor.hosted)}" data-offline-scope="${esc(actor.offlineScope)}">
     <a href="#workspace" class="skip-link">Skip to workspace</a>
     <header class="masthead"><a class="brand" href="/"><img src="/masters/assets/pulse.png" alt="" width="34" height="34"><span>Caliber <b>Pulse</b></span><em>Diesel</em></a>
     <div class="tools"><button type="button" class="top-search" data-open-search title="Search documents, vehicles, suppliers and pages (Ctrl + K)">${icons.search}<span>Search number, vehicle, supplier…</span><kbd>Ctrl K</kbd></button><a class="pending-bell" id="pending-bell" href="/entries/approvals" title="Waiting for you" hidden>${icons.bell}<b id="pending-count"></b><span class="sr-only">items waiting for you</span></a><span class="today-clock" id="today-clock" hidden>${icons.calendar}<time id="today-date"></time>${icons.clock}<time id="today-time"></time></span><span class="environment" hidden>${actor.siteEntryTypes ? (actor.hosted?'Site stock workspace':'Local site stock workspace') : actor.assignments ? 'Role-based pilot · sample data' : actor.trial ? 'Trial workspace · sample data · not live records' : actor.hosted?'Personal review · sample data':'Local review · sample data'}</span>${themeToggle}${profileMenu(actor)}</div></header>

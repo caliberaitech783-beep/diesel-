@@ -28,7 +28,8 @@ import { freightDebitNote, debitNoteMail } from './freight-debit-note.mjs';
 import { consumptionVoucher } from './consumption-voucher.mjs';
 import { scheduleFromOrder } from './delivery-schedule-auto.mjs';
 import { siteTransferStep, transferSeenAt, transferOpenTo, transferNotices } from './site-transfer.mjs';
-import { transferStock } from './transfer-stock.mjs';
+import { transferStock, useOpenings } from './transfer-stock.mjs';
+import { createInventoryOpenings } from './inventory-opening.mjs';
 import { fuelIssueDefinition, isFuelIssueData, isFuelIssue } from './fuel-issue-masters.mjs';
 
 const unpack = row => row && JSON.parse(row.document);
@@ -111,11 +112,14 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     cache.key=key;
   }
   const all = () => { refresh(); return cache.rows; };
+  // Inventory openings from the old software: the oldest lot of each storage location in the stock book.
+  const openings = createInventoryOpenings(db);
+  useOpenings(openings.list);
   const copies = rows => rows.map(row=>({...row}));
   // Stock by storage worked out from every record, kept until the next change; each caller gets its own copy.
   let stockMemo=null;
   function stockNow(exclude) {
-    const rows=all(), left=exclude&&cache.at?.has(exclude)?exclude:undefined, key=cache.key+'|'+cache.seq+'|'+(left??'');
+    const rows=all(), left=exclude&&cache.at?.has(exclude)?exclude:undefined, key=cache.key+'|'+cache.seq+'|'+(left??'')+'|o'+openings.version();
     if (stockMemo?.key!==key) stockMemo={key,value:transferStock(rows,{exclude:left})};
     return structuredClone(stockMemo.value);
   }
@@ -1056,6 +1060,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     transferStock:exclude=>stockNow(exclude),
     // Every movement in or out of a storage, in date order, for the Stock Statement.
     stockMovements:()=>{ const log=[]; transferStock(all(),{log}); return log; },
+    openings,
     // Every posted Vehicle fuel issue made on the Diesel Issue Register form, whichever site it is filed under.
     // Every saved entry of every site, for the Document Reference strip; opening one still checks access.
     everyEntry:()=>copies(all()),
