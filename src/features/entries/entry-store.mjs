@@ -641,6 +641,8 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
         check((doc.rev>0 && body.day===doc.day) || body.day>=earliestEntryDay(dayFor(doc.site,now)),'Choose a date within the last '+entryDateWindow()+' days. Older dates are not allowed.');
         const config=siteConfig(doc.type,doc.site,body.day);
         doc.day=body.day;checkLocks(doc);doc.data=collect(doc,body.data);
+        // A Stock Journal is never saved, as a draft or posted, without its supporting document.
+        if (doc.type==='E22') check(Array.isArray(doc.data.attachments)&&doc.data.attachments.length,'Attach the supporting document for this Stock Journal (PDF, PNG or JPEG) before saving.');
         stampReading(doc,body,now);
         doc.status='Draft';
         if (action==='Submit' || saveIndent) {

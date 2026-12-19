@@ -36,3 +36,15 @@ test('Stock Journal sits in Stock Storage Management and opens on the template l
   for (const part of ['Journal Details', 'Stock Adjustment', 'Increase Stock', 'Decrease Stock', 'Diesel Qty (L)', 'Rate (Rs./L)', 'Amount (Rs.)', 'Storage Location', 'name="allocations"', 'name="adjustment" value="Increase"'])
     assert.ok(html.includes(part), part);
 });
+
+test('a Stock Journal is not saved, as a draft or posted, without a supporting document', async () => {
+  const { openDieselDatabase } = await import('../../data/database.mjs');
+  const { createEntryStore } = await import('./entry-store.mjs');
+  const { roleKey } = await import('./review-masters.mjs');
+  const { randomUUID } = await import('node:crypto');
+  const entries = createEntryStore(openDieselDatabase(':memory:'));
+  const actor = { site: 'Jayant', profile: roleKey('Site Store'), id: 'Jayant-store', employee: { name: 'Store Jayant' } };
+  const day = entries.dayFor('Jayant');
+  const data = { location: 'Jayant OC', adjustment: 'Increase', litres: '100', rate: '90', allocations: JSON.stringify([{ storage: 'JCS 1', litres: 100 }]) };
+  for (const action of ['Save draft', 'Submit']) assert.throws(() => entries.write(randomUUID(), actor, { type: 'E22', action, day, rev: 0, data }), /Attach the supporting document for this Stock Journal/);
+});

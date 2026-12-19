@@ -253,7 +253,8 @@ form?.addEventListener('submit',async event=>{
       if(input.closest('[data-locked]')) continue;
       if(input.type==='file') {
         const saved=JSON.parse(input.dataset.saved||'[]');
-        values[input.name]=input.files.length?await Promise.all([...input.files].map(fileData)):saved;
+        // A box that keeps its saved files adds the new ones to them; otherwise new files take their place.
+        values[input.name]=input.files.length?[...(input.hasAttribute('data-keep-saved')?saved:[]),...await Promise.all([...input.files].map(fileData))]:saved;
       } else values[input.name]=input.value;
     }
     const record={...values,...(selectedSite?{site:selectedSite.value}:{}),token:crypto.randomUUID(),id:form.dataset.id,actor,offlineScope,action,rev:Number(form.dataset.rev),...(form.dataset.reopen==='true'?{reopen:true}:{}),type:form.dataset.type,data:values,device:navigator.userAgent,queued:Date.now()};

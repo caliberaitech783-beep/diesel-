@@ -100,3 +100,23 @@ if (root && root.dataset.editable === 'true') {
   }, true);
   draw();
 }
+
+// Attachments: chosen files are listed before saving; a saved file can be removed or downloaded from its link.
+{
+  const box = document.querySelector('[data-sj-files]'), input = box?.querySelector('input[type=file][name=attachments]'), list = box?.querySelector('[data-sj-file-list]');
+  if (box && input && list) {
+    const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+    const draw = () => {
+      const saved = JSON.parse(input.dataset.saved || '[]');
+      list.innerHTML = saved.map(file => `<li data-file="${esc(file.id)}"><a href="/entries/file/${esc(file.id)}" download>${esc(file.name)}</a><button type="button" class="sj-file-x" data-sj-file-remove title="Remove this file">Remove</button></li>`).join('')
+        + [...input.files].map(file => `<li class="sj-file-new"><span>${esc(file.name)}</span><small>to upload on save</small></li>`).join('');
+    };
+    input.addEventListener('change', draw);
+    list.addEventListener('click', event => {
+      const item = event.target.closest('[data-sj-file-remove]')?.closest('li');
+      if (!item) return;
+      input.dataset.saved = JSON.stringify(JSON.parse(input.dataset.saved || '[]').filter(file => file.id !== item.dataset.file));
+      draw();
+    });
+  }
+}
