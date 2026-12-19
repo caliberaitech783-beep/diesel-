@@ -38,6 +38,13 @@ if (tables.length) {
       } else {
         store.value = JSON.stringify(rows.map(row => {
           allocated += number(cell(row, 'litres').value);
+          // Permissible receiving quantity: the storage's capacity less the diesel already in it.
+          const place = cell(row, 'storage').selectedOptions?.[0], note = row.querySelector('[data-col="room"]'), box = cell(row, 'litres');
+          const room = place?.dataset.room === undefined ? null : Number(place.dataset.room), typed = number(box.value);
+          if (note) note.textContent = room === null ? '' : 'Can take up to ' + two(room) + ' L (capacity ' + two(Number(place.dataset.capacity)) + ' − ' + two(Number(place.dataset.held)) + ' in stock)';
+          const over = room !== null && typed > room + 0.005;
+          box.setCustomValidity(over ? place.value + ' can take only ' + two(room) + ' L now: capacity ' + two(Number(place.dataset.capacity)) + ' L less ' + two(Number(place.dataset.held)) + ' L already in it.' : '');
+          note?.classList.toggle('bad', over);
           return { storage: cell(row, 'storage').value, litres: cell(row, 'litres').value };
         }).filter(row => row.storage || row.litres !== ''));
       }
@@ -134,12 +141,20 @@ if (tables.length) {
       if (chosen && row.landedRate !== '') chosen.dataset.rate = row.landedRate;
       const filled = [['po', row.orderId], ['supplier', row.party], ['transporter', row.transporter], ['vehicleNo', row.vehicle], ['driverName', row.driverName], ['lrNo', row.lrNo], ['lrDate', row.lrDate],
         ['freightType', row.freightType], ['freightRate', row.freightRate], ['refDocNo', row.invoiceNo], ['refDocDate', row.invoiceDate], ['refAmount', row.invoiceAmount],
-        ['loadingDensity', row.loadingDensity], ['loadingTemperature', row.loadingTemperature]].filter(([name, value]) => put(name, value)).length;
+        ['loadingDensity', row.loadingDensity], ['loadingTemperature', row.loadingTemperature],
+        // Loading is when the invoice was made: its date and time, which can still be changed by hand.
+        ['loadingDate', row.invoiceDate], ['loadingTime', row.invoiceTime]].filter(([name, value]) => put(name, value)).length;
       const first = form.querySelector('[data-grn-rows="materials"] tbody tr [data-col="invoiceQty"]');
       if (first && row.invoiceLitres) { first.value = row.invoiceLitres; first.dispatchEvent(new Event('input', { bubbles: true })); }
       inwardInvoice(row);
       if (note) { note.hidden = false; note.textContent = 'Fetched from ' + row.number + (row.order ? ' and purchase order ' + row.order : '') + ': ' + filled + ' boxes filled. Check them before saving.'; }
     });
+    // A typed invoice date is the loading date too, unless the loading date was changed by hand.
+    const refDate = named('refDocDate'), loadDate = named('loadingDate');
+    if (refDate && loadDate) {
+      loadDate.addEventListener('input', () => { loadDate.dataset.typed = '1'; });
+      refDate.addEventListener('change', () => { if (!loadDate.dataset.typed && refDate.value) { loadDate.value = refDate.value; loadDate.dispatchEvent(new Event('change', { bubbles: true })); } });
+    }
     // The Material In's invoice is attached to the GRN on save when no new invoice is chosen; say so under the Invoice box.
     const invoiceBox = form.querySelector('input[type=file][name=invoiceFile]');
     const invoiceNote = invoiceBox?.closest('label')?.querySelector('small');

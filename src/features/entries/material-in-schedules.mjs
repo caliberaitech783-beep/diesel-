@@ -101,9 +101,18 @@ export function materialInNumbers(actor, rows, {site,recordId}={}) {
     return {number:row.number,day:row.day,schedule:r.schedule??'',party:r.party??'',vehicle:r.vehicle??'',
       orderId:r.orderId??'',order:r.order??'',transporter:[order?.data?.transporter,schedule?.data?.transporter,d.transporter].map(value=>String(value??'').trim()).find(Boolean)??'',driverName:d.driverName??'',lrNo:d.lrNo??'',lrDate:d.lrDate??'',
       freightType:(d.freightType?freightTypeOf(d.freightType):'')||(order?.data?.basis?freightTypeName(order.data):''),
-      freightRate:order?.data?.freightRate??'',landedRate:orderLandedRate(order),invoiceNo:d.invoiceNo??'',invoiceDate:d.invoiceDate??'',invoiceAmount:d.invoiceAmount??'',
+      freightRate:order?.data?.freightRate??'',landedRate:orderLandedRate(order),invoiceNo:d.invoiceNo??'',invoiceDate:d.invoiceDate??'',invoiceTime:invoiceTime(d.dispatchAt),invoiceAmount:d.invoiceAmount??'',
       invoiceLitres:Number(d.invoiceQty)>0?Number(d.invoiceQty):d.invoiceKl?Math.round(d.invoiceKl*100000)/100:r.litres??'',loadingDensity:d.loadingDensity??'',loadingTemperature:d.loadingTemperature??'',
       invoiceFiles:(Array.isArray(d.invoiceFile)?d.invoiceFile:[]).filter(file=>file?.id).map(file=>({id:file.id,name:file.name??'Invoice'}))};
   })
     .sort((a,b)=>b.number.localeCompare(a.number));
+}
+
+// The invoice time, from the invoice's dispatch date and time ("17-12-2026 08:30 PM" or "17-12-2026 20:30"), as HH:MM.
+export function invoiceTime(text) {
+  const found=/(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?/i.exec(String(text??''));
+  if (!found) return '';
+  let hour=Number(found[1]); const half=found[3]?.toUpperCase();
+  if (half==='PM'&&hour<12) hour+=12; if (half==='AM'&&hour===12) hour=0;
+  return hour<24&&Number(found[2])<60?String(hour).padStart(2,'0')+':'+found[2]:'';
 }

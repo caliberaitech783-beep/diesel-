@@ -171,3 +171,11 @@ import { rupeesInWords } from './purchase-order-totals.js';
     setType(); modeLabel();
   }
 }
+
+// The narration box grows to show its whole text, whether typed or filled from a reference.
+{
+  const grow = box => { box.style.height = 'auto'; box.style.height = box.scrollHeight + 2 + 'px'; };
+  const watch = () => document.querySelectorAll('textarea.vch-narration').forEach(box => { if (box.dataset.seen !== box.value) { box.dataset.seen = box.value; grow(box); } });
+  document.addEventListener('input', event => { if (event.target.matches?.('textarea.vch-narration')) grow(event.target); });
+  setInterval(watch, 400); watch();
+}

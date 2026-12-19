@@ -104,7 +104,7 @@ test('a posted GRN makes the purchase Journal voucher of Example A: inventory Dr
   const { voucherFields } = await import('./voucher-fields.mjs');
   const old = { id: 'v1', type: 'E21', rev: 1, status: 'Posted', day, data: { ...made.data, narration: 'Being debit towards purchase' } };
   const html = voucherFields({}, old, [grn]);
-  assert.match(html, /value="Being debit towards purchase · Dispatched Qty 9,050 L · Received Qty 9,000 L"/);
+  assert.match(html, /data-vch-nar[^>]*>Being debit towards purchase · Dispatched Qty 9,050 L · Received Qty 9,000 L<\/textarea>/);
   assert.ok(!voucherFields({}, { ...old, data: made.data }, [grn]).includes('L · Dispatched Qty'), 'never twice');
   // FOR / To Bill: no freight line. Net received below received: both lines follow the net quantity.
   const forBill = grnVoucher({ ...grn, result: { ...grn.result, freightCost: 0, accepted: 8000 } });

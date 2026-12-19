@@ -49,7 +49,7 @@ export function voucherFields(actor, doc, rows = []) {
     <input type="hidden" name="lines" value="${esc(JSON.stringify(lines))}">
    </section>
    <section class="vch-sec"><div class="vch-mh"><i>3</i>Narration &amp; Attachment</div><div class="vch-grid vch-nar">
-    ${field('Narration' + star, `<input name="narration" data-required="true" data-vch-nar maxlength="500" placeholder="e.g. Payment against diesel bill 606189449" value="${value('narration')}">`, ' vch-s3')}
+    ${field('Narration' + star, `<textarea name="narration" data-required="true" data-vch-nar maxlength="500" rows="2" class="vch-narration" placeholder="e.g. Payment against diesel bill 606189449">${value('narration')}</textarea>`, ' vch-s3')}
     ${field('Attachment', `<label class="vch-drop${files.length ? ' has' : ''}"><input type="file" name="attachment" accept="image/png,image/jpeg,application/pdf">⇪ <b data-vch-file>${esc(files.length ? files.map(file => file.name).join(', ') : 'Attach document')}</b></label>`, '', files.length && files[0].id ? `<a href="/entries/file/${esc(files[0].id)}">Open attachment</a>` : 'PDF, JPG, PNG · up to 5 MB')}
    </div></section>
    <div class="vch-foot"><span class="vch-fnote" data-vch-fnote></span></div>

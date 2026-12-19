@@ -45,7 +45,8 @@ test('Vehicle fuel issue opens the Diesel Issue Register and saves against the m
   assert.equal(page.status,200);
   for (const part of ['Diesel Issue Register','Diesel Issue Entry','Entries This Shift','Save &amp; New','fuel-issue-register.js','fuel-issue.css']) assert.ok(html.includes(part),part);
   assert.match(html,/<div class="fir manual" id="fir"/,'the page opens on Manual Entry');
-  assert.match(html,/<div class="pages" id="pages"[^>]*><button[^>]*data-p="scan">⎙ Scan &amp; Review<\/button><button[^>]*class="on" data-p="manual">✎ Manual Entry<\/button>/,'Scan & Review and Manual Entry are both offered');
+  // Scan & Review is locked for now; Manual Entry is the way in.
+  assert.match(html,/<div class="pages" id="pages"[^>]*><button[^>]*data-p="scan" disabled aria-disabled="true"[^>]*>🔒 Scan &amp; Review<\/button><button[^>]*class="on" data-p="manual">✎ Manual Entry<\/button>/,'Scan & Review is shown locked beside Manual Entry');
   assert.match(page.headers.get('content-security-policy'),/img-src 'self' blob:/);
   const data=JSON.parse(html.match(/<script type="application\/json" id="fir-data">([\s\S]*?)<\/script>/)[1]);
   assert.deepEqual(data.vehicles.map(v=>v.no),['T-10','V-335']);

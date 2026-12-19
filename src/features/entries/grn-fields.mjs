@@ -6,6 +6,7 @@ import { formatIndentNumber } from './indent-details.mjs';
 import { canonicalSite } from '../pulse-masters/site-names.mjs';
 import { entrySites } from './entry-sites.mjs';
 import { masterRows } from './live-masters.mjs';
+import { transferStock, siteKey } from './transfer-stock.mjs';
 import { review } from './review-masters.mjs';
 import { materialInSiteNames, orderLandedRate } from './material-in-schedules.mjs';
 
@@ -16,7 +17,7 @@ export function grnStorages(site) {
   const key = canonicalSite(entrySites.find(row => row.site === site)?.name ?? site);
   const active = masterRows('storage-location-master').filter(row => row.Status !== 'Inactive' && row['Storage Loc Code']);
   const here = active.filter(row => canonicalSite(row.Location) === key);
-  return (here.length ? here : active).map(row => ({ code: String(row['Storage Loc Code']), name: String(row['Storage Loc. Name'] ?? '') }));
+  return (here.length ? here : active).map(row => ({ code: String(row['Storage Loc Code']), name: String(row['Storage Loc. Name'] ?? ''), capacity: Number(String(row['Capacity (L)'] ?? '').replace(/,/g, '')) || 0 }));
 }
 
 export function grnHeading(doc) {
@@ -47,7 +48,7 @@ export function grnFields(actor, doc, meta, rows) {
     return `<label class="grn-upload"><span>${esc(label)}</span><input type="file" name="${key}" accept="image/png,image/jpeg,application/pdf" multiple data-saved="${esc(JSON.stringify(saved))}">
       <small>${saved.length ? esc(saved.map(item => item.name).join(', ')) : 'PDF, JPG, PNG · up to 5 MB each'}</small></label>`;
   };
-  const storages = grnStorages(doc.site);
+  const storages = grnStorages(doc.site), room = storageRoom(d.receivingSite ?? doc.site, rows, doc.id);
   const materials = rowsOf(d.materials), allocations = rowsOf(d.storage);
   const materialRow = (row = {}) => `<tr><td class="num"></td>
       <td><select data-col="material"><option${row.material && row.material !== review.item ? '' : ' selected'}>${esc(review.item)}</option>${row.material && row.material !== review.item ? `<option selected>${esc(row.material)}</option>` : ''}</select></td>
@@ -58,9 +59,9 @@ export function grnFields(actor, doc, meta, rows) {
       <td><output data-col="amount"></output></td><td><button type="button" class="grn-remove" data-remove-row aria-label="Delete row">×</button></td></tr>`;
   const storageRow = (row = {}) => `<tr><td class="num"></td>
       <td><select data-col="storage"><option value="">Select Storage Location</option>${storages.map(place =>
-        `<option value="${esc(place.code)}"${place.code === row.storage ? ' selected' : ''}>${esc(place.code + (place.name && place.name !== place.code ? ' · ' + place.name : ''))}</option>`).join('')}${
+        `<option value="${esc(place.code)}"${place.code === row.storage ? ' selected' : ''}${room.get(place.code)?.room !== null && room.get(place.code) ? ` data-room="${room.get(place.code).room}" data-capacity="${room.get(place.code).capacity}" data-held="${room.get(place.code).held}"` : ''}>${esc(place.code + (place.name && place.name !== place.code ? ' · ' + place.name : ''))}</option>`).join('')}${
         row.storage && !storages.some(place => place.code === row.storage) ? `<option selected>${esc(row.storage)}</option>` : ''}</select></td>
-      <td><input data-col="litres" type="number" min="0" step="any" inputmode="decimal" placeholder="0.00" value="${esc(row.litres ?? '')}"></td>
+      <td><input data-col="litres" type="number" min="0" step="any" inputmode="decimal" placeholder="0.00" value="${esc(row.litres ?? '')}"><small class="grn-room" data-col="room"></small></td>
       <td><button type="button" class="grn-remove" data-remove-row aria-label="Delete row">×</button></td></tr>`;
 
   const panel = (number, title, note, body, action = '') => `<section class="grn-panel"><div class="grn-panel-head"><span class="grn-num">${number}</span><h2>${title}</h2>
@@ -123,4 +124,13 @@ export function grnFields(actor, doc, meta, rows) {
       <input type="hidden" name="storage" value="${esc(JSON.stringify(allocations))}">`)}
     ${panel('07', 'Attachments', 'PDF, JPG, PNG · up to 5 MB each', `<div class="grn-drops">${file('unloadingSlip', 'Unloading Slip')}${file('invoiceFile', 'Invoice')}</div>`)}
     </div><p class="grn-hint">Fields marked ${star} are required</p></div>`;
+}
+
+// What a storage location can still take: its capacity in the Storage Location Master less the diesel in it now.
+export function storageRoom(site, all, exclude) {
+  const stock = transferStock(all ?? [], { exclude })[siteKey(site)] ?? {};
+  return new Map(grnStorages(site).map(place => {
+    const held = (stock[place.code] ?? []).reduce((sum, lot) => sum + (Number(lot.qty) || 0), 0);
+    return [place.code, { capacity: place.capacity, held: Math.round(held * 100) / 100, room: place.capacity > 0 ? Math.max(0, Math.round((place.capacity - held) * 100) / 100) : null }];
+  }));
 }
