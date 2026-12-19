@@ -717,11 +717,9 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
         check(/^[A-Z0-9-]{5,40}$/.test(utr) && !all().some(r=>r.result.utr===utr),'Enter a valid unique UTR.');
         check(validDate(body.paymentDate) && body.paymentDate>=doc.day && body.paymentDate<=dayFor(doc.site,now),'The Ch/Ref date must be on or after the advice date and cannot be in the future.');
         const paymentMode=String(body.paymentMode??'').trim(),paymentBank=String(body.paymentBank??'').trim(),paymentNotes=String(body.paymentNotes??'').trim();
-        // Every box of the Treasury window but the notes is needed, so the payment always reaches the Ledger with its proof.
+        // Every box of the Treasury window but the notes and the evidence is needed (no bank charges box any more), so the payment always reaches the Ledger with its proof.
         check(['RTGS','NEFT','IMPS','Cheque'].includes(paymentMode),'Choose the payment mode: RTGS, NEFT, IMPS or Cheque.');
         check(paymentBank,'Enter the paying bank: the bank ledger the payment voucher credits. Without it the payment cannot be booked.');
-        check(body.bankCharges!==undefined&&body.bankCharges!==null&&String(body.bankCharges).trim()!=='','Enter the bank charges. Type 0 when the bank charged nothing.');
-        check(body.utrEvidence?.length||doc.data.utrEvidence?.length,'Attach the payment evidence: the bank advice or statement showing the UTR.');
         check(paymentBank.length<=160 && paymentNotes.length<=2000,'Payment bank or notes are too long.');
         const bankCharges=body.bankCharges===undefined||body.bankCharges===''?0:Number(body.bankCharges);
         check(Number.isFinite(bankCharges)&&bankCharges>=0&&bankCharges<=100000,'Enter bank charges between ₹ 0 and ₹ 1,00,000, or leave the box empty.');

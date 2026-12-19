@@ -28,10 +28,10 @@ export function purchaseOrderFigures(doc) {
   const total = totals.total || Number(doc.result?.value) || 0;
   const heads = totals.rows.filter(row => row.head && row.value);
   const landed = heads.length || !totals.netRate ? (litres > 0 ? four(total / litres) : 0) : totals.netRate;
-  let breakup = breakupAmounts(d.rateBreakup, litres, total).map(row => ({ label: row.total ? 'Landed Rate / P.O. Amount' : row.label, rate: Number(row.rate) || 0, amount: row.amount }));
+  let breakup = breakupAmounts(d.rateBreakup, litres, total).map(row => ({ label: row.total ? 'Gross Invoice Rate / P.O. Amount' : row.label, rate: Number(row.rate) || 0, amount: row.amount }));
   if (!breakup.length && heads.length && litres > 0) breakup = [{ label: 'Basic rate', rate: totals.netRate, amount: totals.amount },
     ...heads.map(row => ({ label: (row.value < 0 ? 'Less: ' : '') + row.head, rate: four(Math.abs(row.value) / litres), amount: Math.abs(row.value) })),
-    { label: 'Landed Rate / P.O. Amount', rate: landed, amount: total }];
+    { label: 'Gross Invoice Rate / P.O. Amount', rate: landed, amount: total }];
   return { litres, total, landed, breakup };
 }
 
@@ -46,7 +46,7 @@ export function purchaseOrderSheet(doc, sources = []) {
       ['Indent', [['Indent No.', formatIndentNumber(indent?.number ?? '')], ['Lifting Location', d.depot]]],
       ['Vendor Details', [['Party / Vendor Name', d.supplier], ['Address', vendor?.address], ['Contact', vendor?.contact]]],
       ['Tax & Supply', [['Transaction Type', d.transactionType], ['Supply Nature', d.supplyNature], ['PO Type', d.type]]],
-      ['Material Details', [['Particular', review.item], ['Diesel Qty (L)', figures.litres || ''], ['Landed Rate', figures.landed || ''], ['P.O. Amount', money(figures.total)]]],
+      ['Material Details', [['Particular', review.item], ['Diesel Qty (L)', figures.litres || ''], ['Gross Invoice Rate', figures.landed || ''], ['P.O. Amount', money(figures.total)]]],
     ],
     totals: [['P.O. Amount', money(figures.total)]],
     words: rupeesInWords(figures.total),
