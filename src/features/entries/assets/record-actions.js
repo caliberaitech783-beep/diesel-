@@ -27,4 +27,15 @@ if (box && opener) {
   box.querySelector('[data-record-delete-yes]').addEventListener('click', () => send('delete'));
   box.querySelector('[data-record-actions-close]').addEventListener('click', () => box.close());
   box.addEventListener('click', event => { if (event.target === box) box.close(); });
+  // Edit or Delete in a module's records opens the document here: Edit goes straight to editing; Delete asks first.
+  const asked = location.hash.slice(1);
+  if (asked === 'edit' || asked === 'delete') {
+    history.replaceState(null, '', location.pathname + location.search);
+    const why = box.querySelector('[data-record-actions-why]');
+    // A draft is open for changes already, so Edit just opens it.
+    if (asked === 'edit' && !why && !box.querySelector('[data-record-edit]')) { /* nothing more to do */ }
+    else if (why) { confirm.hidden = true; choose.hidden = false; message.textContent = ''; box.showModal(); }
+    else if (asked === 'edit') send('edit');
+    else { choose.hidden = true; confirm.hidden = false; message.textContent = ''; box.showModal(); }
+  }
 }

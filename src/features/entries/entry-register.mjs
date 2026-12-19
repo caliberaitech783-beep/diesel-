@@ -18,6 +18,15 @@ const date = value => validDate(value) ? value : '';
 
 // Indents are listed once saved (Saved, then Approved when sanctioned). A new draft shows only under the Draft filter, but an
 // indent that was saved and then opened with Edit stays in the list as Draft, so Edit never makes it look deleted.
+// The record lists filter on Draft and Posted; a purchase order also has Awaiting approval. Every state on the way to
+// Posted counts as Draft; a replaced, rejected or cancelled record is in neither.
+export const simpleStatuses = ['Draft', 'Awaiting approval', 'Posted'];
+export function simpleStatus(row) {
+  if (row.status === 'Posted') return 'Posted';
+  if (['Superseded', 'Rejected', 'Cancelled'].includes(row.status)) return '';
+  if (row.type === 'E2' && row.status === 'Awaiting approval') return 'Awaiting approval';
+  return 'Draft';
+}
 export const isRegisterRecord = (row, filters) => row.type!=='E1' || indentStatus(row)==='Saved' || (row.status==='Draft' && (filters?.status==='Draft' || (row.reopened===true && !filters?.status)));
 // The three states an indent register filters by.
 export const indentState = row => row.status==='Draft'?'Draft':row.status==='Posted'?'Approved':'Saved';
@@ -88,7 +97,7 @@ export function filterRegister(rows, type, filters, sources=rows) {
     || String(b.number ?? '').localeCompare(String(a.number ?? ''));
   return rows.filter(row => {
     if (!isRegisterRecord(row, filters)) return false;
-    if ((type && row.type !== type) || (filters.status && (filters.status===waiting ? !waitingStates.includes(row.status) : (row.type==='E1'&&indentStages.includes(filters.status)?indentStage(row,sources):row.type==='E1'&&['Saved','Approved'].includes(filters.status)?indentState(row):filters.status==='Saved'?indentStatus(row):row.status) !== filters.status))
+    if ((type && row.type !== type) || (filters.status && (row.type!=='E1'&&simpleStatuses.includes(filters.status) ? simpleStatus(row)!==filters.status : filters.status===waiting ? !waitingStates.includes(row.status) : (row.type==='E1'&&indentStages.includes(filters.status)?indentStage(row,sources):row.type==='E1'&&['Saved','Approved'].includes(filters.status)?indentState(row):filters.status==='Saved'?indentStatus(row):row.status) !== filters.status))
       || (filters.from && row.day < filters.from) || (filters.to && row.day > filters.to)) return false;
     if (filters.location || filters.site) {
       const locations = filters.location ? filters.location.split(',') : [], sites = filters.site ? filters.site.split(',') : [];

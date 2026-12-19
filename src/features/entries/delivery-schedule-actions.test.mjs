@@ -36,10 +36,12 @@ test('a Delivery \/ Diversion Schedule clicked in its records list is edited or 
   const list=await (await fetch(origin+'/entries/type/E4',{headers:{Cookie:cookie}})).text();
   assert.match(list,/<th>Status<\/th><th class="row-actions-head">Actions<\/th><\/tr>/);
   assert.match(list,new RegExp('<tr data-record="'+second+'" data-kind="E4" data-number="[^"]*00003">[\\s\\S]*?<td class="row-actions"><button type="button" class="row-action" data-schedule-edit>Edit</button><button type="button" class="row-action danger" data-schedule-delete>Delete</button></td></tr>'));
-  assert.match(list,/<dialog class="ds-actions" id="schedule-actions"/); assert.match(list,/data-schedule-delete-yes>Yes, delete</);
+  assert.match(list,/<dialog class="ds-actions" id="schedule-actions"/); assert.match(list,/data-schedule-delete-yes>Yes</);
   assert.match(list,/delivery-schedule-actions\.js/);
   const orders=await (await fetch(origin+'/entries/type/E2',{headers:{Cookie:cookie}})).text();
-  assert.doesNotMatch(orders,/id="schedule-actions"|row-actions/);
+  // Other registers have Edit and Delete links that open the document, not the schedule's window.
+  assert.doesNotMatch(orders,/id="schedule-actions"|data-schedule-edit/);
+  assert.match(orders,/#edit">Edit<\/a>/);
   // A saved schedule carries the same two buttons at its foot.
   const saved=await (await fetch(origin+'/entries/record/'+second,{headers:{Cookie:cookie}})).text();
   assert.match(saved,new RegExp('<div class="actions ds-record-actions" data-record="'+second+'" data-number="[^"]*00003"><button type="button" class="row-action" data-schedule-edit>Edit</button>'));
