@@ -262,6 +262,7 @@ form?.addEventListener('submit',async event=>{
     try {
       const path=await transmit(record);
       // The entry is saved, so the copy kept on this device while typing is no longer needed.
+      form.dataset.saved='1';
       try { localStorage.removeItem('diesel-autosave:'+form.dataset.type+':'+form.dataset.site); } catch { /* Nothing was kept. */ }
       // "Save and new": straight on to the next entry of this kind, with a link back to the one just saved.
       // A new indent always goes on to the next new indent once saved: its own page would show the same form again,
