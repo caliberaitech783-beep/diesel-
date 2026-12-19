@@ -26,6 +26,9 @@ import { supplierBillChoices, supplierBillWriter } from './supplier-bills.mjs';
 import { freightAdviceChoices, freightAdviceWriter } from './freight-advice.mjs';
 import { voucherChoices, voucherWriter } from './voucher-choices.mjs';
 import { stockStatementPage } from './stock-statement-page.mjs';
+import { statementStorages } from './stock-statement.mjs';
+import { inventoryOpeningPage } from './inventory-opening-page.mjs';
+import { OpeningError } from './inventory-opening.mjs';
 import { fileURLToPath } from 'node:url';
 import { entryAssets } from './entry-assets.mjs';
 import { byId } from './catalog.mjs';
@@ -282,6 +285,26 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
   // The dashboard reads the saved entries of one site, or of every site this person may open.
   // Stock Statement (Stock Storage Management): a storage location's stock over a period, from every saved movement.
   router.get('/stock-statement',(req,res)=>res.send(stockStatementPage(req.dieselActor,store.stockMovements())));
+  // Inventory opening: diesel in each storage location from the old software. Any Diesel user enters it; no approval.
+  router.get('/inventory-opening',(req,res)=>res.send(inventoryOpeningPage(req.dieselActor,store.openings.list())));
+  router.post('/inventory-opening',express.json({limit:'2mb'}),(req,res,next)=>{
+    try {
+      const today=req.dieselActor.businessDay??new Date(Date.now()+19800000).toISOString().slice(0,10), log=store.stockMovements();
+      // An opening is the oldest stock of its storage: it cannot be dated after the storage's first other movement.
+      const firstMove=(site,storage)=>log.filter(move=>move.site===site&&move.storage===storage&&move.type!=='Opening').reduce((first,move)=>!first||move.date<first?move.date:first,undefined);
+      const saved=store.openings.save(req.body?.rows,req.dieselActor,{storages:statementStorages(),today,firstMove});
+      res.json({saved:saved.length,openings:store.openings.list()});
+    } catch(error) { if(error instanceof OpeningError) res.status(error.status).json({error:error.message}); else next(error); }
+  });
+  router.post('/inventory-opening/delete',express.json({limit:'8kb'}),(req,res,next)=>{
+    try {
+      const site=String(req.body?.site??''), storage=String(req.body?.storage??'');
+      const moved=store.stockMovements().find(move=>move.site===site&&move.storage===storage&&move.type!=='Opening');
+      if(moved) throw new OpeningError(storage+' already has stock movements in Pulse ('+moved.type+' '+moved.doc+'), so its opening cannot be deleted. Change its quantity instead.',409);
+      store.openings.remove(site,storage,req.dieselActor); res.json({openings:store.openings.list()});
+    }
+    catch(error) { if(error instanceof OpeningError) res.status(error.status).json({error:error.message}); else next(error); }
+  });
   // Ledger of an account from the vouchers of the sites this person may open. It follows the Voucher register's rule:
   // where entries are assigned by role, only those who see vouchers may open it; everyone else who sees vouchers may.
   router.get('/ledger',(req,res)=>{

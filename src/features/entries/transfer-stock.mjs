@@ -51,6 +51,9 @@ export function allocateLots(lots, allocations) {
 
 // { site key: { storage: [{ ref, date, qty, rate }] } } from every saved entry, leaving out the entry being worked on.
 // With log, every movement in or out of a storage is also listed there, in date order, for the Stock Statement.
+// The inventory openings (diesel each storage held when it moved from the old software) come first, as the oldest lots.
+let openingLots = () => [];
+export function useOpenings(read) { openingLots = typeof read === 'function' ? read : () => []; }
 export function transferStock(all, { exclude, log } = {}) {
   // Each storage keeps its lots indexed while the movements replay, so a fill touches only its own lot; the lots are put
   // in FIFO order (date, then GRN) once, at the end. The answer is the same as sorting after every movement.
@@ -94,6 +97,9 @@ export function transferStock(all, { exclude, log } = {}) {
   };
   const share = (taken, part, whole) => (taken ?? []).map(lot => ({ ref: lot.ref, date: lot.date, rate: lot.rate, qty: whole ? lot.take * part / whole : 0 }));
   const events = [];
+  for (const row of openingLots() ?? []) events.push([row.date, '', () => add(row.site, String(row.storage),
+    { ref: 'Opening', date: row.date, qty: Number(row.litres), rate: Number(row.rateLitre) },
+    { date: row.date, type: 'Opening', doc: 'Opening', party: 'From the old software' })]);
   for (const doc of all) {
     if (doc.id === exclude) continue;
     const stamp = doc.created ?? '';
