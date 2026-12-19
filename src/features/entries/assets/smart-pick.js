@@ -135,11 +135,13 @@ function smartList(input) {
 function upgrade(root = document) {
   for (const select of root.querySelectorAll('select')) {
     if (select.multiple || select.dataset.smartReady || select.closest('.filters, .register-panel, [data-no-smart]')) continue;
-    if (select.matches('[data-payment-party], [data-smart]') || (PARTY.test(select.name || '') && select.options.length > 6)) smartSelect(select);
+    // Parties, and any long list (banks, items, storages, depots…), become a smart search.
+    if (select.matches('[data-payment-party], [data-smart]') || (PARTY.test(select.name || '') && select.options.length > 6) || select.options.length > 12) smartSelect(select);
   }
   for (const input of root.querySelectorAll('input[list]')) {
     if (input.closest('.filters, [data-no-smart]')) continue;
-    if (PARTY.test((input.getAttribute('list') || '') + ' ' + (input.name || '') + ' ' + (input.dataset.searchFor || '')) || input.matches('[data-smart]')) smartList(input);
+    const listed = document.getElementById(input.getAttribute('list') || '')?.options.length ?? 0;
+    if (PARTY.test((input.getAttribute('list') || '') + ' ' + (input.name || '') + ' ' + (input.dataset.searchFor || '')) || input.matches('[data-smart]') || listed > 4) smartList(input);
   }
 }
 upgrade();

@@ -281,12 +281,13 @@ test('Treasury confirms a payment only with every box filled, so the payment alw
   const treasury = { ...actor(), profile: roleKey('Treasury'), id: 'Jayant-' + roleKey('Treasury') };
   const full = { utr: 'UTR55555', paymentDate: day, paymentMode: 'RTGS', paymentBank: 'SBI NAGPUR CA', bankCharges: 0, paymentNotes: 'Paid', utrEvidence: [{ name: 'u.png', base64: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=' }] };
   const confirm = body => w.store.write(advice.id, treasury, { action: 'Confirm UTR', rev: advice.rev, ...body });
-  for (const [key, why] of [['paymentMode', /payment mode/], ['paymentBank', /paying bank/], ['bankCharges', /bank charges/], ['utrEvidence', /payment evidence/]]) {
+  for (const [key, why] of [['paymentMode', /payment mode/], ['paymentBank', /paying bank/]]) {
     const { [key]: _gone, ...rest } = full;
     assert.throws(() => confirm(rest), why, key + ' is required');
   }
   // Treasury notes are optional: the payment confirms without them.
-  const { paymentNotes: _notes, ...noNotes } = full;
+  // Treasury notes, bank charges and the payment evidence are optional.
+  const { paymentNotes: _notes, bankCharges: _charges, utrEvidence: _evidence, ...noNotes } = full;
   const paid = confirm(noNotes);
   assert.equal(paid.status, 'Posted');
   assert.equal(paid.data.narration, 'Being amount paid against X Amt : 10000.00, vide RTGS dated on ' + day.split('-').reverse().join('/'), 'the narration carries the mode and the payment date');

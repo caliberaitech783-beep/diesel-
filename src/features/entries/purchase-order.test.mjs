@@ -76,7 +76,7 @@ test('a single-page purchase order is checked before it is saved', t => {
   assert.throws(()=>submit('E2',{...order,tolerance:2}),/can only be lowered/);
   assert.throws(()=>submit('E2',{...order,shortageMethod:'Fixed'}),/freight deduction rate/);
   assert.throws(()=>submit('E2',{...order,advanceAmount:6000000}),/amount to pay cannot be more than the PO amount/);
-  assert.throws(()=>submit('E2',{...order,shortageMethod:'Fixed',freightDeductionRate:95}),/Fixed deduction the freight deduction rate is the Landed Rate ₹ 107\.95274 from the Rate Master, not ₹ 95/);
+  assert.throws(()=>submit('E2',{...order,shortageMethod:'Fixed',freightDeductionRate:95}),/Fixed deduction the freight deduction rate is the Gross Invoice Rate ₹ 107\.95274 from the Rate Master, not ₹ 95/);
   const fixed=submit('E2',{...order,shortageMethod:'Fixed',freightDeductionRate:107.95274});
   assert.equal(fixed.result.shortageRate,107952.74);
   // The delivery date, the transporter and the delivery \/ diversion schedule are no longer needed, and a vendor comes from the Account Master.
@@ -94,7 +94,7 @@ test('New entry on Purchase order opens the one-page form', t => {
   const draft=store.fresh('E2',buyer);
   const html=detailPage(buyer,draft,[indent],[],null,store.definition('E2','Jayant'));
   for (const text of ['Diesel Purchase Order','Purchase Order Details','Vendor Details','Tax &amp; Supply','Freight &amp; Logistics','PO Posting Date','Expected Delivery Date',
-    'Material Details','<th>Basic Rate','<th>Basic Amount','Landed Rate (₹/L)','P.O. Amount','Tolerance &amp; Shortage','>Payment</span>','Landing on Gross',
+    'Material Details','<th>Basic Rate','<th>Basic Amount','Gross Invoice Rate (₹/L)','P.O. Amount','Tolerance &amp; Shortage','>Payment</span>','Landing on Gross',
     'value="Save draft">Save as Draft<','value="Submit">Save PO<','purchase-order-form.js']) assert.ok(html.includes(text),text);
   // Save PO shows a preview first, and Preview opens it at any time.
   assert.match(html,/value="Save draft">Save as Draft<\/button><button class="secondary" type="button" data-po-preview>Preview<\/button><button class="primary" type="submit" value="Submit">Save PO</);
@@ -245,8 +245,8 @@ test('a saved purchase order downloads as a PDF with every section of the form',
   assert.deepEqual([...sheet.sections,...sheet.closing].map(([title])=>title),['Purchase Order Details','Indent','Vendor Details','Tax & Supply','Material Details','Freight & Logistics','Tolerance & Shortage','Record Information']);
   // An order saved with footer heads is shown in today's layout: no footer table, the heads as rows of the breakup, the same amount.
   assert.equal(sheet.footer,undefined);
-  assert.deepEqual(sheet.breakup,[['Basic rate','107.9527','43,18,109.60'],['Basic Excise Duty','7.8000','3,12,000.00'],['VAT','17.2472','6,89,886.33'],['Round Off','0.0000','0.07'],['Landed Rate / P.O. Amount','132.9999','53,19,996.00']]);
-  assert.deepEqual(Object.fromEntries(sheet.sections[4][1]),{Particular:review.item,'Diesel Qty (L)':40000,'Landed Rate':132.9999,'P.O. Amount':'53,19,996.00'});
+  assert.deepEqual(sheet.breakup,[['Basic rate','107.9527','43,18,109.60'],['Basic Excise Duty','7.8000','3,12,000.00'],['VAT','17.2472','6,89,886.33'],['Round Off','0.0000','0.07'],['Gross Invoice Rate / P.O. Amount','132.9999','53,19,996.00']]);
+  assert.deepEqual(Object.fromEntries(sheet.sections[4][1]),{Particular:review.item,'Diesel Qty (L)':40000,'Gross Invoice Rate':132.9999,'P.O. Amount':'53,19,996.00'});
   assert.deepEqual(sheet.totals,[['P.O. Amount','53,19,996.00']]);
   assert.match(Object.fromEntries(sheet.sections[2][1]).Address,/GHUGGUS ROAD, CHANDRAPUR/);
   assert.match(sheet.words,/^Rupees Fifty Three Lakh/);

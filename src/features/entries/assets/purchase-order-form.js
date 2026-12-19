@@ -38,7 +38,7 @@ if (form?.querySelector('[name="litres"]')) {
     breakupBox.querySelector('tbody').replaceChildren(...breakupAmounts(rows, el('litres').value, total).map(row => {
       const line = document.createElement('tr');
       if (row.total) line.className = 'total';
-      const head = Object.assign(document.createElement('th'), { scope: 'row', textContent: row.total ? 'Landed Rate / P.O. Amount' : row.label });
+      const head = Object.assign(document.createElement('th'), { scope: 'row', textContent: row.total ? 'Gross Invoice Rate / P.O. Amount' : row.label });
       line.append(head, Object.assign(document.createElement('td'), { textContent: fourDp(row.rate) }), Object.assign(document.createElement('td'), { textContent: plain(row.amount) }));
       return line;
     }));
@@ -387,7 +387,7 @@ if (previewDialog) {
           const qty = Number(previewForm.querySelector('[name=litres]')?.value), landed = Number(previewForm.querySelector('[name=rateAfter]')?.value);
           const rate = Number.isFinite(landed) && landed > 0 ? landed.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 5 }) : '—';
           const amount = qty > 0 && landed > 0 ? '₹ ' + (Math.round(qty * landed * 100) / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—';
-          heads[grn].before(text('th', 'Landed Rate'), text('th', 'Landed Amount'));
+          heads[grn].before(text('th', 'Gross Invoice Rate'), text('th', 'Gross Invoice Amount'));
           for (const row of copy.querySelectorAll('tbody tr')) { const cell = row.children[grn]; if (cell) cell.before(text('td', rate, 'po-landed-cell'), text('td', amount, 'po-landed-cell')); }
         }
         const wrap = document.createElement('div'); wrap.className = 'po-preview-table'; wrap.append(copy); section.append(wrap);

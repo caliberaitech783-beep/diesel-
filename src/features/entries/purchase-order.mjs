@@ -40,7 +40,7 @@ export function singlePageOrder(d,c,indent,allocated) {
   check(d.undersigned,'Enter the undersigned employee.');
   check(d.transactionType && d.supplyNature,'Select the transaction type and supply nature.');
   // The net rate comes from the Rate Master, or is typed when the master has no rate. Earlier orders also carry a rate before discount.
-  check(d.rateAfter>0,'Enter the Landed Rate.');
+  check(d.rateAfter>0,'Enter the Gross Invoice Rate.');
   check(d.rateBefore===undefined || d.rateAfter<=d.rateBefore,'The rate after discount cannot be higher than the rate before discount.');
   check((d.vatPercent??0)<=100,'VAT cannot be more than 100%.');
   for (const [index,row] of (d.footerRows??[]).entries()) {
@@ -65,7 +65,7 @@ export function singlePageOrder(d,c,indent,allocated) {
   if (d.shortageMethod==='None') check(d.freightDeductionRate===undefined,'Leave the freight deduction rate blank when the method is None.');
   else check(d.freightDeductionRate>0 && (d.shortageMethod!=='Percent'||d.freightDeductionRate<=100),'Enter the freight deduction rate for a Percent or Fixed deduction.');
   // A Fixed deduction is charged at the Landed Rate from the Rate Master, which is the order's Landed Rate.
-  check(d.shortageMethod!=='Fixed' || Math.abs(d.freightDeductionRate-d.rateAfter)<0.00005,'For a Fixed deduction the freight deduction rate is the Landed Rate ₹ '+d.rateAfter+' from the Rate Master, not ₹ '+d.freightDeductionRate+'. Choose Fixed again to fill it.');
+  check(d.shortageMethod!=='Fixed' || Math.abs(d.freightDeductionRate-d.rateAfter)<0.00005,'For a Fixed deduction the freight deduction rate is the Gross Invoice Rate ₹ '+d.rateAfter+' from the Rate Master, not ₹ '+d.freightDeductionRate+'. Choose Fixed again to fill it.');
 
   // The delivery / diversion schedule is no longer entered. Rows on an earlier order are still checked.
   const deliveries=d.deliveries??[];

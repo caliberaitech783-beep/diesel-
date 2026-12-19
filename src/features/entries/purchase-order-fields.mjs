@@ -24,7 +24,7 @@ const rate4 = value => value === undefined ? '' : Number(value).toLocaleString('
 export const breakupRows = (rows, litres, total, roundOff) => { const lines = breakupRowsOnly(rows, litres, total); if (roundOff === undefined || lines.length < 1) return lines.join('');
   lines.splice(lines.length - 1, 0, `<tr class="po-roundoff"><th scope="row">Round Off</th><td></td><td>${esc(Number(roundOff).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))}</td></tr>`); return lines.join(''); };
 const breakupRowsOnly = (rows, litres, total) => breakupAmounts(rows, litres, total).map(row =>
-  `<tr${row.total ? ' class="total"' : ''}><th scope="row">${esc(row.total ? 'Landed Rate / P.O. Amount' : row.label)}</th><td>${esc(Number(row.rate).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 4 }))}</td><td>${esc(Number(row.amount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))}</td></tr>`);
+  `<tr${row.total ? ' class="total"' : ''}><th scope="row">${esc(row.total ? 'Gross Invoice Rate / P.O. Amount' : row.label)}</th><td>${esc(Number(row.rate).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 4 }))}</td><td>${esc(Number(row.amount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))}</td></tr>`);
 
 const star = '<b class="req" aria-hidden="true">*</b>';
 const icon = path => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`;
@@ -176,7 +176,7 @@ export function purchaseOrderFields(actor, doc, meta, rows) {
       <tbody>${breakupRows(d.rateBreakup, d.litres, totals.total, totals.roundOff)}</tbody></table>
       <input type="hidden" name="rateBreakup" value="${esc(JSON.stringify(breakupOf(d.rateBreakup)))}"></div>
     <div class="order-totals po-total"><div class="grand"><span>P.O. Amount</span><output data-order="total">${rupee(totals.total)}</output></div>
-      <label class="po-landed"><span>Landed Rate (₹/L)${star}</span><input name="rateAfter" type="number" step="any" min="0" inputmode="decimal" data-required="true" aria-label="Landed Rate" value="${esc(d.rateAfter ?? '')}"><input type="hidden" name="landedRate" value="${esc(d.landedRate ?? '')}"></label>
+      <label class="po-landed"><span>Gross Invoice Rate (₹/L)${star}</span><input name="rateAfter" type="number" step="any" min="0" inputmode="decimal" data-required="true" aria-label="Landed Rate" value="${esc(d.rateAfter ?? '')}"><input type="hidden" name="landedRate" value="${esc(d.landedRate ?? '')}"></label>
       <div class="words"><span>PO Amount in Words</span><output data-order="words">${esc(rupeesInWords(totals.total))}</output></div></div>
     </div>
     <div class="po-commercial">
@@ -192,7 +192,7 @@ export function purchaseOrderFields(actor, doc, meta, rows) {
     ${card('tolerance', 'Tolerance &amp; Shortage', `<div class="order-grid two">${input('tolerance', 'Tolerance (%)', { required: true })}
       ${select('shortageFrom', 'Shortage Deduction From', { required: true })}${select('shortageMethod', 'Shortage Deduction Method', { required: true, offer: ['None', 'Fixed'] })}
       ${input('freightDeductionRate', 'Freight Deduction Rate', { attrs: 'placeholder="Not required"' })}</div>
-      <p class="order-hint">For a Fixed deduction the rate is the Landed Rate from the Rate Master; for Percent, type the percent.</p>`, 'truck')}
+      <p class="order-hint">For a Fixed deduction the rate is the Gross Invoice Rate from the Rate Master; for Percent, type the percent.</p>`, 'truck')}
     ${card('payment', 'Payment', `<p class="po-pay-link">${doc.rev ? `<a href="${esc(paymentPath(doc))}">Open the payment section →</a>` : '<a aria-disabled="true">Payment section</a> <span>Save the purchase order first. Its payment section then opens from this link.</span>'}</p>
       ${paymentKeys.map(key => `<input type="hidden" name="${key}" value="${esc(d[key] ?? '')}">`).join('')}`, 'pay')}
     </div>

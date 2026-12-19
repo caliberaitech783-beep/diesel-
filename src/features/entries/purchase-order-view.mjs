@@ -26,7 +26,7 @@ export function purchaseOrderView(doc, sources) {
       ${sheet.breakup.length ? `<div class="order-table po-breakup"><table><caption>Breakup of the P.O. Amount</caption><thead><tr><th scope="col">Component</th><th scope="col">₹ per litre</th><th scope="col">Amount (₹)</th></tr></thead>
       <tbody>${sheet.breakup.map((row, index) => `<tr${index === sheet.breakup.length - 1 ? ' class="total"' : ''}><th scope="row">${esc(row[0])}</th><td>${esc(row[1])}</td><td>${esc(row[2])}</td></tr>`).join('')}</tbody></table></div>` : ''}
       <div class="order-totals po-total"><div class="grand"><span>P.O. Amount</span><output>₹ ${esc(sheet.totals[0][1])}</output></div>
-        <div class="po-landed"><span>Landed Rate (₹/L)</span><output>${shown(cells['Landed Rate'])}</output></div>
+        <div class="po-landed"><span>Gross Invoice Rate (₹/L)</span><output>${shown(cells['Landed Rate'])}</output></div>
         <div class="words"><span>PO Amount in Words</span><output>${shown(sheet.words)}</output></div></div></div>
     <div class="po-commercial">${card(freight, 'freight', 'four')}</div>
     <div class="order-terms">${card(tolerance, 'tolerance', 'four')}

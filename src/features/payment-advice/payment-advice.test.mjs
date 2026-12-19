@@ -192,7 +192,9 @@ test('the new form uses the supplied section layout and escapes party and refere
   assert.match(html,/<option value="RELIANCE INDUSTRIES LTD\(BG\)" data-extra="A\/C [0-9]+[^"]*">RELIANCE INDUSTRIES LTD\(BG\)<\/option>/);
   assert.match(html,/<input name="amount" type="number" step="0\.01" min="0\.01" data-payment-amount value="">/);
   assert.doesNotMatch(html,/Surcharge on TDS|Cess on TDS|Print name|Payment details<\/h2>/);
-  assert.match(html,/Payment, UTR and attachments<\/h2><div class="advice-grid advice-grid-4"><label>Mode<select name="mode"/);
+  // While the advice is made, the payment section stays out of sight (Treasury fills it); its narration is still saved.
+  assert.doesNotMatch(html,/Payment, UTR and attachments<\/h2>/);
+  assert.match(html,/<div hidden><div class="advice-grid advice-grid-4"><label>Mode<select name="mode"/);
   const fresh=w.store.fresh('E3',a),chosen=detailPage(a,{...fresh,data:{location:'CMPL Madhya Pradesh'}},w.store.list('Jayant'),[],null,w.store.definition('E3','Jayant'));
   assert.ok(chosen.includes('&lt;script&gt;party&lt;/script&gt;'));assert.doesNotMatch(chosen,/<script>party|<img src=x/);
   assert.doesNotMatch(html,/PA-2026-0001|ABC Enterprises|name="tdsRate"/);
