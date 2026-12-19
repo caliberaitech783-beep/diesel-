@@ -29,7 +29,9 @@ export function createInventoryOpenings(db) {
   let version = 0, memo = null;
   const list = () => {
     if (memo?.version === version) return memo.rows;
-    const rows = db.prepare('SELECT snapshot FROM inventory_opening ORDER BY site, storage').all().map(row => JSON.parse(row.snapshot));
+    let rows;
+    // A closed database (a store that has been shut) has no openings to give.
+    try { rows = db.prepare('SELECT snapshot FROM inventory_opening ORDER BY site, storage').all().map(row => JSON.parse(row.snapshot)); } catch { return []; }
     memo = { version, rows };
     return rows;
   };
