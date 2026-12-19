@@ -39,20 +39,19 @@ function addLine(row = {}) {
     <td><input data-k="remarks" maxlength="300" value="${esc(row.remarks ?? '')}" placeholder="Optional"></td>
     <td><button type="button" class="io-x" aria-label="Remove this line" title="Remove line">×</button></td>`;
   grid.append(tr);
-  if (row.amount && !row.rate) tr.dataset.amountTyped = '1';
-  work(tr);
+  work(tr, row.amount && !row.rate ? 'amount' : undefined, true);
   return tr;
 }
 
 const field = (tr, key) => tr.querySelector(`[data-k="${key}"]`);
-// Amount follows Quantity × Rate; an amount typed with no rate gives the rate back.
-function work(tr, changed) {
+// Amount follows Quantity × Rate whenever the quantity or the rate changes. An amount typed by hand is left as typed
+// while typing, and when the box is left the rate is worked back from it (Amount ÷ Quantity).
+function work(tr, changed, done) {
   const qty = num(field(tr, 'quantity').value), rate = field(tr, 'rate'), amount = field(tr, 'amount');
-  if (changed === 'amount') tr.dataset.amountTyped = amount.value.trim() ? '1' : '';
-  if (changed === 'rate') tr.dataset.amountTyped = '';
-  if (tr.dataset.amountTyped && qty > 0 && num(amount.value) > 0) rate.value = (Math.round(num(amount.value) / qty * 1e5) / 1e5).toFixed(5);
-  else if (qty > 0 && num(rate.value) > 0) amount.value = inr(Math.round(qty * num(rate.value) * 100) / 100);
-  else if (!tr.dataset.amountTyped) amount.value = '';
+  if (changed === 'amount') {
+    if (done && qty > 0 && num(amount.value) > 0) { rate.value = (Math.round(num(amount.value) / qty * 1e5) / 1e5).toFixed(5); amount.value = inr(num(amount.value)); }
+  } else if (qty > 0 && num(rate.value) > 0) amount.value = inr(Math.round(qty * num(rate.value) * 100) / 100);
+  else if (changed === 'rate' || changed === 'quantity') amount.value = '';
   totals();
 }
 
@@ -80,7 +79,7 @@ grid.addEventListener('change', event => {
     const had = savedFor(field(tr, 'location').value, event.target.value);
     if (had) for (const key of ['date', 'quantity', 'unit', 'rate', 'remarks']) field(tr, key).value = had[key] ?? '';
   }
-  work(tr, event.target.dataset.k);
+  work(tr, event.target.dataset.k, true);
 });
 grid.addEventListener('click', event => {
   if (!event.target.closest('.io-x')) return;
