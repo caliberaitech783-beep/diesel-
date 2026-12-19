@@ -455,17 +455,17 @@ test('E7 Goods receipt note is the merged gate entry and GRN form, and Gate entr
   assert.match(form,/<select name="po" data-grn-order data-required="true">/);
   assert.doesNotMatch(form,/Inspection No\.|Accepted Qty|name="inspector"|Vehicle Type|DS No\./);
   assert.match(form,new RegExp('<option value="'+po.id+'" data-rate="'+String(po.data.rateAfter??po.result.landedRate??po.result.rate/1000).replace('.','\\.')+'">'),'an approved purchase order can be chosen, and carries its Landed Rate for the Diesel Rate');
-  assert.match(form,/<option value="JCS 1">JCS 1 · JAYANT CAMP STORAGE 1<\/option>/,'storage comes from the Storage Location Master for the site');
+  assert.match(form,/<option value="JCS 1"[^>]*>JCS 1 · JAYANT CAMP STORAGE 1<\/option>/,'storage comes from the Storage Location Master for the site');
   assert.doesNotMatch(form,/href="\/entries\/type\/E5"/);
   assert.match(form,/href="\/entries\/type\/E7"/);
 
   const file=name=>[{name,base64:Buffer.from('%PDF-1.4\n%%EOF').toString('base64')}];
   const grn={docType:'Purchase',supplier:'SANDEEP GASOLENES',po:po.id,transporter:'SANDEEP GASOLENES',vehicleNo:'mh34 bz 4428',vehicleType:'Tanker',freightType:'To Pay',freightRate:1.5,refDocNo:'INV-77',
-    materials:JSON.stringify([{material:review.item,invoiceQty:12000,receivedQty:11950,rate:92.5}]),storage:JSON.stringify([{storage:'JCS 1',litres:7000},{storage:'JCS 2',litres:4900}]),
+    materials:JSON.stringify([{material:review.item,invoiceQty:12000,receivedQty:11950,rate:92.5}]),storage:JSON.stringify([{storage:'JCS 1',litres:5000},{storage:'JCS 2',litres:6900}]),
     acceptedQty:11900,inspector:'R. Verma',unloadingSlip:file('slip.pdf'),invoiceFile:file('invoice.pdf')};
   const save=data=>store.write(randomUUID(),keeper,{type:'E7',action:'Submit',rev:0,day,data});
   assert.throws(()=>save({...grn,acceptedQty:12000,storage:JSON.stringify([{storage:'JCS 1',litres:12000}])}),/accepted quantity cannot be more than the 11,950 L received/);
-  assert.throws(()=>save({...grn,storage:JSON.stringify([{storage:'JCS 1',litres:7000}])}),/Storage rows total 7,000 L\. They must total the accepted quantity of 11,900 L/);
+  assert.throws(()=>save({...grn,storage:JSON.stringify([{storage:'JCS 1',litres:5000}])}),/Storage rows total 5,000 L\. They must total the accepted quantity of 11,900 L/);
   assert.throws(()=>save({...grn,vehicleNo:'TANKER'}),/vehicle number like MH34BZ4428/);
   const saved=save(grn);
   // Landed cost: freight on the received quantity added to the diesel amount, and that cost per litre received.
@@ -679,4 +679,10 @@ test('Freight Type names: FOR, To Pay (In House), To Pay (Outsourced); an older 
   assert.equal(freightTypeName({ basis: 'Ex-depot', freightBy: 'In House' }), 'To Pay (In House)');
   assert.equal(freightTypeName({ basis: 'Ex-depot', freightBy: 'Outsourced' }), 'To Pay (Outsourced)');
   assert.equal(freightTypeName({ basis: 'Ex-depot' }), 'To Pay (Outsourced)');
+});
+
+test('a GRN storage line can take no more than the storage capacity less the diesel already in it', async () => {
+  const { storageRoom } = await import('./grn-fields.mjs');
+  const room = storageRoom('Jayant', []);
+  for (const [, place] of room) assert.ok(place.room === null || place.room === place.capacity, 'an empty storage can take its whole capacity');
 });

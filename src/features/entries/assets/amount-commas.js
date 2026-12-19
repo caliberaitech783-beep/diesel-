@@ -16,6 +16,13 @@ function wanted(input) {
   const label = input.closest('label')?.textContent ?? input.getAttribute('aria-label') ?? '';
   return amountNames.test(input.name || '') || amountWords.test(label) || amountWords.test(input.getAttribute('aria-label') ?? '');
 }
+// The layer's own look, so it sits right on every page, also where workspace.css is not loaded.
+{
+  const sheet = document.createElement('style'); document.head.append(sheet);
+  for (const rule of ['input[type=number].comma-on { color: transparent !important; caret-color: transparent; }',
+    '.comma-layer { position: absolute; display: flex; align-items: center; box-sizing: border-box; pointer-events: none; white-space: nowrap; overflow: hidden; border: 0 solid transparent; font-variant-numeric: tabular-nums; color: var(--ink, #1d2b3e); }',
+    '.comma-layer[hidden] { display: none; }']) try { sheet.sheet.insertRule(rule, sheet.sheet.cssRules.length); } catch { /* an older browser */ }
+}
 function refresh(input) {
   const layer = enhanced.get(input);
   if (!layer) return;

@@ -62,7 +62,8 @@ function setPage(p) {
   document.title = 'Diesel Issue Register · ' + (p === 'manual' ? 'Manual Entry' : 'Scan & Review');
   if (p === 'manual') { mDocs(); $('m_loc').focus(); } else renderDocs();
 }
-$('pages')?.addEventListener('click', e => { const b = e.target.closest('button'); if (b) setPage(b.dataset.p); });
+// Scan & Review is locked for now: only Manual Entry opens.
+$('pages')?.addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.disabled) setPage(b.dataset.p); });
 
 /* =========================================== SCAN & REVIEW =========================================== */
 const OVR = ['Meter replaced / reset', 'Code to be added to Equipment Master', 'Confirmed with supervisor', 'Other'];

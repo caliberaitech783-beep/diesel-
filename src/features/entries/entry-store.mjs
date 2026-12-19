@@ -30,6 +30,7 @@ import { scheduleFromOrder } from './delivery-schedule-auto.mjs';
 import { siteTransferStep, transferSeenAt, transferOpenTo, transferNotices } from './site-transfer.mjs';
 import { transferStock, useOpenings } from './transfer-stock.mjs';
 import { createInventoryOpenings } from './inventory-opening.mjs';
+import { storageRoom } from './grn-fields.mjs';
 import { fuelIssueDefinition, isFuelIssueData, isFuelIssue } from './fuel-issue-masters.mjs';
 
 const unpack = row => row && JSON.parse(row.document);
@@ -240,7 +241,14 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     return raw.map(f=>{
       if (f?.id) {
         const saved=doc.data[field]?.find(file=>file.id===f.id);
-        check(saved,'Choose an attachment already on this entry.'); return saved;
+        if (saved) return saved;
+        // A file carried from a linked document of the same site (the invoice on the GRN or Material In) is copied onto this one.
+        const earlier=db.prepare('SELECT f.name,f.mime,f.bytes,d.document AS snapshot FROM entry_review_files f JOIN entry_review_docs d ON d.id=f.doc WHERE f.id=?').get(String(f.id));
+        let owner=null; try { owner=earlier?JSON.parse(earlier.snapshot):null; } catch { owner=null; }
+        check(earlier&&owner&&owner.site===doc.site,'Choose an attachment already on this entry.');
+        const id=randomUUID();
+        db.prepare('INSERT INTO entry_review_files VALUES(?,?,?,?,?)').run(id,doc.id,earlier.name,earlier.mime,earlier.bytes);
+        return {id,name:earlier.name};
       }
       check(typeof f?.base64==='string' && f.base64.length<=6990508 && /^[A-Za-z0-9+/]+={0,2}$/.test(f.base64),'An attached file could not be read or is over 5 MB. Attach a PDF, JPG or PNG of up to 5 MB.');
       const bytes=Buffer.from(f.base64,'base64');
@@ -657,6 +665,14 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
           if (doc.type==='E3') checkPaymentSites(doc,actor);
           if (doc.type==='E2'&&doc.data.amendOf) amendmentNumber(doc);
           doc.result=calculate(doc);
+          // A GRN puts into a storage location no more than it can take: its capacity less the diesel already in it.
+          if (doc.type==='E7'&&body.action!=='Save draft') {
+            const room=storageRoom(doc.data.receivingSite??doc.site,all(),doc.id);
+            for (const row of (()=>{ try { return Array.isArray(doc.data.storage)?doc.data.storage:JSON.parse(doc.data.storage||'[]'); } catch { return []; } })()) {
+              const place=room.get(String(row.storage)), litres=Number(row.litres)||0;
+              check(!place||place.room===null||litres<=place.room+0.005,String(row.storage)+' can take only '+place?.room?.toLocaleString('en-IN',{minimumFractionDigits:2})+' L now: capacity '+place?.capacity?.toLocaleString('en-IN')+' L less '+place?.held?.toLocaleString('en-IN',{minimumFractionDigits:2})+' L already in it.');
+            }
+          }
           if (doc.type==='E2'&&doc.data.amendOf) checkAmendment(doc);
           assignNumber(doc);doc.stage=0;
           if (saveIndent) {
