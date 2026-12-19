@@ -26,6 +26,8 @@ export function stockJournalFields(actor, doc, meta, rows, { editable = false } 
   const allocations = saved ?? rowsOf(d.allocations);
   const tab = (value, mark, title, hint) => `<button type="button" class="${value === 'Increase' ? 'inc' : 'dec'}${adjustment === value ? ' on' : ''}" data-sj-adj="${value}"${lock}><span class="ic">${mark}</span><span><b>${title}</b><small>${hint}</small></span></button>`;
   const savedRows = saved ? saved.map((row, i) => `<tr><td class="sn">${i + 1}</td><td class="loc"><b>${esc(row.storage)}</b></td><td class="n chg ${inc ? 'inc' : 'dec'}">${inc ? '+' : '−'} ${fmt(row.litres, 3)}</td><td class="n">${fmt(row.rate)}</td><td class="n">${fmt(row.amount)}</td><td></td></tr>`).join('') : '';
+  // The supporting documents of the journal: downloaded from their links, removed or added while it can be edited.
+  const files = Array.isArray(d.attachments) ? d.attachments.filter(file => file?.id && file?.name) : [];
   const amount = saved ? doc.result.amount : inc ? Number(d.litres || 0) * Number(d.rate || 0) : 0;
   return `<div class="sj" data-sj data-stores="${esc(JSON.stringify(all))}" data-editable="${editable}">
     <section class="msec"><div class="mh"><i>1</i>Journal Details</div>
@@ -54,5 +56,11 @@ export function stockJournalFields(actor, doc, meta, rows, { editable = false } 
         ${editable ? '<div class="add"><button class="btn-sm" type="button" data-sj-add>＋ Add Storage</button><span data-sj-left></span></div>' : ''}
         <input type="hidden" name="allocations" value="${esc(JSON.stringify(allocations.map(row => ({ storage: row.storage, litres: row.litres }))))}"${lock}>
       </div></div></section>
+    <section class="msec sj-attach"><div class="mh"><i>3</i>Attachments${star}</div>
+      <div class="sj-files" data-sj-files>
+        <ul class="sj-file-list" data-sj-file-list>${files.map(file => `<li data-file="${esc(file.id)}"><a href="/entries/file/${esc(file.id)}" download>${esc(file.name)}</a>${editable ? '<button type="button" class="sj-file-x" data-sj-file-remove title="Remove this file">Remove</button>' : ''}</li>`).join('') || (editable ? '' : '<li class="sj-file-none">No file attached</li>')}</ul>
+        ${editable ? `<label class="btn-sm sj-upload">Upload files<input type="file" name="attachments" accept="image/png,image/jpeg,application/pdf" multiple data-keep-saved data-saved="${esc(JSON.stringify(files))}"></label>
+        <span class="help">PDF, PNG or JPEG · up to 5 MB each · at least one file is needed to save</span>` : ''}
+      </div></section>
   </div>`;
 }
