@@ -128,7 +128,7 @@ if (tables.length) {
     }
     list.addEventListener('change', () => {
       const row = known.find(item => item.number === list.value), order = named('po');
-      if (!row) { if (note) note.hidden = true; return; }
+      if (!row) { if (note) note.hidden = true; inwardInvoice(null); return; }
       if (row.orderId && ![...order.options].some(item => item.value === row.orderId)) order.append(option(row.orderId, row.order || 'Purchase order'));
       const chosen = [...order.options].find(item => item.value === row.orderId);
       if (chosen && row.landedRate !== '') chosen.dataset.rate = row.landedRate;
@@ -137,8 +137,28 @@ if (tables.length) {
         ['loadingDensity', row.loadingDensity], ['loadingTemperature', row.loadingTemperature]].filter(([name, value]) => put(name, value)).length;
       const first = form.querySelector('[data-grn-rows="materials"] tbody tr [data-col="invoiceQty"]');
       if (first && row.invoiceLitres) { first.value = row.invoiceLitres; first.dispatchEvent(new Event('input', { bubbles: true })); }
+      inwardInvoice(row);
       if (note) { note.hidden = false; note.textContent = 'Fetched from ' + row.number + (row.order ? ' and purchase order ' + row.order : '') + ': ' + filled + ' boxes filled. Check them before saving.'; }
     });
+    // The Material In's invoice is attached to the GRN on save when no new invoice is chosen; say so under the Invoice box.
+    const invoiceBox = form.querySelector('input[type=file][name=invoiceFile]');
+    const invoiceNote = invoiceBox?.closest('label')?.querySelector('small');
+    const plainNote = invoiceNote?.textContent ?? '';
+    let inward = null;
+    function inwardInvoice(row) {
+      inward = row; if (!invoiceNote) return;
+      const saved = (() => { try { return JSON.parse(invoiceBox.dataset.saved || '[]'); } catch { return []; } })();
+      const files = row?.invoiceFiles ?? [];
+      if (invoiceBox.files.length || saved.length || !files.length) { invoiceNote.textContent = plainNote; return; }
+      invoiceNote.replaceChildren('Will use the invoice from Material In ' + row.number + ': ');
+      files.forEach((file, index) => {
+        const link = document.createElement('a'); link.href = '/entries/file/' + encodeURIComponent(file.id); link.target = '_blank'; link.rel = 'noopener'; link.textContent = file.name;
+        if (index) invoiceNote.append(', ');
+        invoiceNote.append(link);
+      });
+      invoiceNote.append('. Choose a file only to replace it.');
+    }
+    invoiceBox?.addEventListener('change', () => inwardInvoice(inward));
     site.addEventListener('change', () => { known = []; load(''); });
     load(list.value);
   }
