@@ -325,8 +325,34 @@ if (entryForm) {
         });
       });
     });
-    // A new entry always starts blank: nothing typed earlier is kept or offered back.
-    forget(draftKey);
+    // What is typed is kept in this browser as it is typed, so a dropped network, a closed tab or a crash loses nothing.
+    // A new entry still starts blank: anything kept is offered back, to restore or discard; saving clears it.
+    let kept = null;
+    try { kept = JSON.parse(localStorage.getItem(draftKey) || 'null'); } catch { kept = null; }
+    if (kept && Date.now() - (kept.at ?? 0) < 7 * 864e5 && (Object.keys(kept.fields ?? {}).length || kept.rows?.some(rows => rows.length))) {
+      const when = new Date(kept.at).toLocaleString('en-IN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+      say('You have unsaved typing in this form from ' + when + '.',
+        button('Restore it', () => { fillIn(kept.fields ?? {}); fillRows(kept.rows); setTimeout(() => fillIn(kept.fields ?? {}), 400); note.hidden = true; }),
+        button('Discard', () => { forget(draftKey); note.hidden = true; }));
+    } else forget(draftKey);
+    let timer = 0, start = null;
+    // Only what was typed counts: the values the blank form opens with (today's date, the site…) are not kept.
+    setTimeout(() => { start = { fields: snapshot(), rows: JSON.stringify(rowSnapshot()) }; }, 1500);
+    const changed = () => {
+      const now = snapshot(), fields = Object.fromEntries(Object.entries(now).filter(([name, value]) => start?.fields?.[name] !== value));
+      const rows = rowSnapshot(), rowsChanged = start && JSON.stringify(rows) !== start.rows;
+      return Object.keys(fields).length || rowsChanged ? { at: Date.now(), fields: now, rows } : null;
+    };
+    const store = () => {
+      if (entryForm.dataset.saved || !start) return;
+      const copy = changed();
+      try { if (copy) localStorage.setItem(draftKey, JSON.stringify(copy)); else forget(draftKey); } catch { /* Storage full or off. */ }
+    };
+    const keep = () => { clearTimeout(timer); timer = setTimeout(store, 500); };
+    // Fields can sit outside the form element (form="…"), so typing is caught on the whole page.
+    const mine = event => event.target?.form === entryForm || entryForm.contains(event.target);
+    document.addEventListener('input', event => { if (mine(event)) keep(); }, true); document.addEventListener('change', event => { if (mine(event)) keep(); }, true);
+    addEventListener('pagehide', () => { clearTimeout(timer); store(); });
   }
 }
 
