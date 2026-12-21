@@ -11,6 +11,14 @@
     // The switch still works when the browser blocks storage.
   }
 
+  // The Refresh button in the top bar of every page loads the page again with the latest data.
+  document.addEventListener('click', event => {
+    const button = event.target.closest?.('[data-page-refresh]');
+    if (!button) return;
+    button.classList.add('is-loading'); button.disabled = true;
+    location.reload();
+  });
+
   document.addEventListener('DOMContentLoaded', () => {
     const toggle = document.querySelector('.theme-toggle');
     if (!toggle) return;

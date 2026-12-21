@@ -1,4 +1,4 @@
-import { themeHead, themeToggle } from '../theme/theme-toggle.mjs';
+import { themeHead, themeSwitch } from '../theme/theme-toggle.mjs';
 
 const pending = 'Diesel Entry is awaiting site setup.';
 
@@ -21,7 +21,7 @@ function setupPage(reason) {
 </head>
 <body>
   <main>
-    <header><span>CALIBER PULSE</span>${themeToggle}</header>
+    <header><span>CALIBER PULSE</span>${themeSwitch}</header>
     <section aria-labelledby="page-title">
       <h1 id="page-title">Entry setup</h1>
       <p>${pending}</p>
