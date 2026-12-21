@@ -22,14 +22,14 @@ test('the Document Type Master is on Master Data and holds the eight types of th
   assert.deepEqual(fields[1].options, documentTypeModules);
   assert.deepEqual(companyRecords('document-type-master').map(row => [row.code, row.values['To be Used in (Module)']]).sort(), [
     ['CHARGEABLE', 'Vehicle fuel Issue'], ['CONSUMPTION', 'Vehicle fuel Issue'], ['GRN', 'GRN & Department Inspection'],
-    ['Inter Unit Transfer', 'Inter Unit Transfer'], ['Internal Transfer', 'Inter Unit Transfer'], ['ISSUE RETURN', 'ISSUE RETURN'],
+    ['Inter Unit Transfer', 'Inter Unit Transfer'], ['Internal Transfer', 'Internal Transfer'], ['ISSUE RETURN', 'ISSUE RETURN'],
     ['PURCHASE', 'Purchase Bill'], ['PURCHASE RETURN', 'Purchase Bill']].sort());
 });
 
 test('each module offers only its own document types', () => {
   assert.deepEqual(documentTypesFor('E11'), ['CHARGEABLE', 'CONSUMPTION']);
   assert.deepEqual(documentTypesFor('E7'), ['GRN']);
-  assert.deepEqual(documentTypesFor('E19'), ['Inter Unit Transfer', 'Internal Transfer']);
+  assert.deepEqual(documentTypesFor('E19'), ['Inter Unit Transfer'], 'Internal Transfer is not offered on the Inter Unit Transfer');
   assert.deepEqual(documentTypesFor('E8'), ['PURCHASE', 'PURCHASE RETURN']);
   assert.deepEqual(documentTypesFor('E2'), [], 'a module without a Document Type box offers none');
   // Nothing is chosen on a new entry; a saved entry keeps the type it was saved with.
@@ -49,7 +49,8 @@ test('the forms show the box as a searchable drop-down and saving refuses a type
   assert.throws(() => validateFields(field(fuelIssueDefinition()), { documentType: 'PURCHASE' }), /Choose a listed Document type/);
   assert.throws(() => validateFields(field(byId.E8), { documentType: 'GRN' }), /Choose a listed Document type/);
   assert.throws(() => validateFields(field(byId.E19), { documentType: 'CONSUMPTION' }), /Choose a listed Document type/);
-  assert.deepEqual(validateFields(field(byId.E19), { documentType: 'Internal Transfer' }), { documentType: 'Internal Transfer' });
+  assert.deepEqual(validateFields(field(byId.E19), { documentType: 'Inter Unit Transfer' }), { documentType: 'Inter Unit Transfer' });
+  assert.throws(() => validateFields(field(byId.E19), { documentType: 'Internal Transfer' }), /Choose a listed Document type/);
   assert.deepEqual(validateFields(field(byId.E7, 'docType'), { docType: 'GRN' }), { docType: 'GRN' });
   assert.deepEqual(validateFields(field(byId.E7, 'docType'), { docType: 'Purchase' }), { docType: 'Purchase' }, 'a GRN saved before the master keeps its type');
   assert.throws(() => validateFields(field(byId.E7, 'docType'), {}), /Enter Document type/);
@@ -68,7 +69,7 @@ test('a type saved in the master is offered at once, and an inactive or deleted 
   try {
     assert.deepEqual(documentTypesFor('E8'), ['DEBIT NOTE', 'PURCHASE']);
     assert.deepEqual(documentTypesFor('E11'), ['CONSUMPTION']);
-    assert.deepEqual(documentTypesFor('E19'), ['STOCK TRANSFER', 'Inter Unit Transfer', 'Internal Transfer']);
+    assert.deepEqual(documentTypesFor('E19'), ['STOCK TRANSFER', 'Inter Unit Transfer']);
     assert.ok(byId.E8.fields.find(item => item.key === 'documentType').options.includes('DEBIT NOTE'));
   } finally { setSavedMaster('document-type-master', []); }
 });

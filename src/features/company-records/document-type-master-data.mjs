@@ -4,7 +4,7 @@ export default [
   { 'Document Type Name': 'CONSUMPTION', 'To be Used in (Module)': 'Vehicle fuel Issue', Status: 'Active' },
   { 'Document Type Name': 'GRN', 'To be Used in (Module)': 'GRN & Department Inspection', Status: 'Active' },
   { 'Document Type Name': 'Inter Unit Transfer', 'To be Used in (Module)': 'Inter Unit Transfer', Status: 'Active' },
-  { 'Document Type Name': 'Internal Transfer', 'To be Used in (Module)': 'Inter Unit Transfer', Status: 'Active' },
+  { 'Document Type Name': 'Internal Transfer', 'To be Used in (Module)': 'Internal Transfer', Status: 'Active' },
   { 'Document Type Name': 'ISSUE RETURN', 'To be Used in (Module)': 'ISSUE RETURN', Status: 'Active' },
   { 'Document Type Name': 'PURCHASE', 'To be Used in (Module)': 'Purchase Bill', Status: 'Active' },
   { 'Document Type Name': 'PURCHASE RETURN', 'To be Used in (Module)': 'Purchase Bill', Status: 'Active' },
