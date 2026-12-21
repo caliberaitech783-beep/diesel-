@@ -1,6 +1,6 @@
 // Live behaviour for the Diesel Purchase Order form: totals, rates, and the searchable indent and vendor.
 import { purchaseOrderTotals, rupeesInWords } from './purchase-order-totals.js';
-import { breakupAmounts, liftingLocations, pickRate, rateBreakup, ratesFor } from './purchase-order-rates.js';
+import { breakupAmounts, liftingLocations, pickRate, rateBreakup, ratesFor, percentText } from './purchase-order-rates.js';
 
 const form = document.querySelector('#entry-form[data-type="E2"]');
 if (form?.querySelector('[name="litres"]')) {
@@ -39,14 +39,14 @@ if (form?.querySelector('[name="litres"]')) {
       const line = document.createElement('tr');
       if (row.total) line.className = 'total';
       const head = Object.assign(document.createElement('th'), { scope: 'row', textContent: row.total ? 'Gross Invoice Rate / P.O. Amount' : row.label });
-      line.append(head, Object.assign(document.createElement('td'), { textContent: fourDp(row.rate) }), Object.assign(document.createElement('td'), { textContent: plain(row.amount) }));
+      line.append(head, Object.assign(document.createElement('td'), { textContent: percentText(row.percent) }), Object.assign(document.createElement('td'), { textContent: fourDp(row.rate) }), Object.assign(document.createElement('td'), { textContent: plain(row.amount) }));
       return line;
     }));
     // Round Off, worked out to bring the P.O. Amount to a whole rupee; a double-click lets it be typed.
     if (rows.length) {
       const line = document.createElement('tr'), cell = Object.assign(document.createElement('td'), { textContent: plain(roundOff), title: 'Double-click to type the round off' });
       line.className = 'po-roundoff'; line.dataset.roundoff = typed ? 'typed' : 'auto';
-      line.append(Object.assign(document.createElement('th'), { scope: 'row', textContent: typed ? 'Round Off (typed)' : 'Round Off' }), document.createElement('td'), cell);
+      line.append(Object.assign(document.createElement('th'), { scope: 'row', textContent: typed ? 'Round Off (typed)' : 'Round Off' }), document.createElement('td'), document.createElement('td'), cell);
       cell.addEventListener('dblclick', () => editRoundOff(cell, roundOff));
       breakupBox.querySelector('tbody').lastElementChild?.before(line);
     }

@@ -22,7 +22,7 @@ export function createSessionValidation({ validate, now = Date.now, grace = 10 *
         // Diesel restarts after every update; the confirmation kept in its database carries over the restart.
         let last = confirmed.get(grant);
         if (!last) { try { last = memory?.get(grant); } catch { last = undefined; } }
-        if (last && now() - last.at < grace) return last.result;
+        if (last && !Object.hasOwn(last.result?.profile || {}, 'dieselAccess') && now() - last.at < grace) return last.result;
         throw error;
       }
     }

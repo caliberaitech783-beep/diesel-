@@ -254,7 +254,7 @@ test('a saved purchase order downloads as a PDF with every section of the form',
   assert.deepEqual([...sheet.sections,...sheet.closing].map(([title])=>title),['Purchase Order Details','Indent','Vendor Details','Tax & Supply','Material Details','Freight & Logistics','Tolerance & Shortage','Record Information']);
   // An order saved with footer heads is shown in today's layout: no footer table, the heads as rows of the breakup, the same amount.
   assert.equal(sheet.footer,undefined);
-  assert.deepEqual(sheet.breakup,[['Basic rate','107.9527','43,18,109.60'],['Basic Excise Duty','7.8000','3,12,000.00'],['VAT','17.2472','6,89,886.33'],['Round Off','0.0000','0.07'],['Gross Invoice Rate / P.O. Amount','132.9999','53,19,996.00']]);
+  assert.deepEqual(sheet.breakup,[['Basic rate','','107.9527','43,18,109.60'],['Basic Excise Duty','','7.8000','3,12,000.00'],['VAT','14.9%','17.2472','6,89,886.33'],['Round Off','','0.0000','0.07'],['Gross Invoice Rate / P.O. Amount','','132.9999','53,19,996.00']]);
   assert.deepEqual(Object.fromEntries(sheet.sections[4][1]),{Particular:review.item,'Diesel Qty (L)':40000,'Gross Invoice Rate':132.9999,'P.O. Amount':'53,19,996.00'});
   assert.deepEqual(sheet.totals,[['P.O. Amount','53,19,996.00']]);
   assert.match(Object.fromEntries(sheet.sections[2][1]).Address,/GHUGGUS ROAD, CHANDRAPUR/);
