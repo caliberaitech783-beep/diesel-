@@ -15,7 +15,7 @@ export function menuForUrl(value) {
   if (path === '/entries/shell-parts.html') return null;
   if (path === '/entries/dashboard' || path.startsWith('/entries/dashboard/')) return 'Dashboard';
   if (path === '/entries/workspace') return 'Workspace';
-  if (/^\/entries\/(stock-statement|ledger)([/.]|$)/.test(path)) return 'Reports';
+  if (/^\/entries\/(stock-statement|ledger|reports|stock-movement-dump|payment-advice-report)([/.]|$)/.test(path)) return 'Reports';
   if (/^\/entries\/approvals([/.]|$)/.test(path) || /^\/(indent|po|payment)-approvals([/.]|$)/.test(path)) return 'My approvals';
   if (/^\/entries\/alerts([/.]|$)/.test(path)) return 'My alerts';
   if (/^\/(indent|po|payment|iut)-approvers([/.]|$)/.test(path) || /^\/(summary-recipients|payment-groups)([/.]|$)/.test(path)) return 'Administration';
@@ -27,7 +27,7 @@ export function menuForUrl(value) {
   return 'unassigned';
 }
 
-const destinations = {'Dashboard':'/entries/dashboard','Workspace':'/entries/workspace','All entries':'/entries','Master':'/?master=item-master','Master Data':'/master-data','My approvals':'/entries/approvals','My alerts':'/entries/alerts','Reports':'/entries/stock-statement','Administration':'/indent-approvers'};
+const destinations = {'Dashboard':'/entries/dashboard','Workspace':'/entries/workspace','All entries':'/entries','Master':'/?master=item-master','Master Data':'/master-data','My approvals':'/entries/approvals','My alerts':'/entries/alerts','Reports':'/entries/reports','Administration':'/indent-approvers'};
 export const dieselLanding = profile => apiMenus(profile).map(menu => destinations[menu]).find(Boolean);
 
 // The API enforces the union of desktop/mobile menus. Responsive menu links

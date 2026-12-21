@@ -2,11 +2,14 @@
 import { esc, page } from './entry-shell.mjs';
 import { icons } from './workspace-map.mjs';
 import { stockMovementDumpPath } from './stock-movement-dump.mjs';
+import { paymentAdviceReportPath } from './payment-advice-report.mjs';
 
 export const reportsPath = '/entries/reports';
 export const reportList = [
   { category: 'Stock', id: 'stock', icon: 'stock', reports: [{ name: 'Stock Movement Dump', href: stockMovementDumpPath,
     about: 'Every movement in the stock book, with the voucher of each document. Downloads as Excel.' }] },
+  { category: 'Accounts', id: 'accounts', icon: 'accounts', reports: [{ name: 'Payment Advice Report', href: paymentAdviceReportPath,
+    about: 'Every payment advice by status: open, waiting for approval or Treasury, released and returned.' }] },
 ];
 
 export function reportsPage(actor) {
