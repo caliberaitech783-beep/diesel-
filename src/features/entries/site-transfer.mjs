@@ -26,13 +26,13 @@ export const givingSite = doc => doc.data?.toSite, receivingSite = doc => doc.da
 // A person takes a step for a site they work at, or one they are allowed to open.
 export const transferParty = (actor, site) => siteKey(actor.site) === canonicalSite(site)
   || entrySiteDirectory(actor).some(row => row.allowed && canonicalSite(row.name) === canonicalSite(site));
-// Approve & Dispatch belongs to the people an administrator lists for the giving site. A site with nobody listed
-// is approved by the people who work there, so a request is never stuck for want of a list.
+// An Inter Unit Transfer needs no approval: anyone who works at the giving site dispatches it.
+// People an administrator lists for the giving site may also dispatch it from wherever they work.
 export function mayDispatchTransfer(actor, doc, approverLogins = actor.approverLogins) {
+  // The person who raised the request does not dispatch it to themselves.
+  if (doc.maker !== actor.id && transferParty(actor, givingSite(doc))) return true;
   const listed = approverLogins?.(givingSite(doc)) ?? [];
-  // A request its approvers approved with their OTPs is dispatched by whoever works at the giving site.
-  if (doc.result?.otpApproval && transferParty(actor, givingSite(doc))) return true;
-  return listed.length ? Boolean(actor.login) && listed.includes(String(actor.login).trim().toLowerCase()) : transferParty(actor, givingSite(doc));
+  return Boolean(actor.login) && listed.includes(String(actor.login).trim().toLowerCase());
 }
 // The receipt belongs to the person who raised the request and the others who work at that site.
 export const mayReceiveTransfer = (actor, doc) => doc.maker === actor.id || transferParty(actor, receivingSite(doc));
@@ -118,9 +118,7 @@ export function siteTransferStep({ doc, actor, body, action, all, files, today, 
   const name = 'The Inter Unit Transfer ' + formatIndentNumber(doc.number), d = doc.data, giver = givingSite(doc), receiver = receivingSite(doc), by = actor.employee?.name ?? actor.requestedBy ?? actor.name ?? actor.id;
   if (action === 'Dispatch transfer' || action === 'Reject request') {
     check(doc.status === 'Requested', name + ' is ' + doc.status.toLowerCase() + ', so it cannot be ' + (action === 'Reject request' ? 'rejected' : 'dispatched') + ' now.');
-    const listed = approverLogins?.(giver) ?? [];
-    check(mayDispatchTransfer(actor, doc, approverLogins), name + ' is approved and dispatched by ' + giver + ', the site that gives the diesel. '
-      + (listed.length ? 'Only the people on the Inter Unit Transfer approver list for ' + giver + ' can do this, and you are not on it. Ask a Diesel administrator to add you.' : 'You are working at ' + actor.site + '.'));
+    check(mayDispatchTransfer(actor, doc, approverLogins), name + ' is dispatched by ' + giver + ', the site that gives the diesel. You are working at ' + actor.site + '.');
     if (action === 'Reject request') {
       const reason = text(body.rejectReason, 'the reason the request is rejected', 2000);
       doc.result.dispatch = { decision: 'reject', reason, by, at: now.toISOString() };

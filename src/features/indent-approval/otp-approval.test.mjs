@@ -97,7 +97,7 @@ test('a Payment Advice waits for approval before Treasury, and an Inter Unit Tra
   const transfer = { ...base, id: 'c', type: 'E19', site: 'Majri', status: 'Requested', data: { fromSite: 'Majri OC', toSite: 'Sasti OC', litres: 10 }, result: {} };
   put(transfer);
   const giver = { site: 'Sasti', login: 'someone.at.sasti' };
-  assert.equal(mayDispatchTransfer(giver, transfer, () => ['store.head']), false, 'before approval only the listed approver dispatches');
+  assert.equal(mayDispatchTransfer(giver, transfer, () => ['store.head']), true, 'the giving site dispatches without an approval');
   store.decideTransfer('c', { status: 'approved', by: 'Store Head (OTP)' });
   const ready = store.read('c', 'Majri');
   assert.equal(ready.result.otpApproval.by, 'Store Head (OTP)');
