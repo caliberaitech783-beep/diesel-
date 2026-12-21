@@ -1,12 +1,69 @@
 export const dieselMenus = ['Dashboard', 'Workspace', 'All entries', 'Master', 'Master Data', 'My approvals', 'My alerts', 'Reports', 'Administration'];
+// Each main menu can be narrowed to some of its parts: a module, a report, a master or an approver page.
+// A part is kept as "Menu › Part". A menu ticked with none of its parts keeps all of them, so older accounts lose nothing.
+export const dieselParts = {
+  'All entries': ['Diesel indent', 'Purchase order', 'Payment advice', 'Delivery / Diversion Schedule', 'Material In/Gate Entry', 'GRN & Department Inspection',
+    'Inter Unit Transfer', 'Internal Transfer', 'Stock Journal', 'Inventory opening', 'Vehicle fuel issue', 'Purchase bill', 'Freight bill', 'Debit note', 'Voucher'],
+  Reports: ['Stock Statement', 'Ledger', 'Stock Movement Dump', 'Payment Advice Report'],
+  Master: ['Item Master', 'Account Master', 'Bank Master', 'Company Master', 'Cost Centre Master', 'Storage Location Master', 'Route Wise Diesel Master', 'Driver Master',
+    'Tax Master (TDS)', 'Location Master', 'GST Master', 'Depot Master', 'Rate Master', 'Approval Limit Master', 'Shift Master', 'Document Type Master'],
+  Administration: ['Indent approvers', 'PO approvers', 'Payment approvers', 'IUT approvers', 'Summary recipients', 'Payment groups'],
+};
+export const partKey = (menu, part) => menu + ' › ' + part;
+const allParts = new Set(Object.entries(dieselParts).flatMap(([menu, parts]) => parts.map(part => partKey(menu, part))));
+const entryTypes = { E1: 'Diesel indent', E2: 'Purchase order', E3: 'Payment advice', E4: 'Delivery / Diversion Schedule', E18: 'Material In/Gate Entry', E7: 'GRN & Department Inspection',
+  E19: 'Inter Unit Transfer', E20: 'Internal Transfer', E22: 'Stock Journal', E11: 'Vehicle fuel issue', E8: 'Purchase bill', E9: 'Freight bill', E23: 'Debit note', E21: 'Voucher' };
+const masterSlugs = { 'item-master': 'Item Master', 'account-master': 'Account Master', 'bank-master': 'Bank Master', 'cmll-master': 'Company Master', 'cost-centre-vehicle-master': 'Cost Centre Master',
+  'storage-location-master': 'Storage Location Master', 'route-wise-diesel-master': 'Route Wise Diesel Master', 'driver-master': 'Driver Master', 'tax-master-tds': 'Tax Master (TDS)',
+  'location-master': 'Location Master', 'gst-master': 'GST Master', 'supplier-depot-master': 'Depot Master', 'diesel-rate-master': 'Rate Master', 'approval-limit-master': 'Approval Limit Master',
+  'shift-master': 'Shift Master', 'document-type-master': 'Document Type Master' };
+// A record's type for /entries/record/:id links; the entries router sets it once its store is open.
+let recordType = () => undefined;
+export const setRecordTypeLookup = lookup => { recordType = typeof lookup === 'function' ? lookup : () => undefined; };
+
+// The part of a menu a URL opens, or null when it opens the menu as a whole (lists, lookups and the like).
+export function partForUrl(value) {
+  const url = new URL(String(value).replaceAll('&amp;', '&'), 'https://diesel.invalid');
+  const path = decodeURIComponent(url.pathname).replace(/\/+$/, '') || '/';
+  let match;
+  const entry = type => entryTypes[String(type).replace(/[A-C]$/, '').toUpperCase()] ?? (/^E10/i.test(type) ? 'Vehicle fuel issue' : undefined);
+  if ((match = path.match(/^\/entries\/(?:type|new|start)\/(E\d+[A-C]?)/i))) { const part = entry(match[1]); return part ? partKey('All entries', part) : null; }
+  if ((match = path.match(/^\/entries\/(?:record|approval|bank-file|accounting|delivery-schedule|freight-advice)\/([^/.]+)/))) { let type; try { type = recordType(match[1]); } catch { type = undefined; } const part = type && entry(type); return part ? partKey('All entries', part) : null; }
+  if (/^\/entries\/(inventory-opening|opening-stock)([/.]|$)/.test(path)) return partKey('All entries', 'Inventory opening');
+  if (/^\/entries\/fuel-issue([/.]|$)/.test(path)) return partKey('All entries', 'Vehicle fuel issue');
+  if (/^\/entries\/material-in([/.]|$)/.test(path)) return partKey('All entries', 'Material In/Gate Entry');
+  if (/^\/entries\/stock-statement([/.]|$)/.test(path)) return partKey('Reports', 'Stock Statement');
+  if (/^\/entries\/(ledger|party-ledger)([/.]|$)/.test(path)) return partKey('Reports', 'Ledger');
+  if (/^\/entries\/stock-movement-dump([/.]|$)/.test(path)) return partKey('Reports', 'Stock Movement Dump');
+  if (/^\/entries\/payment-advice-report([/.]|$)/.test(path)) return partKey('Reports', 'Payment Advice Report');
+  if ((match = path.match(/^\/(indent|po|payment|iut)-approvers([/.]|$)/))) return partKey('Administration', { indent: 'Indent approvers', po: 'PO approvers', payment: 'Payment approvers', iut: 'IUT approvers' }[match[1]]);
+  if (/^\/summary-recipients([/.]|$)/.test(path)) return partKey('Administration', 'Summary recipients');
+  if (/^\/payment-groups([/.]|$)/.test(path)) return partKey('Administration', 'Payment groups');
+  const slug = path === '/' ? url.searchParams.get('master') : path.match(/^\/api\/masters\/([^/]+)/)?.[1];
+  if (slug && masterSlugs[slug]) return partKey('Master', masterSlugs[slug]);
+  return null;
+}
+// The parts a selection allows in one menu: those ticked, or every part when the menu is ticked with none of its parts.
+export function allowedParts(selection, menu) {
+  const parts = (dieselParts[menu] ?? []).map(part => partKey(menu, part)), chosen = parts.filter(key => selection.includes(key));
+  return chosen.length ? chosen : selection.includes(menu) ? parts : [];
+}
+export const partAllowed = (selection, key) => !key || allowedParts(selection, key.split(' › ')[0]).includes(key);
+
 export const hasDieselPolicy = profile => Object.hasOwn(profile || {}, 'dieselAccess');
-const selection = raw => [...new Set((Array.isArray(raw) ? raw : []).filter(menu => dieselMenus.includes(menu)))];
+const selection = raw => {
+  const list = [...new Set((Array.isArray(raw) ? raw : []).filter(menu => dieselMenus.includes(menu) || allParts.has(menu)))];
+  // Ticking a part opens its menu as well.
+  for (const key of list) { const menu = key.split(' › ')[0]; if (allParts.has(key) && !list.includes(menu)) list.push(menu); }
+  return list;
+};
 export function permittedMenus(profile, view) {
   if (!hasDieselPolicy(profile)) return [...dieselMenus];
   if (profile.dieselAccess !== true) return [];
   return selection(profile[view === 'mobile' ? 'dieselMobileAccess' : 'dieselDesktopAccess']);
 }
 export const apiMenus = profile => [...new Set([...permittedMenus(profile, 'desktop'), ...permittedMenus(profile, 'mobile')])];
+export const menusOnly = list => list.filter(menu => dieselMenus.includes(menu));
 
 export function menuForUrl(value) {
   const url = new URL(String(value).replaceAll('&amp;', '&'), 'https://diesel.invalid');
@@ -28,7 +85,7 @@ export function menuForUrl(value) {
 }
 
 const destinations = {'Dashboard':'/entries/dashboard','Workspace':'/entries/workspace','All entries':'/entries','Master':'/?master=item-master','Master Data':'/master-data','My approvals':'/entries/approvals','My alerts':'/entries/alerts','Reports':'/entries/reports','Administration':'/indent-approvers'};
-export const dieselLanding = profile => apiMenus(profile).map(menu => destinations[menu]).find(Boolean);
+export const dieselLanding = profile => menusOnly(apiMenus(profile)).map(menu => destinations[menu]).find(Boolean);
 
 // The API enforces the union of desktop/mobile menus. Responsive menu links
 // follow their own selection, matching Pulse's two-view permission model.
@@ -41,10 +98,14 @@ export function decorateDieselMenus(html, profile) {
   }).join('');
   const tagged = html.replace(/<a\b([^>]*\bhref="([^\"]*)"[^>]*)>/gi, (tag, attributes, href) => {
     if (!href.startsWith('/') || href.startsWith('//')) return tag;
-    const index = dieselMenus.indexOf(menuForUrl(href));
-    return index < 0 ? tag : `<a data-diesel-menu="${index}"${attributes}>`;
+    const index = dieselMenus.indexOf(menuForUrl(href)), part = partForUrl(href);
+    // A module, report, master or approver page this account may not open is taken off the page, with its card.
+    const off = part && !partAllowed(desktop, part) ? (partAllowed(mobile, part) ? ' data-diesel-off="desktop"' : ' data-diesel-off="all"') : part && !partAllowed(mobile, part) ? ' data-diesel-off="mobile"' : '';
+    return index < 0 && !off ? tag : `<a${index < 0 ? '' : ` data-diesel-menu="${index}"`}${off}${attributes}>`;
   });
-  const style = `<style id="diesel-menu-access">${styles}</style>`;
+  const hide = selector => `${selector},:is(li,.ws-card,.rp-card,.nav-item,.card,.master-card):has(> ${selector}),:is(.ws-card,.master-card):has(> .ws-card-open${selector})`;
+  const parts = `[data-diesel-off="all"]{display:none!important}${hide('[data-diesel-off="all"]')}{display:none!important}@media(min-width:701px){${hide('[data-diesel-off="desktop"]')}{display:none!important}}@media(max-width:700px){${hide('[data-diesel-off="mobile"]')}{display:none!important}}`;
+  const style = `<style id="diesel-menu-access">${styles}${parts}</style>`;
   return tagged.includes('</head>') ? tagged.replace('</head>', `${style}</head>`) : style + tagged;
 }
 
@@ -56,7 +117,9 @@ export function installDieselMenuAccess(app, {verifySession}) {
       const profile = (await verifySession(request))?.profile;
       if (!hasDieselPolicy(profile)) return next();
       const menu = menuForUrl(request.originalUrl);
-      if (profile.dieselAccess !== true || (menu && !apiMenus(profile).includes(menu))) {
+      const part = partForUrl(request.originalUrl), lookup = /^(GET|HEAD)$/.test(request.method) && part?.startsWith('Master › ') && !/^\/\?|^\/$/.test(request.path);
+      // Masters stay readable as lookups for the forms; only their own page and changes to them follow the part ticks.
+      if (profile.dieselAccess !== true || (menu && !apiMenus(profile).includes(menu)) || (part && !lookup && !partAllowed(apiMenus(profile), part))) {
         return response.status(403).send('Your Pulse administrator has not enabled this Diesel menu for your account. Ask them to update Users & employees → Diesel.');
       }
       const send = response.send.bind(response);

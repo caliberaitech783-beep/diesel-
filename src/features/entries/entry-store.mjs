@@ -1085,6 +1085,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     // Every posted Vehicle fuel issue made on the Diesel Issue Register form, whichever site it is filed under.
     // Every saved entry of every site, for the Document Reference strip; opening one still checks access.
     everyEntry:()=>copies(all()),
+    typeOf:id=>all().find(row=>row.id===id)?.type,
     // Why an entry cannot be edited or deleted by this person now; empty when it can.
     changeRefusal:(id,actor,options)=>{ const doc=get(id); return doc?changeRefusal(doc,actor,options):'This entry is no longer there.'; },
     fuelIssues:()=>all().filter(row=>row.status==='Posted'&&isFuelIssue(row)),

@@ -40,3 +40,26 @@ test('direct denied requests never reach handlers, changed permissions take effe
     assert.equal(writes,1);
   } finally {server.close();}
 });
+
+test('a Diesel menu can be narrowed to some of its modules, reports, masters and approver pages', async () => {
+  const { partForUrl, allowedParts, partAllowed, setRecordTypeLookup, dieselParts } = await import('./menu-policy.mjs');
+  setRecordTypeLookup(id => ({ r1: 'E2', r2: 'E3' })[id]);
+  assert.equal(partForUrl('/entries/type/E2'), 'All entries › Purchase order');
+  assert.equal(partForUrl('/entries/new/E10B'), 'All entries › Vehicle fuel issue');
+  assert.equal(partForUrl('/entries/record/r2/payment'), 'All entries › Payment advice');
+  assert.equal(partForUrl('/entries/payment-advice-report?show=1'), 'Reports › Payment Advice Report');
+  assert.equal(partForUrl('/?master=diesel-rate-master'), 'Master › Rate Master');
+  assert.equal(partForUrl('/po-approvers'), 'Administration › PO approvers');
+  assert.equal(partForUrl('/entries'), null);
+  const narrowed = ['All entries', 'All entries › Purchase order'];
+  assert.deepEqual(allowedParts(narrowed, 'All entries'), ['All entries › Purchase order']);
+  assert.equal(allowedParts(['All entries'], 'All entries').length, dieselParts['All entries'].length, 'a menu ticked alone keeps every module');
+  assert.ok(partAllowed(narrowed, 'All entries › Purchase order'));
+  assert.ok(!partAllowed(narrowed, 'All entries › Payment advice'));
+  const profile = { dieselAccess: true, dieselDesktopAccess: ['All entries › Purchase order', 'Workspace'], dieselMobileAccess: [] };
+  assert.ok(apiMenus(profile).includes('All entries'), 'a ticked module opens its menu');
+  const html = decorateDieselMenus('<html><head></head><body><div class="ws-card"><a class="ws-card-open" href="/entries/type/E3">Pay</a></div><a href="/entries/type/E2">PO</a></body></html>', profile);
+  assert.match(html, /href="\/entries\/type\/E3"/); assert.match(html, /data-diesel-off="all"[^>]*href="\/entries\/type\/E3"|data-diesel-off="desktop"[^>]*href="\/entries\/type\/E3"/);
+  assert.doesNotMatch(html, /data-diesel-off="(all|desktop)"[^>]*href="\/entries\/type\/E2"/);
+  setRecordTypeLookup(null);
+});

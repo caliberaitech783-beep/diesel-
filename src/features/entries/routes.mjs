@@ -31,6 +31,7 @@ import { statementStorages } from './stock-statement.mjs';
 import { inventoryOpeningPage } from './inventory-opening-page.mjs';
 import { stockMovementDumpPage, dumpRows } from './stock-movement-dump.mjs';
 import { reportsPage } from './reports-page.mjs';
+import { setRecordTypeLookup } from '../application-access/menu-policy.mjs';
 import { paymentAdviceReportPage, adviceRows } from './payment-advice-report.mjs';
 import { OpeningError } from './inventory-opening.mjs';
 import { fileURLToPath } from 'node:url';
@@ -88,6 +89,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
   const breakdownOtps=new Map();
   // A Payment Advice waits for its approvers' OTPs when anyone is on the Payment approver list.
   const store=createEntryStore(db,{policyFor,siteFor,calendarFor,approverLogins,holdPayment:()=>Boolean(paymentApproval?.active())});
+  setRecordTypeLookup(store.typeOf);
   // Telegram notices were withdrawn. Remove the chat IDs they stored.
   db.exec('DROP TABLE IF EXISTS entry_notice_contacts');
   const inbox=assigned||opening ? null : createLocalApproval(db,store);
