@@ -5,6 +5,14 @@ import { createSessionValidation } from './session-validation.mjs';
 const grant = 'g'.repeat(43);
 const verified = { profile: { login: 'maker', dieselMasterAccess: [{ site: 'Jayant', role: 'maker' }] } };
 
+test('managed Diesel menu permissions never fall back to an older grant during a Pulse outage',async()=>{
+  let unavailable=false;
+  const sessions=createSessionValidation({pause:0,validate:async()=>{if(unavailable)throw new Error('offline');return {profile:{login:'operator',dieselAccess:true,dieselDesktopAccess:['Dashboard'],dieselMobileAccess:[]}};}});
+  await sessions.verify({method:'GET'},grant);
+  unavailable=true;
+  await assert.rejects(sessions.verify({method:'POST'},grant),/offline/);
+});
+
 test('handlers in one request share one in-flight Pulse validation; later requests recheck', async () => {
   let calls = 0, finish;
   const sessions = createSessionValidation({ validate() {

@@ -1,0 +1,42 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import express from 'express';
+import {once} from 'node:events';
+import {apiMenus,permittedMenus,menuForUrl,dieselLanding,decorateDieselMenus,installDieselMenuAccess} from './menu-policy.mjs';
+
+test('managed menus are a strict selection, API uses both views, legacy remains unchanged', () => {
+  const profile={dieselAccess:true,dieselDesktopAccess:['Dashboard','unknown'],dieselMobileAccess:['Reports']};
+  assert.deepEqual(apiMenus(profile),['Dashboard','Reports']);
+  assert.deepEqual(permittedMenus(profile,'mobile'),['Reports']);
+  assert.deepEqual(apiMenus({dieselAccess:false,dieselDesktopAccess:['Dashboard']}),[]);
+  assert.deepEqual(apiMenus({dieselAccess:true}),[]);
+  assert.equal(dieselLanding(profile),'/entries/dashboard');
+  assert.ok(apiMenus({}).includes('All entries'));
+  assert.equal(decorateDieselMenus('<head></head>',{}),'<head></head>');
+});
+test('pages, writes, exports and master APIs share the same menu boundary', () => {
+  for(const [path,menu] of [['/entries/new/E1','All entries'],['/entries/record/42/submit','All entries'],['/entries/export.xlsx','All entries'],['/api/masters/item-master/records','Master'],['/?master=item-master','Master'],['/pulse-masters/download?master=employee','Master Data'],['/masters-workspace/api/masters/item-master','Master Data'],['/entries/ledger.xlsx','Reports'],['/po-approvers/remove','Administration'],['/payment-approvals/decide','My approvals']])assert.equal(menuForUrl(path),menu,path);
+  assert.equal(menuForUrl('/unrecognized'),'unassigned');
+});
+test('direct denied requests never reach handlers, changed permissions take effect next request', async () => {
+  let profile={login:'operator',dieselAccess:true,dieselDesktopAccess:['Dashboard'],dieselMobileAccess:[]},writes=0;
+  const app=express();
+  installDieselMenuAccess(app,{verifySession:async()=>({profile})});
+  app.get('/entries/dashboard',(_req,res)=>res.send('<html><head></head><a href="/entries/dashboard">Dashboard</a><a href="/entries">All entries</a></html>'));
+  app.post('/entries/record/42/submit',(_req,res)=>{writes++;res.send('saved');});
+  const server=app.listen(0,'127.0.0.1');
+  await once(server,'listening');
+  const base=`http://127.0.0.1:${server.address().port}`;
+  try {
+    assert.equal((await fetch(base+'/entries/record/42/submit',{method:'POST'})).status,403);
+    assert.equal(writes,0);
+    const allowed=await fetch(base+'/entries/dashboard');
+    assert.equal(allowed.status,200);
+    assert.match(await allowed.text(),/data-diesel-menu="0"/);
+    profile={...profile,dieselAccess:false};
+    assert.equal((await fetch(base+'/entries/dashboard')).status,403);
+    profile={login:'legacy'};
+    assert.equal((await fetch(base+'/entries/record/42/submit',{method:'POST'})).status,200);
+    assert.equal(writes,1);
+  } finally {server.close();}
+});

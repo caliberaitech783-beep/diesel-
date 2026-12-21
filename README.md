@@ -1,5 +1,7 @@
 # Diesel
 
+Pulse **Users & employees → Diesel** can enable or disable each employee's login and select desktop/mobile menus separately. Verified profiles with `dieselAccess` use `dieselDesktopAccess` and `dieselMobileAccess`; the server enforces their union for pages, writes and downloads, while responsive links follow each view. Empty menus deny all pages. Legacy profiles without the field retain existing behavior. Site, approval and administrator rules still apply. The policy lives under `src/features/application-access/`. Managed permissions require a fresh Pulse answer during outages rather than reusing an older permission grant.
+
 **Location Master** in Master and Master Data is the Pulse site directory (the `site` feed). The older Diesel Location Master is no longer listed; its saved records remain available to storage and Entry workflows.
 
 Cost Centre Master means **vehicles + equipment**. Its Master Data includes the visible Pulse Equipment Master assets and refreshes from the same live copy. A saved Diesel record with the same code, fleet number or registration appears once with its Diesel settings. Registration is optional for equipment without one. Pulse reference rows open read-only; fuel capacity, ownership, meter readings and approval rules are not inferred from the equipment feed. The projection and duplicate matching live under `src/features/cost-centres/`.
