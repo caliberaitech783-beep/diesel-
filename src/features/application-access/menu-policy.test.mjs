@@ -63,3 +63,26 @@ test('a Diesel menu can be narrowed to some of its modules, reports, masters and
   assert.doesNotMatch(html, /data-diesel-off="(all|desktop)"[^>]*href="\/entries\/type\/E2"/);
   setRecordTypeLookup(null);
 });
+
+test('Create, Edit and Delete can be given per module; older selections keep every action', async () => {
+  const { actionAllowed, actionForRequest, setRecordTypeLookup } = await import('./menu-policy.mjs');
+  const po = 'All entries › Purchase order';
+  assert.ok(actionAllowed(['All entries'], po, 'Delete'), 'an account saved before the action ticks keeps every action');
+  const rights = ['All entries', po, po + ' › Create', 'All entries › Diesel indent'];
+  assert.ok(actionAllowed(rights, po, 'Create'));
+  assert.ok(!actionAllowed(rights, po, 'Edit'));
+  assert.ok(!actionAllowed(rights, 'All entries › Diesel indent', 'Create'), 'a module ticked without Create is view only');
+  assert.ok(!actionAllowed(rights, 'All entries › Payment advice', 'Create'));
+  assert.equal(actionForRequest('GET', '/entries/new/E2'), 'Create');
+  assert.equal(actionForRequest('POST', '/entries/record/x1/delete'), 'Delete');
+  assert.equal(actionForRequest('PUT', '/api/masters/diesel-rate-master/records/abc'), 'Edit');
+  assert.equal(actionForRequest('GET', '/entries/record/x1'), null);
+  setRecordTypeLookup(id => ({ r1: 'E2' })[id]);
+  const profile = { dieselAccess: true, dieselDesktopAccess: rights, dieselMobileAccess: rights };
+  const html = decorateDieselMenus('<html><head></head><body><a href="/entries/new/E2">New PO</a><a href="/entries/new/E1">New indent</a><a class="row-action" href="/entries/record/r1#edit">Edit</a></body></html>', profile, po);
+  assert.doesNotMatch(html, /data-diesel-off="all"[^>]*href="\/entries\/new\/E2"/);
+  assert.match(html, /data-diesel-off="all"[^>]*href="\/entries\/new\/E1"/);
+  assert.match(html, /data-diesel-off="all"[^>]*href="\/entries\/record\/r1#edit"/);
+  assert.match(html, /\[data-record-edit\]\{display:none!important\}/);
+  setRecordTypeLookup(null);
+});

@@ -31,7 +31,7 @@ import { statementStorages } from './stock-statement.mjs';
 import { inventoryOpeningPage } from './inventory-opening-page.mjs';
 import { stockMovementDumpPage, dumpRows } from './stock-movement-dump.mjs';
 import { reportsPage } from './reports-page.mjs';
-import { setRecordTypeLookup } from '../application-access/menu-policy.mjs';
+import { setRecordTypeLookup, partForUrl, actionAllowed, actionRefusal } from '../application-access/menu-policy.mjs';
 import { paymentAdviceReportPage, adviceRows } from './payment-advice-report.mjs';
 import { OpeningError } from './inventory-opening.mjs';
 import { fileURLToPath } from 'node:url';
@@ -940,6 +940,11 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
       return res.status(403).json({error:'Sign in with the Pulse account that prepared this action.'});
     }
     if (req.body.type!==undefined && !allowedType(req.body.type)) return res.sendStatus(404);
+    // A new document needs the Create right for its module in Pulse Users & employees → Diesel.
+    if (req.dieselRights && req.body.type!==undefined && !store.typeOf(req.params.id)) {
+      const part=partForUrl('/entries/type/'+req.body.type);
+      if (part && !actionAllowed(req.dieselRights,part,'Create')) return res.status(403).json({error:actionRefusal(part,'Create')});
+    }
     if ((req.body.action==='Save indent'||(req.body.type==='E1'&&req.body.action==='Save draft')) && req.body.site!==actor.site) {
       return res.status(422).json({error:'Select a location before saving this indent.'});
     }

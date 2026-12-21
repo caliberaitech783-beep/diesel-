@@ -49,12 +49,40 @@ export function allowedParts(selection, menu) {
   return chosen.length ? chosen : selection.includes(menu) ? parts : [];
 }
 export const partAllowed = (selection, key) => !key || allowedParts(selection, key.split(' › ')[0]).includes(key);
+// Create, Edit and Delete for a part: kept as "Menu › Part › Create" and so on. A selection with no such keys at all
+// comes from before they existed, and keeps every action on the parts it may open.
+export const dieselActions = ['Create', 'Edit', 'Delete'];
+const actionKey = /^(.+ › .+) › (Create|Edit|Delete)$/;
+export function actionAllowed(selection, part, action) {
+  if (!part) return true;
+  if (!partAllowed(selection, part)) return false;
+  if (!selection.some(key => actionKey.test(key))) return true;
+  return selection.includes(part + ' › ' + action);
+}
+export const actionRefusal = (part, action) => 'You do not have the right to ' + action.toLowerCase() + ' in ' + part.split(' › ').slice(1).join(' › ') + '. Ask your Pulse administrator to update Users & employees → Diesel.';
+// The action a request takes on a part, or null for reading it.
+export function actionForRequest(method, value) {
+  const path = new URL(String(value), 'https://diesel.invalid').pathname;
+  if (/^\/entries\/(new|start)\//.test(path)) return 'Create';
+  if (method === 'POST' && /^\/entries\/record\/[^/]+\/edit$/.test(path)) return 'Edit';
+  if (method === 'POST' && /^\/entries\/record\/[^/]+\/delete$/.test(path)) return 'Delete';
+  if (/^\/api\/masters\/[^/]+\/records\/?$/.test(path) && method === 'POST') return 'Create';
+  if (/^\/api\/masters\/[^/]+\/records\/[^/]+$/.test(path) && (method === 'PUT' || method === 'PATCH')) return 'Edit';
+  if (/^\/api\/masters\/[^/]+\/records\/[^/]+\/delete$/.test(path) && method === 'POST') return 'Delete';
+  return null;
+}
+
 
 export const hasDieselPolicy = profile => Object.hasOwn(profile || {}, 'dieselAccess');
 const selection = raw => {
-  const list = [...new Set((Array.isArray(raw) ? raw : []).filter(menu => dieselMenus.includes(menu) || allParts.has(menu)))];
+  const known = key => dieselMenus.includes(key) || allParts.has(key) || (actionKey.test(key) && allParts.has(key.replace(actionKey, '$1')));
+  const list = [...new Set((Array.isArray(raw) ? raw : []).filter(known))];
   // Ticking a part opens its menu as well.
-  for (const key of list) { const menu = key.split(' › ')[0]; if (allParts.has(key) && !list.includes(menu)) list.push(menu); }
+  for (const key of [...list]) {
+    const part = key.replace(actionKey, '$1'), menu = key.split(' › ')[0];
+    if (part !== key && !list.includes(part)) list.push(part);
+    if (allParts.has(part) && !list.includes(menu)) list.push(menu);
+  }
   return list;
 };
 export function permittedMenus(profile, view) {
@@ -89,7 +117,7 @@ export const dieselLanding = profile => menusOnly(apiMenus(profile)).map(menu =>
 
 // The API enforces the union of desktop/mobile menus. Responsive menu links
 // follow their own selection, matching Pulse's two-view permission model.
-export function decorateDieselMenus(html, profile) {
+export function decorateDieselMenus(html, profile, pagePart = null) {
   if (!hasDieselPolicy(profile)) return html;
   const desktop = permittedMenus(profile, 'desktop'), mobile = permittedMenus(profile, 'mobile');
   const styles = dieselMenus.map((menu, index) => {
@@ -99,13 +127,18 @@ export function decorateDieselMenus(html, profile) {
   const tagged = html.replace(/<a\b([^>]*\bhref="([^\"]*)"[^>]*)>/gi, (tag, attributes, href) => {
     if (!href.startsWith('/') || href.startsWith('//')) return tag;
     const index = dieselMenus.indexOf(menuForUrl(href)), part = partForUrl(href);
-    // A module, report, master or approver page this account may not open is taken off the page, with its card.
-    const off = part && !partAllowed(desktop, part) ? (partAllowed(mobile, part) ? ' data-diesel-off="desktop"' : ' data-diesel-off="all"') : part && !partAllowed(mobile, part) ? ' data-diesel-off="mobile"' : '';
+    // A module, report, master or approver page this account may not open is taken off the page, with its card;
+    // so is a New, Edit or Delete link for a part this account may not create in, edit or delete.
+    const action = /^\/entries\/(new|start)\//.test(href) ? 'Create' : /#edit$/.test(href) ? 'Edit' : /#delete$/.test(href) ? 'Delete' : null;
+    const may = list => action ? actionAllowed(list, part, action) : partAllowed(list, part);
+    const off = part && !may(desktop) ? (may(mobile) ? ' data-diesel-off="desktop"' : ' data-diesel-off="all"') : part && !may(mobile) ? ' data-diesel-off="mobile"' : '';
     return index < 0 && !off ? tag : `<a${index < 0 ? '' : ` data-diesel-menu="${index}"`}${off}${attributes}>`;
   });
   const hide = selector => `${selector},:is(li,.ws-card,.rp-card,.nav-item,.card,.master-card):has(> ${selector}),:is(.ws-card,.master-card):has(> .ws-card-open${selector})`;
   const parts = `[data-diesel-off="all"]{display:none!important}${hide('[data-diesel-off="all"]')}{display:none!important}@media(min-width:701px){${hide('[data-diesel-off="desktop"]')}{display:none!important}}@media(max-width:700px){${hide('[data-diesel-off="mobile"]')}{display:none!important}}`;
-  const style = `<style id="diesel-menu-access">${styles}${parts}</style>`;
+  const page = pagePart && pagePart.startsWith('All entries › ') ? ['Edit', 'Delete'].filter(action => !actionAllowed([...new Set([...desktop, ...mobile])], pagePart, action)) : [];
+  const controls = page.map(action => `[data-record-${action.toLowerCase()}]{display:none!important}`).join('');
+  const style = `<style id="diesel-menu-access">${styles}${parts}${controls}</style>`;
   return tagged.includes('</head>') ? tagged.replace('</head>', `${style}</head>`) : style + tagged;
 }
 
@@ -117,13 +150,19 @@ export function installDieselMenuAccess(app, {verifySession}) {
       const profile = (await verifySession(request))?.profile;
       if (!hasDieselPolicy(profile)) return next();
       const menu = menuForUrl(request.originalUrl);
-      const part = partForUrl(request.originalUrl), lookup = /^(GET|HEAD)$/.test(request.method) && part?.startsWith('Master › ') && !/^\/\?|^\/$/.test(request.path);
+      const part = partForUrl(request.originalUrl), action = actionForRequest(request.method, request.originalUrl), lookup = /^(GET|HEAD)$/.test(request.method) && part?.startsWith('Master › ') && !/^\/\?|^\/$/.test(request.path);
       // Masters stay readable as lookups for the forms; only their own page and changes to them follow the part ticks.
       if (profile.dieselAccess !== true || (menu && !apiMenus(profile).includes(menu)) || (part && !lookup && !partAllowed(apiMenus(profile), part))) {
         return response.status(403).send('Your Pulse administrator has not enabled this Diesel menu for your account. Ask them to update Users & employees → Diesel.');
       }
+      if (part && action && !actionAllowed(apiMenus(profile), part, action)) {
+        const words = actionRefusal(part, action);
+        return request.method === 'GET' ? response.status(403).send(words) : response.status(403).json({ error: words });
+      }
       const send = response.send.bind(response);
-      response.send = body => send(typeof body === 'string' && /<(?:!doctype|html|head|template)\b/i.test(body) ? decorateDieselMenus(body, profile) : body);
+      // Entry saves check Create against the document's own type, which only the entries router knows.
+      request.dieselRights = apiMenus(profile);
+      response.send = body => send(typeof body === 'string' && /<(?:!doctype|html|head|template)\b/i.test(body) ? decorateDieselMenus(body, profile, part) : body);
       next();
     } catch (error) { next(error); }
   });
