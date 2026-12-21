@@ -133,7 +133,7 @@ test('an Internal Transfer moves stock between storages of one site and is refus
   db.close();
 });
 
-test('only the people listed for the giving site approve its requests, and each side is told what is waiting for it', async () => {
+test('an Inter Unit Transfer needs no approval: the giving site and anyone listed for it dispatch it, and each side is told what is waiting for it', async () => {
   const db = openDieselDatabase(':memory:'), listed = { 'Jayant OC': ['anil'] };
   const approverLogins = site => listed[site] ?? [];
   const entries = createEntryStore(db, { approverLogins }), id = randomUUID();
@@ -144,13 +144,11 @@ test('only the people listed for the giving site approve its requests, and each 
   let doc = entries.write(id, asker, { type: 'E19', action: 'Submit', day, rev: 0, data: request });
   assert.deepEqual(entries.transferNotices(approver).map(notice => [notice.kind, notice.id]), [['approve', id]], 'the listed approver is told');
   assert.match(entries.transferNotices(approver)[0].text, /Dudhichua OC asks Jayant OC for 5,000 L/);
-  assert.deepEqual(entries.transferNotices(colleague), [], 'a person at the giving site who is not listed is not');
+  assert.deepEqual(entries.transferNotices(colleague).map(notice => notice.kind), ['approve'], 'a person at the giving site is told too');
   assert.deepEqual(entries.transferNotices(asker), [], 'the requester has nothing to do yet');
-  assert.throws(() => entries.write(id, colleague, { action: 'Dispatch transfer', rev: doc.rev, ...dispatch }), /Only the people on the Inter Unit Transfer approver list for Jayant OC can do this, and you are not on it/);
   assert.equal(entries.read(id, approver.site, approver).id, id, 'the approver opens it from any site');
-  const waiting = detailPage({ ...colleague, approverLogins }, doc, [doc], [], null);
-  assert.match(waiting, /Only the people on the Inter Unit Transfer approver list for Jayant OC can open the dispatch boxes/);
-  assert.doesNotMatch(waiting, /name="approvedQty"/);
+  const waiting = detailPage({ ...colleague, approverLogins, transferStock: entries.transferStock(id) }, doc, [doc], [], null);
+  assert.match(waiting, /name="approvedQty"/, 'the giving site opens the dispatch boxes without an approval');
   const open = detailPage({ ...approver, approverLogins, transferStock: entries.transferStock(id) }, doc, [doc], [], null);
   assert.match(open, /name="approvedQty"/);
   assert.match(open, /<option value="JCS 1">JCS 1 · JAYANT CAMP STORAGE 1 · 9,000\.00 L<\/option>/, 'the storage list is the giving site’s, with its stock');

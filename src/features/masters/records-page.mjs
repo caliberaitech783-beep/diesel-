@@ -134,7 +134,12 @@ export function recordsPage({ prefix = '', master, rows, actor, record, project,
   if (!submissionsOnly && editingAllowed && record && !['pending_deactivation','pending_deletion','deleted'].includes(record.status)) actions.push(record.status === 'inactive' ? '<button type="button" data-action="reactivate">Request reactivation</button>' : '<button type="button" data-action="deactivate">Request deactivation</button>');
   if (editingAllowed && deletingAllowed && record && !['pending_deletion','deleted'].includes(record.status)) actions.push('<button type="button" class="record-delete" data-delete-record>Delete record</button>');
   if (dialog) actions.push('<button type="button" data-dialog-cancel>Cancel</button>');
-  const heading = `<h1 id="workspace-title">${record ? escape(record.name) : 'New ' + escape(master.name) + ' record'}</h1>`;
+  // A saved rate waiting for approval says so, with the page where its OTP is typed.
+  const approval = master.slug === 'diesel-rate-master' ? record?.rateApproval : null;
+  const approvalNote = approval && approval.status !== 'approved' ? `<p class="rate-approval-note" style="margin:8px 0;padding:10px 14px;border-radius:10px;background:${approval.status === 'waiting' ? '#fdf3dc;color:#a16207' : '#fdecec;color:#b91c1c'};font-weight:600">${approval.status === 'waiting'
+    ? 'Waiting for approval. Purchase orders keep the rate approved before this change until it is approved. <a href="/rate-approval/' + escape(record.id) + '">Type the approver\'s OTP</a>'
+    : 'Declined' + (approval.by ? ' by ' + escape(approval.by) : '') + (approval.reason ? ': ' + escape(approval.reason) : '') + '. Correct the rate and save it again.'}</p>` : '';
+  const heading = `<h1 id="workspace-title">${record ? escape(record.name) : 'New ' + escape(master.name) + ' record'}</h1>${approvalNote}`;
   let content = editing ? `
     ${dialog ? '' : submissionsOnly || master.slug === 'item-master' ? mastersMenuLink(mastersHome) : `<a class="masters-back" href="${home}">← Back to records</a>`}
     <div class="item-form-header">${heading}${!dialog && editingAllowed ? `<a class="new-entry" href="${home}&amp;new=1" title="Start a blank ${escape(master.name)} record">+ New entry</a>` : ''}${itemFileMenu(editable)}</div>

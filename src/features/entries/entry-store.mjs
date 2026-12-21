@@ -40,7 +40,7 @@ const unpack = row => row && JSON.parse(row.document);
 const finalStates = ['Posted','Superseded'];
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 const visible = (doc,site) => doc.site===site || (doc.type==='E12' && doc.result.destination===site && !['Draft','Returned'].includes(doc.status)) || transferSeenAt(doc,site);
-export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undefined, undefined, day), siteFor, calendarFor, approverLogins, holdPayment = () => false } = {}) {
+export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undefined, undefined, day), siteFor, calendarFor, approverLogins, holdPayment = () => false, holdGrn = () => false } = {}) {
   db.exec(`CREATE TABLE IF NOT EXISTS entry_review_docs(id TEXT PRIMARY KEY,document TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS entry_review_requests(token TEXT PRIMARY KEY,doc TEXT,actor TEXT);
     CREATE TABLE IF NOT EXISTS entry_review_history(seq INTEGER PRIMARY KEY,doc TEXT,actor TEXT,action TEXT,stamp TEXT,snapshot TEXT);
@@ -564,6 +564,8 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     // With people on the Payment approver list, an advice waits for their OTPs before it reaches Treasury.
     if (doc.type==='E3' && !doc.result.paymentApprovedBy && holdPayment(doc)) { doc.status='Awaiting approval'; return; }
     if (doc.type==='E3') { doc.status='Awaiting Treasury';doc.result.bankFileAt=new Date().toISOString(); return; }
+    // With people on the GRN approver list, a GRN waits for one of their OTPs before its diesel goes into stock.
+    if (doc.type==='E7' && !doc.result.grnApprovedBy && holdGrn(doc)) { doc.status='Awaiting approval'; return; }
     book(doc,doc.result.moves);
     if (doc.type==='E12') { doc.status='In transit';return; }
     // A request for diesel waits for the sending site; nothing is posted until the diesel is received.
@@ -966,6 +968,20 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     else return false;
     return true;
   }
+  // A GRN decided by its approvers: approval posts it into stock with its purchase voucher; a rejection returns it.
+  function decideGrn(id,{status,by,reason}) {
+    const doc=get(id);
+    if (!doc || doc.type!=='E7' || doc.status!=='Awaiting approval') return false;
+    const name=by||'Approver';
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      if (status==='approved') { doc.result={...doc.result,grnApprovedBy:name}; finish(doc); persist(doc,name,'Approved with OTP'); }
+      else if (status==='declined') { doc.status='Returned'; doc.result={...doc.result,declinedBy:name}; persist(doc,name,'Rejected'+(reason?' · '+reason:'')); }
+      else { db.exec('ROLLBACK'); return false; }
+      db.exec('COMMIT');
+    } catch (error) { db.exec('ROLLBACK'); throw error; }
+    return true;
+  }
   // An Inter Unit Transfer request approved with its approvers' OTPs may be dispatched by the giving site; rejected, it closes.
   function decideTransfer(id,{status,by,reason}) {
     const doc=get(id);
@@ -1076,7 +1092,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
   rebuildPaymentVouchers();
   retireFreightAdvices(['CMLL/DNF/MOB/26-27/00001']);
   const editRefusal=(id,actor,{admin=false}={})=>{ const doc=get(id); return doc?changeRefusal(doc,actor,{admin,verb:'edited'}):'This entry is no longer there.'; };
-  return {read,write,remove,editRefusal,removeFreightAdvice,fresh,openIndent,definition,stockPicture,storageBalances,dayFor,approveIndent,decideOrder,decidePayment,decideTransfer,savePayment,previewPayment,
+  return {read,write,remove,editRefusal,removeFreightAdvice,fresh,openIndent,definition,stockPicture,storageBalances,dayFor,approveIndent,decideOrder,decideGrn,decidePayment,decideTransfer,savePayment,previewPayment,
     paymentReferences:(actor,query)=>paymentReferences(paymentContext(actor,query),all()),
     transferStock:exclude=>stockNow(exclude),
     // Every movement in or out of a storage, in date order, for the Stock Statement.
