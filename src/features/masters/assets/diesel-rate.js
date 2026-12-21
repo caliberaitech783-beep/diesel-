@@ -45,7 +45,7 @@ function showRates() {
     const disc = num(inputs.postSaleDiscount), freight = delivered ? 0 : num(inputs.freight);
     breakup.innerHTML = result ? [['Basic', num(inputs.basic)], ['− Disc. on basic', num(inputs.discount)], ['+ Excise', num(inputs.excise)], ['+ Addl. Excise', num(inputs.additionalExcise)],
       ['+ SAED', num(inputs.specialExcise)], ['+ AID', num(inputs.aid)], ['+ VAT ' + num(inputs.cstRate) + '%', result.cst], ['= Landed', result.landed],
-      ['− VAT (not in landed cost)', result.cst], ['− Discount' + (type ? ' (' + type + ')' : ''), disc], ['= Gross Landed', result.gross], ['+ Freight', freight], ['= Net Landed', result.net]]
+      ['− Discount' + (type ? ' (' + type + ')' : ''), disc], ['= Gross Landed', result.gross], ['+ Freight', freight], ['= Net Landed', result.net]]
       .map(([label, value]) => `<span>${label}: <b>${/Landed/.test(label) ? f5(value) : f4(value)}</b></span>`).join('<span class="rm-pipe">|</span>')
       : `<span class="field-hint">${inputs.basic?.value ? 'Check the figures: a rate cannot be negative and the landed cost must stay above 0.' : 'Enter Basic rate to see the cost break-up.'}</span>`;
   }

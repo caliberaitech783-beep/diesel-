@@ -7,17 +7,17 @@ test('the Rate Master follows the template: typed CST %, CST amount to 4 decimal
   assert.equal(cstPercent, 14.9, 'a rate saved before CST (%) had a box was worked at 14.9%');
   // CST = 14.9% of (117.22176 + 1.8 + 2 + 0 + 4) = 18.62824224, rounded to 4 decimals.
   const sheet = { basic: '117.22176', excise: '1.8', additionalExcise: '2', specialExcise: '0', aid: '4', cstRate: '14.9', freight: '5.90', postSaleDiscount: '0', basis: 'EXMI' };
-  // Gross and net landed cost leave out the CST amount; every other term counts.
-  assert.deepEqual(rateSheet(sheet), { cst: 18.6282, landed: 143.64996, gross: 125.02176, net: 130.92176 });
+  // Gross and net landed cost take VAT at its VAT %, with every other term.
+  assert.deepEqual(rateSheet(sheet), { cst: 18.6282, landed: 143.64996, gross: 143.64996, net: 149.54996 });
   assert.equal(rateSheet({ ...sheet, cstRate: '5' }).cst, 6.2511, 'the CST percent is the one typed');
   assert.equal(rateSheet({ ...sheet, cstRate: '' }).cst, 0, 'a blank CST percent means no CST');
   // The discount on basic price comes off the Landed Rate, not off the amount CST is worked on.
-  assert.deepEqual(rateSheet({ ...sheet, discount: '1.65' }), { cst: 18.6282, landed: 141.99996, gross: 123.37176, net: 129.27176 });
+  assert.deepEqual(rateSheet({ ...sheet, discount: '1.65' }), { cst: 18.6282, landed: 141.99996, gross: 141.99996, net: 147.89996 });
   for (const discountType of ['Post sale', 'Delivered']) {
-    assert.deepEqual(rateSheet({ ...sheet, discountType, postSaleDiscount: '2' }), { cst: 18.6282, landed: 143.64996, gross: 123.02176, net: 128.92176 });
+    assert.deepEqual(rateSheet({ ...sheet, discountType, postSaleDiscount: '2' }), { cst: 18.6282, landed: 143.64996, gross: 141.64996, net: 147.54996 });
   }
   assert.equal(rateSheet({ ...sheet, postSaleDiscount: '2' }), null, 'an amount needs its type');
-  assert.deepEqual(rateSheet({ ...sheet, basis: 'Delivered' }), { cst: 18.6282, landed: 143.64996, gross: 125.02176, net: 125.02176 }, 'a Delivered price has no freight');
+  assert.deepEqual(rateSheet({ ...sheet, basis: 'Delivered' }), { cst: 18.6282, landed: 143.64996, gross: 143.64996, net: 143.64996 }, 'a Delivered price has no freight');
   assert.deepEqual(rateSheet({ basic: 100 }), { cst: 0, landed: 100, gross: 100, net: 100 }, 'every box but the basic rate may be left blank');
   for (const invalid of [{ ...sheet, basic: '0' }, { ...sheet, basic: '' }, { ...sheet, excise: '-1' }, { ...sheet, aid: 'x' }, { ...sheet, cstRate: '101' },
     { ...sheet, discount: '500' }, { ...sheet, discountType: 'Post sale', postSaleDiscount: '500' }, { ...sheet, freight: '-1' }]) {
