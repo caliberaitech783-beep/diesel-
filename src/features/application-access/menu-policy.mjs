@@ -7,7 +7,7 @@ export const dieselParts = {
   Reports: ['Stock Statement', 'Ledger', 'Stock Movement Dump', 'Payment Advice Report'],
   Master: ['Item Master', 'Account Master', 'Bank Master', 'Company Master', 'Cost Centre Master', 'Storage Location Master', 'Route Wise Diesel Master', 'Driver Master',
     'Tax Master (TDS)', 'Location Master', 'GST Master', 'Depot Master', 'Rate Master', 'Approval Limit Master', 'Shift Master', 'Document Type Master'],
-  Administration: ['Indent approvers', 'PO approvers', 'Payment approvers', 'IUT approvers', 'Summary recipients', 'Payment groups'],
+  Administration: ['Indent approvers', 'PO approvers', 'Payment approvers', 'GRN approvers', 'IUT approvers', 'Summary recipients', 'Payment groups'],
 };
 export const partKey = (menu, part) => menu + ' › ' + part;
 const allParts = new Set(Object.entries(dieselParts).flatMap(([menu, parts]) => parts.map(part => partKey(menu, part))));
@@ -36,7 +36,7 @@ export function partForUrl(value) {
   if (/^\/entries\/(ledger|party-ledger)([/.]|$)/.test(path)) return partKey('Reports', 'Ledger');
   if (/^\/entries\/stock-movement-dump([/.]|$)/.test(path)) return partKey('Reports', 'Stock Movement Dump');
   if (/^\/entries\/payment-advice-report([/.]|$)/.test(path)) return partKey('Reports', 'Payment Advice Report');
-  if ((match = path.match(/^\/(indent|po|payment|iut)-approvers([/.]|$)/))) return partKey('Administration', { indent: 'Indent approvers', po: 'PO approvers', payment: 'Payment approvers', iut: 'IUT approvers' }[match[1]]);
+  if ((match = path.match(/^\/(indent|po|payment|grn|iut)-approvers([/.]|$)/))) return partKey('Administration', { indent: 'Indent approvers', po: 'PO approvers', payment: 'Payment approvers', grn: 'GRN approvers', iut: 'IUT approvers' }[match[1]]);
   if (/^\/summary-recipients([/.]|$)/.test(path)) return partKey('Administration', 'Summary recipients');
   if (/^\/payment-groups([/.]|$)/.test(path)) return partKey('Administration', 'Payment groups');
   const slug = path === '/' ? url.searchParams.get('master') : path.match(/^\/api\/masters\/([^/]+)/)?.[1];
@@ -73,9 +73,9 @@ export function menuForUrl(value) {
   if (path === '/entries/dashboard' || path.startsWith('/entries/dashboard/')) return 'Dashboard';
   if (path === '/entries/workspace') return 'Workspace';
   if (/^\/entries\/(stock-statement|ledger|reports|stock-movement-dump|payment-advice-report)([/.]|$)/.test(path)) return 'Reports';
-  if (/^\/entries\/approvals([/.]|$)/.test(path) || /^\/(indent|po|payment)-approvals([/.]|$)/.test(path)) return 'My approvals';
+  if (/^\/entries\/approvals([/.]|$)/.test(path) || /^\/(indent|po|payment|grn)-approvals([/.]|$)/.test(path)) return 'My approvals';
   if (/^\/entries\/alerts([/.]|$)/.test(path)) return 'My alerts';
-  if (/^\/(indent|po|payment|iut)-approvers([/.]|$)/.test(path) || /^\/(summary-recipients|payment-groups)([/.]|$)/.test(path)) return 'Administration';
+  if (/^\/(indent|po|payment|grn|iut)-approvers([/.]|$)/.test(path) || /^\/(summary-recipients|payment-groups)([/.]|$)/.test(path)) return 'Administration';
   if (path === '/workspace/role') return 'All entries';
   if (path === '/entries' || path.startsWith('/entries/')) return 'All entries';
   if (/^\/(master-data|master-insights|pulse-masters)([/.]|$)/.test(path) || /^\/api\/(master-data|master-insights)([/.]|$)/.test(path)) return 'Master Data';

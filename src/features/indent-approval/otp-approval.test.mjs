@@ -103,3 +103,16 @@ test('a Payment Advice waits for approval before Treasury, and an Inter Unit Tra
   assert.equal(ready.result.otpApproval.by, 'Store Head (OTP)');
   assert.equal(mayDispatchTransfer(giver, ready, () => ['store.head']), true, 'after OTP approval the giving site dispatches');
 });
+
+test('a GRN waits for one OTP from the GRN approver list; approval posts it, a rejection returns it', async () => {
+  const { grnKind } = await import('./approval-kinds.mjs');
+  assert.equal(grnKind.approversPath, '/grn-approvers'); assert.equal(grnKind.makerMayNotApprove, true);
+  assert.match(grnKind.summary({ number: 'CMLL/GRN/JOC/26-27/00009', day: '2026-12-21', site: 'Jayant', data: { supplier: 'NAYARA' }, result: { received: 30000 }, createdBy: 'Palash' }).caption, /GRN CMLL\/GRN\/JOC\/26-27\/00009[^]*30,000 litres/);
+  const db = new DatabaseSync(':memory:'), store = createEntryStore(db, { holdGrn: () => true });
+  const put = doc => db.prepare('INSERT INTO entry_review_docs(id,document) VALUES(?,?)').run(doc.id, JSON.stringify(doc));
+  const base = { site: 'Jayant', day: '2026-12-14', rev: 1, maker: 'm', created: new Date().toISOString(), data: {}, number: 'N1', type: 'E7', status: 'Awaiting approval' };
+  put({ ...base, id: 'g2', result: { moves: [] } });
+  assert.equal(store.decideGrn('g2', { status: 'declined', by: 'Naresh (OTP)', reason: 'Check the dip' }), true);
+  assert.equal(store.read('g2', 'Jayant').status, 'Returned');
+  assert.equal(store.decideGrn('g2', { status: 'approved', by: 'x' }), false, 'only a GRN awaiting approval is decided');
+});

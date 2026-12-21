@@ -84,11 +84,11 @@ export function registerEntries(app,masterDb,siteDb) {
 export function createEntriesRouter(db, { hosted = false, assigned = false, policyFor = () => entryPolicy(),siteFor,opening,mastersFor,calendarFor,approvalOptions,indentApproval,orderApproval,transferApprovers,otpApprovals = {},invoiceAi = createInvoiceAi(),stockCardAi = createStockCardAi(),readFleet } = {}) {
   // The Pulse usernames that approve an Inter Unit Transfer for a site; none when no list is kept.
   const approverLogins=site=>transferApprovers?.logins(site)??[];
-  const paymentApproval=otpApprovals.payment, transferOtp=otpApprovals.transfer;
+  const paymentApproval=otpApprovals.payment, grnApproval=otpApprovals.grn, transferOtp=otpApprovals.transfer;
   // OTPs for diesel to a vehicle under breakdown: one per person and vehicle, for 10 minutes.
   const breakdownOtps=new Map();
   // A Payment Advice waits for its approvers' OTPs when anyone is on the Payment approver list.
-  const store=createEntryStore(db,{policyFor,siteFor,calendarFor,approverLogins,holdPayment:()=>Boolean(paymentApproval?.active())});
+  const store=createEntryStore(db,{policyFor,siteFor,calendarFor,approverLogins,holdPayment:()=>Boolean(paymentApproval?.active()),holdGrn:()=>Boolean(grnApproval?.active())});
   setRecordTypeLookup(store.typeOf);
   // Telegram notices were withdrawn. Remove the chat IDs they stored.
   db.exec('DROP TABLE IF EXISTS entry_notice_contacts');
@@ -111,10 +111,12 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     }
     // A Payment Advice or an Inter Unit Transfer request sent for OTP approval shows whom it waits for.
     for (const doc of docs) {
-      const engine=doc.type==='E3'?paymentApproval:doc.type==='E19'?transferOtp:null;
-      const waiting=engine&&((doc.type==='E3'&&doc.status==='Awaiting approval')||(doc.type==='E19'&&doc.status==='Requested'&&!doc.result?.otpApproval))?engine.decision(doc.id):null;
+      const engine=doc.type==='E3'?paymentApproval:doc.type==='E7'?grnApproval:doc.type==='E19'?transferOtp:null;
+      const waiting=engine&&(((doc.type==='E3'||doc.type==='E7')&&doc.status==='Awaiting approval')||(doc.type==='E19'&&doc.status==='Requested'&&!doc.result?.otpApproval))?engine.decision(doc.id):null;
       if (waiting) doc.approval=waiting;
       // A payment advice says whom it waits for and where they act; an approver on the list decides on the advice itself.
+      // An approver on the GRN list decides on the GRN itself; nobody approves their own.
+      if (doc.type==='E7'&&waiting?.status==='pending'&&doc.maker!==actor.id&&grnApproval?.mayDecide?.(actor.login)) doc.decide=grnApproval.waiting(doc.id);
       if (doc.type==='E3'&&waiting?.status==='pending') {
         if (doc.stage<(doc.result.approvals?.length??0)) waiting.detail='Waiting for '+doc.result.approvals[doc.stage]+' to approve in Diesel, then an OTP from the Payment approver list';
         else waiting.detail+=' · An approver can press Approve on this page, or give their OTP to '+(doc.createdBy||'the person who saved it')+', who types it here';
@@ -123,8 +125,8 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     }
     // The person who saved an entry waiting for OTPs types them on its page.
     for (const doc of docs) {
-      const engine=doc.type==='E2'?orderApproval:doc.type==='E3'?paymentApproval:doc.type==='E19'?transferOtp:null;
-      const waiting=(doc.type==='E2'||doc.type==='E3')?doc.status==='Awaiting approval':doc.type==='E19'&&doc.status==='Requested'&&!doc.result?.otpApproval;
+      const engine=doc.type==='E2'?orderApproval:doc.type==='E3'?paymentApproval:doc.type==='E7'?grnApproval:doc.type==='E19'?transferOtp:null;
+      const waiting=(doc.type==='E2'||doc.type==='E3'||doc.type==='E7')?doc.status==='Awaiting approval':doc.type==='E19'&&doc.status==='Requested'&&!doc.result?.otpApproval;
       if (engine?.otpView && waiting && (doc.maker===actor.id||(doc.type==='E3'&&ownPayment(doc,actor)))) { const view=engine.otpView(doc.id); if (view?.status==='pending'&&view.approvers.length) doc.otp=view; }
     }
     if (!indentApproval) return docs;
@@ -146,10 +148,11 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
       if (decision && decision.status!=='pending') store.decideOrder(doc.id,{status:decision.status,by:decision.decided_by,reason:decision.reason});
     }
     for (const doc of store.list(site)) {
-      const engine=doc.type==='E3'&&doc.status==='Awaiting approval'?paymentApproval:doc.type==='E19'&&doc.status==='Requested'?transferOtp:null;
+      const engine=doc.type==='E3'&&doc.status==='Awaiting approval'?paymentApproval:doc.type==='E7'&&doc.status==='Awaiting approval'?grnApproval:doc.type==='E19'&&doc.status==='Requested'?transferOtp:null;
       const decision=engine?.waiting(doc.id);
       if (!decision || decision.status==='pending') continue;
       if (doc.type==='E3') store.decidePayment(doc.id,{status:decision.status,by:decision.decided_by,reason:decision.reason});
+      else if (doc.type==='E7') store.decideGrn(doc.id,{status:decision.status,by:decision.decided_by,reason:decision.reason});
       else store.decideTransfer(doc.id,{status:decision.status,by:decision.decided_by,reason:decision.reason});
     }
     if (!indentApproval) return;
@@ -818,7 +821,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
   });
   // OTP approval: the person who saved a Purchase Order, Payment Advice or Inter Unit Transfer request types the OTPs the
   // approvers gave them. Resend OTP sends new ones, and the earlier ones stop working.
-  const otpEngine=type=>type==='E2'?orderApproval:type==='E3'?paymentApproval:type==='E19'?transferOtp:null;
+  const otpEngine=type=>type==='E2'?orderApproval:type==='E3'?paymentApproval:type==='E7'?grnApproval:type==='E19'?transferOtp:null;
   for (const step of ['confirm','resend']) router.post('/record/:id/otp/'+step,express.json({limit:'4kb'}),async (req,res)=>{
     const actor=req.dieselActor;
     if (req.body?.actor!==(actor.actionContext ?? actor.id)) return res.status(403).json({error:'This page was opened under another site or role. Refresh the page and try again.'});
@@ -837,6 +840,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
         const decision=engine.waiting(doc.id);
         if (doc.type==='E2') store.decideOrder(doc.id,{status:'approved',by:decision?.decided_by});
         else if (doc.type==='E3') store.decidePayment(doc.id,{status:'approved',by:decision?.decided_by});
+        else if (doc.type==='E7') store.decideGrn(doc.id,{status:'approved',by:decision?.decided_by});
         else store.decideTransfer(doc.id,{status:'approved',by:decision?.decided_by});
         return res.json({approved:true,url:'/entries/record/'+doc.id,message:'Approved.'});
       }
@@ -1036,6 +1040,8 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
       if (doc.type==='E2' && req.body.action==='Edit') orderApproval?.withdraw(doc.id);
       // A saved Payment Advice, or an Inter Unit Transfer request, goes to its approvers on Telegram with their OTPs.
       if (doc.type==='E3' && req.body.action==='Submit' && doc.status==='Awaiting approval') paymentApproval?.requested(doc,store.list(doc.site));
+      // A GRN goes to the GRN approvers on Telegram with their OTPs.
+      if (doc.type==='E7' && req.body.action==='Submit' && doc.status==='Awaiting approval') grnApproval?.requested(doc,store.list(doc.site));
       // A paid advice is told to the Telegram groups of its location, with the advice as a PDF.
       if (doc.type==='E3' && req.body.action==='Confirm UTR' && doc.status==='Posted') otpApprovals.paid?.paid(doc);
       if (doc.type==='E19' && req.body.action==='Submit' && doc.status==='Requested' && (transferApprovers?.people?.(doc.data?.toSite)?.length)) transferOtp?.requested(doc,store.list(doc.site));

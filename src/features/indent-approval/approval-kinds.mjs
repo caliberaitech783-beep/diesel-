@@ -48,6 +48,22 @@ export const paymentKind = {
   },
 };
 
+// GRN / Department inspection: approved with an OTP from any one person on the GRN approver list, on the PO bot.
+// Approval posts it: the diesel goes into stock and its purchase voucher is made. Nobody approves their own GRN.
+export const grnKind = {
+  key: 'grn', tables: 'grn', callback: 'grn', quantity: false, otp: true, shared: true, makerMayNotApprove: true,
+  noun: 'GRN', title: 'GRN', plural: 'GRNs', label: 'GRN & Department Inspection', saveAction: 'Submit', register: ['/entries/type/E7', 'GRNs'],
+  tokenName: 'DIESEL_PO_BOT_TOKEN', webhookPath: null, approversPath: '/grn-approvers', approvalsPath: '/grn-approvals',
+  summary(doc) {
+    const d = doc.data ?? {}, r = doc.result ?? {}, number = formatIndentNumber(doc.number || '');
+    const received = r.received ?? r.litres ?? d.receivedQty ?? d.litres;
+    const rows = [['GRN', number], ['Date', dmy(doc.day)], ['Site', d.location ?? doc.site], ['Supplier', r.supplier ?? d.supplier ?? ''], ['Invoice No', d.invoiceNo ?? d.refDocNo ?? ''],
+      ['Vehicle', d.vehicleNo ?? d.vehicle ?? ''], ['Received', litres(received)], ['Value', rupees(r.value ?? r.amount)], ['Saved by', doc.createdBy ?? '']];
+    return { number, rows, litres: Number(received) || null, caption: caption(['GRN ' + number, 'Site: ' + (d.location ?? doc.site), 'Supplier: ' + (r.supplier ?? d.supplier ?? ''),
+      Number(received) ? 'Received: ' + litres(received) : '', doc.createdBy && 'Saved by: ' + doc.createdBy]) };
+  },
+};
+
 // Inter Unit Transfer request: approved with OTPs from the giving site's Inter Unit Transfer approvers, on the PO bot.
 // Approval lets the giving site dispatch; dispatch details are still entered in Diesel.
 export const transferKind = {
