@@ -29,6 +29,7 @@ import { voucherChoices, voucherWriter } from './voucher-choices.mjs';
 import { stockStatementPage } from './stock-statement-page.mjs';
 import { statementStorages } from './stock-statement.mjs';
 import { inventoryOpeningPage } from './inventory-opening-page.mjs';
+import { stockMovementDumpPage, dumpRows } from './stock-movement-dump.mjs';
 import { OpeningError } from './inventory-opening.mjs';
 import { fileURLToPath } from 'node:url';
 import { entryAssets } from './entry-assets.mjs';
@@ -290,6 +291,8 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
   router.get('/stock-statement',(req,res)=>res.send(stockStatementPage(req.dieselActor,store.stockMovements())));
   // Inventory opening: diesel in each storage location from the old software. Any Diesel user enters it; no approval.
   router.get('/inventory-opening',(req,res)=>res.send(inventoryOpeningPage(req.dieselActor,store.openings.list())));
+  // Report Stock Movement Dump: every stock movement, filtered by company, item, date and doctype.
+  router.get('/stock-movement-dump',(req,res)=>res.send(stockMovementDumpPage(req.dieselActor,dumpRows(store.stockMovements(),store.everyEntry()),req.query)));
   router.post('/inventory-opening',express.json({limit:'2mb'}),(req,res,next)=>{
     try {
       const today=req.dieselActor.businessDay??new Date(Date.now()+19800000).toISOString().slice(0,10), log=store.stockMovements();
