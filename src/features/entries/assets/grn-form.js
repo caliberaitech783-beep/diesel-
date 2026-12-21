@@ -194,6 +194,29 @@ if (tables.length) {
   }
 }
 
+// Storage Allocation: the storage locations of the chosen Site, so diesel diverted to another site is stored there.
+{
+  const site = form?.querySelector('[data-grn-site]'), table = form?.querySelector('table[data-site-storages]');
+  if (site && table && !table.closest('[data-locked]')) {
+    const bySite = JSON.parse(table.dataset.siteStorages || '{}');
+    const fill = (select, keep) => {
+      const places = bySite[site.value] ?? [], kept = keep && places.some(place => place.code === select.value) ? select.value : '';
+      select.replaceChildren(Object.assign(document.createElement('option'), { value: '', textContent: site.value ? (places.length ? 'Select Storage Location' : 'No storage location listed for this site') : 'Select a site first' }),
+        ...places.map(place => { const option = Object.assign(document.createElement('option'), { value: place.code, textContent: place.label });
+          if (place.room !== undefined) Object.assign(option.dataset, { room: place.room, capacity: place.capacity, held: place.held });
+          return option; }));
+      select.value = kept;
+    };
+    site.addEventListener('change', () => {
+      // A storage of the earlier site is cleared: it does not exist at the new one.
+      for (const select of table.querySelectorAll('select[data-col="storage"]')) fill(select, true);
+      const blank = table.parentElement.querySelector('template')?.content.querySelector('select[data-col="storage"]');
+      if (blank) fill(blank, false);
+      form.dispatchEvent(new Event('change'));
+    });
+  }
+}
+
 // Unloaded By: the Employee Master's people of the chosen site.
 {
   const site = form?.querySelector('[data-grn-site]'), list = form?.querySelector('[data-grn-unloaded]');
