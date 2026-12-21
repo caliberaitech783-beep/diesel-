@@ -32,6 +32,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { fullAccessLogins } from './full-access.mjs';
 import { siteContextCookies } from '../entries/site-selection.mjs';
 import { assetFileOptions } from '../page-delivery/response-delivery.mjs';
+import {installDieselMenuAccess,hasDieselPolicy,dieselLanding} from '../application-access/menu-policy.mjs';
 
 const stylesDirectory = fileURLToPath(new URL('./', import.meta.url));
 const unavailable = 'Pulse sign-in is temporarily unavailable. Please try again.';
@@ -122,6 +123,7 @@ export function registerSignIn(app, { env, fetcher, itemSubmissions, entryReview
     const grant = readCookie(request, sessionCookie);
     return configured ? sessions.verify(request, grant) : null;
   }
+  installDieselMenuAccess(app, {verifySession});
 
   let pulseMasterCopies, pulseMasterAccess;
   const costCentres = createPulseCostCentres({
@@ -251,6 +253,10 @@ export function registerSignIn(app, { env, fetcher, itemSubmissions, entryReview
     const grant = readCookie(request, sessionCookie);
     if (!isProof(grant)) return startSignIn(response);
     const result = await verifySession(request);
+    if (hasDieselPolicy(result?.profile) && !request.query.master) {
+      const destination = dieselLanding(result.profile);
+      return destination ? response.redirect(303, destination) : page(response, 403, {message:'No Diesel menus are enabled for this account. Ask your Pulse administrator to select menus in Users & employees → Diesel.'});
+    }
     if (canOpenMasters(result?.profile)) {
       const actor = hostedMasters?.actor(result.profile,request);
       if ((actor || itemSubmissions) && recordMasters.includes(request.query.master)) {
@@ -298,6 +304,10 @@ export function registerSignIn(app, { env, fetcher, itemSubmissions, entryReview
     // A fresh plain sign-in starts with no remembered site. Explicit workflow
     // destinations keep their existing context so deep links still reopen.
     if(!destination)for(const cookie of siteContextCookies(secure))response.clearCookie(cookie,options);
+    if (hasDieselPolicy(verified.profile)) {
+      const landing = dieselLanding(verified.profile);
+      return landing ? response.redirect(303, landing) : page(response, 403, {message:'No Diesel menus are enabled for this account. Ask your Pulse administrator to select menus in Users & employees → Diesel.'});
+    }
     if (destination===masterWorkspacePath && masterAllowed(verified?.profile)) return response.redirect(303, masterWorkspacePath);
     if (hostedEntries && (destination==='/entries/opening-stock' || destination==='opening-stock')) {
       return response.redirect(303,'/entries/opening-stock');
