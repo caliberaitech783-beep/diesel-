@@ -23,8 +23,8 @@ export function purchaseOrderView(doc, sources) {
       <th>Basic Rate</th><th>Basic Amount</th><th>GRN No.</th></tr></thead><tbody><tr><td>1</td><td>${shown(cells.Particular)}</td><td>—</td><td>${shown(cells['Diesel Qty (L)'])}</td><td>${shown(basic?.[1])}</td>
       <td>${basic ? `<output class="po-amount">₹ ${esc(basic[2])}</output>` : '—'}</td><td>—</td></tr></tbody></table></div></section>
     <div class="order-calc">
-      ${sheet.breakup.length ? `<div class="order-table po-breakup"><table><caption>Breakup of the P.O. Amount</caption><thead><tr><th scope="col">Component</th><th scope="col">₹ per litre</th><th scope="col">Amount (₹)</th></tr></thead>
-      <tbody>${sheet.breakup.map((row, index) => `<tr${index === sheet.breakup.length - 1 ? ' class="total"' : ''}><th scope="row">${esc(row[0])}</th><td>${esc(row[1])}</td><td>${esc(row[2])}</td></tr>`).join('')}</tbody></table></div>` : ''}
+      ${sheet.breakup.length ? `<div class="order-table po-breakup"><table><caption>Breakup of the P.O. Amount</caption><thead><tr><th scope="col">Component</th><th scope="col">Rate</th><th scope="col">₹ per litre</th><th scope="col">Amount (₹)</th></tr></thead>
+      <tbody>${sheet.breakup.map((row, index) => `<tr${index === sheet.breakup.length - 1 ? ' class="total"' : ''}><th scope="row">${esc(row[0])}</th><td>${esc(row[1])}</td><td>${esc(row[2])}</td><td>${esc(row[3])}</td></tr>`).join('')}</tbody></table></div>` : ''}
       <div class="order-totals po-total"><div class="grand"><span>P.O. Amount</span><output>₹ ${esc(sheet.totals[0][1])}</output></div>
         <div class="po-landed"><span>Gross Invoice Rate (₹/L)</span><output>${shown(cells['Landed Rate'])}</output></div>
         <div class="words"><span>PO Amount in Words</span><output>${shown(sheet.words)}</output></div></div></div>

@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import { validateFields } from './entry-rules.mjs';
 import { breakupColumns } from './purchase-order.mjs';
-import { breakupAmounts, depotsFor, pickRate, rateBreakup, ratesFor } from './assets/purchase-order-rates.js';
+import { breakupAmounts, depotsFor, vatPercent, percentText, pickRate, rateBreakup, ratesFor } from './assets/purchase-order-rates.js';
 import { dieselRateRows } from './diesel-rates.mjs';
 import { purchaseOrderTotals } from './assets/purchase-order-totals.js';
 import { purchaseOrderExportRows } from './entry-register.mjs';
@@ -108,12 +108,12 @@ test('an order chooses its lifting location from the vendor’s depots and saves
   assert.equal(JSON.parse(order.data.rateBreakup).length, 8, 'a draft keeps the rows as sent');
   const form = detailPage(actor(byId.E2.maker), order, store.list('Jayant'), [], null);
   assert.match(form, /data-breakup><table><caption>Breakup of the P\.O\. Amount<\/caption>/);
-  assert.match(form, /<th scope="row">Basic rate<\/th><td>117\.2218<\/td><td>1,17,221\.76<\/td>/);
+  assert.match(form, /<th scope="row">Basic rate<\/th><td><\/td><td>117\.2218<\/td><td>1,17,221\.76<\/td>/);
   assert.match(form, /data-order="basicRate"[^>]*>117\.22176<\/output><\/td>\s*<td><output class="po-amount" data-order="amount">₹ 1,17,221\.76<\/output>/, 'Basic Rate (5 decimals) and Basic Amount from the Rate Master basic rate');
-  assert.match(form, /<tr class="total"><th scope="row">Gross Invoice Rate \/ P\.O\. Amount<\/th><td>142\.65<\/td><td>1,42,650\.00<\/td>/);
+  assert.match(form, /<tr class="total"><th scope="row">Gross Invoice Rate \/ P\.O\. Amount<\/th><td><\/td><td>142\.65<\/td><td>1,42,650\.00<\/td>/);
   const { purchaseOrderSheet } = await import('./purchase-order-pdf.mjs');
   const sheet = purchaseOrderSheet(order, store.list('Jayant'));
-  assert.deepEqual(sheet.breakup.at(-1), ['Gross Invoice Rate / P.O. Amount', '142.6500', '1,42,650.00']);
+  assert.deepEqual(sheet.breakup.at(-1), ['Gross Invoice Rate / P.O. Amount', '', '142.6500', '1,42,650.00']);
   assert.ok(!sheet.sections.flatMap(([, pairs]) => pairs.map(([label]) => label)).includes('Freight Contract No.'));
   assert.match(detailPage(actor(byId.E2.maker), store.fresh('E2', actor(byId.E2.maker)), store.list('Jayant'), [], null), /data-breakup hidden>/);
 });
@@ -282,5 +282,14 @@ test('a rate component of zero is saved with the order, and a negative one is re
 test('the breakup shows Round Off just above the Gross Invoice Rate / P.O. Amount row, and a CST row of an older order reads as VAT', async () => {
   const { breakupRows } = await import('./purchase-order-fields.mjs');
   const html = breakupRows([{ label: 'Basic rate', rate: 92.28 }, { label: 'CST', rate: 13.75 }, { label: 'Landed Rate', rate: 106.03 }], 1000, 106030, 0.4);
-  assert.match(html, /<th scope="row">VAT<\/th>[^]*<tr class="po-roundoff"><th scope="row">Round Off<\/th><td><\/td><td>0\.40<\/td><\/tr><tr class="total">/);
+  assert.match(html, /<th scope="row">VAT<\/th>[^]*<tr class="po-roundoff"><th scope="row">Round Off<\/th><td><\/td><td><\/td><td>0\.40<\/td><\/tr><tr class="total">/);
+});
+
+test('the PO breakup shows the VAT rate in percent on the VAT row', () => {
+  const rows = [{ label: 'Basic rate', rate: 96.6386 }, { label: 'Less: Discount on Basic price', rate: 0 }, { label: 'Excise duty', rate: 1.8 },
+    { label: 'Additional Excise duty', rate: 2 }, { label: 'AID', rate: 4 }, { label: 'VAT', rate: 15.5614 }, { label: 'Landed Rate', rate: 120 }];
+  assert.equal(vatPercent(rows, 5), 14.9);
+  assert.equal(vatPercent(rows, 0), undefined);
+  assert.equal(percentText(14.9), '14.9%');
+  assert.equal(percentText(undefined), '');
 });
