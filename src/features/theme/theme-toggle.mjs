@@ -13,8 +13,8 @@ export const themeSwitch = `<button type="button" class="theme-toggle" role="swi
 </button>`;
 
 // One Refresh button in the top bar of every module, beside the day and night switch: it loads the page again with the latest data.
-export const pageRefresh = `<button type="button" class="page-refresh" data-page-refresh title="Refresh this page to load the latest data" aria-label="Refresh this page">
-  <span class="page-refresh-icon" aria-hidden="true">⟳</span><span class="page-refresh-label" aria-hidden="true">Refresh</span>
-</button>`;
+export const pageRefresh = `<span class="page-refresh-wrap"><button type="button" class="page-refresh" data-page-refresh title="Refresh this page (Alt + R)" aria-label="Refresh this page" aria-keyshortcuts="Alt+R">
+  <svg class="page-refresh-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4.4L4 8.5"/><path d="M4 4v4.5h4.5"/><path d="M4 13a8 8 0 0 0 14.3 4.4L20 15.5"/><path d="M20 20v-4.5h-4.5"/></svg><span class="page-refresh-label">Refresh</span>
+</button></span>`;
 // What every signed-in page puts in its top bar.
 export const themeToggle = pageRefresh + themeSwitch;

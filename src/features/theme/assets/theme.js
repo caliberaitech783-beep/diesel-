@@ -11,12 +11,49 @@
     // The switch still works when the browser blocks storage.
   }
 
-  // The Refresh button in the top bar of every page loads the page again with the latest data.
+  // The Refresh button in the top bar of every page loads the page again with the latest data (also Alt + R).
+  // Its tooltip says when the page was last loaded. If something was typed in a form and not saved, it asks first,
+  // in a small box under the button, so a slip of the hand does not clear the entry.
+  const loadedAt = new Date();
+  const clock = date => date.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true }).toUpperCase();
+  let unsaved = false;
+  const typedIn = target => target?.closest?.('form') && !target.closest('form.filters, [role=search], .filters, .register-panel, [data-no-unsaved]');
+  for (const kind of ['input', 'change']) document.addEventListener(kind, event => { if (event.isTrusted && typedIn(event.target)) unsaved = true; }, true);
+  document.addEventListener('submit', () => { unsaved = false; }, true);
+  const closeAsk = () => document.querySelector('.page-refresh-ask')?.remove();
+  const reload = button => {
+    closeAsk();
+    if (button) { button.classList.add('is-loading'); button.disabled = true; const label = button.querySelector('.page-refresh-label'); if (label) label.textContent = 'Refreshing…'; }
+    location.reload();
+  };
+  const refresh = button => {
+    if (!button || button.disabled) return;
+    if (!unsaved) return reload(button);
+    if (document.querySelector('.page-refresh-ask')) return;
+    const ask = document.createElement('div'); ask.className = 'page-refresh-ask'; ask.setAttribute('role', 'alertdialog'); ask.setAttribute('aria-label', 'Refresh with unsaved changes');
+    const title = document.createElement('strong'); title.textContent = 'Refresh this page?';
+    const text = document.createElement('p'); text.textContent = 'What you typed on this page is not saved yet. Refreshing clears it from the screen.';
+    const actions = document.createElement('div'); actions.className = 'page-refresh-ask-actions';
+    const keep = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Keep editing' }); keep.className = 'page-refresh-keep';
+    const go = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Refresh anyway' }); go.className = 'page-refresh-go';
+    keep.addEventListener('click', () => { closeAsk(); button.focus(); });
+    go.addEventListener('click', () => reload(button));
+    actions.append(keep, go); ask.append(title, text, actions);
+    (button.closest('.page-refresh-wrap') ?? button.parentElement).append(ask);
+    keep.focus();
+  };
   document.addEventListener('click', event => {
     const button = event.target.closest?.('[data-page-refresh]');
-    if (!button) return;
-    button.classList.add('is-loading'); button.disabled = true;
-    location.reload();
+    if (button) return refresh(button);
+    if (!event.target.closest?.('.page-refresh-ask')) closeAsk();
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') return closeAsk();
+    if (event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && event.code === 'KeyR') { event.preventDefault(); refresh(document.querySelector('[data-page-refresh]')); }
+  });
+  document.addEventListener('DOMContentLoaded', () => {
+    const button = document.querySelector('[data-page-refresh]');
+    if (button) button.title = 'Refresh this page · last loaded ' + clock(loadedAt) + ' · Alt + R';
   });
 
   document.addEventListener('DOMContentLoaded', () => {
