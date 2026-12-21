@@ -109,7 +109,7 @@ test('deletion checks working and approved master dependencies',t=>{
   assert.throws(()=>store.changeStatus('account-master',account.id,1,'delete',maker,'No longer needed'),/used by/);
 });
 
-test('private update and deletion reject other owners, changed sessions and cross-origin requests',async t=>{
+test('anyone signed in may edit a saved record; deletion rejects other owners; changed sessions and cross-origin requests are rejected',async t=>{
   const directory = await mkdtemp(join(tmpdir(),'diesel-private-api-'));
   const store = await openItemSubmissions(directory);
   const app = express();
@@ -122,12 +122,15 @@ test('private update and deletion reject other owners, changed sessions and cros
   const record=await store.create({id:'maker'},slug,sampleValues(slug));
   const endpoint='/api/masters/'+slug+'/records/'+record.id;
   const call=(path,method,actor='maker',extra={},requestOrigin='https://diesel.test')=>fetch(origin+path,{method,headers:{origin:requestOrigin,'content-type':'application/json','test-actor':actor},body:JSON.stringify({revision:1,reason:'Correction',values:record.values,scope:recordDraftScope({id:actor},slug),...extra})});
-  assert.equal((await call(endpoint,'PUT','other')).status,403);
+  const refused=await call(endpoint+'/delete','POST','other');
+  assert.equal(refused.status,403);
+  assert.match((await refused.json()).error,/only the person who saved it, or a Diesel administrator, can delete it/);
   assert.equal((await call(endpoint,'PUT','maker',{scope:'wrong'})).status,409);
   assert.equal((await call(endpoint,'PUT','maker',{},'https://foreign.test')).status,403);
   assert.equal((await call(endpoint,'PUT')).status,200);
+  assert.equal((await call(endpoint,'PUT','other',{revision:2})).status,200,'a colleague edits the record the maker saved');
   assert.equal((await call(endpoint+'/delete','POST')).status,409);
-  assert.equal((await call(endpoint+'/delete','POST','maker',{revision:2})).status,200);
+  assert.equal((await call(endpoint+'/delete','POST','maker',{revision:3})).status,200);
 });
 
 test('company ERP records can be revised or deleted in Diesel without changing the source',async t=>{
@@ -146,8 +149,9 @@ test('company ERP records can be revised or deleted in Diesel without changing t
   assert.equal(updated.revision,2);
   assert.equal(updated.companySourceId,source.id);
   assert.notEqual(source.name,updated.name);
-  assert.equal((await store.get({id:'other'},slug,source.id)).canEdit,false);
-  assert.equal((await store.get({id:'maker'},slug,source.id)).canEdit,true);
+  const others=await store.get({id:'other'},slug,source.id);
+  assert.deepEqual([others.canEdit,others.canDelete],[true,false]);
+  assert.equal((await store.get({id:'maker'},slug,source.id)).canDelete,true);
   const page=await (await fetch(base+'/records?master='+slug+'&id='+source.id+'&dialog=1')).text();
   assert.match(page,/Corrected company account/);
   const deletion=await store.changeCompany({id:'maker'},slug,source,{revision:2,reason:'Duplicate account'},true);

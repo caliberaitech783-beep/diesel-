@@ -42,8 +42,10 @@ export async function openItemSubmissions(directory) {
     return slug === legacyMaster ? owner : join(owner, slug);
   }
 
-  // A Diesel administrator may edit or delete any record; everyone else, only the records they saved.
-  const mayChange = (actor, slug, folder) => actor.admin === true || folder === ownerDirectory(actor, slug);
+  // Every signed-in Diesel user may edit any saved record of any master. Deleting stays with the person who saved the
+  // record and with Diesel administrators.
+  const mayDelete = (actor, slug, folder) => actor.admin === true || folder === ownerDirectory(actor, slug);
+  const recordAccess = (actor, slug, folder) => ({ canEdit: true, canDelete: mayDelete(actor, slug, folder) });
 
   // Every signed-in Diesel user sees every submission. Each stays in the folder of the person who saved it.
   async function slugDirectories(actor, slug) {
@@ -73,7 +75,7 @@ export async function openItemSubmissions(directory) {
 
   async function get(actor, slug, id) {
     const {folder,record} = await locate(actor,slug,id);
-    return {...record,canEdit:mayChange(actor,slug,folder)};
+    return {...record,...recordAccess(actor,slug,folder)};
   }
 
   async function list(actor, slug, { search, limit, offset, includeDeleted = false }) {
@@ -99,7 +101,7 @@ export async function openItemSubmissions(directory) {
         }
         seen.add(entry.name);
         if (!includeDeleted && record.status === 'deleted') continue;
-        if (normalize(record.code).includes(query) || normalize(record.name).includes(query)) records.push({...record,canEdit:mayChange(actor,slug,folder)});
+        if (normalize(record.code).includes(query) || normalize(record.name).includes(query)) records.push({...record,...recordAccess(actor,slug,folder)});
       }
     }
     return records.sort((a, b) => a.code.localeCompare(b.code)).slice(offset, limit === undefined ? undefined : offset + limit);
@@ -175,7 +177,7 @@ export async function openItemSubmissions(directory) {
     const records = await list(actor,slug,{search:'',offset:0,includeDeleted:true});
     const duplicate = records.find(record => record.id !== id && normalize(record.code) === normalize(code));
     if (duplicate) {
-      throw new MasterRecordError(duplicate.canEdit === false ? 'This record code is already saved by another user.' : 'You have already submitted this record code.',409);
+      throw new MasterRecordError(duplicate.canDelete === false ? 'This record code is already saved by another user.' : 'You have already submitted this record code.',409);
     }
   }
 
@@ -184,7 +186,7 @@ export async function openItemSubmissions(directory) {
       let current, home = ownerDirectory(actor,slug);
       try {
         const saved = await locate(actor,slug,id);
-        if (!mayChange(actor,slug,saved.folder)) throw new MasterRecordError('Only the person who saved this record, or a Diesel administrator, can edit or delete it.',403);
+        if (deleting && !mayDelete(actor,slug,saved.folder)) throw new MasterRecordError('This record was not deleted: only the person who saved it, or a Diesel administrator, can delete it. You can edit it, or ask one of them to delete it.',403);
         // The record stays in the folder of the person who first saved it, whoever changes it.
         current = saved.record; home = saved.folder;
       } catch (error) {
