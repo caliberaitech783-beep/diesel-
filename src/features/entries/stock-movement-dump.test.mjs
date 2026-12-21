@@ -18,3 +18,22 @@ test('the stock movement dump lists each movement with its doctype, module, vouc
   assert.equal(dumpFilter(rows, { from: '2026-04-02' }).length, 1);
   assert.equal(dumpFilter(rows, { company: 'CMPL Madhya Pradesh' }).length, 0);
 });
+
+test('the stock movement dump stays blank until Show report, its filters are smart search, and Reports lists it as a card', async () => {
+  const { stockMovementDumpPage } = await import('./stock-movement-dump.mjs');
+  const { reportsPage } = await import('./reports-page.mjs');
+  const actor = { role: 'admin', name: 'Test', sites: ['Jayant'] };
+  const all = [{ date: '2026-12-01', document: 'CMLL/GRN/JOC/26-27/00001', doctype: 'Receipt', voucher: '', module: 'GRN', location: 'Jayant OC', storage: 'JCS 1', item: 'Diesel (HSD BS VI)', quantity: 10, amount: 900, rate: 90 }];
+  const before = stockMovementDumpPage(actor, all, {});
+  assert.doesNotMatch(before, /movement<\/h2>|smd-table/);
+  assert.match(before, /press Show report/);
+  assert.match(before, /<select name="company" data-smart/);
+  assert.match(before, /<select name="item" data-smart/);
+  assert.match(before, /<select name="doctype" data-smart/);
+  const after = stockMovementDumpPage(actor, all, { show: '1' });
+  assert.match(after, /1 movement<\/h2>/);
+  assert.match(after, /CMLL\/GRN\/JOC\/26-27\/00001/);
+  const reports = reportsPage(actor);
+  assert.match(reports, /<h1>Reports<\/h1>/);
+  assert.match(reports, /href="\/entries\/stock-movement-dump"[^>]*>[^]*<b>Stock Movement Dump<\/b>/);
+});
