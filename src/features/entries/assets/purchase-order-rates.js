@@ -63,9 +63,17 @@ export function breakupOf(saved) {
 }
 export function breakupAmounts(rows, litres, total) {
   const paise = value => Math.round((value + Number.EPSILON) * 100) / 100, quantity = Number(litres) || 0;
-  return breakupOf(rows).map((row, index, all) => ({ ...row, total: index === all.length - 1,
+  return breakupOf(rows).map((row, index, all) => ({ ...row, total: index === all.length - 1, percent: vatPercent(all, index),
     amount: index === all.length - 1 && Number(total) > 0 ? Number(total) : paise(quantity * Number(row.rate || 0)) }));
 }
+// The VAT row's rate in percent: its ₹ per litre over the value it is charged on (every row above it, a "Less:" row taken off), to 2 decimals.
+export function vatPercent(rows, index) {
+  if (!/^vat$/i.test(rows[index]?.label ?? '')) return undefined;
+  const base = rows.slice(0, index).reduce((sum, row) => sum + (/^less/i.test(row.label ?? '') ? -1 : 1) * (Number(row.rate) || 0), 0);
+  return base > 0 ? Math.round(Number(rows[index].rate) / base * 10000) / 100 : undefined;
+}
+// A percent as the breakup shows it: 14.9%, or blank.
+export const percentText = value => value === undefined ? '' : Number(value).toLocaleString('en-IN', { maximumFractionDigits: 2 }) + '%';
 
 // The Tax Master (TDS) rate for a vendor's nature of payment and payee category, or undefined when it holds none.
 export const tdsRateFor = (rows, party) => tdsRowFor(rows, party)?.rate;
