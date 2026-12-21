@@ -12,7 +12,7 @@ export const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({
 export const option = (value, label, selected) =>
   `<option value="${esc(value)}"${selected ? ' selected' : ''}>${esc(label)}</option>`;
 const groups = ['Buy', 'Receive', 'Store and issue', 'Money', 'Control'];
-const sections = { workspace: 'Workspace', dashboard: 'Dashboard', 'stock-statement': 'Stock Statement', 'inventory-opening': 'Inventory opening', 'stock-movement-dump': 'Report Stock Movement Dump', ledger: 'Ledger', approvals: 'My approvals', alerts: 'My alerts', home: 'My work',
+const sections = { workspace: 'Workspace', dashboard: 'Dashboard', 'stock-statement': 'Stock Statement', 'inventory-opening': 'Inventory opening', 'stock-movement-dump': 'Stock Movement Dump', reports: 'Reports', ledger: 'Ledger', approvals: 'My approvals', alerts: 'My alerts', home: 'My work',
   'opening-stock': 'Opening stock' };
 
 // The page path, as the Diesel Department prototype shows it: Home › Diesel Workspace › BUY › Purchase Order.
@@ -30,7 +30,8 @@ export function crumbs(active, back) {
     else steps.push([byId[active].name]);
   } else if (active === 'stock-statement') steps.push(workspace, ['Stock Statement']);
   else if (active === 'inventory-opening') steps.push(workspace, ['Inventory opening']);
-  else if (active === 'stock-movement-dump') steps.push(workspace, ['Report Stock Movement Dump']);
+  else if (active === 'stock-movement-dump') steps.push(['Reports', '/entries/reports'], ['Stock Movement Dump']);
+  else if (active === 'reports') steps.push(['Reports']);
   else if (active === 'ledger') steps.push(workspace, ['Ledger']);
   else if (active) steps.push([sections[active] ?? active]);
   return steps;
@@ -61,7 +62,7 @@ function navigation(active, actor) {
     <a class="nav-main" href="/entries/inventory-opening" ${active === 'inventory-opening' ? 'aria-current="page"' : ''}>${icons.stock}Inventory opening</a>
     ${masters ? `<a class="nav-main" href="/master-data">${icons.masters}Master Data</a>` : ''}
     ${masters && hosted ? `<a class="nav-main" href="/master-insights">${icons.control}Data overview</a>` : ''}
-    <a class="nav-main" href="/entries/stock-movement-dump" ${active === 'stock-movement-dump' ? 'aria-current="page"' : ''}>${icons.stock}Report Stock Movement Dump</a>
+    <a class="nav-main" href="/entries/reports" ${['reports', 'stock-movement-dump'].includes(active) ? 'aria-current="page"' : ''}>${icons.stock}Reports</a>
     ${masters && hosted ? `
     <p class="rail-label">Approvers &amp; Telegram</p><a class="nav-home" href="/indent-approvers">Indent approvers</a><a class="nav-home" href="/po-approvers">PO approvers</a><a class="nav-home" href="/payment-approvers">Payment approvers</a><a class="nav-home" href="/iut-approvers">IUT approvers</a><a class="nav-home" href="/summary-recipients">Summary recipients</a><a class="nav-home" href="/payment-groups">Payment groups</a>` : ''}`;
   const fullMenu = `${masters ? `<a class="nav-main" href="/master-data">${icons.masters}Master Data</a>` : ''}

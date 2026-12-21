@@ -41,26 +41,28 @@ const figure = (value, digits = 2) => Number(value).toLocaleString('en-IN', { mi
 
 export function stockMovementDumpPage(actor, all, query = {}) {
   const filters = { company: String(query.company ?? ''), item: String(query.item ?? ''), from: String(query.from ?? ''), to: String(query.to ?? ''), doctype: String(query.doctype ?? '') };
-  const rows = dumpFilter(all, filters), companies = [...new Set(all.map(row => row.location))].sort();
+  // Nothing is listed until Show report is pressed.
+  const shown = String(query.show ?? '') === '1';
+  const rows = shown ? dumpFilter(all, filters) : [], companies = [...new Set(all.map(row => row.location))].sort();
   const option = (value, label, chosen) => `<option value="${esc(value)}"${value === chosen ? ' selected' : ''}>${esc(label)}</option>`;
   const totalQty = rows.reduce((sum, row) => sum + row.quantity, 0), totalAmount = rows.reduce((sum, row) => sum + row.amount, 0);
-  const heading = `<header class="smd-head"><div><p class="smd-eyebrow">Reports · Stock</p><h1>Report Stock Movement Dump</h1>
+  const heading = `<header class="smd-head"><div><p class="smd-eyebrow">Reports · Stock</p><h1>Stock Movement Dump</h1>
     <p class="smd-sub">Every movement in the stock book: receipts, issues, transfers, adjustments and openings, with the voucher of each document.</p></div>
     <button type="button" class="smd-btn smd-primary" id="smd-excel"${rows.length ? '' : ' disabled'}>Download Excel</button></header>`;
-  return page('Report Stock Movement Dump', actor, 'stock-movement-dump', stockMovementDumpPath, `<div class="smd" id="smd">
+  return page('Stock Movement Dump', actor, 'stock-movement-dump', stockMovementDumpPath, `<div class="smd" id="smd">
 <script type="application/json" id="smd-data">${json({ rows, filters })}</script>
 <form class="smd-panel smd-filters" method="get" action="${stockMovementDumpPath}"><h2>Filters</h2>
   <div class="smd-grid">
-    <label><span>Company</span><select name="company">${option('', 'All companies', filters.company)}${companies.map(name => option(name, name, filters.company)).join('')}</select></label>
-    <label><span>Item</span><select name="item">${option('', 'All items', filters.item)}${option(dumpItem, dumpItem, filters.item)}</select></label>
+    <label><span>Company</span><select name="company" data-smart data-smart-placeholder="Type a company">${option('', 'All companies', filters.company)}${companies.map(name => option(name, name, filters.company)).join('')}</select></label>
+    <label><span>Item</span><select name="item" data-smart data-smart-placeholder="Type an item">${option('', 'All items', filters.item)}${option(dumpItem, dumpItem, filters.item)}</select></label>
     <label><span>From Date</span><input type="date" name="from" value="${esc(filters.from)}"></label>
-    <label><span>Doctype</span><select name="doctype">${option('', 'All doctypes', filters.doctype)}${dumpDoctypes.map(name => option(name, name, filters.doctype)).join('')}</select></label>
+    <label><span>Doctype</span><select name="doctype" data-smart data-smart-placeholder="Type a doctype">${option('', 'All doctypes', filters.doctype)}${dumpDoctypes.map(name => option(name, name, filters.doctype)).join('')}</select></label>
     <label><span>To Date</span><input type="date" name="to" value="${esc(filters.to)}"></label>
-    <div class="smd-actions"><button type="submit" class="smd-btn smd-primary">Show report</button><a class="smd-btn" href="${stockMovementDumpPath}">Clear filters</a></div>
+    <div class="smd-actions"><button type="submit" class="smd-btn smd-primary" name="show" value="1">Show report</button><a class="smd-btn" href="${stockMovementDumpPath}">Clear filters</a></div>
   </div></form>
-<section class="smd-panel"><div class="smd-panel-head"><h2>${rows.length.toLocaleString('en-IN')} movement${rows.length === 1 ? '' : 's'}</h2><input type="search" id="smd-search" placeholder="Search document, voucher, storage…" aria-label="Search the report"></div>
+${shown ? '' : '<section class="smd-panel smd-waiting"><p class="smd-empty">Choose the filters and press Show report.</p></section>'}${shown ? `<section class="smd-panel"><div class="smd-panel-head"><h2>${rows.length.toLocaleString('en-IN')} movement${rows.length === 1 ? '' : 's'}</h2><input type="search" id="smd-search" placeholder="Search document, voucher, storage…" aria-label="Search the report"></div>
   <div class="smd-wrap"><table class="smd-table"><thead><tr><th>Stock Date</th><th>Document No</th><th>Doctype</th><th>Voucher No</th><th>Module</th><th>Location</th><th>Storage Location</th><th>Item</th><th class="r">Quantity (L)</th><th class="r">Amount (₹)</th><th class="c">Rate (₹/L)</th></tr></thead>
   <tbody>${rows.map(row => `<tr><td>${esc(dmy(row.date))}</td><td>${esc(row.document)}</td><td>${esc(row.doctype)}</td><td>${esc(row.voucher || '—')}</td><td>${esc(row.module)}</td><td>${esc(row.location)}</td><td>${esc(row.storage)}</td><td>${esc(row.item)}</td>
     <td class="r${row.quantity < 0 ? ' neg' : ''}">${figure(row.quantity)}</td><td class="r${row.amount < 0 ? ' neg' : ''}">${figure(row.amount)}</td><td class="c">${figure(row.rate, 5)}</td></tr>`).join('') || '<tr><td colspan="11" class="smd-empty">No stock movement matches these filters.</td></tr>'}</tbody>
-  ${rows.length ? `<tfoot><tr><th colspan="8" class="r">Total</th><th class="r">${figure(totalQty)}</th><th class="r">${figure(totalAmount)}</th><th></th></tr></tfoot>` : ''}</table></div></section></div>`, heading);
+  ${rows.length ? `<tfoot><tr><th colspan="8" class="r">Total</th><th class="r">${figure(totalQty)}</th><th class="r">${figure(totalAmount)}</th><th></th></tr></tfoot>` : ''}</table></div></section>` : ''}</div>`, heading);
 }
