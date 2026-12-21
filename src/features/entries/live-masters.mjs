@@ -3,10 +3,13 @@
 // the same code, and a deleted or inactive record is not offered.
 import accounts from '../company-records/account-master-data.mjs';
 import storageLocations from '../company-records/storage-location-master-data.mjs';
+import documentTypes from '../company-records/document-type-master-data.mjs';
 
 const builtIn = { 'account-master': [accounts, 'A/C Code'], 'storage-location-master': [storageLocations, 'Storage Loc Code'],
   // Each machine's fuel tank capacity, for the fuel issue register; there is no built-in list.
-  'cost-centre-vehicle-master': [[], 'Fleet No.'] };
+  'cost-centre-vehicle-master': [[], 'Fleet No.'],
+  // The document types each module offers in its Document Type box.
+  'document-type-master': [documentTypes, 'Document Type Name'] };
 export const liveMasterSlugs = Object.keys(builtIn);
 const saved = new Map(), listeners = new Set();
 const text = value => String(value ?? '').trim();

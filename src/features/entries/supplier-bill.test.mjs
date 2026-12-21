@@ -30,7 +30,7 @@ const grn = { id: 'grn-1', type: 'E7', site: 'Jayant OC', status: 'Posted', rev:
   data: { supplier: 'SANA PETROLEUM', po: 'po-1', refDocNo: '606189449', refDocDate: day, vehicleNo: 'GJ39T8928',
     materials: [{ material: 'Diesel (HSD BS VI)', invoiceQty: 40000, receivedQty: 39956, rate: 107.95274 }] }, result: { supplier: 'SANA PETROLEUM' } };
 const order = { id: 'po-1', type: 'E2', site: 'Jayant OC', status: 'Posted', day, number: 'CMLL/PO/JOC/26-27/00001', data: { supplier: 'SANA PETROLEUM', transactionType: 'Intra State', exciseRate: 7.8, vatPercent: 14.9 }, result: {} };
-const values = { grn: 'grn-1', location: 'CMPL Madhya Pradesh', party: 'SANA PETROLEUM', bill: '606189449', billDate: day, supplyNature: 'Non-GST supplies',
+const values = { grn: 'grn-1', documentType: 'PURCHASE', location: 'CMPL Madhya Pradesh', party: 'SANA PETROLEUM', bill: '606189449', billDate: day, supplyNature: 'Non-GST supplies',
   companyGstin: '27AAFCC6938B2ZP', bedRate: 7.8, vat: 14.9, passDate: day, tdsNature: 'NO TDS', tdsPercent: 0, invoiceFile: [{ id: 'f1', name: 'invoice.pdf' }] };
 const context = (all = [grn, order]) => ({ doc: { id: 'bill-1', day }, all, linked: () => grn });
 

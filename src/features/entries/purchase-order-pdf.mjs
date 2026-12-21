@@ -1,5 +1,5 @@
 // A purchase order as a PDF, section by section in the order of the form.
-import { breakupAmounts } from './assets/purchase-order-rates.js';
+import { breakupAmounts, percentText, vatPercent } from './assets/purchase-order-rates.js';
 import { freightTypeName, inHouseTransporter } from './freight-modes.mjs';
 // The transporter as saved, with the company's own code shown as its name.
 export const transporterName = d => d?.transporter === inHouseTransporter.code ? inHouseTransporter.name : d?.transporter ?? '';
@@ -28,10 +28,11 @@ export function purchaseOrderFigures(doc) {
   const total = totals.total || Number(doc.result?.value) || 0;
   const heads = totals.rows.filter(row => row.head && row.value);
   const landed = heads.length || !totals.netRate ? (litres > 0 ? four(total / litres) : 0) : totals.netRate;
-  let breakup = breakupAmounts(d.rateBreakup, litres, total).map(row => ({ label: row.total ? 'Gross Invoice Rate / P.O. Amount' : row.label, rate: Number(row.rate) || 0, amount: row.amount }));
+  let breakup = breakupAmounts(d.rateBreakup, litres, total).map(row => ({ label: row.total ? 'Gross Invoice Rate / P.O. Amount' : row.label, rate: Number(row.rate) || 0, amount: row.amount, percent: row.percent }));
   if (!breakup.length && heads.length && litres > 0) breakup = [{ label: 'Basic rate', rate: totals.netRate, amount: totals.amount },
     ...heads.map(row => ({ label: (row.value < 0 ? 'Less: ' : '') + row.head, rate: four(Math.abs(row.value) / litres), amount: Math.abs(row.value) })),
     { label: 'Gross Invoice Rate / P.O. Amount', rate: landed, amount: total }];
+  breakup = breakup.map((row, index, all) => ({ ...row, percent: row.percent ?? vatPercent(all, index) }));
   return { litres, total, landed, breakup };
 }
 
@@ -51,7 +52,7 @@ export function purchaseOrderSheet(doc, sources = []) {
     totals: [['P.O. Amount', money(figures.total)]],
     words: rupeesInWords(figures.total),
     // The rate components: label, rate per litre and amount for the order's quantity.
-    breakup: figures.breakup.map(row => [row.label, row.rate.toFixed(4), money(row.amount)]),
+    breakup: figures.breakup.map(row => [row.label, percentText(row.percent), row.rate.toFixed(4), money(row.amount)]),
     closing: [
       ['Freight & Logistics', [['Lifting Location', d.depot], ['Freight Type', freightTypeName(d)], ['Transporter Name', transporterName(d)], ['Vehicle No.', d.vehicleNo], ['Freight Rate (Rs./L)', d.freightRate], ['Landing on Gross', d.loadingOnGross]]],
       ['Tolerance & Shortage', [['Tolerance (%)', d.tolerance], ['Shortage Deduction From', d.shortageFrom], ['Shortage Deduction Method', d.shortageMethod], ['Freight Deduction Rate', d.freightDeductionRate]]],
@@ -140,13 +141,13 @@ export async function purchaseOrdersPdf(docs, sources) {
   if (sheet.words) { room(30); text('PO Amount in Words', left + 6, 8.5, bold, muted); y -= 13; for (const row of wrap(sheet.words, right - left - 12)) { text(row, left + 6); y -= 13; } }
   if (sheet.breakup.length) {
     y -= 6; heading('Breakup of the P.O. Amount');
-    const widths = [250, 120, 145], line3 = (cells, font, color) => {
+    const widths = [200, 70, 110, 135], line3 = (cells, font, color) => {
       room(16);
       let x = left + 6;
       cells.forEach((cell, index) => { const shown = fit(latin(cell), font, 9.5, widths[index] - 6); page.drawText(shown, { x: index ? x + widths[index] - 12 - font.widthOfTextAtSize(shown, 9.5) : x, y, size: 9.5, font, color }); x += widths[index]; });
       y -= 6; page.drawLine({ start: { x: left, y }, end: { x: right, y }, thickness: 0.5, color: line }); y -= 12;
     };
-    line3(['Component', 'Rs. per litre', 'Amount (Rs.)'], bold, muted);
+    line3(['Component', 'Rate', 'Rs. per litre', 'Amount (Rs.)'], bold, muted);
     sheet.breakup.forEach((row, index) => line3(row, index === sheet.breakup.length - 1 ? bold : regular, ink));
   }
   y -= 8;

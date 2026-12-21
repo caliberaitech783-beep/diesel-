@@ -20,8 +20,8 @@ test('the landing page lists all masters in the sidebar and waits for a selectio
     .map(({ slug, name }) => [`/?master=${slug}`, name]));
 });
 
-test('all 21 masters open exactly one form with a link back to the catalog', () => {
-  assert.equal(new Set(masters.map(master => master.slug)).size, 21);
+test('all 22 masters open exactly one form with a link back to the catalog', () => {
+  assert.equal(new Set(masters.map(master => master.slug)).size, 22);
   for (const { name, slug } of masters) {
     const html = mastersPage({ master: slug, account: 'Guest', guest: true });
     assert.doesNotMatch(html, /id="masters-sidebar"/);
@@ -78,6 +78,7 @@ const templateCounts = [
   ['tolerance-and-alert-master', 6, 6],
   ['reason-code-master', 5, 5],
   ['shift-master', 5, 5],
+  ['document-type-master', 3, 3],
   ['document-numbering-master', 5, 5],
 ];
 

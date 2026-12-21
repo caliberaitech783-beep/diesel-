@@ -209,6 +209,7 @@ import { billFigures, passFigures } from './supplier-bill-figures.js';
         const need = (control, message) => { if (!String(control?.value ?? '').trim()) found.push([control, message]); };
         need(location, 'Select the location.'); need(box('day'), 'Select the receiving date.'); need(party, 'Enter the party name.');
         if (!chosen) found.push([search, party.value.trim() ? 'Pick a pending bill of ' + party.value.trim() + ' from Bill No.' : 'Pick a pending bill from Bill No.']);
+        need(box('documentType'), 'Select the document type.');
         need(box('supplyNature'), 'Select the nature of supply.');
         if (passing) {
           for (const control of sheet.querySelectorAll('[data-pass-required]')) need(control, control.dataset.passRequired);

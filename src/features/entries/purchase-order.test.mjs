@@ -245,7 +245,7 @@ test('a saved purchase order downloads as a PDF with every section of the form',
   assert.deepEqual([...sheet.sections,...sheet.closing].map(([title])=>title),['Purchase Order Details','Indent','Vendor Details','Tax & Supply','Material Details','Freight & Logistics','Tolerance & Shortage','Record Information']);
   // An order saved with footer heads is shown in today's layout: no footer table, the heads as rows of the breakup, the same amount.
   assert.equal(sheet.footer,undefined);
-  assert.deepEqual(sheet.breakup,[['Basic rate','107.9527','43,18,109.60'],['Basic Excise Duty','7.8000','3,12,000.00'],['VAT','17.2472','6,89,886.33'],['Round Off','0.0000','0.07'],['Gross Invoice Rate / P.O. Amount','132.9999','53,19,996.00']]);
+  assert.deepEqual(sheet.breakup,[['Basic rate','','107.9527','43,18,109.60'],['Basic Excise Duty','','7.8000','3,12,000.00'],['VAT','14.9%','17.2472','6,89,886.33'],['Round Off','','0.0000','0.07'],['Gross Invoice Rate / P.O. Amount','','132.9999','53,19,996.00']]);
   assert.deepEqual(Object.fromEntries(sheet.sections[4][1]),{Particular:review.item,'Diesel Qty (L)':40000,'Gross Invoice Rate':132.9999,'P.O. Amount':'53,19,996.00'});
   assert.deepEqual(sheet.totals,[['P.O. Amount','53,19,996.00']]);
   assert.match(Object.fromEntries(sheet.sections[2][1]).Address,/GHUGGUS ROAD, CHANDRAPUR/);
@@ -438,7 +438,7 @@ test('E7 Goods receipt note is the merged gate entry and GRN form, and Gate entr
     'Inspection &amp; Measurement Details','At supplier depot','Unloading at site','Temperature (°C)',
     'Material Details','Material Name','Diesel Invoice Qty (L)','Diesel Received Qty (L)','Discrepancy Type','Diesel Rate (₹/L)','Amount (₹)',
     '＋ Add Material','Storage Allocation','Storage Location','Diesel Qty (L)','＋ Add Allocation','Attachments','Unloading Slip','Invoice','Save as Draft','✓ Save &amp; Submit','✕ Cancel',
-    '<option>Purchase</option></select>','name="unloadedBy" data-grn-unloaded','data-grn-fetch-note']) {
+    '<select name="docType" data-required="true" data-smart','<option>GRN</option></select>','name="unloadedBy" data-grn-unloaded','data-grn-fetch-note']) {
     assert.ok(form.includes(label),label);
   }
   assert.ok(!form.includes('Dip Time')&&!form.includes('name="dipTime"'),'no Dip Time on the GRN');

@@ -1,7 +1,7 @@
 // The Rate Master follows the owner's rate sheet, all in ₹ per litre:
 //   VAT amount        = (basic + excise + additional excise + special additional excise + AID) × VAT %, rounded to 4 decimals
 //   Landed Rate       (5 decimals) = basic − discount on basic price + excise + additional excise + special additional excise + AID + VAT amount
-//   Gross landed cost = Landed Rate − VAT amount − discount amount (every term but the VAT amount)
+//   Gross landed cost = Landed Rate − discount amount (VAT at its VAT % included)
 //   Net landed cost   = Gross landed cost + freight rate (nil on a Delivered price basis)
 // The VAT percent is typed on each rate. A rate saved before the box existed was worked at 14.9%.
 export const cstPercent = 14.9;
@@ -26,7 +26,7 @@ export function rateSheet({ basic, discount, excise, additionalExcise, specialEx
   const carriage = basis === 'Delivered' ? 0 : typedFreight;
   const duties = Number(basic) + duty + additional + special + infra;
   const cst = four(duties * percent / 100);
-  const landed = five(duties - less + cst), gross = five(landed - cst - later), net = five(gross + carriage);
+  const landed = five(duties - less + cst), gross = five(landed - later), net = five(gross + carriage);
   if (!(Number(basic) > 0 && landed > 0 && gross > 0 && net > 0)) return null;
   return { cst, landed, gross, net };
 }
@@ -40,4 +40,13 @@ export function rateProblem(input) {
   if (number(input.postSaleDiscount) > 0 && !discountTypes.includes(input.discountType)) return 'Choose the discount type for the discount amount.';
   if (!rateSheet(input)) return 'The rate cannot be saved: rates cannot be negative, and the gross and net landed cost must stay above 0.';
   return '';
+}
+
+// A saved Rate Master record worked out again from its own boxes, so every reader shows the costs as worked out now.
+export function savedRateSheet(v) {
+  if (!v || v['Basic rate (₹/Ltr)'] === undefined) return null;
+  return rateSheet({ basic: v['Basic rate (₹/Ltr)'], discount: v['Discount (₹/Ltr) on Basic price'], excise: v['Excise duty (₹/Ltr)'],
+    additionalExcise: v['Additional Excise duty (₹/Ltr)'], specialExcise: v['Special Additional Excise duty (₹/Ltr)'], aid: v['AID (₹/Ltr)'],
+    cstRate: v['VAT (%)'] ?? v['CST (%)'] ?? ((v['VAT (₹/Ltr)'] ?? v['CST (₹/Ltr)']) !== undefined ? '14.9' : undefined), discountType: v['Discount type'],
+    postSaleDiscount: v['Discount amount (₹/Ltr)'], freight: v['Freight rate (₹/Ltr)'], basis: v['Price basis (EXMI / Delivered)'] });
 }

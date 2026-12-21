@@ -4,6 +4,7 @@ import accounts from './account-master-data.mjs';
 import storageLocations from './storage-location-master-data.mjs';
 import taxWorkbook from '../tax-masters/erp-tax-data.mjs';
 import banks from './bank-master-data.mjs';
+import documentTypes from './document-type-master-data.mjs';
 
 // Company workbook records appear for signed-in users. Source blanks remain blank;
 // the tax workbook is imported reference data rather than approved Entry configuration.
@@ -12,6 +13,7 @@ const sources = {
   'storage-location-master': { rows: storageLocations, name: 'Storage Loc. Name', site: 'Location' },
   'account-master': { rows: accounts, name: 'A/C Name' },
   'bank-master': { rows: banks, name: 'Bank Account', source: 'Bank Details workbook' },
+  'document-type-master': { rows: documentTypes, name: 'Document Type Name', source: 'Document Type Name sheet', loadedAt: '2026-12-21T00:00:00.000Z' },
   'gst-master': { rows: taxWorkbook.GST.rows, name: 'Tax_Description', status: 'imported', source: taxWorkbook.source, loadedAt: taxWorkbook.importedAt },
   'tax-master-tds': { rows: taxWorkbook.TDS.rows, name: 'Nature_of_Payment', status: 'imported', source: taxWorkbook.source, loadedAt: taxWorkbook.importedAt },
 };

@@ -1,3 +1,4 @@
+import { savedRateSheet } from '../masters/assets/diesel-rate-formula.mjs';
 // The Rate Master as the purchase order reads it: one plain row per saved record, rates in ₹ per litre.
 import { accountVendors } from './account-vendors.mjs';
 
@@ -14,7 +15,7 @@ export function dieselRateRows(records) {
     additionalExcise: amount(v['Additional Excise duty (₹/Ltr)']), specialExcise: amount(v['Special Additional Excise duty (₹/Ltr)']),
     aid: amount(v['AID (₹/Ltr)']), cst: amount(v['VAT (₹/Ltr)'] ?? v['CST (₹/Ltr)']), diesel: amount(v['Landed Rate (₹/Ltr)'] ?? v['Diesel rate (₹/Ltr), worked out']),
     freight: amount(v['Freight rate (₹/Ltr)'] ?? v['Transportation rate (₹/Ltr)']),
-    gross: amount(v['Gross landed cost (₹/Ltr)']), net: amount(v['Net landed cost (₹/Ltr)']),
+    gross: amount(savedRateSheet(v)?.gross ?? v['Gross landed cost (₹/Ltr)']), net: amount(savedRateSheet(v)?.net ?? v['Net landed cost (₹/Ltr)']),
   })).filter(row => row.supplier && row.diesel > 0);
 }
 

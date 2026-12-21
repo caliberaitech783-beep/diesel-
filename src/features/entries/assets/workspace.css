@@ -552,6 +552,8 @@ section.dash-card { position: relative; } .chart[data-tip] { cursor: crosshair; 
 .smart-pick-list { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 70; max-height: 300px; overflow-y: auto; margin: 0; padding: 4px; list-style: none;
   background: var(--surface, #fff); border: 1px solid var(--line, #dfe5ee); border-radius: 10px; box-shadow: 0 12px 32px #16233a26; }
 .smart-pick-list[hidden] { display: none; }
+/* An open list floats over the page at the place smart-pick.js works out, so a table or a card with its own scroll does not cut it off. */
+.smart-pick-list.is-floating { position: fixed; right: auto; z-index: 1000; min-width: 240px; color: var(--ink, #1d2b3e); }
 .smart-pick-list li { padding: 8px 10px; border-radius: 7px; cursor: pointer; font-size: 13.5px; line-height: 1.3; }
 .smart-pick-list li small { display: block; font-size: 11.5px; color: var(--muted, #6f7c8f); }
 .smart-pick-list li[aria-selected="true"], .smart-pick-list li:hover { background: #eef3fd; }

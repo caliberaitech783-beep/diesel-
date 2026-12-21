@@ -21,6 +21,7 @@ export function supplierBillPass(d, c) {
   check(d.billDate === bill.billDate, 'The bill date on ' + which + ' is ' + shown(bill.billDate) + '. Pick the bill again from the pending bills.');
   check(d.billDate <= c.doc.day, 'The bill is dated ' + shown(d.billDate) + ', after the receiving date ' + shown(c.doc.day) + '. Choose a receiving date on or after the bill date.');
   check(bill.lines.length, which + ' has no material lines, so there is nothing to bill. Open the GRN and check its material details.');
+  check(d.documentType, 'Select the document type of the Purchase Bill (PURCHASE or PURCHASE RETURN, as listed in the Document Type Master).');
   check(d.supplyNature, 'Select the nature of supply.');
   check(!d.companyGstin || /^[0-9]{2}[0-9A-Z]{13}$/.test(d.companyGstin), 'The company GSTIN ' + d.companyGstin + ' is not 15 characters. Correct the GST No. of ' + location + ' in the Location Master.');
   // One bill to a GRN, and a party's bill number once in a financial year.

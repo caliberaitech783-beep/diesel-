@@ -11,6 +11,25 @@
     // The switch still works when the browser blocks storage.
   }
 
+  // The Refresh button in the top bar of every page loads the page again with the latest data (also Alt + R).
+  // It refreshes at once, without asking. Its tooltip says when the page was last loaded.
+  const loadedAt = new Date();
+  const clock = date => date.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true }).toUpperCase();
+  const refresh = button => {
+    if (!button || button.disabled) return;
+    button.classList.add('is-loading'); button.disabled = true;
+    const label = button.querySelector('.page-refresh-label'); if (label) label.textContent = 'Refreshing…';
+    location.reload();
+  };
+  document.addEventListener('click', event => { const button = event.target.closest?.('[data-page-refresh]'); if (button) refresh(button); });
+  document.addEventListener('keydown', event => {
+    if (event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && event.code === 'KeyR') { event.preventDefault(); refresh(document.querySelector('[data-page-refresh]')); }
+  });
+  document.addEventListener('DOMContentLoaded', () => {
+    const button = document.querySelector('[data-page-refresh]');
+    if (button) button.title = 'Refresh this page · last loaded ' + clock(loadedAt) + ' · Alt + R';
+  });
+
   document.addEventListener('DOMContentLoaded', () => {
     const toggle = document.querySelector('.theme-toggle');
     if (!toggle) return;

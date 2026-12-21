@@ -46,12 +46,18 @@ test('the selected Item Master site survives saving, editing, history and reopen
   assert.equal(withoutSite.site, 'Majri OC', 'removing the input must preserve an older record’s site');
   const newItem = await store.create(actor, 'item-master', { ...values, 'Item Code': 'NO-SITE-INPUT' });
   assert.equal(newItem.site, '', 'new items can be saved without choosing a site');
-  await assert.rejects(store.update({ ...actor, id: 'other-login' }, 'item-master', created.id, { revision: 2, values, site: 'Sasti OC', reason: 'Not the owner' }), /Only the person who saved/);
-  // A Diesel administrator may change or delete a record someone else saved; it stays with its first owner.
+  // Anyone signed in to Diesel may edit a record someone else saved; it stays with its first owner.
+  const other = { ...actor, id: 'other-login', name: 'Another user' };
+  const seen = await store.get(other, 'item-master', created.id);
+  assert.deepEqual([seen.canEdit, seen.canDelete], [true, false]);
+  const byOther = await store.update(other, 'item-master', created.id, { revision: 3, values, site: 'Sasti OC', reason: 'Corrected by a colleague' });
+  assert.deepEqual([byOther.site, byOther.changes.at(-1).actorName], ['Sasti OC', 'Another user']);
+  assert.ok((await store.list(actor, 'item-master', { search: '', offset: 0 })).some(row => row.id === created.id && row.site === 'Sasti OC'), 'the owner sees the edit');
+  // Deleting stays with the person who saved it and with Diesel administrators.
+  await assert.rejects(store.delete(other, 'item-master', created.id, { revision: 4, reason: 'Not mine' }), /only the person who saved it, or a Diesel administrator, can delete it/);
   const administrator = { id: 'admin-login', name: 'Administrator', admin: true };
-  assert.equal((await store.get({ id: 'other-login' }, 'item-master', created.id)).canEdit, false);
-  assert.equal((await store.get(administrator, 'item-master', created.id)).canEdit, true);
-  const removed = await store.delete(administrator, 'item-master', created.id, { revision: 3, reason: 'Entered in the old format' });
+  assert.deepEqual([(await store.get(administrator, 'item-master', created.id)).canEdit, (await store.get(administrator, 'item-master', created.id)).canDelete], [true, true]);
+  const removed = await store.delete(administrator, 'item-master', created.id, { revision: 4, reason: 'Entered in the old format' });
   assert.equal(removed.status, 'deleted');
   assert.equal(removed.changes.at(-1).actorName, 'Administrator');
   assert.ok(!(await store.list(actor, 'item-master', { search: '', offset: 0 })).some(record => record.id === created.id), 'gone from the owner’s list too');

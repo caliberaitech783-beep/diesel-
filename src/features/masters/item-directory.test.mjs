@@ -69,9 +69,12 @@ test('Item Master saves stay visible across general, maker, checker and other-si
       assert.equal(detail.status,200,who+' '+row.recordPath);
       const html=await detail.text();
       assert.match(html,new RegExp(row.code));
-      const mayEdit=row.code==='PRIVATE-ITEM' ? who==='a' : who==='m';
+      // An item saved by one person can be edited by any signed-in colleague; only its saver may delete it.
+      const mayEdit=row.code==='PRIVATE-ITEM' ? ['a','b'].includes(who) : who==='m';
       if(mayEdit) assert.match(html,/data-save-for-review/,who);
       else assert.doesNotMatch(html,/data-save-for-review|data-delete-record/,who);
+      if(row.code==='PRIVATE-ITEM'&&who==='b') assert.doesNotMatch(html,/data-delete-record/,who);
+      if(row.code==='PRIVATE-ITEM'&&who==='a') assert.match(html,/data-delete-record/,who);
       const link=html.match(/href="([^"]+\/attachments\/[^"?]+)"/)[1].replaceAll('&amp;','&');
       assert.deepEqual(Buffer.from(await (await req(link,who)).arrayBuffer()),pdf,who);
     }
@@ -80,8 +83,8 @@ test('Item Master saves stay visible across general, maker, checker and other-si
   }
   assert.equal((await req(sharedApi+'/'+shared.id,'o')).status,404,'original site write resource stays scoped');
   assert.equal((await req(sharedApi+'/'+shared.id,'b','PUT',{revision:1,values:fields('SITE-ITEM')})).status,403);
-  assert.equal((await req(privateApi+'/'+personal.id,'b','PUT',{revision:1,reason:'Not owner',values:fields('PRIVATE-ITEM'),
-    scope:recordDraftScope({id:'reader'},'item-master')})).status,403);
+  assert.equal((await req(privateApi+'/'+personal.id+'/delete','b','POST',{revision:1,reason:'Not owner',values:fields('PRIVATE-ITEM'),
+    scope:recordDraftScope({id:'reader'},'item-master')})).status,403,'a colleague may not delete an item someone else saved');
   const readPath='/item-directory/records?id=shared-'+shared.id;
   assert.equal((await req(readPath,'x')).status,303);
   assert.equal((await req('/item-directory/api/masters/item-master/records/shared-'+shared.id+'/attachments/'+shared.values.Attachment.id,'x')).status,401);
