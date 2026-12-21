@@ -31,6 +31,7 @@ import { statementStorages } from './stock-statement.mjs';
 import { inventoryOpeningPage } from './inventory-opening-page.mjs';
 import { stockMovementDumpPage, dumpRows } from './stock-movement-dump.mjs';
 import { reportsPage } from './reports-page.mjs';
+import { paymentAdviceReportPage, adviceRows } from './payment-advice-report.mjs';
 import { OpeningError } from './inventory-opening.mjs';
 import { fileURLToPath } from 'node:url';
 import { entryAssets } from './entry-assets.mjs';
@@ -294,6 +295,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
   router.get('/inventory-opening',(req,res)=>res.send(inventoryOpeningPage(req.dieselActor,store.openings.list())));
   // Report Stock Movement Dump: every stock movement, filtered by company, item, date and doctype.
   router.get('/reports',(req,res)=>res.send(reportsPage(req.dieselActor)));
+  router.get('/payment-advice-report',(req,res)=>res.send(paymentAdviceReportPage(req.dieselActor,adviceRows(store.everyEntry()),req.query)));
   router.get('/stock-movement-dump',(req,res)=>res.send(stockMovementDumpPage(req.dieselActor,dumpRows(store.stockMovements(),store.everyEntry()),req.query)));
   router.post('/inventory-opening',express.json({limit:'2mb'}),(req,res,next)=>{
     try {
