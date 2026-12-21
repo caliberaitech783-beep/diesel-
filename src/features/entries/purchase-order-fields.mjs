@@ -94,6 +94,12 @@ export function purchaseOrderFields(actor, doc, meta, rows) {
   const vendorChoices = supplierField.options.map(value => ({ value, label: supplierField.optionLabels?.get(value) ?? value, kind: typeOf(value) }))
     .filter(choice => choice.kind || choice.value === d.supplier);
   const vendorDetails = meta.accountDetails ?? Object.fromEntries(accountVendors.map(vendor => [vendor.name, { address: vendor.address, contact: vendor.contact, gstin: vendor.gstin, tdsNature: vendor.tdsNature, tdsPayee: vendor.tdsPayee }]));
+  // The vendor's address and the lifting location are drawn with the page, so a saved order shows them too:
+  // on a saved record the boxes are locked and the form's script, which fills them while typing, does not run.
+  const savedVendor = d.supplier ? vendorDetails[d.supplier] : undefined;
+  const vendorAddress = !d.supplier ? 'Select a vendor to see its address.' : savedVendor?.address || 'No address in the Account Master.';
+  const vendorContact = savedVendor?.contact ? '☎ ' + savedVendor.contact : '';
+  const savedDepot = d.depot && d.depot !== review.depot ? String(d.depot) : '';
 
   // The undersigned is the signed-in person: their Employee Master name and ID, or their Pulse name when no employee record matches.
   const employee = undersigned(doc, actor);
@@ -154,9 +160,9 @@ export function purchaseOrderFields(actor, doc, meta, rows) {
         <div><strong>Indent Details</strong><p data-indent-detail>Select an indent to see its sanctioned quantity.</p></div></div></div>`, 'layers')}
     ${card('vendor', 'Vendor Details', `${search('supplier', 'Party / Vendor Name', vendorChoices, d.supplier, 'Search the Account Master')}
       <div class="vendor-contact" data-accounts="${esc(JSON.stringify(vendorDetails))}">${icon('<path d="M12 21s7-6.2 7-11a7 7 0 0 0-14 0c0 4.800 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/>')}
-        <div><strong>Vendor's Address &amp; Contact</strong><p data-vendor-address>Select a vendor to see its address.</p><p data-vendor-contact></p></div></div>
+        <div><strong>Vendor's Address &amp; Contact</strong><p data-vendor-address>${esc(vendorAddress)}</p><p data-vendor-contact>${esc(vendorContact)}</p></div></div>
       <div class="order-grid two po-vendor-grid">${field('depot').options ? select('depot', 'Lifting Location', { required: !field('depot').optional }) : `<label class="po-lifting"><span>Lifting Location${star}</span>
-        <select data-lifting-pick data-required="true" data-fill-after="[data-search-for=supplier]" aria-label="Lifting Location" data-depots="${esc(JSON.stringify(actor.supplierDepots ?? []))}"><option value="">Select a vendor first</option></select>
+        <select data-lifting-pick data-required="true" data-fill-after="[data-search-for=supplier]" aria-label="Lifting Location" data-depots="${esc(JSON.stringify(actor.supplierDepots ?? []))}"><option value="">${d.supplier ? 'Select lifting location' : 'Select a vendor first'}</option>${savedDepot ? `<option value="${esc(savedDepot)}" selected>${esc(savedDepot)}</option>` : ''}</select>
         <input type="text" data-lifting-type data-fill-after="[data-search-for=supplier]" maxlength="200" autocomplete="off" aria-label="Lifting Location" placeholder="Enter lifting location" hidden></label>`}
       <label><span>Expected Delivery Date</span><input name="deliveryDate" type="date" readonly tabindex="-1" class="from-master" title="PO Date plus the Expected delivery days of the chosen supplier and lifting depot in the Depot Master" value="${esc(d.deliveryDate || (savedDays ? addDays(doc.day, savedDays) : ''))}" data-delivery-window="${esc(JSON.stringify(deliveryWindow))}" data-saved-location="${esc(doc.rev ? locationName(doc.site) : '')}"><small class="po-delivery-note" data-delivery-note>${savedDays ? 'PO Date + ' + savedDays + ' days' : ''}</small></label></div>`)}
     ${card('tax', 'Tax &amp; Supply', `<div class="order-grid two">${select('transactionType', 'Transaction Type', { required: true })}${select('supplyNature', 'Supply Nature', { required: true, offer: ['Non-GST Supplies', 'Taxable Supplies'] })}</div>`)}
