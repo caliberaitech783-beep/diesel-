@@ -1,5 +1,5 @@
 import { mastersPage } from '../masters/page.mjs';
-import { themeHead, themeToggle } from '../theme/theme-toggle.mjs';
+import { themeHead, themeSwitch } from '../theme/theme-toggle.mjs';
 
 const escaped = value => String(value).replace(/[&<>"']/g, character => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -29,7 +29,7 @@ export function loginPage({ message, guest } = {}) {
 </head>
 <body>
   <main>
-    <header><span>CALIBER PULSE</span>${themeToggle}</header>
+    <header><span>CALIBER PULSE</span>${themeSwitch}</header>
     <section aria-labelledby="page-title">
       <h1 id="page-title">Diesel</h1>
       ${message ? `<p role="alert">${escaped(message)}</p>` : ''}
