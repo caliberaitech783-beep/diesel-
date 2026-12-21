@@ -192,6 +192,15 @@ test('footer heads and legends chosen on the order decide how each amount is wor
   assert.deepEqual([po.status,po.data.depot,po.result.vat,po.result.excise,po.result.vatAmount,po.data.footerRows.length],['Awaiting approval','IOCL Tadali depot',10,80000,396629.86,5]);
   const buyer={...actor('Procurement Executive'),businessDay:day};
   const html=detailPage(buyer,store.fresh('E2',buyer),[],[],null,store.definition('E2','Jayant'));
+  // A new order has no vendor yet, so the address box and the Lifting Location are empty.
+  assert.match(html,/<p data-vendor-address>Select a vendor to see its address\.<\/p><p data-vendor-contact><\/p>/);
+  assert.match(html,/<select data-lifting-pick[^>]*><option value="">Select a vendor first<\/option><\/select>/);
+  // A saved order shows the lifting location and the vendor's address it was saved with: the page draws them,
+  // because the boxes of a saved record are locked and the form's script does not fill them.
+  const saved=detailPage(buyer,po,store.list('Jayant'),[],null,store.definition('E2','Jayant'));
+  assert.match(saved,/data-locked disabled/,'the saved order opens locked');
+  assert.match(saved,/<select data-lifting-pick[^>]*><option value="">Select lifting location<\/option><option value="IOCL Tadali depot" selected>IOCL Tadali depot<\/option><\/select>/);
+  assert.doesNotMatch(saved,/<p data-vendor-address>Select a vendor to see its address\.<\/p>/,'the vendor of a saved order is known, so its address or the reason there is none is shown');
   // Lifting Location is chosen under the vendor; the order keeps the choice in a hidden field.
   assert.match(html,/<input type="hidden" name="depot" value="">/);
   assert.match(html,/<label class="po-lifting"><span>Lifting Location<b class="req" aria-hidden="true">\*<\/b><\/span>\s*<select data-lifting-pick data-required="true"/);
