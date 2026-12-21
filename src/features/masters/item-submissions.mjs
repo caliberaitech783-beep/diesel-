@@ -1,3 +1,4 @@
+import { savedRateSheet } from './assets/diesel-rate-formula.mjs';
 import { createHash, randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
 import { access, mkdir, mkdtemp, readFile, readdir, rename, rmdir, unlink, writeFile } from 'node:fs/promises';
@@ -22,6 +23,12 @@ function current(record) {
   const names = renamed[record?.master] ?? renamed['diesel-rate-master'];
   for (const [before, after] of Object.entries(names)) {
     if (record?.values && before in record.values) { record.values[after] ??= record.values[before]; delete record.values[before]; }
+  }
+  // A saved rate shows its Gross and Net landed cost as worked out now (VAT included), not as worked out when it was saved.
+  const v = record?.values;
+  if (v && 'Gross landed cost (₹/Ltr)' in v && v['Basic rate (₹/Ltr)'] !== undefined) {
+    const rate = savedRateSheet(v);
+    if (rate) { v['Gross landed cost (₹/Ltr)'] = String(rate.gross); v['Net landed cost (₹/Ltr)'] = String(rate.net); }
   }
   return record;
 }
