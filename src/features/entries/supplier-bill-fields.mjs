@@ -6,6 +6,7 @@ import { formatIndentNumber } from './indent-details.mjs';
 import { grnBill } from './supplier-bills.mjs';
 import { natureOfSupply } from './assets/supplier-bill-figures.js';
 import { tdsRowFor } from './assets/purchase-order-rates.js';
+import { documentTypeOptions } from './document-types.mjs';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const star = '<b class="req" aria-hidden="true">*</b>';
@@ -57,6 +58,7 @@ export function supplierBillFields(actor, doc, meta, rows) {
     <script type="application/json" data-pb-vendors>${JSON.stringify(vendors).replace(/</g, '\\u003c')}</script>
     ${panel(1, 'Bill Details', '<button type="button" class="pb-btn-sm" data-pb-edit hidden>Edit Bill</button>', `<div class="pb-body pb-bill" data-pb-bill><div class="pb-grid">
       ${field('Location' + star, `<select name="location" data-required="true" data-pb-location><option value=""${location ? '' : ' selected'}>Select</option>${locations.map(row => `<option${row.name === location ? ' selected' : ''}>${esc(row.name)}</option>`).join('')}${location && !locations.some(row => row.name === location) ? `<option selected>${esc(location)}</option>` : ''}</select>`)}
+      ${field('Document Type' + star, `<select name="documentType" data-required="true" data-smart data-smart-placeholder="Type or pick the document type">${documentTypeOptions('E8', d.documentType)}</select>`)}
       ${field('Rec Date' + star, `<input name="day" type="date" data-required="true" min="${esc(entryDayMin(actor.businessDay ?? doc.day, doc))}" max="${esc(actor.businessDay ?? doc.day)}" value="${esc(doc.day)}">`)}
       ${field('Party Name' + star, `<input name="party" list="pb-parties" data-required="true" data-pb-party placeholder="Type or pick party" autocomplete="off" value="${value('party')}"><datalist id="pb-parties">${parties.map(name => `<option value="${esc(name)}">`).join('')}</datalist>`, current?.city ? `<b>${esc(current.city)}</b>` : '')}
       ${field('Bill No.' + star, `<input form="pb-bill-search" data-pb-bill-search placeholder="Pick pending GRN bill" title="Pick the GRN bill, then type to change the bill number" autocomplete="off" aria-label="Bill No." value="${value('bill')}"><div class="pb-cbl" data-pb-bill-list role="listbox" hidden></div>

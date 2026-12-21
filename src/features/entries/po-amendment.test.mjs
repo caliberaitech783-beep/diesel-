@@ -58,7 +58,7 @@ test('a bill above its purchase order is refused until the order is amended', t 
   const bill = () => supplierBillChoices(who('Accounts Executive'), s => store.list(s), { orderOf: store.entry }).bills.find(row => row.grn === grn.id || row.id === grn.id);
   const pending = bill();
   assert.deepEqual([pending.poLimit.value, pending.poLimit.left], [900000, 900000]);
-  const pass = p => store.write(randomUUID(), who('Accounts Executive'), { type: 'E8', action: 'Submit', rev: 0, day, data: { grn: grn.id, location: p.location, party: p.party, bill: p.bill, billDate: p.billDate,
+  const pass = p => store.write(randomUUID(), who('Accounts Executive'), { type: 'E8', action: 'Submit', rev: 0, day, data: { grn: grn.id, documentType: 'PURCHASE', location: p.location, party: p.party, bill: p.bill, billDate: p.billDate,
     supplyNature: 'Non-GST supplies', passDate: day, bedRate: p.bedRate, vat: p.vatPercent, tdsNature: 'NO TDS', invoiceFile: file('inv.pdf') } });
   assert.throws(() => pass(pending), /P\.B\. amount ₹ 9,90,000\.00 is more than the purchase order .* allows: ₹ 9,00,000\.00 \(PO amount\), by ₹ 90,000\.00\. Amend the purchase order/);
   approve(amend({ kl: 11, litres: 11000, amendReason: 'Bill for 11 kL' }));

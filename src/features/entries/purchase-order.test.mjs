@@ -438,7 +438,7 @@ test('E7 Goods receipt note is the merged gate entry and GRN form, and Gate entr
     'Inspection &amp; Measurement Details','At supplier depot','Unloading at site','Temperature (°C)',
     'Material Details','Material Name','Diesel Invoice Qty (L)','Diesel Received Qty (L)','Discrepancy Type','Diesel Rate (₹/L)','Amount (₹)',
     '＋ Add Material','Storage Allocation','Storage Location','Diesel Qty (L)','＋ Add Allocation','Attachments','Unloading Slip','Invoice','Save as Draft','✓ Save &amp; Submit','✕ Cancel',
-    '<option>Purchase</option></select>','name="unloadedBy" data-grn-unloaded','data-grn-fetch-note']) {
+    '<select name="docType" data-required="true" data-smart','<option>GRN</option></select>','name="unloadedBy" data-grn-unloaded','data-grn-fetch-note']) {
     assert.ok(form.includes(label),label);
   }
   assert.ok(!form.includes('Dip Time')&&!form.includes('name="dipTime"'),'no Dip Time on the GRN');

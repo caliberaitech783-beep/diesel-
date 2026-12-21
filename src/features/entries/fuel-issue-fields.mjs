@@ -2,6 +2,7 @@
 // The page draws the form; assets/fuel-issue-register.js does the arithmetic, the checks and the saving.
 import { formatIndentNumber } from './indent-details.mjs';
 import { earliestEntryDay } from './entry-rules.mjs';
+import { documentTypeOptions } from './document-types.mjs';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const json = value => JSON.stringify(value).replace(/</g, '\\u003c');
@@ -124,6 +125,7 @@ export function fuelIssuePage(actor, data) {
      <div class="field"><label for="m_loc">Location${req}</label><select id="m_loc"></select><span class="help"></span></div>
      <div class="field"><label for="m_date">Date${req}</label><input type="date" id="m_date" min="${esc(earliest)}" max="${esc(today)}" value="${esc(today)}"><span class="help"></span></div>
      <div class="field"><label>Shift${req}</label><div class="seg" id="m_shift" tabindex="0" role="radiogroup" aria-label="Shift"><button type="button" tabindex="-1" data-s="Morning"><u>M</u>orning</button><button type="button" tabindex="-1" data-s="Evening"><u>E</u>vening</button></div><span class="help">← → or M / E</span></div>
+     <div class="field"><label for="m_doc">Document Type${req}</label><select id="m_doc" data-smart data-smart-placeholder="Type or pick the document type">${documentTypeOptions('E11')}</select><span class="help"></span></div>
     </div>
    </div>
    <div class="msec">
@@ -193,7 +195,7 @@ export function fuelIssueView(doc) {
   const lots = r.lots ?? [];
   return `<div class="fir fir-view">
   <div class="panel mform"><div class="panel-head"><h2>Diesel Issue Entry</h2><span class="sub">${esc(d.source ?? '')}${d.reviewedBy ? ' · Reviewed by ' + esc(d.reviewedBy) : ''}</span></div><div class="panel-body">
-   <div class="msec"><div class="mh"><i>1</i>Entry Details</div><div class="fgrid">${box('Location', d.location)}${box('Posting Date', dmy(doc.day))}${box('Shift', d.shift)}${box('Time', d.time)}</div></div>
+   <div class="msec"><div class="mh"><i>1</i>Entry Details</div><div class="fgrid">${box('Location', d.location)}${d.documentType ? box('Document Type', d.documentType) : ''}${box('Posting Date', dmy(doc.day))}${box('Shift', d.shift)}${box('Time', d.time)}</div></div>
    <div class="msec"><div class="mh"><i>2</i>Vehicle Details</div><div class="fgrid">${box('Vehicle No.', d.vehicle)}${box('Driver Name', d.driver)}${box('KMR (Closing)', figure(d.kmr))}${box('HMR (Closing)', figure(d.hmr))}
      <div class="snum istrip"><div><span>Last Closing</span><b>${esc(last)}</b></div><div><span>Running</span><b>${esc(run)}</b></div><div><span>Average</span><b>${esc(avg)}</b></div></div></div></div>
    <div class="msec"><div class="mh"><i>3</i>Storage &amp; Issue</div><div class="fgrid">${box('Storage Location', d.storage)}${box('Diesel Quantity (L)', fmt(d.litres))}${box('Rate (₹/L)', r.rate === undefined ? '' : fmt(r.rate))}${box('Amount (₹)', r.value === undefined ? '' : fmt(r.value))}${box('Remark', d.remarks)}${d.override ? box('Accepted with reason', d.override) : ''}</div></div>

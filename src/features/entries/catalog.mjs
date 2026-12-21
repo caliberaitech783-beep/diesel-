@@ -8,6 +8,7 @@ import { accountVendors } from './account-vendors.mjs';
 import { entrySites } from './entry-sites.mjs';
 import { natureOfSupply } from './assets/supplier-bill-figures.js';
 import { voucherTypes, voucherModes } from './voucher-kinds.mjs';
+import { documentTypeField } from './document-types.mjs';
 
 const text = (key,label,optional=false) => ({key,label,type:'text',optional});
 const number = (key,label,optional=false) => ({key,label,type:'number',optional});
@@ -79,7 +80,7 @@ export const entries = [
     number('litres','Dispatched quantity (L)',true),{...photo('invoiceFile','Invoice document'),optional:true}]],
   // Gate entry and goods receipt in one entry, raised by the store. An older note generated from a gate entry keeps its own details.
   // The form asks for more than the rule insists on: what the form marks as required is checked there, so receipts saved before these boxes existed stay valid.
-  ['E7','GRN & Department Inspection','Receive','Site Store',[text('receivingSite','Site',true),text('materialIn','Material In No.',true),text('location','Location',true),pick('docType','Document type',['Purchase','Other','Inter Unit Transfer Order']),
+  ['E7','GRN & Department Inspection','Receive','Site Store',[text('receivingSite','Site',true),text('materialIn','Material In No.',true),text('location','Location',true),documentTypeField('E7',{key:'docType',optional:false,earlier:['Purchase','Other','Inter Unit Transfer Order']}),
     party('supplier','Party name'),{...po,optional:true},{...link('ds','Delivery / diversion schedule','E4'),optional:true},
     party('transporter','Transporter name'),text('vehicleNo','Vehicle No.'),pick('vehicleType','Vehicle type',['Tanker','Truck','Other'],true),
     text('driverName','Driver name',true),text('lrNo','LR No.',true),{...date('lrDate','LR date'),optional:true},pick('freightType','Freight type',[...freightTypes,...olderFreightTypes],true),
@@ -98,7 +99,7 @@ export const entries = [
     {...photo('unloadingSlip','Unloading slip'),optional:true},{...photo('invoiceFile','Invoice'),optional:true}]],
   // The Purchase Bill & Pass form: the bill of one posted GRN, saved first and then passed. Bill quantity, rate and invoice
   // discount belong to bills matched before that form and stay readable on them.
-  ['E8','Purchase bill','Money','Accounts Executive',[grn,text('location','Location',true),text('party','Party name',true),text('bill','Bill No.'),date('billDate','Bill date'),
+  ['E8','Purchase bill','Money','Accounts Executive',[grn,documentTypeField('E8'),text('location','Location',true),text('party','Party name',true),text('bill','Bill No.'),date('billDate','Bill date'),
     pick('supplyNature','Nature of supply',natureOfSupply,true),text('companyGstin','Company GSTIN',true),text('remark','Remark',true),
     number('bedRate','Basic excise duty (₹/L)',true),number('vat','VAT (%)',true),text('roundOff','Round off (₹)',true),
     {...date('passDate','Purchase Bill Posting Date'),optional:true},text('tdsNature','TDS nature',true),number('tdsPercent','TDS (%)',true),
@@ -119,7 +120,7 @@ export const entries = [
   ['E12','Inter-site transfer','Store and issue','Site Store',[pick('from','Sending storage',storageLabels),pick('to','Receiving storage at other site',storageLabels),bowser,driver,number('sent','Dispatched litres'),photo('evidence','Dispatch meter photo'),reason]],
   // A request for diesel from another site: the receiving site asks, the sending site approves and dispatches, and the
   // receiving site records what arrived. Dispatch and receipt are recorded on the same entry, step by step.
-  ['E19','Inter Unit Transfer','Store and issue','Site Store',[text('fromSite','From Site'),text('toSite','To Site'),text('item','Item'),{...number('litres','Qty Requested (L)'),step:1},
+  ['E19','Inter Unit Transfer','Store and issue','Site Store',[documentTypeField('E19'),text('fromSite','From Site'),text('toSite','To Site'),text('item','Item'),{...number('litres','Qty Requested (L)'),step:1},
     text('requestedBy','Requested By'),pick('freightType','Freight Type',[...freightTypes,...olderFreightTypes],true),pick('dispatchCategory','Dispatch Category',['GST Intra State','GST Inter State'],true),
     pick('supplyNature','Supply Nature',['Non-GST supplies'],true)]],
   // Diesel moved between the bowsers, tankers and tanks of one site.
