@@ -49,7 +49,17 @@ export function grnFields(actor, doc, meta, rows) {
     return `<label class="grn-upload"><span>${esc(label)}</span><input type="file" name="${key}" accept="image/png,image/jpeg,application/pdf" multiple data-saved="${esc(JSON.stringify(saved))}">
       <small>${saved.length ? esc(saved.map(item => item.name).join(', ')) : 'PDF, JPG, PNG · up to 5 MB each'}</small></label>`;
   };
-  const storages = grnStorages(doc.site), room = storageRoom(d.receivingSite ?? doc.site, rows, doc.id);
+  // Storage Allocation lists the storage locations of the Site chosen at the top: the site that receives the diesel
+  // and whose stock the GRN adds to. A purchase order of one site diverted to another is received into the other
+  // site's storages, whichever site the GRN is filed under. Every site's list travels with the page, so the choice
+  // follows the Site box as it is changed; nothing is listed until a site is chosen.
+  const receiving = d.receivingSite ?? (doc.rev ? entrySites.find(row => row.site === doc.site)?.name ?? doc.site : '');
+  const stockNow = transferStock(rows ?? [], { exclude: doc.id });
+  const placesOf = site => { const room = storageRoom(site, rows, doc.id, stockNow);
+    return grnStorages(site).map(place => ({ code: place.code, label: place.code + (place.name && place.name !== place.code ? ' · ' + place.name : ''),
+      ...(room.get(place.code) && room.get(place.code).room !== null ? room.get(place.code) : {}) })); };
+  const siteStorages = Object.fromEntries([...new Set([...materialInSiteNames(actor), ...(receiving ? [receiving] : [])])].map(name => [name, placesOf(name)]));
+  const storages = receiving ? siteStorages[receiving] : [];
   const materials = rowsOf(d.materials), allocations = rowsOf(d.storage);
   const materialRow = (row = {}) => `<tr><td class="num"></td>
       <td><select data-col="material"><option${row.material && row.material !== review.item ? '' : ' selected'}>${esc(review.item)}</option>${row.material && row.material !== review.item ? `<option selected>${esc(row.material)}</option>` : ''}</select></td>
@@ -59,8 +69,8 @@ export function grnFields(actor, doc, meta, rows) {
       <td><input data-col="rate" type="number" min="0" step="any" readonly tabindex="-1" placeholder="0.00" title="Fetched from the Landed Rate of the purchase order" value="${esc(row.rate ?? '')}"></td>
       <td><output data-col="amount"></output></td><td><button type="button" class="grn-remove" data-remove-row aria-label="Delete row">×</button></td></tr>`;
   const storageRow = (row = {}) => `<tr><td class="num"></td>
-      <td><select data-col="storage"><option value="">Select Storage Location</option>${storages.map(place =>
-        `<option value="${esc(place.code)}"${place.code === row.storage ? ' selected' : ''}${room.get(place.code)?.room !== null && room.get(place.code) ? ` data-room="${room.get(place.code).room}" data-capacity="${room.get(place.code).capacity}" data-held="${room.get(place.code).held}"` : ''}>${esc(place.code + (place.name && place.name !== place.code ? ' · ' + place.name : ''))}</option>`).join('')}${
+      <td><select data-col="storage"><option value="">${receiving ? 'Select Storage Location' : 'Select a site first'}</option>${storages.map(place =>
+        `<option value="${esc(place.code)}"${place.code === row.storage ? ' selected' : ''}${place.room === undefined ? '' : ` data-room="${place.room}" data-capacity="${place.capacity}" data-held="${place.held}"`}>${esc(place.label)}</option>`).join('')}${
         row.storage && !storages.some(place => place.code === row.storage) ? `<option selected>${esc(row.storage)}</option>` : ''}</select></td>
       <td><input data-col="litres" type="number" min="0" step="any" inputmode="decimal" placeholder="0.00" value="${esc(row.litres ?? '')}"><small class="grn-room" data-col="room"></small></td>
       <td><button type="button" class="grn-remove" data-remove-row aria-label="Delete row">×</button></td></tr>`;
@@ -118,7 +128,7 @@ export function grnFields(actor, doc, meta, rows) {
         <span>Landed Rate (₹/L)</span><output data-grn-rate="landedRate">0.00</output><span>Landed Cost (₹)</span><output class="grn-landed-total" data-grn="landedCost">0.00</output></div>
       <input type="hidden" name="materials" value="${esc(JSON.stringify(materials))}">`, '<button type="button" class="grn-btn" data-add-row="materials">＋ Add Material</button>')}
     <div class="grn-two">
-    ${panel('06', 'Storage Allocation', 'Where the received diesel is stored', `<div class="grn-table"><table data-grn-rows="storage"><thead><tr><th>#</th><th>Storage Location${star}</th><th class="n">Diesel Qty (L)${star}</th><th></th></tr></thead>
+    ${panel('06', 'Storage Allocation', 'Where the received diesel is stored', `<div class="grn-table"><table data-grn-rows="storage" data-site-storages="${esc(JSON.stringify(siteStorages))}"><thead><tr><th>#</th><th>Storage Location${star}</th><th class="n">Diesel Qty (L)${star}</th><th></th></tr></thead>
       <tbody>${(allocations.length ? allocations : [{}]).map(storageRow).join('')}</tbody></table><template>${storageRow()}</template></div>
       <div class="grn-tbl-foot"><button type="button" class="grn-btn" data-add-row="storage">＋ Add Allocation</button>
         <output class="grn-alloc">Allocated <b data-grn="allocatedQty">0.00</b> of <b data-grn="allocNeed">0.00</b> L <span class="grn-st" data-grn-status></span></output></div>
@@ -128,8 +138,8 @@ export function grnFields(actor, doc, meta, rows) {
 }
 
 // What a storage location can still take: its capacity in the Storage Location Master less the diesel in it now.
-export function storageRoom(site, all, exclude) {
-  const stock = transferStock(all ?? [], { exclude })[siteKey(site)] ?? {};
+export function storageRoom(site, all, exclude, stockNow) {
+  const stock = (stockNow ?? transferStock(all ?? [], { exclude }))[siteKey(site)] ?? {};
   return new Map(grnStorages(site).map(place => {
     const held = (stock[place.code] ?? []).reduce((sum, lot) => sum + (Number(lot.qty) || 0), 0);
     return [place.code, { capacity: place.capacity, held: Math.round(held * 100) / 100, room: place.capacity > 0 ? Math.max(0, Math.round((place.capacity - held) * 100) / 100) : null }];

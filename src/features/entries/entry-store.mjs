@@ -31,6 +31,9 @@ import { siteTransferStep, transferSeenAt, transferOpenTo, transferNotices } fro
 import { transferStock, useOpenings } from './transfer-stock.mjs';
 import { createInventoryOpenings } from './inventory-opening.mjs';
 import { storageRoom } from './grn-fields.mjs';
+import { masterRows } from './live-masters.mjs';
+// A storage location code the Storage Location Master lists (under whichever site).
+const otherSiteStorage = code => masterRows('storage-location-master').some(row => String(row['Storage Loc Code'] ?? '') === code && row.Status !== 'Inactive');
 import { fuelIssueDefinition, isFuelIssueData, isFuelIssue } from './fuel-issue-masters.mjs';
 
 const unpack = row => row && JSON.parse(row.document);
@@ -670,6 +673,8 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
             const room=storageRoom(doc.data.receivingSite??doc.site,all(),doc.id);
             for (const row of (()=>{ try { return Array.isArray(doc.data.storage)?doc.data.storage:JSON.parse(doc.data.storage||'[]'); } catch { return []; } })()) {
               const place=room.get(String(row.storage)), litres=Number(row.litres)||0;
+              // The diesel is stored at the site that receives it: a storage location the master lists under another site is refused.
+              check(place||!doc.data.receivingSite||!otherSiteStorage(String(row.storage)),'Storage location '+String(row.storage)+' is not at '+doc.data.receivingSite+', the Site chosen on this GRN, so the diesel cannot be stored there. Choose a storage location of '+doc.data.receivingSite+', or change the Site.');
               check(!place||place.room===null||litres<=place.room+0.005,String(row.storage)+' can take only '+place?.room?.toLocaleString('en-IN',{minimumFractionDigits:2})+' L now: capacity '+place?.capacity?.toLocaleString('en-IN')+' L less '+place?.held?.toLocaleString('en-IN',{minimumFractionDigits:2})+' L already in it.');
             }
           }

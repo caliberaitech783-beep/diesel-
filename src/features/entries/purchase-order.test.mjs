@@ -464,7 +464,16 @@ test('E7 Goods receipt note is the merged gate entry and GRN form, and Gate entr
   assert.match(form,/<select name="po" data-grn-order data-required="true">/);
   assert.doesNotMatch(form,/Inspection No\.|Accepted Qty|name="inspector"|Vehicle Type|DS No\./);
   assert.match(form,new RegExp('<option value="'+po.id+'" data-rate="'+String(po.data.rateAfter??po.result.landedRate??po.result.rate/1000).replace('.','\\.')+'">'),'an approved purchase order can be chosen, and carries its Landed Rate for the Diesel Rate');
-  assert.match(form,/<option value="JCS 1"[^>]*>JCS 1 · JAYANT CAMP STORAGE 1<\/option>/,'storage comes from the Storage Location Master for the site');
+  // Storage Allocation lists the storages of the Site chosen on the GRN. Nothing is listed until a site is chosen;
+  // every site's list travels with the page, so the list follows the Site box.
+  assert.match(form,/<select data-col="storage"><option value="">Select a site first<\/option><\/select>/,'a new GRN lists no storage until its site is chosen');
+  const carried=JSON.parse(form.match(/data-site-storages="([^"]*)"/)[1].replaceAll('&quot;','"').replaceAll('&amp;','&'));
+  assert.ok(carried['Jayant OC'].some(place=>place.code==='JCS 1'&&place.label==='JCS 1 · JAYANT CAMP STORAGE 1'),'storage comes from the Storage Location Master for the site');
+  assert.ok(carried['Majri OC'].some(place=>place.code==='MCS')&&!carried['Majri OC'].some(place=>place.code==='JCS 1'),'each site carries its own storages');
+  // A purchase order of one site diverted to another: the GRN is filed under the first and stores at the second.
+  const diverted=detailPage(keeper,{...store.fresh('E7',keeper),data:{receivingSite:'Majri OC'}},store.list('Jayant'),[],null,store.definition('E7','Jayant'));
+  assert.match(diverted,/<select data-col="storage"><option value="">Select Storage Location<\/option><option value="MCS"/,'the storages of the chosen Site are listed');
+  assert.doesNotMatch(diverted.match(/<table data-grn-rows="storage"[\s\S]*?<\/template>/)[0].replace(/data-site-storages="[^"]*"/,''),/JCS 1/,'not those of the site the GRN is filed under');
   assert.doesNotMatch(form,/href="\/entries\/type\/E5"/);
   assert.match(form,/href="\/entries\/type\/E7"/);
 
@@ -475,6 +484,8 @@ test('E7 Goods receipt note is the merged gate entry and GRN form, and Gate entr
   const save=data=>store.write(randomUUID(),keeper,{type:'E7',action:'Submit',rev:0,day,data});
   assert.throws(()=>save({...grn,acceptedQty:12000,storage:JSON.stringify([{storage:'JCS 1',litres:12000}])}),/accepted quantity cannot be more than the 11,950 L received/);
   assert.throws(()=>save({...grn,storage:JSON.stringify([{storage:'JCS 1',litres:5000}])}),/Storage rows total 5,000 L\. They must total the accepted quantity of 11,900 L/);
+  // The diesel is stored at the Site chosen on the GRN: a storage of another site is refused with the reason.
+  assert.throws(()=>save({...grn,receivingSite:'Majri OC'}),/Storage location JCS 1 is not at Majri OC, the Site chosen on this GRN.*Choose a storage location of Majri OC, or change the Site/);
   assert.throws(()=>save({...grn,vehicleNo:'TANKER'}),/vehicle number like MH34BZ4428/);
   const saved=save(grn);
   // Landed cost: freight on the received quantity added to the diesel amount, and that cost per litre received.
