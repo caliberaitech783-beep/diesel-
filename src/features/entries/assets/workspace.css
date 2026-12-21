@@ -564,6 +564,10 @@ section.dash-card { position: relative; } .chart[data-tip] { cursor: crosshair; 
 input[type=number].comma-on { color: transparent !important; caret-color: transparent; }
 .comma-layer { position: absolute; display: flex; align-items: center; box-sizing: border-box; pointer-events: none; white-space: nowrap; overflow: hidden;
   border: 0 solid transparent; font-variant-numeric: tabular-nums; color: var(--ink, #1d2b3e); }
+/* The figure is a span beside its box, often inside a label. A form's own "label > span" rule (the caption above a box)
+   must not restyle it, or the figure jumps to the top left of the box in the caption's size and colour. */
+span.comma-layer.comma-layer.comma-layer.comma-layer { display: flex; align-items: center; margin: 0; padding-top: 0; padding-bottom: 0; color: var(--ink, #1d2b3e); letter-spacing: normal; text-transform: none; line-height: normal; }
+span.comma-layer.comma-layer.comma-layer.comma-layer[hidden] { display: none; }
 .comma-layer[hidden] { display: none; }
 @media print { input[type=number].comma-on { color: inherit !important; } .comma-layer { display: none !important; } }
 

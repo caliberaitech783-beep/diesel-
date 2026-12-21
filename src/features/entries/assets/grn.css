@@ -73,3 +73,5 @@ html[data-theme=dark] .grn-number strong{color:#8fbfe8}
 @media(min-width:1201px){.grn-grid.grn-doc{grid-template-columns:1fr 0.9fr 0.9fr 1.7fr 1.7fr}}
 .grn-sheet select{text-overflow:ellipsis}
 .grn-room{display:block;margin-top:3px;font-size:11px;color:var(--muted,#64748b);white-space:normal}.grn-room.bad{color:#b42318;font-weight:600}
+/* Freight Rate and the Invoice / Reference Amount read centred in their boxes. */
+.grn-sheet input[name=freightRate],.grn-sheet input[name=refAmount]{text-align:center}
