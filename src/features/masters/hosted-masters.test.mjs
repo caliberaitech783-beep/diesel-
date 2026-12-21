@@ -195,7 +195,7 @@ test('shared Master Data uses verified Pulse roles and feeds approved Item, Loca
   assert.match(freightForm,/<select[^>]*name="Transporter"[^>]*>.*?<option value="Test">Test · Test<\/option>/s);
   assert.match(freightForm,/<select[^>]*name="To site"[^>]*>.*?<option value="SH-01">Pulse Silver Hill · SH-01<\/option>/s);
   const all = await (await req(root+'/api/master-data/records','c')).json();
-  assert.equal(new Set(all.records.map(record=>record.slug)).size,21);
+  assert.equal(new Set(all.records.map(record=>record.slug)).size,22);
   const cmllId=all.records.find(record=>record.slug==='cmll-master').id;
   const cmllPath=api('cmll-master')+'/'+cmllId;
   const cmll=await (await req(cmllPath,'m')).json();

@@ -19,6 +19,7 @@ import { reasonCodeMaster } from './reason-code-master.mjs';
 import { shiftMaster } from './shift-master.mjs';
 import { documentNumberingMaster } from './document-numbering-master.mjs';
 import { bankMaster } from './bank-master.mjs';
+import { documentTypeMaster } from './document-type-master.mjs';
 
 const catalog = [
   ['Item Master', itemMaster],
@@ -41,6 +42,7 @@ const catalog = [
   ['Tolerance and Alert Master', toleranceAndAlertMaster],
   ['Reason Code Master', reasonCodeMaster],
   ['Shift Master', shiftMaster],
+  ['Document Type Master', documentTypeMaster],
   ['Document Numbering Master', documentNumberingMaster],
 ];
 

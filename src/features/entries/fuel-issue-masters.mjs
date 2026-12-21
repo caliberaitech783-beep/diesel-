@@ -7,6 +7,7 @@ import { entrySites, entrySiteDirectory } from './entry-sites.mjs';
 import { masterRows } from './live-masters.mjs';
 import { lotsAt, available } from './transfer-stock.mjs';
 import { formatIndentNumber } from './indent-details.mjs';
+import { documentTypeField } from './document-types.mjs';
 
 export const fuelIssueSources = ['Manual Entry', 'Scan & Review'];
 export const fuelIssueShifts = ['Morning', 'Evening', 'Night'];
@@ -20,7 +21,7 @@ let definition;
 export const fuelIssueDefinition = () => definition ??= Object.freeze({
   ...byId.E11,
   fields: [
-    pick('source', 'Entered on', fuelIssueSources), text('location', 'Location'), pick('shift', 'Shift', fuelIssueShifts),
+    pick('source', 'Entered on', fuelIssueSources), documentTypeField('E11'), text('location', 'Location'), pick('shift', 'Shift', fuelIssueShifts),
     text('vehicle', 'Vehicle No.'), text('driver', 'Driver Name', true), number('kmr', 'KMR (Closing)', true), number('hmr', 'HMR (Closing)', true),
     text('storage', 'Storage Location'), number('litres', 'Diesel Quantity (L)'), text('remarks', 'Remark', true),
     text('cardSerial', 'Card S.No.', true), text('flags', 'Checks on review', true), text('time', 'Time', true), text('group', 'Equipment group', true), text('override', 'Accepted with reason', true),

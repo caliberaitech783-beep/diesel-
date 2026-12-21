@@ -6,6 +6,7 @@ import { formatIndentNumber } from './indent-details.mjs';
 import { canonicalSite } from '../pulse-masters/site-names.mjs';
 import { entrySites } from './entry-sites.mjs';
 import { masterRows } from './live-masters.mjs';
+import { documentTypeOptions } from './document-types.mjs';
 import { transferStock, siteKey } from './transfer-stock.mjs';
 import { review } from './review-masters.mjs';
 import { materialInSiteNames, orderLandedRate } from './material-in-schedules.mjs';
@@ -82,7 +83,7 @@ export function grnFields(actor, doc, meta, rows) {
   return `<div class="grn-sheet">
     ${panel('01', 'GRN &amp; Document Details', 'Document identification and purchase references', `<div class="grn-grid grn-doc">
       <label><span>Site${star}</span><select name="receivingSite" data-grn-site data-required="true"><option value=""${place ? '' : ' selected'}>Select site</option>${[...new Set([...sites, ...(place ? [place] : [])])].map(name => `<option${name === place ? ' selected' : ''}>${esc(name)}</option>`).join('')}</select></label>
-      <label><span>Document Type${star}</span><select name="docType" data-required="true"><option value=""${d.docType ? '' : ' selected'}>Select type</option>${[...new Set(['Purchase', ...(d.docType ? [d.docType] : [])])].map(kind => `<option${kind === d.docType ? ' selected' : ''}>${esc(kind)}</option>`).join('')}</select></label>
+      <label><span>Document Type${star}</span><select name="docType" data-required="true" data-smart data-smart-placeholder="Type or pick the document type">${documentTypeOptions('E7', d.docType)}</select></label>
       <label><span>Posting Date${star}</span><input name="day" type="date" data-required="true" min="${esc(entryDayMin(actor.businessDay ?? doc.day, doc))}" max="${esc(actor.businessDay ?? doc.day)}" value="${esc(doc.day)}"></label>
       <label><span>Material In No.</span><select name="materialIn" data-grn-material-in data-record="${esc(doc.id)}"><option value="">${doc.status === 'Posted' ? '' : place ? 'Select Material In No.' : 'Select a site first'}</option>${d.materialIn ? `<option value="${esc(d.materialIn)}" selected>${esc(numberOf(d.materialIn))}</option>` : ''}</select></label>
       <label><span>Purchase Order No.${star}</span><select name="po" data-grn-order data-required="true"><option value=""${d.po ? '' : ' selected'}>Select PO No.</option>${sourceChoices(field('po'), doc, rows, actor).map(row =>

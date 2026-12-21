@@ -8,6 +8,7 @@ import { grnStorages } from './grn-fields.mjs';
 import { lotsAt, available } from './transfer-stock.mjs';
 import { mayDispatchTransfer, mayReceiveTransfer, vehicleTypes, receiptReasons, chargedTo, transitTolerancePercent } from './site-transfer.mjs';
 import { siteGst, transferGstProblem } from './transfer-gst.mjs';
+import { documentTypeOptions } from './document-types.mjs';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const star = '<b class="req" aria-hidden="true">*</b>';
@@ -85,6 +86,7 @@ export function siteTransferFields(actor, doc, meta, rows, { editable = false } 
 
   const request = panel('Transfer Request', `<div class="tr-grid">
       ${field('Request Date', `<input name="day" type="date" required min="${entryDayMin(today, doc)}" max="${today}" value="${esc(doc.day)}"${lock}>`, true)}
+      ${field('Document Type', `<select name="documentType" required data-smart data-smart-placeholder="Type or pick the document type"${lock}>${documentTypeOptions('E19', d.documentType)}</select>`, true)}
       ${field('Requested Site', `<select name="fromSite" required data-tr-from${lock}>${siteChoices(names, d.fromSite, 'Select site')}</select>`, true)}
       ${field('Receiving Site', `<select name="toSite" required data-tr-to${lock}>${siteChoices(names, d.toSite, 'Select site')}</select>`, true)}
       ${field('Item', `<select name="item" required${lock}>${choices([review.item], d.item ?? review.item)}</select>`, true)}

@@ -598,6 +598,7 @@ function validate() { const er = [], v = V(), q = num($('m_qty').value);
   if (!$('m_date').value) er.push([$('m_date'), 'Select date']);
   else if ($('m_date').value > D.today || $('m_date').value < D.earliest) er.push([$('m_date'), 'Date from ' + dmy(D.earliest) + ' to ' + dmy(D.today)]);
   if (!mShift) er.push([$('m_shift'), 'Select shift']);
+  if (!$('m_doc').value) er.push([$('m_doc'), 'Select document type']);
   if (!$('m_veh').value.trim()) er.push([$('m_veh'), 'Enter vehicle']); else if (!v) er.push([$('m_veh'), 'Not in Equipment Master']); 
   else if ($('m_loc').value && !atLoc(v, $('m_loc').value)) er.push([$('m_veh'), v.loc ? 'At ' + v.loc + ', not ' + $('m_loc').value : 'No Current location in Equipment Master']);
   if (!$('m_drv').value.trim()) er.push([$('m_drv'), 'Enter driver name']);
@@ -616,7 +617,7 @@ async function mSave(andNew) {
   const er = validate();
   if (er.length) { er.forEach(([el, m]) => bad(el, m)); toast(er.map(x => x[1]).join(' · ')); er[0][0].focus(); return; }
   const v = V(), r = RD(), q = num($('m_qty').value), sto = mStore;
-  const data = { source: 'Manual Entry', location: $('m_loc').value, shift: mShift, vehicle: v.no, driver: $('m_drv').value.trim(), storage: sto.code, litres: q, time: clock() };
+  const data = { source: 'Manual Entry', documentType: $('m_doc').value, location: $('m_loc').value, shift: mShift, vehicle: v.no, driver: $('m_drv').value.trim(), storage: sto.code, litres: q, time: clock() };
   if (!isNaN(r.kmr)) data.kmr = r.kmr; if (!isNaN(r.hmr)) data.hmr = r.hmr; if ($('m_rm').value.trim()) data.remarks = $('m_rm').value.trim();
   if (!$('m_twiceF').hidden && $('m_twice').value) data.secondFillReason = $('m_twice').value;
   if (globalThis.confirmSave && !(await globalThis.confirmSave(`Save ${fmt(q, 0)} L to ${v.no}?`))) return;
@@ -669,10 +670,12 @@ function renderList(newNo) { twice(); const L = ENTRIES.filter(inShift);
   $('m_foot').innerHTML = `This shift: <b>${L.length}</b> entries · <b>${fmt(L.reduce((a, e) => a + e.qty, 0), 0)} L</b> issued · <b>₹ ${fmt(L.reduce((a, e) => a + (e.amount || 0), 0))}</b>`; }
 $('m_date').addEventListener('change', () => { clr($('m_date')); renderList(); });
 $('m_twice').addEventListener('change', () => clr($('m_twice')));
+// The document type stays chosen from one entry to the next, like the location and the shift.
+$('m_doc').addEventListener('change', () => { clr($('m_doc')); if ($('m_doc').value && document.activeElement?.closest?.('.smart-pick')) $('m_veh').focus(); });
 $('mSave').onclick = () => mSave(false); $('mSaveNew').onclick = () => mSave(true); $('mClear').onclick = () => mClear(false);
 /* Enter moves to next field; Enter on Remark saves & new */
 function nextOnEnter(e) { if (e.key !== 'Enter') return; e.preventDefault();
-  const seq = ['m_loc', 'm_date', 'm_shift', 'm_veh', 'm_drv', 'm_kmr', 'm_hmr', 'm_sto', 'm_qty', 'm_rm'];
+  const seq = ['m_loc', 'm_date', 'm_shift', 'm_doc', 'm_veh', 'm_drv', 'm_kmr', 'm_hmr', 'm_sto', 'm_qty', 'm_rm'];
   if (e.target.id === 'm_veh' && $('m_drv').dataset.auto) { $('m_kmr').focus(); return; }
   if (e.target.id === 'm_qty' && $('m_qty').value === '') return;
   const i = seq.indexOf(e.target.id); if (e.target.id === 'm_rm') mSave(true); else if (i >= 0 && seq[i + 1]) $(seq[i + 1]).focus(); }

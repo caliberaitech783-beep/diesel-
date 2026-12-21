@@ -31,6 +31,7 @@ const identityFields = {
   'tolerance-and-alert-master': ['Alert', 'Alert'],
   'reason-code-master': ['Code', 'Description'],
   'shift-master': ['Shift name', 'Shift name', 'Site'],
+  'document-type-master': ['Document Type Name', 'Document Type Name'],
   'document-numbering-master': ['Entry', 'Entry', 'Financial year'],
 };
 export const recordMasters = masters.map(master => master.slug);
