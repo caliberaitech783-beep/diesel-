@@ -106,7 +106,7 @@ export function registerItemSubmissions(app, { store, getProfile, isAdmin, publi
       supplierDepots: slug === 'diesel-rate-master' ? supplierDepotRows(await store.list(actor,'supplier-depot-master',{search:'',offset:0})) : undefined,
       comparison: slug === 'item-master' ? (current?.changes ?? []).findLast(event => event.revision < record?.revision)?.snapshot ?? (record?.revision === 1 ? null : record) : undefined,
       dialog: req.query.dialog === '1', historical, revisions: [...(current?.changes ?? [])].filter(event => !historical || event.revision <= record.revision).reverse(),
-      editingAllowed: !historical && record?.status !== 'deleted' && current?.canEdit !== false, masterSelected: true, submissionsOnly: true,
+      editingAllowed: !historical && record?.status !== 'deleted' && current?.canEdit !== false, deletingAllowed: current?.canDelete !== false, masterSelected: true, submissionsOnly: true,
     }));
   }));
   for (const [method,path,deleting] of [['put',api+'/:id',false],['post',api+'/:id/delete',true]]) {

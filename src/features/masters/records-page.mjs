@@ -56,7 +56,7 @@ function recordField(field, value, index, base, editable, enhanced = false, prev
   return `<div class="master-field"><label for="${id}">${escape(field.label)}${field.required ? ' <span class="required-mark" aria-hidden="true">*</span>' : ''}</label>${control}${hint}</div>`;
 }
 
-export function recordsPage({ prefix = '', master, rows, actor, record, project, locations = [], hasLocation, references, comparison, locationNames, supplierDepots, revisions = [], creating, historical, editingAllowed, approvingAllowed, search, status, offset = 0, limit, masterSelected, submissionsOnly, dialog = false, register, rateId }) {
+export function recordsPage({ prefix = '', master, rows, actor, record, project, locations = [], hasLocation, references, comparison, locationNames, supplierDepots, revisions = [], creating, historical, editingAllowed, deletingAllowed = true, approvingAllowed, search, status, offset = 0, limit, masterSelected, submissionsOnly, dialog = false, register, rateId }) {
   if (legacyTaxSections(master.slug, record?.values)) master = masterDefinition(master.slug, record.values);
   const base = prefix + '/api/masters/' + master.slug + '/records';
   const endpoint = base + (record ? '/' + record.id : '');
@@ -132,7 +132,7 @@ export function recordsPage({ prefix = '', master, rows, actor, record, project,
   if (mayReview) actions.push('<button type="button" data-action="approve">Approve revision</button>',
     '<button type="button" data-action="return">Return for changes</button>');
   if (!submissionsOnly && editingAllowed && record && !['pending_deactivation','pending_deletion','deleted'].includes(record.status)) actions.push(record.status === 'inactive' ? '<button type="button" data-action="reactivate">Request reactivation</button>' : '<button type="button" data-action="deactivate">Request deactivation</button>');
-  if (editingAllowed && record && !['pending_deletion','deleted'].includes(record.status)) actions.push('<button type="button" class="record-delete" data-delete-record>Delete record</button>');
+  if (editingAllowed && deletingAllowed && record && !['pending_deletion','deleted'].includes(record.status)) actions.push('<button type="button" class="record-delete" data-delete-record>Delete record</button>');
   if (dialog) actions.push('<button type="button" data-dialog-cancel>Cancel</button>');
   const heading = `<h1 id="workspace-title">${record ? escape(record.name) : 'New ' + escape(master.name) + ' record'}</h1>`;
   let content = editing ? `
@@ -148,7 +148,7 @@ export function recordsPage({ prefix = '', master, rows, actor, record, project,
       ${!submissionsOnly && attributeMasters.has(master.slug) ? attributeFields(record,editable,endpoint) : ''}
       ${mayReview || (editingAllowed && record && !['pending_deactivation','pending_deletion','deleted'].includes(record.status)) ? '<div class="master-field change-reason"><label for="change-reason">Reason for change or return</label><textarea id="change-reason" maxlength="1000" required></textarea></div>' : ''}
       ${actions.length ? `<div class="form-footer">${actions.join(' ')}<output aria-live="polite"></output></div>` : ''}
-    </form>${history}${record && editingAllowed ? deleteConfirmation(submissionsOnly) : ''}` : `
+    </form>${history}${record && editingAllowed && deletingAllowed ? deleteConfirmation(submissionsOnly) : ''}` : `
     <header class="workspace-heading master-data-heading">
       ${mastersMenuLink(prefix + '/master-data', 'Back to Master Data')}
       <h1 id="workspace-title">${escape(master.name)}</h1>
@@ -171,7 +171,7 @@ export function recordsPage({ prefix = '', master, rows, actor, record, project,
     content = `${submissionsOnly ? mastersMenuLink(mastersHome) : `<a class="masters-back" href="${home}">← Back to records</a>`}
       ${rateMasterContent({ master, record, renderField, editable, actions: actions.map(button => button.replace('>Save</button>', '>✔ Save Rate</button>')), register: register ?? [], home, history, extras: reason, formOpen, fileMenu: itemFileMenu(editable), rateId })}
       <output id="item-file-status" aria-live="polite"></output>
-      ${record && editingAllowed ? deleteConfirmation(submissionsOnly) : ''}`;
+      ${record && editingAllowed && deletingAllowed ? deleteConfirmation(submissionsOnly) : ''}`;
   }
   if (itemEditing) content = itemFormContent({ master, actor, record, comparison, revisions, home, endpoint, mastersHome,
     editable, editingAllowed, mayReview, creating, historical, submissionsOnly, prefix, dialog, actions, renderField, history });
