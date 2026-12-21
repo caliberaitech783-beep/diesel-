@@ -64,20 +64,6 @@ button.page-refresh.is-loading .page-refresh-icon { animation: page-refresh-spin
 [data-theme="dark"] button.page-refresh { border-color: #3c4e68; background: #17243a; color: #e3ebf7; box-shadow: 0 4px 13px #0003; }
 [data-theme="dark"] button.page-refresh .page-refresh-icon { color: #8fb4ff; }
 [data-theme="dark"] button.page-refresh:hover, [data-theme="dark"] button.page-refresh:disabled { border-color: #547099; background: #1d2d47; }
-.page-refresh-ask {
-  position: absolute; top: calc(100% + 10px); right: 0; z-index: 1200; width: 290px; box-sizing: border-box; padding: 14px 16px; text-align: left; white-space: normal;
-  border: 1px solid #d7dfeb; border-radius: 12px; background: #fff; color: #1d2b3e; box-shadow: 0 16px 40px #16233a2e; font: 400 13px/1.45 var(--font);
-}
-.page-refresh-ask strong { display: block; font-size: 14px; font-weight: 700; }
-.page-refresh-ask p { margin: 4px 0 12px; color: #52627b; }
-.page-refresh-ask-actions { display: flex; justify-content: flex-end; gap: 8px; }
-.page-refresh-ask-actions button { height: 32px; min-height: 0; padding: 0 12px; border-radius: 8px; border: 1px solid #d7dfeb; background: #fff; color: #1d2b3e; font: 600 12.5px var(--font); cursor: pointer; }
-.page-refresh-ask-actions button.page-refresh-go { border-color: var(--accent, #2f6fed); background: var(--accent, #2f6fed); color: #fff; }
-.page-refresh-ask-actions button:focus-visible { outline: 2px solid var(--accent, #2f6fed); outline-offset: 2px; }
-[data-theme="dark"] .page-refresh-ask { border-color: #3c4e68; background: #17243a; color: #e3ebf7; box-shadow: 0 16px 40px #0007; }
-[data-theme="dark"] .page-refresh-ask p { color: #b3c1d6; }
-[data-theme="dark"] .page-refresh-ask-actions button.page-refresh-go { border-color: #8fb4ff; background: #8fb4ff; color: #0f1b2e; }
-[data-theme="dark"] .page-refresh-ask-actions button.page-refresh-keep { border-color: #3c4e68; background: #1d2d47; color: #e3ebf7; }
 @media (prefers-reduced-motion: reduce) { button.page-refresh, button.page-refresh .page-refresh-icon { transition: none; } button.page-refresh.is-loading .page-refresh-icon { animation-duration: 1.6s; } }
 @media print { .page-refresh-wrap { display: none !important; } }
 .theme-toggle:hover { border-color: #b9c8df; background: #eef3fa; }
@@ -167,7 +153,6 @@ button.page-refresh.is-loading .page-refresh-icon { animation: page-refresh-spin
   .theme-toggle-label { display: none; }
   button.page-refresh { width: 36px; padding: 0; }
   .page-refresh-label { display: none; }
-  .page-refresh-ask { position: fixed; top: 60px; left: 12px; right: 12px; width: auto; }
 }
 @media (prefers-reduced-motion: reduce) {
   .theme-toggle-track, .theme-toggle-track::before, .theme-toggle-thumb, .theme-toggle-thumb::before { animation: none; transition: none; }

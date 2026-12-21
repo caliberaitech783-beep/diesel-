@@ -22,11 +22,10 @@ test('the button reloads the page from the script every page loads, and is style
   assert.match(script, /closest\?\.\('\[data-page-refresh\]'\)/);
   assert.match(script, /location\.reload\(\)/);
   assert.match(script, /event\.altKey[^\n]*event\.code === 'KeyR'/, 'Alt + R refreshes too');
-  assert.match(script, /if \(!unsaved\) return reload\(button\);/, 'a page with nothing typed reloads at once');
-  assert.match(script, /Keep editing[\s\S]*Refresh anyway/, 'typed and unsaved work is asked about first');
+  assert.doesNotMatch(script, /Keep editing|Refresh anyway|page-refresh-ask/, 'it refreshes at once, without asking');
   assert.doesNotMatch(script, /\b(confirm|alert)\(/, 'no browser dialogs');
   assert.match(css, /button\.page-refresh \{[^}]*display: inline-flex;/);
-  assert.match(css, /\.page-refresh-ask \{[^}]*position: absolute;/);
+  assert.doesNotMatch(css, /page-refresh-ask/);
   assert.match(css, /@media print \{ \.page-refresh-wrap \{ display: none !important; \} \}/);
 });
 
