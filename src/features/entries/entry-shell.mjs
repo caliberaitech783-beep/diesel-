@@ -158,6 +158,7 @@ function pageHtml(title, actor, active, back, body, heading, remoteApproval = fa
     <link rel="stylesheet" href="/entries/assets/standard.css">
     ${active==='stock-statement' ? '<link rel="stylesheet" href="/entries/assets/stock-statement.css"><script type="module" src="/entries/assets/stock-statement.js"></script>' : ''}
     ${active==='inventory-opening' ? '<link rel="stylesheet" href="/entries/assets/inventory-opening.css"><script type="module" src="/entries/assets/inventory-opening.js"></script>' : ''}
+    ${active==='reports' ? '<link rel="stylesheet" href="/entries/assets/stock-movement-dump.css"><link rel="stylesheet" href="/entries/assets/reports.css">' : ''}
     ${active==='payment-advice-report' ? '<link rel="stylesheet" href="/entries/assets/stock-movement-dump.css"><link rel="stylesheet" href="/entries/assets/payment-advice-report.css"><script type="module" src="/entries/assets/payment-advice-report.js"></script>' : ''}
     ${active==='stock-movement-dump' ? '<link rel="stylesheet" href="/entries/assets/stock-movement-dump.css"><script type="module" src="/entries/assets/stock-movement-dump.js"></script>' : ''}
     ${active==='E11' && !actor.siteEntryTypes ? '<link rel="stylesheet" href="/entries/assets/fuel-issue.css"><script type="module" src="/entries/assets/fuel-issue-register.js"></script>' : ''}
