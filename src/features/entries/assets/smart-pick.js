@@ -6,28 +6,8 @@ const PARTY = /party|supplier|vendor|transporter/i;
 const norm = value => String(value ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const words = value => norm(value).split(' ').filter(Boolean);
 let uid = 0;
-// Its own look, so the search reads the same on every page, also where workspace.css is not loaded.
-if (!document.getElementById('smart-pick-style')) {
-  const sheet = Object.assign(document.createElement('style'), { id: 'smart-pick-style' }); document.head.append(sheet);
-  for (const rule of [
-  '.smart-pick-source { position: absolute !important; width: 1px !important; height: 1px !important; opacity: 0 !important; pointer-events: none !important; overflow: hidden;}',
-  '.smart-pick, .smart-pick-inline { position: relative; display: block;}',
-  '.smart-pick-input { width: 100%; padding-right: 34px !important;}',
-  '.smart-pick-inline > input { width: 100%; padding-right: 34px !important;}',
-  '.smart-pick-clear { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 24px; height: 24px; min-height: 0; padding: 0; border: 0; border-radius: 50%;\n  background: var(--surface-2, #eef1f5); color: var(--muted, #6f7c8f); font-size: 16px; line-height: 1; display: grid; place-items: center; cursor: pointer; z-index: 2;}',
-  '.smart-pick-clear:hover { background: #fde8e8; color: #c23b3b;}',
-  '.smart-pick-clear[hidden] { display: none;}',
-  '.smart-pick.is-fixed .smart-pick-input { background: var(--surface-2, #f1f4f9);}',
-  '.smart-pick-list { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 70; max-height: 300px; overflow-y: auto; margin: 0; padding: 4px; list-style: none;\n  background: var(--surface, #fff); border: 1px solid var(--line, #dfe5ee); border-radius: 10px; box-shadow: 0 12px 32px #16233a26;}',
-  '.smart-pick-list[hidden] { display: none;}',
-  '.smart-pick-list li { padding: 8px 10px; border-radius: 7px; cursor: pointer; font-size: 13.5px; line-height: 1.3;}',
-  '.smart-pick-list li small { display: block; font-size: 11.5px; color: var(--muted, #6f7c8f);}',
-  '.smart-pick-list li[aria-selected="true"], .smart-pick-list li:hover { background: #eef3fd;}',
-  '.smart-pick-list li mark { background: #fff1b8; color: inherit; border-radius: 2px; padding: 0;}',
-  '.smart-pick-list .smart-pick-none { color: var(--muted, #6f7c8f); cursor: default; background: none !important;}',
-  '.smart-pick-list.is-floating { position: fixed; right: auto; z-index: 1000; min-width: 240px; color: var(--ink, #1d2b3e); }'])
-    try { sheet.sheet.insertRule(rule, sheet.sheet.cssRules.length); } catch { /* an older browser */ }
-}
+// Its look is in workspace.css, which every entry page loads. The site's security policy blocks styles added by script,
+// so the rule that lets an open list float (.smart-pick-list.is-floating) must be in that stylesheet too.
 // An open list floats over the page, so a table or a card with its own scroll does not cut it off.
 function float(list, anchor) {
   const r = anchor.getBoundingClientRect(), below = innerHeight - r.bottom, above = r.top, up = below < 240 && above > below;
