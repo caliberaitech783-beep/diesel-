@@ -31,6 +31,7 @@ import { statementStorages } from './stock-statement.mjs';
 import { inventoryOpeningPage } from './inventory-opening-page.mjs';
 import { stockMovementDumpPage, dumpRows } from './stock-movement-dump.mjs';
 import { reportsPage } from './reports-page.mjs';
+import { accountLedgerPage } from './account-ledger.mjs';
 import { setRecordTypeLookup, partForUrl, actionAllowed, actionRefusal } from '../application-access/menu-policy.mjs';
 import { paymentAdviceReportPage, adviceRows } from './payment-advice-report.mjs';
 import { OpeningError } from './inventory-opening.mjs';
@@ -322,6 +323,18 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
   });
   // Ledger of an account from the vouchers of the sites this person may open. It follows the Voucher register's rule:
   // where entries are assigned by role, only those who see vouchers may open it; everyone else who sees vouchers may.
+  // The Ledger moved to Reports as the Account Ledger; old links open it with the same account and dates.
+  router.get('/account-ledger',(req,res)=>{
+    const actor=req.dieselActor;
+    if (enforceVisibility && !mayViewEntryType('E21',actor)) return recordNotice(res,403,'The Account Ledger was not opened: it shows voucher balances, which your role ('+(actor.role??actor.profile??'this role')+') does not see. Ask a Diesel administrator to give you an Accounts role if you need it.');
+    const sites=openSites(actor), docs=recordsOf(actor,sites.map(([value])=>value)), vouchers=docs.filter(doc=>doc.type==='E21');
+    const locations=[...new Set([...masterRows('storage-location-master').map(row=>String(row.Location??'').trim()),...vouchers.map(doc=>String(doc.data?.location??doc.site??'').trim())].filter(Boolean))].sort();
+    res.send(accountLedgerPage(actor,vouchers,req.query,{today:actor.businessDay??store.dayFor(actor.site),docs,locations}));
+  });
+  router.get('/ledger',(req,res,next)=>{
+    if (req.query.legacy!=='1') return res.redirect(302,'/entries/account-ledger'+(req.query.account?'?'+new URLSearchParams({account:req.query.account,from:req.query.from??'',to:req.query.to??'',show:'1'}).toString():''));
+    next();
+  });
   router.get('/ledger',(req,res)=>{
     const actor=req.dieselActor;
     if (enforceVisibility && !mayViewEntryType('E21',actor)) return recordNotice(res,403,'The Ledger was not opened: it shows voucher balances, which your role ('+(actor.role??actor.profile??'this role')+') does not see. Ask a Diesel administrator to give you an Accounts role if you need it.');

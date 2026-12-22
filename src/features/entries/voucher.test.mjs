@@ -134,27 +134,27 @@ test('the Ledger shows an account\'s opening, every voucher line with its runnin
   assert.match(ledgerPage({ id: 'x', site: 'Jayant' }, vouchers, {}, { sites: [['Jayant', 'Jayant OC']], today: '2026-12-12' }), /Choose an account to see its ledger\./);
 });
 
-test('the Ledger opens for whoever sees the Voucher register, and its card shows only to them', async () => {
+test('the Account Ledger opens in Reports for whoever sees vouchers, and the Ledger card left the Workspace', async () => {
   const { once } = await import('node:events');
   const { openDieselDatabase } = await import('../../data/database.mjs');
   const { createLocalWorkspace } = await import('../local-workspace/app.mjs');
   const { workspaceFor } = await import('./workspace-map.mjs');
-  // The local workspace assigns no entries by role, as on a login that sees every register: the Ledger opens.
   const db = openDieselDatabase(':memory:'), server = createLocalWorkspace(db).listen(0, '127.0.0.1');
   await once(server, 'listening');
   try {
-    const response = await fetch('http://127.0.0.1:' + server.address().port + '/entries/ledger');
+    const base = 'http://127.0.0.1:' + server.address().port;
+    const response = await fetch(base + '/entries/account-ledger');
     assert.equal(response.status, 200);
-    assert.match(await response.text(), /<h1>Ledger<\/h1>[^]*Choose an account to see its ledger\./);
+    assert.match(await response.text(), /<h1>Account Ledger<\/h1>[^]*press Refresh/);
+    const old = await fetch(base + '/entries/ledger?account=INVENTORY%20DIESEL', { redirect: 'manual' });
+    assert.equal(old.status, 302); assert.match(old.headers.get('location'), /^\/entries\/account-ledger\?account=INVENTORY/);
   } finally { await new Promise(resolve => server.close(resolve)); db.close(); }
-  // Where entries are assigned by role, a role without vouchers has no Ledger card, and an Accounts role has it.
   const cards = profile => workspaceFor({ site: 'Jayant', profile, assignments: [{ site: 'Jayant', profile, key: 'Jayant.' + profile }], siteEntryTypes: ['E7', 'E8', 'E21'] })
     .find(category => category.id === 'accounts')?.modules.map(module => module.name) ?? [];
-  assert.ok(cards('entry-5').includes('Ledger'), 'Accounts Executive sees the Ledger');
-  assert.ok(!cards('entry-9').includes('Ledger'), 'Site Store does not');
+  assert.ok(!cards('entry-5').includes('Ledger'), 'the Workspace no longer has a Ledger card');
 });
 
-test('Manual voucher sits after Voucher and before Ledger, and lists only the vouchers entered by hand', async () => {
+test('Manual voucher sits after Voucher (the Ledger is in Reports), and lists only the vouchers entered by hand', async () => {
   const { once } = await import('node:events');
   const { openDieselDatabase } = await import('../../data/database.mjs');
   const { createLocalWorkspace } = await import('../local-workspace/app.mjs');
@@ -162,12 +162,12 @@ test('Manual voucher sits after Voucher and before Ledger, and lists only the vo
   const { entryModuleCards } = await import('./entry-module-cards.mjs');
   const actor = { site: 'Jayant', profile: 'entry-5', assignments: [{ site: 'Jayant', profile: 'entry-5', key: 'Jayant.entry-5' }], siteEntryTypes: ['E8', 'E9', 'E23', 'E21'] };
   const names = workspaceFor(actor).find(category => category.id === 'accounts').modules.map(module => module.name);
-  assert.deepEqual(names.slice(names.indexOf('Voucher')), ['Voucher', 'Manual voucher', 'Ledger']);
-  // Its New entry opens the Voucher form; the Ledger card still has none.
+  assert.deepEqual(names.slice(names.indexOf('Voucher')), ['Voucher', 'Manual voucher']);
+  // Its New entry opens the Voucher form.
   const html = entryModuleCards(actor);
   assert.match(html, /<b>Manual voucher<\/b>[^]*?href="\/entries\/manual-vouchers"|href="\/entries\/manual-vouchers"[^]*?<b>Manual voucher<\/b>/);
-  assert.match(html.slice(html.indexOf('Manual voucher'), html.indexOf('<b>Ledger</b>')), /\/entries\/(new|start)\/E21/);
-  assert.doesNotMatch(html.slice(html.indexOf('<b>Ledger</b>')), /New entry/);
+  assert.match(html.slice(html.indexOf('Manual voucher')), /\/entries\/(new|start)\/E21/);
+  assert.doesNotMatch(html, /<b>Ledger<\/b>/);
   const db = openDieselDatabase(':memory:'), server = createLocalWorkspace(db).listen(0, '127.0.0.1');
   await once(server, 'listening');
   try {

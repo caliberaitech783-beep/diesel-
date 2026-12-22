@@ -8,7 +8,8 @@ export const reportsPath = '/entries/reports';
 export const reportList = [
   { category: 'Stock', id: 'stock', icon: 'stock', reports: [{ name: 'Stock Movement Dump', href: stockMovementDumpPath,
     about: 'Every movement in the stock book, with the voucher of each document. Downloads as Excel.' }] },
-  { category: 'Accounts', id: 'accounts', icon: 'accounts', reports: [{ name: 'Payment Advice Report', href: paymentAdviceReportPath,
+  { category: 'Accounts', id: 'accounts', icon: 'accounts', reports: [{ name: 'Account Ledger', href: '/entries/account-ledger',
+    about: 'Opening, every voucher with its running Dr / Cr balance, and the totals of an account or a party.' }, { name: 'Payment Advice Report', href: paymentAdviceReportPath,
     about: 'Every payment advice by status: open, waiting for approval or Treasury, released and returned.' }] },
 ];
 
