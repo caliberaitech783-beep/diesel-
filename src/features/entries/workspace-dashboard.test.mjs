@@ -71,11 +71,11 @@ test('dashboard figures come only from saved entries in the period, and closing 
   const figures = dashboardFigures(rows, { from: '2026-11-18', to: '2026-11-27' }, { movements, siteName: site => names[site], vehicleType: vehicle => type[vehicle] });
   assert.deepEqual(figures.stockBySite, [{ name: 'Sasti OC', litres: 21700 }, { name: 'Jayant OC', litres: 19100 }], 'a site is the total of its storage locations, as on the To date');
   // Opening stock is what every storage held the day before the period: nothing had moved before 18 Nov.
-  assert.deepEqual(figures.overview, { opening: 0, openingValue: 0, openingBroughtIn: false, received: 29850, receivedValue: 2706400, grns: 2, issued: 800, issuedValue: 0, fuelEntries: 2, closing: 40800, closingValue: 0, shortage: 150, shortagePercent: 0.5, daysOfCover: 510 });
+  assert.deepEqual(figures.overview, { opening: 0, openingValue: 0, openingBroughtIn: false, received: 29850, receivedValue: 2706400, grns: 2, issued: 800, issuedValue: 0, fuelEntries: 2, closing: 40800, closingValue: 0, shortage: 150, shortagePercent: 0.5, daysOfCover: 255 });
   assert.deepEqual(figures.buy, { indents: 1, orders: 2, ordered: 30000, orderValue: 2720000, averageRate: 90.67, payments: 1, paid: 1000000 });
   assert.deepEqual(figures.accounts, { bills: 1, billValue: 1791000, pending: 1, pendingValue: 915400, payments: 1 });
   assert.deepEqual(figures.pendingBySite, [{ name: 'Sasti OC', count: 1, value: 915400 }]);
-  assert.deepEqual([figures.stock.siteTransfers, figures.stock.internalTransfers, figures.issue.perDay, figures.per, figures.trend.length], [1, 1, 80, 'daily', 10]);
+  assert.deepEqual([figures.stock.siteTransfers, figures.stock.internalTransfers, figures.issue.perDay, figures.issue.issueDays, figures.per, figures.trend.length], [1, 1, 160, 5, 'daily', 10]);
   assert.deepEqual(figures.issueByType.map(row => [row.name, row.litres]), [['Excavator', 500], ['Dumper', 300]]);
   assert.deepEqual(figures.issueByShift.map(row => row.name), ['Morning', 'Evening']);
   assert.deepEqual(figures.poBySupplier.map(row => [row.name, row.litres, row.rate]), [['NAYARA', 20000, 90], ['BPCL', 10000, 92]]);
@@ -382,4 +382,29 @@ test('the Overview shows the value of each quantity under it, and opening + rece
   const html = dashboardPage({ id: 'u', site: 'Majri', name: 'U' }, docs, range, { sites: [['Majri', 'Majri OC']], site: 'all', today: '2026-12-22', movements });
   for (const [label, shown] of [['Diesel Opening', '₹ 10.00 lakh'], ['Diesel Received', '₹ 5.60 lakh'], ['Diesel Issued', '₹ 11.12 lakh'], ['Closing Stock', '₹ 4.48 lakh']])
     assert.match(html, new RegExp('data-dash-item="' + label + '"[^]*?</strong><b class="kpi-worth">' + shown + '</b>'), label);
+});
+
+test('days of cover divides by the days since the first fuel issue, not by days before Diesel was in use', () => {
+  const issue = (day, litres) => ({ ...row('E11', day, 'Posted', { litres }), id: day });
+  const movements = [{ site: 'Jayant', storage: 'B1', qty: 10000, date: '2026-11-01' }], range = { from: '2026-11-23', to: '2026-12-22' };
+  assert.equal(dashboardFigures([issue('2026-12-20', 1000), issue('2026-12-21', 1000), issue('2026-12-22', 1000)], range, { movements }).overview.daysOfCover, 10);
+  const older = dashboardFigures([issue('2026-11-01', 500), issue('2026-12-22', 3000)], range, { movements });
+  assert.deepEqual([older.issue.issueDays, older.overview.daysOfCover], [30, 100], 'in use before the period: every day of it counts');
+});
+
+test('every role sees the same Dashboard figures; what a role may not open is shown without a link', () => {
+  const rows = [{ ...row('E7', '2026-12-05', 'Posted', { accepted: 20000, value: 1800000, invoiceLitres: 20100, shortage: 100 }), id: 'g1', number: 'CMLL/GRN/JOC/26-27/00001' },
+    { ...row('E11', '2026-12-06', 'Posted', { litres: 8000 }), id: 'f1' }];
+  const draw = (tab, open) => dashboardPage({ site: 'Jayant', name: 'CMD', id: 'c' }, rows, { tab, from: '2026-12-01', to: '2026-12-22' },
+    { sites: [['Jayant', 'Jayant OC']], site: 'all', today: '2026-12-22', mayOpenType: () => open, mayOpenEntry: () => open });
+  for (const open of [true, false]) {
+    const html = draw('overview', open);
+    assert.match(html, /20\.0<small>KL<\/small>[^]*8\.0<small>KL<\/small>/);
+    assert.match(html, /<b>Shortage 100 L<\/b>/);
+    assert.equal(/href="[^"]*\/entries\/type\/E(7|11)\?/.test(html), open, 'links to the registers only for a role that opens them');
+    const list = draw('receive', open);
+    assert.match(list, /CMLL\/GRN\/JOC\/26-27\/00001/);
+    assert.equal(list.includes('href="/entries/record/g1"'), open);
+    assert.doesNotMatch(html + list, /href="null"/);
+  }
 });

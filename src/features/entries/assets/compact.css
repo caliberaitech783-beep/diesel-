@@ -94,12 +94,12 @@ form#entry-form :is(fieldset, section)[class] { margin-bottom: 8px; }
 .attention h2 small { margin-left: 4px; padding: 0 7px; border-radius: 99px; background: var(--warn, #b45309); color: #fff; font-size: 11px; }
 .attention.calm p { margin: 0; font-size: 13px; color: var(--ink, #0f172a); }
 .attention ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
-.attention a { display: flex; gap: 10px; align-items: flex-start; height: 100%; padding: 8px 10px; border-radius: 9px; background: var(--surface, #fff);
+.attention :is(a, .attention-row) { display: flex; gap: 10px; align-items: flex-start; height: 100%; padding: 8px 10px; border-radius: 9px; background: var(--surface, #fff);
   border: 1px solid var(--border, #e2e8f0); color: var(--ink, #0f172a); text-decoration: none; }
 .attention a:hover { border-color: var(--warn, #b45309); }
-.attention a svg { flex: none; margin-top: 2px; color: var(--warn, #b45309); }
+.attention :is(a, .attention-row) svg { flex: none; margin-top: 2px; color: var(--warn, #b45309); }
 .attention b { display: block; font-size: 14px; }
-.attention a small { color: var(--muted, #64748b); font-size: 12px; }
+.attention :is(a, .attention-row) small { color: var(--muted, #64748b); font-size: 12px; }
 html[data-theme=dark] .attention { background: color-mix(in srgb, #451a03 35%, var(--surface, #111)); border-color: #92400e; }
 html[data-theme=dark] .attention.calm { background: color-mix(in srgb, #052e16 40%, var(--surface, #111)); border-color: #166534; }
 
