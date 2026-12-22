@@ -76,6 +76,12 @@ function grouped(rows, nameOf, fields) {
 
 const supplierOf = row => row.result?.supplier ?? row.data?.supplier ?? row.data?.party;
 const litresOf = row => row.result?.litres ?? row.data?.litres;
+// What a GRN's diesel is worth in the stock book: its litres at the landed rate (diesel and To Pay freight), so the money on
+// the Dashboard's cards adds up as the litres do. A receipt saved without a landed rate is worth its diesel amount.
+const landedValue = row => {
+  const r = row.result ?? {}, perLitre = number(r.landedRate) || number(r.landed) / 1000;
+  return perLitre > 0 ? number(r.accepted) * perLitre : r.value;
+};
 
 // rows: saved entries of the chosen sites (all dates, so a bill booked later still clears its GRN).
 // movements: the stock book's movements [{ site, storage, qty, date, ... }] of the chosen sites.
@@ -100,8 +106,14 @@ export function dashboardFigures(rows, { from, to, group = '' }, { movements = [
     return sites;
   };
   const closingSites = stockOn(to), closing = movements.length ? round2([...closingSites.values()].reduce((sum, qty) => sum + qty, 0)) : null;
-  // Opening stock: what every storage location held at the start of the period, the day before it begins.
-  const opening = movements.length ? round2([...stockOn(addDays(from, -1)).values()].reduce((sum, qty) => sum + qty, 0)) : null;
+  // Opening stock: what every storage location held at the start of the period, the day before it begins. The opening stock
+  // brought from the old software is an opening even when its date falls inside the period: it was never received or issued.
+  const broughtIn = move => move.type === 'Opening' && move.date >= from && move.date <= to;
+  const openingMoves = movements.filter(move => move.date < from || broughtIn(move));
+  const opening = movements.length ? total(openingMoves, move => move.qty) : null;
+  // The same stock in rupees, each litre at the landed rate of the GRN (or opening) it came from.
+  const openingValue = movements.length ? total(openingMoves, move => move.value) : null;
+  const closingValue = movements.length ? total(movements.filter(move => move.date <= to), move => move.value) : null;
   const daily = issued / days, daysOfCover = closing !== null && daily > 0 ? Math.round(closing / daily * 10) / 10 : null;
 
   // A GRN is pending a bill until a posted purchase bill points to it.
@@ -111,8 +123,8 @@ export function dashboardFigures(rows, { from, to, group = '' }, { movements = [
 
   return {
     per, days,
-    overview: { opening, received, grns: grns.length, issued, fuelEntries: issues.length, closing, purchaseValue: receivedValue,
-      averageRate: rate(receivedValue, received), shortage, shortagePercent: invoiced ? round2(shortage / invoiced * 100) : null, daysOfCover },
+    overview: { opening, openingValue, openingBroughtIn: movements.some(broughtIn), received, receivedValue: total(grns, landedValue), grns: grns.length,
+      issued, issuedValue: total(issues, row => row.result?.value), fuelEntries: issues.length, closing, closingValue, shortage, shortagePercent: invoiced ? round2(shortage / invoiced * 100) : null, daysOfCover },
     buy: { indents: of('E1').length, orders: orders.length, ordered, orderValue, averageRate: rate(orderValue, ordered), payments: of('E3').length,
       paid: total(posted('E3'), row => row.result?.amount) },
     receive: { grns: grns.length, received, invoiced, shortage, shortagePercent: invoiced ? round2(shortage / invoiced * 100) : null, value: receivedValue },

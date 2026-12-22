@@ -721,3 +721,6 @@ section.ws-group { margin: 0 0 18px; }
 .register-table .row-action:hover{background:var(--surface-2,#f3f4f6)}
 .register-table .row-action.danger{border-color:#f0c4be;color:#b42318}
 .register-table td.doc-number a.record-link{font-weight:600}
+/* The rupee value under a card's quantity; the figures of a row start level whatever the notes' length. */
+.kpi-worth { display: block; margin: 0 0 6px; color: var(--ink); font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.kpi { align-content: start; }
