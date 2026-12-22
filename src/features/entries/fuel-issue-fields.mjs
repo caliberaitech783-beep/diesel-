@@ -2,7 +2,7 @@
 // The page draws the form; assets/fuel-issue-register.js does the arithmetic, the checks and the saving.
 import { formatIndentNumber } from './indent-details.mjs';
 import { earliestEntryDay } from './entry-rules.mjs';
-import { documentTypeOptions } from './document-types.mjs';
+import { fixedDocumentType } from './document-types.mjs';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const json = value => JSON.stringify(value).replace(/</g, '\\u003c');
@@ -125,7 +125,7 @@ export function fuelIssuePage(actor, data) {
      <div class="field"><label for="m_loc">Location${req}</label><select id="m_loc"></select><span class="help"></span></div>
      <div class="field"><label for="m_date">Date${req}</label><input type="date" id="m_date" min="${esc(earliest)}" max="${esc(today)}" value="${esc(today)}"><span class="help"></span></div>
      <div class="field"><label>Shift${req}</label><div class="seg" id="m_shift" tabindex="0" role="radiogroup" aria-label="Shift"><button type="button" tabindex="-1" data-s="Morning"><u>M</u>orning</button><button type="button" tabindex="-1" data-s="Evening"><u>E</u>vening</button></div><span class="help">← → or M / E</span></div>
-     <div class="field"><label for="m_doc">Document Type${req}</label><select id="m_doc" data-smart data-smart-placeholder="Type or pick the document type">${documentTypeOptions('E11')}</select><span class="help"></span></div>
+     <div class="field"><label for="m_doc">Document Type${req}</label><input id="m_doc" value="${fixedDocumentType.E11}" readonly aria-readonly="true" tabindex="-1"><span class="help">Always CONSUMPTION</span></div>
     </div>
    </div>
    <div class="msec">

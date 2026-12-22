@@ -27,7 +27,7 @@ test('the Document Type Master is on Master Data and holds the eight types of th
 });
 
 test('each module offers only its own document types', () => {
-  assert.deepEqual(documentTypesFor('E11'), ['CHARGEABLE', 'CONSUMPTION']);
+  assert.deepEqual(documentTypesFor('E11'), ['CONSUMPTION'], 'a Vehicle fuel issue is always CONSUMPTION; CHARGEABLE is not offered');
   assert.deepEqual(documentTypesFor('E7'), ['GRN']);
   assert.deepEqual(documentTypesFor('E19'), ['Inter Unit Transfer'], 'Internal Transfer is not offered on the Inter Unit Transfer');
   assert.deepEqual(documentTypesFor('E8'), ['PURCHASE', 'PURCHASE RETURN']);
@@ -42,10 +42,12 @@ test('the forms show the box as a searchable drop-down and saving refuses a type
     { id: 'n', type: 'E8', site: 'Jayant OC', day, rev: 0, status: 'Draft', data: {}, result: {} }, byId.E8, []);
   assert.match(bill, /Document Type<b class="req"[^>]*>\*<\/b><\/label><select name="documentType" data-required="true" data-smart[^>]*><option value="" selected>Select type<\/option><option>PURCHASE<\/option><option>PURCHASE RETURN<\/option><\/select>/);
   const issue = fuelIssuePage({ id: 'u', name: 'Operator' }, { today: day, vehicles: [], drivers: [], locations: [], storages: {}, last: {}, entries: [] });
-  assert.match(issue, /<label for="m_doc">Document Type<span class="req">\*<\/span><\/label><select id="m_doc" data-smart[^>]*><option value="" selected>Select type<\/option><option>CHARGEABLE<\/option><option>CONSUMPTION<\/option><\/select>/);
+  assert.match(issue, /<label for="m_doc">Document Type<span class="req">\*<\/span><\/label><input id="m_doc" value="CONSUMPTION" readonly aria-readonly="true" tabindex="-1">/);
+  assert.doesNotMatch(issue, /CHARGEABLE/);
 
   const field = (definition, key = 'documentType') => ({ fields: [definition.fields.find(item => item.key === key)] });
-  assert.deepEqual(validateFields(field(fuelIssueDefinition()), { documentType: 'CHARGEABLE' }), { documentType: 'CHARGEABLE' });
+  assert.deepEqual(validateFields(field(fuelIssueDefinition()), { documentType: 'CONSUMPTION' }), { documentType: 'CONSUMPTION' });
+  assert.throws(() => validateFields(field(fuelIssueDefinition()), { documentType: 'CHARGEABLE' }), /Choose a listed Document type/);
   assert.throws(() => validateFields(field(fuelIssueDefinition()), { documentType: 'PURCHASE' }), /Choose a listed Document type/);
   assert.throws(() => validateFields(field(byId.E8), { documentType: 'GRN' }), /Choose a listed Document type/);
   assert.throws(() => validateFields(field(byId.E19), { documentType: 'CONSUMPTION' }), /Choose a listed Document type/);

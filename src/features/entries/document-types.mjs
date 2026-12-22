@@ -3,10 +3,13 @@ import { masterRows } from './live-masters.mjs';
 
 // The module name in the Document Type Master for each entry that has a Document Type box.
 export const documentTypeModule = { E11: 'Vehicle fuel Issue', E7: 'GRN & Department Inspection', E19: 'Inter Unit Transfer', E8: 'Purchase Bill' };
+// An entry whose Document Type is fixed: a Vehicle fuel issue is always CONSUMPTION (CHARGEABLE is not offered).
+export const fixedDocumentType = { E11: 'CONSUMPTION' };
 const key = value => String(value ?? '').trim().toLowerCase();
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 
 export function documentTypesFor(entry, rows = masterRows('document-type-master')) {
+  if (fixedDocumentType[entry]) return [fixedDocumentType[entry]];
   const module = key(documentTypeModule[entry]);
   if (!module) return [];
   return [...new Set(rows.filter(row => key(row['To be Used in (Module)']) === module && key(row.Status) !== 'inactive')
