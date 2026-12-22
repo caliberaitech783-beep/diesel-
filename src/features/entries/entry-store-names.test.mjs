@@ -12,15 +12,20 @@ test('a step saved before names were kept shows its site role, not the role ID',
   assert.deepEqual(store.history('d1').map(step => step.actor), ['CFO · Sasti', 'RAHUL PATIL']);
 });
 
-test('an old step shows the person who saved records under that ID, learned from Created By', t => {
+test('a role ID shared by everyone at a site never lends one person\'s name to another\'s record', t => {
   const db = openDieselDatabase(':memory:'); t.after(() => db.close());
   createEntryStore(db);
+  db.prepare('INSERT INTO entry_review_people VALUES(?,?)').run('Jayant-entry-0', 'ADAPA LAKSHMANA RAO');
   db.prepare('INSERT INTO entry_review_docs VALUES(?,?)').run('a', JSON.stringify({ id: 'a', type: 'E3', maker: 'Sasti-entry-7', createdBy: 'SUYOG SUBHASH PATIL', status: 'Posted' }));
   db.prepare('INSERT INTO entry_review_history(doc,actor,action,stamp,snapshot) VALUES(?,?,?,?,?)').run('b', 'Sasti-entry-7', 'Approved', '2026-12-15T03:50:00Z', '{}');
   const store = createEntryStore(db);
-  assert.equal(store.history('b')[0].actor, 'SUYOG SUBHASH PATIL');
+  store.rememberName({ id: 'Jayant-entry-0', requestedBy: 'SOMEONE ELSE' });
+  assert.equal(store.knownName('Jayant-entry-0'), undefined);
+  assert.equal(store.knownName('Jayant-entry-deputy'), undefined);
+  assert.equal(store.history('b')[0].actor, 'CFO · Sasti');
+  assert.equal(store.entry('a').createdBy, 'SUYOG SUBHASH PATIL', 'a name saved on the record stays');
   store.rememberName({ id: 'ravi.k', requestedBy: 'RAVI KUMAR' });
-  assert.equal(store.knownName('ravi.k'), 'RAVI KUMAR');
+  assert.equal(store.knownName('ravi.k'), 'RAVI KUMAR', 'a personal account keeps its name');
 });
 
 test('fuel issues posted before Consumption vouchers existed get theirs once at start, dated on the issue', t => {

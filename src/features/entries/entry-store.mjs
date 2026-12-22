@@ -586,14 +586,17 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
   const personOf=actor=>{ const name=String(actor?.employee?.name??actor?.requestedBy??actor?.person?.name??'').trim().slice(0,200); return name||null; };
   // A step saved before names were kept shows its site role ("Site In-charge · Sasti") instead of the role's ID.
   const roleName=id=>{ const m=/^(.+)-entry-(\d+)$/.exec(String(id??'')); return m&&roles[Number(m[2])]?roles[Number(m[2])]+' · '+m[1]:id; };
+  // A site role's ID ("Jayant-entry-0") is shared by everyone working in that role, so it names no single person: no name
+  // is kept or guessed for it. A record saved without Created By shows none, and an old step shows its site role.
+  const sharedId=id=>/-entry-(?:\d+|deputy)$/.test(String(id??''));
   // Names already written are remembered, so a visit writes to the database only when a name is new or has changed.
   const namesKept=new Map(), saveName=db.prepare('INSERT INTO entry_review_people VALUES(?,?) ON CONFLICT(actor) DO UPDATE SET name=excluded.name');
   const keepName=(id,name)=>{ id=String(id??'').trim(); name=String(name??'').trim().slice(0,200);
-    if (!id || !name || name===id || name==='Pulse' || id==='Pulse' || namesKept.get(id)===name) return;
+    if (!id || !name || sharedId(id) || name===id || name==='Pulse' || id==='Pulse' || namesKept.get(id)===name) return;
     saveName.run(id,name); namesKept.set(id,name); };
   const rememberName=actor=>keepName(actor?.id,personOf(actor));
   const findName=db.prepare('SELECT name FROM entry_review_people WHERE actor=?');
-  const knownName=id=>namesKept.get(String(id??'')) ?? findName.get(String(id??''))?.name;
+  const knownName=id=>sharedId(id) ? undefined : namesKept.get(String(id??'')) ?? findName.get(String(id??''))?.name;
   // Learn names from the records already saved: each maker ID with the Created By name saved with it, oldest first.
   function learnNames() {
     const rows=db.prepare('SELECT document FROM entry_review_docs ORDER BY rowid').all().map(unpack);
