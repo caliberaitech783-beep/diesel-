@@ -363,7 +363,9 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     // The Dashboard opens on All sites; one or more sites can be ticked (sent as repeated or comma-separated site values).
     const ticked=[...new Set([].concat(req.query.site??[]).flatMap(value=>String(value).split(',')).map(value=>value.trim()).filter(value=>sites.some(([open])=>open===value)))];
     const site=ticked.length&&ticked.length<sites.length?ticked.join(','):'all', chosen=site==='all'?sites.map(([value])=>value):ticked;
-    const found=new Map(recordsOf(actor,chosen).map(doc=>[doc.id,doc]));
+    // The figures are the same for every role: they count every entry of the chosen sites, as the stock book does. What this
+    // person may open stays with their role.
+    const found=new Map(chosen.flatMap(place=>store.list(place)).map(doc=>[doc.id,doc]));
     // Closing stock is the stock book's movements of every storage location at the chosen sites.
     const keys=new Set(chosen.map(place=>siteKey(place))), movements=store.stockMovements().filter(move=>keys.has(move.site));
     // Issue by equipment type: the type of each vehicle, from the Equipment Master.
@@ -372,7 +374,8 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     // The stock book keys a site by its short name; show it by the site's full name.
     const names=sites.map(([value,name])=>[siteKey(value),name]);
     res.send(dashboardPage(actor,[...found.values()],req.query,{sites,site,today:actor.businessDay??store.dayFor(actor.site),
-      movements,names,vehicleType:vehicle=>types.get(plate(vehicle))??''}));
+      movements,names,vehicleType:vehicle=>types.get(plate(vehicle))??'',
+      mayOpenType:type=>allowedType(type)&&(!enforceVisibility||mayViewEntryType(type,actor)),mayOpenEntry:doc=>canRead(doc,{...actor,site:doc.site??actor.site})}));
   });
   // Shift and stock for the role home screen. Stock waits until the site's opening stock is set up.
   function siteToday(actor) {

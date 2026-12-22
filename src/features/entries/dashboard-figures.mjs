@@ -114,7 +114,11 @@ export function dashboardFigures(rows, { from, to, group = '' }, { movements = [
   // The same stock in rupees, each litre at the landed rate of the GRN (or opening) it came from.
   const openingValue = movements.length ? total(openingMoves, move => move.value) : null;
   const closingValue = movements.length ? total(movements.filter(move => move.date <= to), move => move.value) : null;
-  const daily = issued / days, daysOfCover = closing !== null && daily > 0 ? Math.round(closing / daily * 10) / 10 : null;
+  // The average daily issue runs from the first fuel issue ever made at these sites, when that falls inside the period: the
+  // days before Diesel was in use are not days of nil issue, and counting them would overstate the days of cover.
+  const firstIssue = saved.filter(row => row.type === 'E11' && row.status === 'Posted').reduce((first, row) => !first || row.day < first ? row.day : first, '');
+  const issueDays = firstIssue > from && firstIssue <= to ? Math.round((Date.parse(to) - Date.parse(firstIssue)) / 864e5) + 1 : days;
+  const daily = issued / issueDays, daysOfCover = closing !== null && daily > 0 ? Math.round(closing / daily * 10) / 10 : null;
 
   // A GRN is pending a bill until a posted purchase bill points to it.
   const billed = new Set(saved.filter(row => row.type === 'E8' && row.status === 'Posted').map(row => row.data?.grn));
@@ -129,7 +133,7 @@ export function dashboardFigures(rows, { from, to, group = '' }, { movements = [
       paid: total(posted('E3'), row => row.result?.amount) },
     receive: { grns: grns.length, received, invoiced, shortage, shortagePercent: invoiced ? round2(shortage / invoiced * 100) : null, value: receivedValue },
     stock: { closing, daysOfCover, siteTransfers: siteTransfers.length, internalTransfers: internalTransfers.length },
-    issue: { issued, fuelEntries: issues.length, perDay: round2(issued / days), secondFills: issues.filter(row => row.result?.secondFill).length },
+    issue: { issued, fuelEntries: issues.length, perDay: round2(daily), issueDays, secondFills: issues.filter(row => row.result?.secondFill).length },
     // Second fillings of a vehicle in one shift, for the in-charge to review: newest first.
     secondFills: issues.filter(row => row.result?.secondFill).toSorted((a, b) => (b.day + (b.created ?? '')).localeCompare(a.day + (a.created ?? ''))),
     accounts: { bills: bills.length, billValue: total(bills, row => row.result?.pbAmount ?? row.result?.payable ?? row.result?.amount),

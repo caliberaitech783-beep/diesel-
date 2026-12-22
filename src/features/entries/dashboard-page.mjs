@@ -16,7 +16,7 @@ const two = value => Number(value).toLocaleString('en-IN', { minimumFractionDigi
 const one = value => Number(value).toLocaleString('en-IN', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 // The person chooses how figures read, at the top of the Dashboard: money in ₹, lakh or crore (auto: crore from ₹ 1 crore,
 // else lakh), and litres in L or KL. Set for each page drawn by dashboardPage.
-let units = { money: 'auto', litres: 'kl' }, opener = null;
+let units = { money: 'auto', litres: 'kl' }, opener = null, mayOpen = () => true;
 const LU = () => units.litres === 'l' ? 'L' : 'KL', litDiv = () => units.litres === 'l' ? 1 : 1000;
 const moneyDiv = () => ({ rs: 1, cr: 1e7 })[units.money] ?? 1e5, moneyName = () => ({ rs: '₹', cr: '₹ crore' })[units.money] ?? '₹ lakh';
 const moneyUnit = () => ({ rs: '₹', cr: 'Cr' })[units.money] ?? 'lakh';
@@ -39,7 +39,8 @@ const card = link => ({ label, icon: name, value, unit = '', worth, note, warn, 
   const inside = `<span class="kpi-top"><span class="kpi-label">${esc(label)}</span><span class="kpi-ic">${icon(name)}</span></span>
   <strong class="kpi-value">${value === null ? '—' : esc(value)}${value !== null && unit ? `<small>${esc(unit)}</small>` : ''}</strong>${value !== null && typeof worth === 'number' ? `<b class="kpi-worth">${esc(money(worth).join(' ').trim())}</b>` : ''}<span class="kpi-note">${warn && value !== null ? icon('alert', 13) : ''}${esc(value === null ? 'No data yet' : note)}${value === null ? '' : change(now, was)}</span>`;
   const key = ` data-dash-item="${esc(label)}"`;
-  return type ? `<a class="kpi${warn ? ' warn' : ''}"${key} href="${esc(link(type))}" title="Open these records">${inside}</a>` : `<div class="kpi${warn ? ' warn' : ''}"${key}>${inside}</div>`;
+  const href = type && link(type);
+  return href ? `<a class="kpi${warn ? ' warn' : ''}"${key} href="${esc(href)}" title="Open these records">${inside}</a>` : `<div class="kpi${warn ? ' warn' : ''}"${key}>${inside}</div>`;
 };
 const moneyCard = (value, rest) => { const [shown, unit] = money(value); return { value: shown, unit, ...rest }; };
 
@@ -53,7 +54,7 @@ function attention(f, register, tabLink) {
   if (a.pending) items.push(['hourglass', whole(a.pending) + ' GRN' + (a.pending === 1 ? '' : 's') + ' not billed', '₹ ' + lakh(a.pendingValue) + ' waiting for a purchase bill', tabLink('accounts')]);
   if (!items.length) return '<section class="attention calm" aria-label="Needs attention"><h2>Needs attention</h2><p>Nothing needs attention for this period and site.</p></section>';
   return `<section class="attention" aria-label="Needs attention"><h2>Needs attention <small>${items.length}</small></h2><ul>${items.map(([name, title, note, href]) =>
-    `<li><a href="${esc(href)}">${icon(name, 18)}<span><b>${esc(title)}</b><small>${esc(note)}</small></span></a></li>`).join('')}</ul></section>`;
+    `<li>${href ? `<a href="${esc(href)}">` : '<div class="attention-row">'}${icon(name, 18)}<span><b>${esc(title)}</b><small>${esc(note)}</small></span>${href ? '</a>' : '</div>'}</li>`).join('')}</ul></section>`;
 }
 function cards(tab, f, p, link) {
   const o = f.overview, b = f.buy, r = f.receive, s = f.stock, v = f.issue, a = f.accounts;
@@ -83,7 +84,7 @@ function cards(tab, f, p, link) {
       { label: 'Internal Transfers', icon: 'repeat', value: whole(s.internalTransfers), note: 'Tank ↔ bowser movements', type: 'E20', now: s.internalTransfers, was: p.stock.internalTransfers }],
     issue: [{ label: 'Diesel Issued', icon: 'fuel', value: kl(v.issued), unit: LU(), note: 'To vehicles & equipment', type: 'E11', now: v.issued, was: p.issue.issued },
       { label: 'Fuel Entries', icon: 'list', value: whole(v.fuelEntries), note: 'Individual fillings', type: 'E11', now: v.fuelEntries, was: p.issue.fuelEntries },
-      { label: 'Average Daily Issue', icon: 'calendar', value: kl(v.perDay), unit: LU(), note: 'Over ' + f.days + ' day' + (f.days > 1 ? 's' : '') },
+      { label: 'Average Daily Issue', icon: 'calendar', value: kl(v.perDay), unit: LU(), note: 'Over ' + v.issueDays + ' day' + (v.issueDays > 1 ? 's' : '') },
       { label: 'Second Fillings', icon: 'alert', value: whole(v.secondFills), note: v.secondFills ? 'Same vehicle twice in a shift · review' : 'None in this period', warn: v.secondFills > 0 }],
     accounts: [{ label: 'Purchase Bills Booked', icon: 'receipt', value: whole(a.bills), note: 'Purchase bills entered', type: 'E8', now: a.bills, was: p.accounts.bills },
       moneyCard(a.billValue, { label: 'Bills Value', icon: 'rupee', note: 'Booked in period', type: 'E8', now: a.billValue, was: p.accounts.billValue }),
@@ -151,7 +152,8 @@ function barChart(points, [key, name, unit], line, { stack, open, scale = 1 } = 
     if (stacked) { let base = 0; shape = siteNames.map(site => { const part = (point.sites.find(row => row.name === site)?.[stack] ?? 0) / scale; if (!part) return '';
       const top = y(base + part), rect = `<rect class="chart-bar ${shade(site)}" x="${left}" y="${top.toFixed(1)}" width="${bar.toFixed(1)}" height="${(y(base) - top).toFixed(1)}"/>`; base += part; return rect; }).join(''); }
     else shape = `<rect class="chart-bar series-0" x="${left}" y="${y(value).toFixed(1)}" width="${bar.toFixed(1)}" height="${(y(0) - y(value)).toFixed(1)}" rx="3"/>`;
-    return open && opener && point.from ? `<a href="${esc(opener(open, point.from, point.to))}" aria-label="${esc(point.label + ': open the records')}">${shape}</a>` : shape; }).join('');
+    const href = open && opener && point.from ? opener(open, point.from, point.to) : null;
+    return href ? `<a href="${esc(href)}" aria-label="${esc(point.label + ': open the records')}">${shape}</a>` : shape; }).join('');
   const over = line ? `<path class="chart-line accent" d="${smooth(points.map((point, index) => [x(index), y(point[line[0]] ?? 0)]))}"/>` : '';
   const numbers = valueLabels(points.map((point, index) => [index, x(index), y(point[key] ?? 0), point[key] ?? 0]), slot)
     + (line ? valueLabels(points.map((point, index) => [index, x(index), y(point[line[0]] ?? 0), (point[key] ?? 0) ? 0 : point[line[0]] ?? 0]), slot, ' accent') : '');
@@ -197,7 +199,7 @@ function stockSites(rows) {
 function recentTable(rows, columns) {
   if (!rows.length) return '<p class="chart-empty">No records in this period</p>';
   return `<div class="scroll"><table class="dash-table"><thead><tr><th>Number</th>${columns.map(([name, , right]) => `<th${right ? ' class="number"' : ''}>${esc(name)}</th>`).join('')}<th>Status</th></tr></thead><tbody>${rows.map(row =>
-    `<tr><td><a class="record-link" href="/entries/record/${esc(row.id)}">${esc(formatIndentNumber(row.number ?? '') || 'Draft')}</a></td>${columns.map(([, pick, right]) => `<td${right ? ' class="number"' : ''}>${esc(pick(row) ?? '—')}</td>`).join('')}
+    `<tr><td>${mayOpen(row) ? `<a class="record-link" href="/entries/record/${esc(row.id)}">${esc(formatIndentNumber(row.number ?? '') || 'Draft')}</a>` : esc(formatIndentNumber(row.number ?? '') || 'Draft')}</td>${columns.map(([, pick, right]) => `<td${right ? ' class="number"' : ''}>${esc(pick(row) ?? '—')}</td>`).join('')}
       <td><span class="status-pill ${statusTone(row.status)}">${esc(row.status)}</span></td></tr>`).join('')}</tbody></table></div>`;
 }
 const narrow = draw => { W = 380; try { return draw(); } finally { W = 720; } };
@@ -247,21 +249,23 @@ function charts(tab, f, range, siteNameOf) {
   }[tab]();
 }
 
+// Every role sees the same figures, for the sites it works in. mayOpenType and mayOpenEntry say which registers and records
+// this person may open: a figure or number that leads to any other is shown without a link.
 // sites: [[value, name]] this person may look at. rows hold the chosen sites' entries; movements the chosen sites' stock book.
 export function dashboardPage(actor, rows, query, options) {
   const chosen = { money: ['rs', 'lakh', 'cr'].includes(query.money) ? query.money : 'auto', litres: query.lit === 'l' ? 'l' : 'kl' };
-  const saved = units, savedOpener = opener;
-  units = chosen;
-  try { return drawDashboard(actor, rows, query, options, chosen); } finally { units = saved; opener = savedOpener; }
+  const saved = units, savedOpener = opener, savedMayOpen = mayOpen;
+  units = chosen; mayOpen = options.mayOpenEntry ?? (() => true);
+  try { return drawDashboard(actor, rows, query, options, chosen); } finally { units = saved; opener = savedOpener; mayOpen = savedMayOpen; }
 }
-function drawDashboard(actor, rows, query, { sites, site, today, movements = [], names: keyNames = [], vehicleType }, chosen) {
+function drawDashboard(actor, rows, query, { sites, site, today, movements = [], names: keyNames = [], vehicleType, mayOpenType = () => true }, chosen) {
   const range = period(query, today), tab = tabs.some(([id]) => id === query.tab) ? query.tab : query.tab === 'vehicle' ? 'issue' : 'overview';
   const all = !site || site === 'all', names = new Map([...keyNames, ...sites]), siteNameOf = value => names.get(value) ?? value;
   const ticked = all ? [] : String(site).split(','), shownSites = all ? 'All sites' : ticked.length > 2 ? ticked.length + ' sites' : ticked.map(siteNameOf).join(', ');
   const figures = { ...dashboardFigures(rows, range, { movements, siteName: siteNameOf, vehicleType }), from: range.from, to: range.to };
   const before = dashboardFigures(rows, previousPeriod(range), { movements, siteName: siteNameOf, vehicleType });
   // A card opens that entry's register for the same dates and the same site or sites the Dashboard is showing.
-  const register = (type, from = range.from, to = range.to) => '/entries/type/' + type + '?' + new URLSearchParams({ from, to, ...(site === actor.site ? {} : { sites: site || 'all' }) });
+  const register = (type, from = range.from, to = range.to) => !mayOpenType(type) ? null : '/entries/type/' + type + '?' + new URLSearchParams({ from, to, ...(site === actor.site ? {} : { sites: site || 'all' }) });
   opener = register;
   // Every link keeps the period, sites, units and grouping chosen.
   const kept = { ...(chosen.money !== 'auto' ? { money: chosen.money } : {}), ...(chosen.litres === 'l' ? { lit: 'l' } : {}), ...(range.group ? { group: range.group } : {}) };
