@@ -119,8 +119,14 @@ test('an older one-GRN debit note can be deleted too, and its page shows only it
 
 test('every Diesel page shows the person signed in, with Log out', async () => {
   const { profileMenu } = await import('./entry-shell.mjs');
-  const html = profileMenu({ hosted: true, site: 'Majri', profile: 'entry-5', person: { name: 'Ashish Kumar Thakur', email: 'ashish@cmll.in' }, employee: { empId: 'CMLL0123' } });
-  for (const text of ['Ashish Kumar Thakur', '>AK<', 'CMLL0123', 'Accounts Executive', 'Majri', 'action="/api/sign-out"', 'Log out']) assert.ok(html.includes(text), text);
+  const html = profileMenu({ hosted: true, site: 'Majri', profile: 'entry-5', person: { name: 'Ashish Kumar Thakur', email: 'ashish@cmll.in', site: 'Head Office, Chandrapur', sites: ['Sasti OC', 'Chandrapur'] }, employee: { empId: 'CMLL0123' } });
+  for (const text of ['Ashish Kumar Thakur', '>AK<', 'CMLL0123', '<span>Site</span><b>CMPL Chandrapur</b>', '<span>Access</span><b>Sasti OC, CMPL Chandrapur</b>', 'action="/api/sign-out"', 'Log out']) assert.ok(html.includes(text), text);
+  assert.doesNotMatch(html, /Majri|Accounts Executive/, 'the site and role Diesel is working in are not shown as the person\'s own');
+  const { profileSites } = await import('./entry-shell.mjs'), { entrySites } = await import('./entry-sites.mjs');
+  const every = entrySites.map(row => row.name);
+  assert.deepEqual(profileSites({ site: 'Corporate Office, Nagpur', sites: every }), { site: 'CMPL Nagpur', access: 'All sites' });
+  assert.deepEqual(profileSites({ sites: ['Sasti OC'] }), { site: 'Sasti OC', access: '' });
+  assert.deepEqual(profileSites({}), { site: '', access: '' });
   assert.equal(profileMenu({ site: 'Jayant', profile: 'entry-5' }), '', 'no menu on the local review, which has no sign-in');
 });
 
