@@ -159,6 +159,7 @@ export function siteTransferStep({ doc, actor, body, action, all, files, today, 
   const allocated = round(allocations.reduce((sum, row) => sum + row.litres, 0));
   check(Math.abs(allocated - received) < 0.005, 'Storage Allocation totals ' + litres(allocated) + ' but ' + litres(received) + ' was received. The two must be equal.');
   // Under FIFO the oldest dispatched lots are what arrived; a shortage comes off the newest lot.
+  check(Array.isArray(body.challanCopy) && body.challanCopy.length > 0, name + ' was not received: the Transfer Challan Copy is not attached. Upload it (PDF, JPG or PNG, up to 5 MB) under Attachments, then post the receipt.');
   const arrived = receivedLots(sent.lots, received), amount = lotsValue(arrived);
   doc.result.receipt = { qty: received, difference, differenceValue: money(Math.abs(amount - sent.value)), amount, lots: arrived, arrivalAt: moment(body.arrivalAt, 'the Arrival Date & Time'),
     ...(beyond ? { reason: body.receiptReason } : {}), ...(body.chargedTo ? { chargedTo: body.chargedTo } : {}), allocations, day: today,

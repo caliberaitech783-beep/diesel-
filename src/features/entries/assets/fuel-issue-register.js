@@ -601,13 +601,13 @@ function validate() { const er = [], v = V(), q = num($('m_qty').value);
   if (!$('m_doc').value) er.push([$('m_doc'), 'Select document type']);
   if (!$('m_veh').value.trim()) er.push([$('m_veh'), 'Enter vehicle']); else if (!v) er.push([$('m_veh'), 'Not in Equipment Master']); 
   else if ($('m_loc').value && !atLoc(v, $('m_loc').value)) er.push([$('m_veh'), v.loc ? 'At ' + v.loc + ', not ' + $('m_loc').value : 'No Current location in Equipment Master']);
-  if (!$('m_drv').value.trim()) er.push([$('m_drv'), 'Enter driver name']);
   { const r = RD(), L = v ? lastOf(v.no) : {};
     if (isNaN(r.kmr) && isNaN(r.hmr)) er.push([$('m_kmr'), 'Enter KMR or HMR']);
     ['kmr', 'hmr'].forEach(k => { if (!isNaN(r[k]) && r[k] < 0) er.push([$('m_' + k), 'Cannot be negative']); else if (!isNaN(r[k]) && L[k] != null && r[k] <= L[k]) er.push([$('m_' + k), `Must be above last (${fmt(L[k], 1)})`]); }); }
   if (!mStore) er.push([$('m_sto'), 'Select bowser / tank']);
   else if ($('m_loc').value && mStore.at !== $('m_loc').value) er.push([$('m_sto'), `Not at ${$('m_loc').value}`]);
   if (!$('m_twiceF').hidden && !$('m_twice').value) er.push([$('m_twice'), 'Choose the reason for a second filling']);
+  { const cmr = num($('m_cmr').value); if ($('m_cmr').value.trim() && (isNaN(cmr) || cmr < 0)) er.push([$('m_cmr'), 'Enter a reading of zero or more, or leave it empty']); }
   if (isNaN(q) || q <= 0) er.push([$('m_qty'), 'Enter diesel quantity']);
   else if (mStore && q > mStore.stock) er.push([$('m_qty'), `Only ${fmt(mStore.stock, 1)} L in ${mStore.code}`]);
   return er; }
@@ -619,6 +619,7 @@ async function mSave(andNew) {
   const v = V(), r = RD(), q = num($('m_qty').value), sto = mStore;
   const data = { source: 'Manual Entry', documentType: $('m_doc').value, location: $('m_loc').value, shift: mShift, vehicle: v.no, driver: $('m_drv').value.trim(), storage: sto.code, litres: q, time: clock() };
   if (!isNaN(r.kmr)) data.kmr = r.kmr; if (!isNaN(r.hmr)) data.hmr = r.hmr; if ($('m_rm').value.trim()) data.remarks = $('m_rm').value.trim();
+  { const cmr = num($('m_cmr').value); if (!isNaN(cmr)) data.closingMeter = cmr; }
   if (!$('m_twiceF').hidden && $('m_twice').value) data.secondFillReason = $('m_twice').value;
   if (globalThis.confirmSave && !(await globalThis.confirmSave(`Save ${fmt(q, 0)} L to ${v.no}?`))) return;
   saving = true; ['mSave', 'mSaveNew'].forEach(id => $(id).disabled = true);
@@ -650,7 +651,7 @@ async function mSave(andNew) {
   }
   finally { saving = false; ['mSave', 'mSaveNew'].forEach(id => $(id).disabled = false); }
 }
-function mClear(keepHead) { ['m_veh', 'm_drv', 'm_kmr', 'm_hmr', 'm_qty', 'm_rm', 'm_rate', 'm_amt'].forEach(k => $(k).value = ''); delete $('m_drv').dataset.auto;
+function mClear(keepHead) { ['m_veh', 'm_drv', 'm_kmr', 'm_hmr', 'm_qty', 'm_cmr', 'm_rm', 'm_rate', 'm_amt'].forEach(k => $(k).value = ''); delete $('m_drv').dataset.auto;
   document.querySelectorAll('#manPage .field.bad').forEach(f => clr(f.querySelector('input,select,.seg'))); $('m_twice').value = '';
   if (!keepHead) { pickSto(null); mLastNo = null; mDocs(); } else showSto();
   onVehicle(); }
@@ -675,7 +676,7 @@ $('m_doc').addEventListener('change', () => { clr($('m_doc')); if ($('m_doc').va
 $('mSave').onclick = () => mSave(false); $('mSaveNew').onclick = () => mSave(true); $('mClear').onclick = () => mClear(false);
 /* Enter moves to next field; Enter on Remark saves & new */
 function nextOnEnter(e) { if (e.key !== 'Enter') return; e.preventDefault();
-  const seq = ['m_loc', 'm_date', 'm_shift', 'm_doc', 'm_veh', 'm_drv', 'm_kmr', 'm_hmr', 'm_sto', 'm_qty', 'm_rm'];
+  const seq = ['m_loc', 'm_date', 'm_shift', 'm_doc', 'm_veh', 'm_drv', 'm_kmr', 'm_hmr', 'm_sto', 'm_qty', 'm_cmr', 'm_rm'];
   if (e.target.id === 'm_veh' && $('m_drv').dataset.auto) { $('m_kmr').focus(); return; }
   if (e.target.id === 'm_qty' && $('m_qty').value === '') return;
   const i = seq.indexOf(e.target.id); if (e.target.id === 'm_rm') mSave(true); else if (i >= 0 && seq[i + 1]) $(seq[i + 1]).focus(); }

@@ -23,7 +23,7 @@ export const fuelIssueDefinition = () => definition ??= Object.freeze({
   fields: [
     pick('source', 'Entered on', fuelIssueSources), documentTypeField('E11'), text('location', 'Location'), pick('shift', 'Shift', fuelIssueShifts),
     text('vehicle', 'Vehicle No.'), text('driver', 'Driver Name', true), number('kmr', 'KMR (Closing)', true), number('hmr', 'HMR (Closing)', true),
-    text('storage', 'Storage Location'), number('litres', 'Diesel Quantity (L)'), text('remarks', 'Remark', true),
+    text('storage', 'Storage Location'), number('litres', 'Diesel Quantity (L)'), number('closingMeter', 'Closing Meter Reading', true), text('remarks', 'Remark', true),
     text('cardSerial', 'Card S.No.', true), text('flags', 'Checks on review', true), text('time', 'Time', true), text('group', 'Equipment group', true), text('override', 'Accepted with reason', true),
     text('reviewedBy', 'Reviewed by', true), text('register', 'Issue register', true),
     text('secondFillReason', 'Reason for second filling', true),

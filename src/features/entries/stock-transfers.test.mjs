@@ -68,7 +68,11 @@ test('a Inter Unit Transfer goes from request to dispatch to receipt, moving its
   assert.deepEqual([out.createdBy, out.createdByRole], ['Pulse', 'Auto · Inter Unit Transfer']);
   assert.equal(lotsAt(entries.transferStock(), 'Jayant OC', 'JCS 1').reduce((sum, lot) => sum + lot.qty, 0), 7000, 'the sending storage is reduced at dispatch');
 
-  const receipt = { receivedQty: '4900', arrivalAt: day + 'T14:00', allocations: JSON.stringify([{ storage: 'T7', litres: 4900 }]) };
+  const challanCopy = [{ name: 'challan.pdf', type: 'application/pdf', base64: Buffer.from('%PDF-1.4').toString('base64') }];
+  // The Transfer Challan Copy must be attached before the receipt is posted.
+  assert.throws(() => entries.write(id, asker, { action: 'Post receipt', rev: doc.rev, receivedQty: '5000', arrivalAt: day + 'T14:00', allocations: JSON.stringify([{ storage: 'T7', litres: 5000 }]) }),
+    /^Error: The Inter Unit Transfer CMLL\/IUT\/DOB\/26-27\/00001 was not received: the Transfer Challan Copy is not attached\. Upload it \(PDF, JPG or PNG, up to 5 MB\) under Attachments, then post the receipt\./);
+  const receipt = { receivedQty: '4900', arrivalAt: day + 'T14:00', allocations: JSON.stringify([{ storage: 'T7', litres: 4900 }]), challanCopy };
   assert.throws(() => entries.write(id, asker, { action: 'Post receipt', rev: doc.rev, ...receipt }), /differs from the dispatched 5,000 L by 100 L, which is more than 0\.5%\. Choose a Reason Code/);
   assert.throws(() => entries.write(id, asker, { action: 'Post receipt', rev: doc.rev, ...receipt, receiptReason: 'Transit loss', allocations: JSON.stringify([{ storage: 'T7', litres: 4000 }]) }), /Storage Allocation totals 4,000 L but 4,900 L was received/);
   doc = entries.write(id, asker, { action: 'Post receipt', rev: doc.rev, ...receipt, receiptReason: 'Transit loss', chargedTo: 'Transporter' });
@@ -160,7 +164,8 @@ test('an Inter Unit Transfer needs no approval: the giving site and anyone liste
   assert.deepEqual(entries.transferNotices(asker).map(notice => notice.kind), ['receive'], 'the requester is told the diesel is on its way');
   assert.match(entries.transferNotices(asker)[0].text, /Jayant OC dispatched 5,000 L on vehicle T04/);
   assert.equal(lotsAt(entries.transferStock(), 'Jayant OC', 'JCS 1')[0].qty, 4000, 'the giving site’s stock is reduced');
-  doc = entries.write(id, asker, { action: 'Post receipt', rev: doc.rev, receivedQty: '5000', arrivalAt: day + 'T15:00', allocations: JSON.stringify([{ storage: 'T7', litres: 5000 }]) });
+  doc = entries.write(id, asker, { action: 'Post receipt', rev: doc.rev, receivedQty: '5000', arrivalAt: day + 'T15:00', allocations: JSON.stringify([{ storage: 'T7', litres: 5000 }]),
+    challanCopy: [{ name: 'challan.pdf', type: 'application/pdf', base64: Buffer.from('%PDF-1.4').toString('base64') }] });
   assert.equal(doc.status, 'Posted');
   assert.deepEqual(entries.transferNotices(asker), []);
   assert.equal(lotsAt(entries.transferStock(), 'Dudhichua OC', 'T7')[0].qty, 5000, 'the requesting site receives it');

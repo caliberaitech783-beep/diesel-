@@ -1,6 +1,6 @@
 // Material In is recorded against a posted Delivery / Diversion Schedule delivering to the chosen site. These helpers list the schedules
 // a store keeper may receive against, and pick the site the Material In is filed under: the schedule's own site.
-import { freightTypeName, freightTypeOf, freightTypes } from './freight-modes.mjs';
+import { freightTypeName, freightTypeOf, freightTypes, inHouseTransporter } from './freight-modes.mjs';
 import { canChooseRole } from './entry-access.mjs';
 import { entrySiteDirectory } from './entry-sites.mjs';
 import { canonicalSite } from '../pulse-masters/site-names.mjs';
@@ -99,7 +99,7 @@ export function materialInNumbers(actor, rows, {site,recordId}={}) {
     // The transporter comes from the purchase order first (its Account Master code), then its schedule, then the gate entry.
     // What a GRN can take over from the Material In/Gate Entry and its purchase order.
     return {number:row.number,day:row.day,schedule:r.schedule??'',party:r.party??'',vehicle:r.vehicle??'',
-      orderId:r.orderId??'',order:r.order??'',transporter:[order?.data?.transporter,schedule?.data?.transporter,d.transporter].map(value=>String(value??'').trim()).find(Boolean)??'',driverName:d.driverName??'',lrNo:d.lrNo??'',lrDate:d.lrDate??'',
+      orderId:r.orderId??'',order:r.order??'',transporter:[order?.data?.transporter,schedule?.data?.transporter,d.transporter].map(value=>String(value??'').trim()).map(value=>value===inHouseTransporter.code?inHouseTransporter.name:value).find(Boolean)??'',driverName:d.driverName??'',lrNo:d.lrNo??'',lrDate:d.lrDate??'',
       freightType:(d.freightType?freightTypeOf(d.freightType):'')||(order?.data?.basis?freightTypeName(order.data):''),
       freightRate:order?.data?.freightRate??'',landedRate:orderLandedRate(order),invoiceNo:d.invoiceNo??'',invoiceDate:d.invoiceDate??'',invoiceTime:invoiceTime(d.dispatchAt),invoiceAmount:d.invoiceAmount??'',
       invoiceLitres:Number(d.invoiceQty)>0?Number(d.invoiceQty):d.invoiceKl?Math.round(d.invoiceKl*100000)/100:r.litres??'',loadingDensity:d.loadingDensity??'',loadingTemperature:d.loadingTemperature??'',
