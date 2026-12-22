@@ -1,7 +1,7 @@
 import { themeHead, themeToggle } from '../theme/theme-toggle.mjs';
 import release from '../../../package.json' with { type: 'json' };
 import { byId } from './catalog.mjs';
-import { entryRole } from './review-masters.mjs';
+import { entrySites } from './entry-sites.mjs';
 import { indentSiteForm } from './indent-fields.mjs';
 import { categories, categoryOf, icons, menuEntries, workspaceFor } from './workspace-map.mjs';
 import { listedMasters as masters } from '../masters/catalog.mjs';
@@ -123,19 +123,30 @@ function helpDialog(active) {
     <button class="primary">Close</button></form></dialog>`;
 }
 
-// The person signed in, at the top right of every page: name, employee code, role and site, and Log out.
+// Where a person is posted and which sites they may work on, both from Pulse. The site and role Diesel happens to be
+// working in are never shown as theirs: those change with the entry last opened.
+const officeNames = [[/\boffice\b.*chandrapur/i, 'CMPL Chandrapur'], [/\boffice\b.*nagpur/i, 'CMPL Nagpur'], [/^chandrapur$/i, 'CMPL Chandrapur'], [/^nagpur$/i, 'CMPL Nagpur']];
+const postedSite = name => officeNames.find(([pattern]) => pattern.test(name))?.[1] ?? name;
+export function profileSites(person) {
+  const sites = [...new Set((person?.sites ?? []).map(postedSite))];
+  const site = postedSite(person?.site || '') || (sites.length === 1 ? sites[0] : '');
+  const all = entrySites.every(row => sites.includes(row.name));
+  return { site, access: all ? 'All sites' : sites.length && !(sites.length === 1 && sites[0] === site) ? sites.join(', ') : '' };
+}
+
+// The person signed in, at the top right of every page: name, employee code, site and access, and Log out.
 export function profileMenu(actor) {
   const person = actor.person ?? (actor.assignments ? { name: actor.requestedBy ?? actor.name ?? actor.id } : null);
   if (!person?.name && !actor.assignments && !actor.hosted) return '';
   // The Employee Master's name where Pulse gives it; otherwise the account's name.
   const name = actor.employee?.name || person?.name || actor.requestedBy || 'Signed in';
   const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map(word => word[0]).join('').toUpperCase() || '?';
-  const role = entryRole(actor) ?? '';
+  const { site, access } = profileSites(person);
   const code = actor.employee?.empId || person?.empId || '';
   const line = (label, value) => value ? `<div><span>${esc(label)}</span><b>${esc(value)}</b></div>` : '';
   return `<details class="profile-menu"><summary title="Your profile"><span class="profile-avatar" aria-hidden="true">${esc(initials)}</span><span class="profile-name">${esc(name)}</span></summary>
     <div class="profile-pop" role="dialog" aria-label="Your profile"><div class="profile-head"><span class="profile-avatar big" aria-hidden="true">${esc(initials)}</span><div><b>${esc(name)}</b><small>${esc(person?.email || person?.login || '')}</small></div></div>
-      <div class="profile-lines">${line('Employee code', code)}${line('Role', role)}${line('Site', actor.site)}</div>
+      <div class="profile-lines">${line('Employee code', code)}${line('Site', site)}${line('Access', access)}</div>
       <form method="post" action="/api/sign-out"><button type="submit" class="profile-logout">Log out</button></form></div></details>`;
 }
 
