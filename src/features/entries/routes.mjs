@@ -377,6 +377,13 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     }
     res.send(registerPage(actor,rows,req.params.type,req.query,sources));
   });
+  // Manual voucher: the vouchers entered by hand; Pulse's own vouchers (maker Pulse) stay in Voucher only.
+  router.get('/manual-vouchers',(req,res)=>{
+    if (!allowedType('E21')) return res.sendStatus(404);
+    const actor=req.dieselActor, sources=registerSources(actor,req.query).filter(doc=>doc.type==='E21'&&doc.maker!=='Pulse'), rows=sources.filter(doc=>canRead(doc,{...actor,site:doc.site??actor.site}));
+    if (enforceVisibility && !mayViewEntryType('E21',actor)) return res.sendStatus(403);
+    res.send(registerPage(actor,rows,'E21',req.query,sources,{title:'Manual voucher',path:'/entries/manual-vouchers'}));
+  });
   router.get('/start/:type',(req,res)=>{
     const module=byId[req.params.type], actor=req.dieselActor;
     if (!allowedType(req.params.type) || !module.maker) return res.sendStatus(404);
