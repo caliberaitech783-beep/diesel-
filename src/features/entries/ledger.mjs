@@ -15,7 +15,7 @@ export function ledgerAccountNames(vouchers) {
 }
 
 export function ledger(vouchers, { account, from, to }) {
-  const posted = vouchers.filter(doc => doc.type === 'E21' && doc.status === 'Posted')
+  const posted = vouchers.filter(doc => ['E21', 'E24'].includes(doc.type) && doc.status === 'Posted')
     .toSorted((a, b) => String(a.day).localeCompare(String(b.day)) || String(a.created ?? '').localeCompare(String(b.created ?? '')));
   let opening = 0, balance = 0, debit = 0, credit = 0;
   const rows = [];

@@ -7,7 +7,7 @@ import { formatIndentNumber } from './indent-details.mjs';
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const dmy = value => /^\d{4}-\d{2}-\d{2}/.test(value ?? '') ? value.slice(0, 10).split('-').reverse().join('-') : '—';
 // The order the stages follow, so the strip reads from the first step to the last.
-const stages = ['E1', 'E2', 'E4', 'E18', 'E7', 'E8', 'E9', 'E23', 'E3', 'E21', 'E19', 'E20', 'E22', 'E11'];
+const stages = ['E1', 'E2', 'E4', 'E18', 'E7', 'E8', 'E9', 'E23', 'E3', 'E21', 'E24', 'E19', 'E20', 'E22', 'E11'];
 const rank = type => { const at = stages.indexOf(type); return at < 0 ? stages.length : at; };
 
 // Every text a document's boxes hold, including the boxes of its rows.
@@ -63,7 +63,7 @@ export function documentReferences(doc, all) {
 // stage from the indent to the voucher, each number a link that opens it (with its own access checks). This document
 // is marked; a stage with two or more documents lists each.
 const short = { E1: 'Indent', E2: 'PO', E4: 'Schedule', E18: 'Material In', E7: 'GRN', E8: 'Bill', E9: 'Debit Note', E3: 'Payment',
-  E21: 'Voucher', E23: 'Debit Note', E19: 'IUT Request', E20: 'Transfer', E22: 'Stock Journal', E11: 'Fuel Issue' };
+  E21: 'Voucher', E23: 'Debit Note', E24: 'Manual Voucher', E19: 'IUT Request', E20: 'Transfer', E22: 'Stock Journal', E11: 'Fuel Issue' };
 export function documentChain(doc, all) {
   if (!doc?.id) return '';
   const related = relatedDocuments(doc, all);

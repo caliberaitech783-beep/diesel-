@@ -327,7 +327,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
   router.get('/account-ledger',(req,res)=>{
     const actor=req.dieselActor;
     if (enforceVisibility && !mayViewEntryType('E21',actor)) return recordNotice(res,403,'The Account Ledger was not opened: it shows voucher balances, which your role ('+(actor.role??actor.profile??'this role')+') does not see. Ask a Diesel administrator to give you an Accounts role if you need it.');
-    const sites=openSites(actor), docs=recordsOf(actor,sites.map(([value])=>value)), vouchers=docs.filter(doc=>doc.type==='E21');
+    const sites=openSites(actor), docs=recordsOf(actor,sites.map(([value])=>value)), vouchers=docs.filter(doc=>['E21','E24'].includes(doc.type));
     const locations=[...new Set([...masterRows('storage-location-master').map(row=>String(row.Location??'').trim()),...vouchers.map(doc=>String(doc.data?.location??doc.site??'').trim())].filter(Boolean))].sort();
     res.send(accountLedgerPage(actor,vouchers,req.query,{today:actor.businessDay??store.dayFor(actor.site),docs,locations}));
   });
@@ -338,7 +338,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
   router.get('/ledger',(req,res)=>{
     const actor=req.dieselActor;
     if (enforceVisibility && !mayViewEntryType('E21',actor)) return recordNotice(res,403,'The Ledger was not opened: it shows voucher balances, which your role ('+(actor.role??actor.profile??'this role')+') does not see. Ask a Diesel administrator to give you an Accounts role if you need it.');
-    const sites=openSites(actor), vouchers=recordsOf(actor,sites.map(([value])=>value)).filter(doc=>doc.type==='E21');
+    const sites=openSites(actor), vouchers=recordsOf(actor,sites.map(([value])=>value)).filter(doc=>['E21','E24'].includes(doc.type));
     res.send(ledgerPage(actor,vouchers,req.query,{sites,today:actor.businessDay??store.dayFor(actor.site)}));
   });
   router.get('/dashboard',async (req,res)=>{
@@ -389,13 +389,6 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
       return res.sendStatus(403);
     }
     res.send(registerPage(actor,rows,req.params.type,req.query,sources));
-  });
-  // Manual voucher: the vouchers entered by hand; Pulse's own vouchers (maker Pulse) stay in Voucher only.
-  router.get('/manual-vouchers',(req,res)=>{
-    if (!allowedType('E21')) return res.sendStatus(404);
-    const actor=req.dieselActor, sources=registerSources(actor,req.query).filter(doc=>doc.type==='E21'&&doc.maker!=='Pulse'), rows=sources.filter(doc=>canRead(doc,{...actor,site:doc.site??actor.site}));
-    if (enforceVisibility && !mayViewEntryType('E21',actor)) return res.sendStatus(403);
-    res.send(registerPage(actor,rows,'E21',req.query,sources,{title:'Manual voucher',path:'/entries/manual-vouchers'}));
   });
   router.get('/start/:type',(req,res)=>{
     const module=byId[req.params.type], actor=req.dieselActor;
@@ -581,7 +574,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     // A supplier bill offers the pending GRN bills of every site this person passes bills for.
     if (t.id==='E8') a.supplierBills=supplierBillChoices(a,site=>store.list(site),{orderOf:store.entry});
     if (t.id==='E9') a.freightTrips=freightAdviceChoices(a,site=>store.list(site));
-    if (t.id==='E21') a.voucherChoices=voucherChoices(a,site=>store.list(site));
+    if (['E21','E24'].includes(t.id)) a.voucherChoices=voucherChoices(a,site=>store.list(site));
     if (t.id==='E23') a.debitNoteChoices=debitNoteChoices(a,site=>store.list(site));
     res.send(detailPage(a,blank,store.list(a.site),[],null,store.definition(t.id,a.site)));
   });
@@ -721,7 +714,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
       if (['E19','E20','E22'].includes(doc.type)) a.transferStock=store.transferStock(doc.id);
       if (doc.type==='E8') a.supplierBills=supplierBillChoices(a,site=>store.list(site),{recordId:doc.id,savedGrn:doc.data.grn,orderOf:store.entry});a.orderOf=store.entry;
       if (doc.type==='E9'&&doc.data.location!==undefined) a.freightTrips=freightAdviceChoices(a,site=>store.list(site),{recordId:doc.id});
-      if (doc.type==='E21') a.voucherChoices=voucherChoices(a,site=>store.list(site));
+      if (['E21','E24'].includes(doc.type)) a.voucherChoices=voucherChoices(a,site=>store.list(site));
       if (doc.type==='E23') a.debitNoteChoices=debitNoteChoices(a,site=>store.list(site));
       let picture=null;
       if(doc.type==='E1') {
@@ -1046,7 +1039,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
         if((writer.site!==actor.site||writer.profile!==actor.profile)&&!req.activateEntryContext) throw Error('Open the freight advice from the site of its trips.');
       }
       // A voucher is filed under the site chosen as its Location, worked as Accounts there.
-      if(['E21','E23'].includes(req.body.type) && ['Submit','Save draft'].includes(req.body.action)) {
+      if(['E21','E23','E24'].includes(req.body.type) && ['Submit','Save draft'].includes(req.body.action)) {
         const places=new Map();
         for(const [site] of openSites(actor)) for(const row of store.list(site)) places.set(row.id,row.site);
         writer=voucherWriter(actor,req.body.data?.location,places.get(req.params.id),req.body.type==='E23'?'debit note':'voucher');
@@ -1057,7 +1050,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
       if(req.body.action==='Confirm UTR'){ const current=store.list(writer.site).find(row=>row.id===req.params.id); const party=current?.result?.supplier??current?.data?.party;
         if(party&&actor.accountBanks?.[party]) req.body.bankDetails=actor.accountBanks[party]; }
       const doc=store.write(req.params.id,writer,req.body);
-      if(['E3','E4','E8','E9','E18','E21','E23'].includes(doc.type)&&(writer.site!==actor.site||writer.profile!==actor.profile)) req.activateEntryContext({site:writer.site,role:writer.profile});
+      if(['E3','E4','E8','E9','E18','E21','E23','E24'].includes(doc.type)&&(writer.site!==actor.site||writer.profile!==actor.profile)) req.activateEntryContext({site:writer.site,role:writer.profile});
       // A saved indent goes to its approvers on Telegram. Delivery never holds up or fails the save.
       if (req.body.action==='Save indent' && doc.type==='E1') { if (req.body.reopen===true) await indentApproval?.withdraw?.(doc.id); indentApproval?.requested(doc); }
       // A saved purchase order goes to its own approvers with its PDF. Taking it back to edit withdraws the request.

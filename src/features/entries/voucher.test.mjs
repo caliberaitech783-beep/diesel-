@@ -154,27 +154,41 @@ test('the Account Ledger opens in Reports for whoever sees vouchers, and the Led
   assert.ok(!cards('entry-5').includes('Ledger'), 'the Workspace no longer has a Ledger card');
 });
 
-test('Manual voucher sits after Voucher (the Ledger is in Reports), and lists only the vouchers entered by hand', async () => {
-  const { once } = await import('node:events');
-  const { openDieselDatabase } = await import('../../data/database.mjs');
-  const { createLocalWorkspace } = await import('../local-workspace/app.mjs');
+test('Manual voucher sits after Voucher, posts on save when Debit equals Credit, and shows in the Ledger (in Reports)', async () => {
+  const { manualVoucherRule, manualLines, unbalanced } = await import('./manual-voucher.mjs');
+  const { manualVoucherFields } = await import('./manual-voucher-fields.mjs');
   const { workspaceFor } = await import('./workspace-map.mjs');
-  const { entryModuleCards } = await import('./entry-module-cards.mjs');
-  const actor = { site: 'Jayant', profile: 'entry-5', assignments: [{ site: 'Jayant', profile: 'entry-5', key: 'Jayant.entry-5' }], siteEntryTypes: ['E8', 'E9', 'E23', 'E21'] };
+  const { voucherAccounts } = await import('./voucher.mjs');
+  const { ledger } = await import('./ledger.mjs');
+  const actor = { site: 'Jayant', profile: 'entry-5', assignments: [{ site: 'Jayant', profile: 'entry-5', key: 'Jayant.entry-5' }], siteEntryTypes: ['E8', 'E9', 'E23', 'E21', 'E24'] };
   const names = workspaceFor(actor).find(category => category.id === 'accounts').modules.map(module => module.name);
   assert.deepEqual(names.slice(names.indexOf('Voucher')), ['Voucher', 'Manual voucher']);
-  // Its New entry opens the Voucher form.
-  const html = entryModuleCards(actor);
-  assert.match(html, /<b>Manual voucher<\/b>[^]*?href="\/entries\/manual-vouchers"|href="\/entries\/manual-vouchers"[^]*?<b>Manual voucher<\/b>/);
-  assert.match(html.slice(html.indexOf('Manual voucher')), /\/entries\/(new|start)\/E21/);
-  assert.doesNotMatch(html, /<b>Ledger<\/b>/);
-  const db = openDieselDatabase(':memory:'), server = createLocalWorkspace(db).listen(0, '127.0.0.1');
-  await once(server, 'listening');
-  try {
-    const response = await fetch('http://127.0.0.1:' + server.address().port + '/entries/manual-vouchers');
-    assert.equal(response.status, 200);
-    assert.match(await response.text(), /<h1>Manual voucher<\/h1>/);
-  } finally { await new Promise(resolve => server.close(resolve)); db.close(); }
+  const [a, b, c] = voucherAccounts().map(row => row.name);
+  assert.ok(a && b && c, 'the Account Master has ledgers to post to');
+  // Two Dr and one Cr: several particulars on each side, quantity optional, no approval.
+  const d = { location: 'Jayant OC', voucherType: 'Journal', narration: 'Bill done to Sainik Fuel Station',
+    lines: JSON.stringify([{ side: 'Dr', division: 'Jayant OC', account: a, quantity: '120.5', amount: 3000 }, { side: 'Dr', account: b, amount: 1297.81 }, { side: 'Cr', account: c, amount: 4297.81 }]) };
+  const result = manualVoucherRule(d);
+  assert.deepEqual(result.approvals, [], 'posts on save');
+  assert.equal(result.total, 4297.81);
+  assert.deepEqual(manualLines(d.lines)[0], { side: 'Dr', division: 'Jayant OC', account: a, quantity: 120.5, amount: 3000 });
+  assert.equal('quantity' in manualLines(d.lines)[1], false, 'an empty quantity is left out');
+  assert.throws(() => manualVoucherRule({ ...d, lines: JSON.stringify([{ side: 'Dr', account: a, amount: 100 }, { side: 'Cr', account: c, amount: 90 }]) }),
+    new RegExp('^Error: ' + unbalanced + ': Debit ₹ 100.00, Credit ₹ 90.00 \\(difference ₹ 10.00\\)'));
+  assert.equal(unbalanced, 'Debit & Credit site are not matching');
+  assert.throws(() => manualVoucherRule({ ...d, lines: JSON.stringify([{ side: 'Dr', account: 'NOT A LEDGER', amount: 10 }, { side: 'Cr', account: c, amount: 10 }]) }), /NOT A LEDGER is not in the Account Master/);
+  assert.throws(() => manualVoucherRule({ ...d, lines: JSON.stringify([{ side: 'Dr', account: a, amount: 10 }, { side: 'Dr', account: b, amount: 10 }]) }), /at least one Dr and one Cr/);
+  // A posted manual voucher moves the ledgers.
+  const book = ledger([{ id: 'm1', type: 'E24', status: 'Posted', day: '2026-12-22', number: 'CMLL/MVH/JOC/26-27/00001', data: { ...d, lines: result.lines } }], { account: c, from: '2026-12-01', to: '2026-12-31' });
+  assert.deepEqual([book.credit, book.closing], [4297.81, -4297.81]);
+  const { accountLedger } = await import('./account-ledger.mjs');
+  const report = accountLedger([{ id: 'm1', type: 'E24', status: 'Posted', day: '2026-12-22', number: 'CMLL/MVH/JOC/26-27/00001', data: { ...d, lines: result.lines } }], { accounts: [c], from: '2026-12-01', to: '2026-12-31' });
+  assert.equal(JSON.stringify(report).includes('4297.81'), true, 'the Account Ledger in Reports shows the manual voucher');
+  // The form: header as the ERP's VOUCHER screen, the Quantity column, and the not-matching pop-up.
+  const html = manualVoucherFields({ ...actor, businessDay: '2026-12-22', voucherChoices: { sites: ['Jayant OC'], accounts: [], banks: [] } }, { day: '2026-12-22', data: {} });
+  for (const label of ['Location', 'Voucher Date', 'Doc Type', 'Voucher No', 'Auto Ref', 'Mode', 'Bank', 'DD / Ch No', 'Remark', 'Common Narration']) assert.match(html, new RegExp('<label>' + label));
+  assert.match(html, /<th>Dr \/ Cr<\/th><th>Division<\/th><th>Particulars<\/th><th class="n">Balance<\/th><th class="n">Quantity<\/th><th class="n">Dr \(Rs\.\)<\/th><th class="n">Cr \(Rs\.\)<\/th>/);
+  assert.match(html, /<dialog class="mvh-pop" data-mvh-pop[^>]*><h2 id="mvh-pop-title">Debit &amp; Credit site are not matching<\/h2>/);
 });
 
 test('a passed Purchase Bill makes one ERP purchase voucher with its TDS lines on it', async () => {

@@ -140,6 +140,11 @@ export const entries = [
     pick('mode','Mode',voucherModes,true),text('bank','Bank',true),text('instrumentNo','Cheque / DD / UTR No.',true),{...date('instrumentDate','Instrument date'),optional:true},
     {key:'lines',label:'Account entries',type:'rows',columns:[pick('side','Dr / Cr',['Dr','Cr']),text('account','Account Head'),number('amount','Amount (₹)'),text('bank','Bank line',true)]},
     text('narration','Narration'),{...photo('attachment','Attachment'),optional:true}]],
+  // Manual voucher: keyed in by hand, Dr and Cr lines on any Account Master ledger, optional quantity, posts on save.
+  ['E24','Manual voucher','Money','Accounts Executive',[text('location','Location'),pick('voucherType','Doc type',voucherTypes),text('autoRef','Auto Ref',true),
+    pick('mode','Mode',voucherModes,true),text('bank','Bank',true),text('instrumentNo','DD / Ch No.',true),text('remark','Remark',true),
+    {key:'lines',label:'Particulars',type:'rows',columns:[pick('side','Dr / Cr',['Dr','Cr']),text('division','Division',true),text('account','Particulars'),number('quantity','Quantity',true),number('amount','Amount (₹)')]},
+    text('narration','Common Narration'),{...photo('attachment','Attachment'),optional:true}]],
   ['E14','Retail pump purchase','Store and issue','Site Store',[pick('pump','Retail pump',[review.pump]),vehicle,text('slip','Slip number'),date('slipDate','Slip date'),number('litres','Litres'),number('rate','Rate on slip (₹/L)'),number('total','Slip amount (₹)'),number('reading','Kilometre reading'),photo('evidence','Slip photo')]],
   ['E15','Daily count and reconciliation','Control','Point operator',[number('dip','UG tank dip (cm)'),number('bowserCount','Bowser measured stock (L)'),reason,{...photo('evidence','Variance evidence'),optional:true}]],
   ['E16','Correction request','Control','Original maker',[link('target','Posted entry','correctable'),pick('field','Field to correct',['remarks','reading','rate','total','litres','discount']),text('value','Corrected value'),{...reason,optional:false},photo('evidence','Correction evidence')]],

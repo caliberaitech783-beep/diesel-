@@ -29,7 +29,7 @@ const label = row => row ? row.name + (row.group ? ' ( ' + row.group + ' )' : ''
 export function accountLedger(vouchers, { accounts, from, to, location = '' }, { docs = [], directory = [] } = {}) {
   const names = new Set(accounts.map(upper)), byNumber = new Map(docs.map(doc => [upper(formatIndentNumber(doc.number)), doc]));
   const known = new Map(directory.map(row => [upper(row.name), row]));
-  const posted = vouchers.filter(doc => doc.type === 'E21' && doc.status === 'Posted')
+  const posted = vouchers.filter(doc => ['E21', 'E24'].includes(doc.type) && doc.status === 'Posted')
     .toSorted((a, b) => String(a.day).localeCompare(String(b.day)) || String(a.created ?? '').localeCompare(String(b.created ?? '')));
   let opening = 0;
   const rows = [];
