@@ -12,7 +12,7 @@ export const dieselParts = {
 export const partKey = (menu, part) => menu + ' › ' + part;
 const allParts = new Set(Object.entries(dieselParts).flatMap(([menu, parts]) => parts.map(part => partKey(menu, part))));
 const entryTypes = { E1: 'Diesel indent', E2: 'Purchase order', E3: 'Payment advice', E4: 'Delivery / Diversion Schedule', E18: 'Material In/Gate Entry', E7: 'GRN & Department Inspection',
-  E19: 'Inter Unit Transfer', E20: 'Internal Transfer', E22: 'Stock Journal', E11: 'Vehicle fuel issue', E8: 'Purchase bill', E9: 'Freight bill', E23: 'Debit note', E21: 'Voucher' };
+  E19: 'Inter Unit Transfer', E20: 'Internal Transfer', E22: 'Stock Journal', E11: 'Vehicle fuel issue', E8: 'Purchase bill', E9: 'Freight bill', E23: 'Debit note', E21: 'Voucher', E24: 'Voucher' };
 const masterSlugs = { 'item-master': 'Item Master', 'account-master': 'Account Master', 'bank-master': 'Bank Master', 'cmll-master': 'Company Master', 'cost-centre-vehicle-master': 'Cost Centre Master',
   'storage-location-master': 'Storage Location Master', 'route-wise-diesel-master': 'Route Wise Diesel Master', 'driver-master': 'Driver Master', 'tax-master-tds': 'Tax Master (TDS)',
   'location-master': 'Location Master', 'gst-master': 'GST Master', 'supplier-depot-master': 'Depot Master', 'diesel-rate-master': 'Rate Master', 'approval-limit-master': 'Approval Limit Master',

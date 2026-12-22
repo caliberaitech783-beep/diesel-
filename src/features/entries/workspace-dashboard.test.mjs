@@ -19,7 +19,7 @@ test('the workspace groups every menu entry under the department headings and ke
   assert.equal(new Set(placed).size, placed.length);
   assert.deepEqual(list[2].modules.map(module => module.id), ['E19', 'E20', 'E22', 'stock-statement'], 'Stock Storage Management offers the two transfers, the Stock Journal and the Stock Statement');
   assert.equal(list[2].modules[3].href, '/entries/stock-statement');
-  assert.ok(!placed.includes('E5') && !placed.includes('E6') && placed.length === 14, 'the gate entry, the separate inspection, the five older stock entries, Contractor recovery and the Control entries have no card');
+  assert.ok(!placed.includes('E5') && !placed.includes('E6') && placed.length === 15, 'the gate entry, the separate inspection, the five older stock entries, Contractor recovery and the Control entries have no card');
   for (const older of ['E12', 'E10A', 'E10B', 'E10C', 'E14', 'E13', 'E15', 'E16', 'E17']) assert.ok(!placed.includes(older), older + ' has no card');
   // The workspace keeps names and actions without small explanatory lines.
   const buyer = { ...actor, profile: roleKey('Procurement Executive') };
@@ -34,7 +34,7 @@ test('the workspace groups every menu entry under the department headings and ke
   assert.doesNotMatch(html,/entry-action-menu/,'Workspace has no Options button');
   assert.doesNotMatch(html,/ws-module-menu|<summary[^>]*>Options|>Approval<\/a>/,'modules only offer New entry without a dropdown');
   // Every module has New entry except Delivery \/ Diversion Schedule, which Pulse makes when a PO is approved.
-  assert.equal((html.match(/class="ws-new"/g)??[]).length, placed.filter(id => id !== 'E4').length + 1, 'every workspace module but Delivery \/ Diversion Schedule has New entry, and so has Manual voucher (it opens the Voucher form)');
+  assert.equal((html.match(/class="ws-new"/g)??[]).length, placed.filter(id => id !== 'E4').length, 'every workspace module but Delivery \/ Diversion Schedule has New entry');
   assert.doesNotMatch(html, /href="\/entries\/new\/E4"/);
   assert.ok(html.includes('id="workspace-filter"') && html.indexOf('>BUY<') < html.indexOf('>RECEIVE<') && html.indexOf('>RECEIVE<') < html.indexOf('>ACCOUNTS &amp; BILLING<') && !html.includes('>CONTROL<'), 'categories stay in work order');
   // The menu and the search box reach the new pages from any entry page.
