@@ -64,22 +64,6 @@ export const grnKind = {
   },
 };
 
-// Rate Master: a new or changed diesel rate is approved with an OTP from anyone on the Rate approver list, on the PO bot.
-// Until it is approved the purchase orders keep the rate approved before it.
-export const rateKind = {
-  key: 'rate', tables: 'rate', callback: 'rate', quantity: false, otp: true, shared: true, makerMayNotApprove: true,
-  noun: 'rate', title: 'Rate Master', plural: 'rates', label: 'Rate Master', saveAction: 'Save', register: ['/?master=diesel-rate-master', 'Rate Master'],
-  tokenName: 'DIESEL_PO_BOT_TOKEN', webhookPath: null, approversPath: '/rate-approvers', approvalsPath: '/rate-approvals',
-  summary(doc) {
-    const v = doc.data ?? {}, value = key => v[key] ?? '';
-    const rows = [['Rate', doc.number], ['Location', value('Location')], ['Supplier', value('Supplier')], ['Depot', value('Depot')], ['Effective from', dmy(value('Effective from'))],
-      ['Basic rate (Rs./L)', value('Basic rate (₹/Ltr)')], ['VAT %', value('VAT (%)')], ['Landed Rate (Rs./L)', value('Landed Rate (₹/Ltr)')],
-      ['Gross landed cost (Rs./L)', value('Gross landed cost (₹/Ltr)')], ['Net landed cost (Rs./L)', value('Net landed cost (₹/Ltr)')], ['Saved by', doc.createdBy ?? '']];
-    return { number: doc.number, rows, litres: null, caption: caption(['Rate Master ' + doc.number, (value('Supplier') || '') + ' · ' + (value('Depot') || '') + ' · ' + (value('Location') || ''),
-      'From ' + dmy(value('Effective from')) + ' · Landed Rs. ' + value('Landed Rate (₹/Ltr)') + ' /L · Net landed Rs. ' + value('Net landed cost (₹/Ltr)') + ' /L', doc.createdBy && 'Saved by: ' + doc.createdBy]) };
-  },
-};
-
 // Inter Unit Transfer request: approved with OTPs from the giving site's Inter Unit Transfer approvers, on the PO bot.
 // Approval lets the giving site dispatch; dispatch details are still entered in Diesel.
 export const transferKind = {

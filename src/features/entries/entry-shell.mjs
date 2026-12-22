@@ -66,7 +66,7 @@ function navigation(active, actor) {
     ${masters && hosted ? `<a class="nav-main" href="/master-insights">${icons.control}Data overview</a>` : ''}
     <a class="nav-main" href="/entries/reports" ${['reports', 'stock-movement-dump', 'payment-advice-report', 'account-ledger'].includes(active) ? 'aria-current="page"' : ''}>${icons.stock}Reports</a>
     ${masters && hosted ? `
-    <p class="rail-label">Approvers &amp; Telegram</p><a class="nav-home" href="/indent-approvers">Indent approvers</a><a class="nav-home" href="/po-approvers">PO approvers</a><a class="nav-home" href="/payment-approvers">Payment approvers</a><a class="nav-home" href="/grn-approvers">GRN approvers</a><a class="nav-home" href="/rate-approvers">Rate approvers</a><a class="nav-home" href="/iut-approvers">IUT approvers</a><a class="nav-home" href="/summary-recipients">Summary recipients</a><a class="nav-home" href="/payment-groups">Payment groups</a>` : ''}`;
+    <p class="rail-label">Approvers &amp; Telegram</p><a class="nav-home" href="/indent-approvers">Indent approvers</a><a class="nav-home" href="/po-approvers">PO approvers</a><a class="nav-home" href="/payment-approvers">Payment approvers</a><a class="nav-home" href="/grn-approvers">GRN approvers</a><a class="nav-home" href="/iut-approvers">IUT approvers</a><a class="nav-home" href="/summary-recipients">Summary recipients</a><a class="nav-home" href="/payment-groups">Payment groups</a>` : ''}`;
   const fullMenu = `${masters ? `<a class="nav-main" href="/master-data">${icons.masters}Master Data</a>` : ''}
     <p class="rail-label">Entry</p>
     <a class="nav-home" href="/entries" ${active ? '' : 'aria-current="page"'}><i class="grid-icon" aria-hidden="true"></i>All entries</a>

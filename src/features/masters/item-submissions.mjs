@@ -226,7 +226,7 @@ export async function openItemSubmissions(directory) {
       const revision = current.revision + 1;
       const {changes:previousChanges,...previousSnapshot} = current;
       const sourceId = current.companySourceId ?? (current.companyRecord ? current.id : undefined);
-      const nextSnapshot = {...record,id,revision,updatedAt,editedBy:actor.id,status:deleting ? 'deleted' : 'pending',...(current.rateApproval ? {previousApproval:current.rateApproval} : {}),
+      const nextSnapshot = {...record,id,revision,updatedAt,editedBy:actor.id,status:deleting ? 'deleted' : 'pending',
         ...(sourceId ? {companyRecord:false,companySourceId:sourceId,companySourceCode:current.companySourceCode ?? current.code} : {})};
       delete nextSnapshot.changes;
       const next = {...nextSnapshot, changes:[...(previousChanges ?? [{revision:current.revision,action:'created',actorName:actor.name ?? actor.id,at:current.updatedAt,snapshot:previousSnapshot}]),
@@ -244,20 +244,7 @@ export async function openItemSubmissions(directory) {
     });
   }
 
-  // A Rate Master record's approval, kept on the record without making a new revision.
-  async function setApproval(actor, slug, id, approval) {
-    const { folder, record } = await locate(actor, slug, id);
-    const file = join(folder, id, 'record.json'), staged = join(folder, id, '.record-' + randomUUID() + '.json');
-    const raw = JSON.parse(await readFile(file, 'utf8'));
-    if (raw.revision !== record.revision) return record;
-    try {
-      await writeFile(staged, JSON.stringify({ ...raw, rateApproval: approval }), { mode: 0o600, flush: true });
-      await rename(staged, file);
-    } finally { await unlink(staged).catch(error => { if (error.code !== 'ENOENT') throw error; }); }
-    return { ...record, rateApproval: approval };
-  }
-
-  return { get, list, attachment, setApproval,
+  return { get, list, attachment,
     create: (actor,slug,values,site) => locked(actor,slug,() => create(actor,slug,values,site)),
     update: (actor,slug,id,payload) => change(actor,slug,id,payload),
     delete: (actor,slug,id,payload) => change(actor,slug,id,payload,true),

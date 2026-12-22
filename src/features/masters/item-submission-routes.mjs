@@ -12,7 +12,7 @@ const defaultMaster = 'item-master';
 const api = '/api/masters/:master/records';
 const requiredOrigin = 'Open Diesel to make changes.';
 
-export function registerItemSubmissions(app, { store, getProfile, isAdmin, publicOrigin, itemDirectory, homeOverview, costCentres, locationNames, onRateSaved }) {
+export function registerItemSubmissions(app, { store, getProfile, isAdmin, publicOrigin, itemDirectory, homeOverview, costCentres, locationNames }) {
   async function signedInActor(request) {
     const profile = await getProfile(request);
     return profile ? { id: profile.login.trim().toLowerCase(), name: profile.name || profile.login, admin: isAdmin?.(profile) === true } : null;
@@ -122,7 +122,6 @@ export function registerItemSubmissions(app, { store, getProfile, isAdmin, publi
           const saved = source ? await store.changeCompany(actor,slug,source,req.body,deleting)
             : await store[deleting ? 'delete' : 'update'](actor,slug,req.params.id,req.body);
           if (periods?.close.length) await closeRates(actor,periods,saved);
-          if (slug === rateSlug && !deleting) await Promise.resolve(onRateSaved?.(actor, saved)).catch(() => {});
           res.json(saved);
         } catch (failure) {
           res.status(failure instanceof MasterRecordError ? failure.status : 503).json({error:failure instanceof MasterRecordError ? failure.message : 'The record could not be saved. Please try again.'});
@@ -144,7 +143,6 @@ export function registerItemSubmissions(app, { store, getProfile, isAdmin, publi
         const periods = slug === rateSlug ? await checkRate(actor, req.body?.values) : null;
         const saved = await store.create(actor, slug, req.body?.values, slug === 'item-master' ? req.body?.site : undefined);
         if (periods?.close.length) await closeRates(actor, periods, saved);
-        if (slug === rateSlug) await Promise.resolve(onRateSaved?.(actor, saved)).catch(() => {});
         res.status(201).json(saved);
       } catch (failure) {
         res.status(failure instanceof MasterRecordError ? failure.status : 503)

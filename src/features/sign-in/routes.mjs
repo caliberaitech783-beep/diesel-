@@ -13,8 +13,7 @@ import { recordMasters } from '../masters/records-fields.mjs';
 import { createApprovalDelivery } from '../entries/approval-delivery.mjs';
 import { registerIndentApproval } from '../indent-approval/approval-routes.mjs';
 import { registerTransferApprovers } from '../indent-approval/transfer-approvers.mjs';
-import { orderKind, paymentKind, grnKind, rateKind } from '../indent-approval/approval-kinds.mjs';
-import { registerRateApproval, effectiveRates } from '../masters/rate-approval.mjs';
+import { orderKind, paymentKind, grnKind } from '../indent-approval/approval-kinds.mjs';
 import { phoneKey } from '../indent-approval/approval-store.mjs';
 import { registerSummaryBot } from '../diesel-summary/summary-bot.mjs';
 import { registerPaymentGroups } from '../payment-advice/payment-groups.mjs';
@@ -162,11 +161,10 @@ export function registerSignIn(app, { env, fetcher, itemSubmissions, entryReview
   }
 
   // Rate Master approval, set up with the approver lists below; a saved rate goes to it.
-  let rateApprovals;
   if (itemSubmissions) {
     let insights;
     const submissions = registerItemSubmissions(app, {
-      store: itemSubmissions, publicOrigin: publicUrl.origin, itemDirectory, costCentres, onRateSaved: (actor, saved) => rateApprovals?.saved(actor, saved),
+      store: itemSubmissions, publicOrigin: publicUrl.origin, itemDirectory, costCentres,
       // With Diesel open to every Pulse user, the listed logins are its administrators: they manage the approver
       // lists and may edit or delete any master record. With access limited to the list, the list only lets people in.
       isAdmin: profile => everyPulseUser && typeof profile?.login === 'string' && allowedLogins.has(profile.login.trim().toLowerCase()), homeOverview: request => insights?.homeOverview(request),
@@ -202,18 +200,15 @@ export function registerSignIn(app, { env, fetcher, itemSubmissions, entryReview
     }) : undefined;
     // Saved purchase orders go to their own list of approvers, on a separate Telegram bot, with an OTP for each approver.
     // Payment Advice and Inter Unit Transfer requests are sent on the same bot, each to its own list.
-    let paymentApproval, grnApproval, rateApproval, transferOtp, transferApprovers, paymentGroups;
+    let paymentApproval, grnApproval, transferOtp, transferApprovers, paymentGroups;
     const signedIn = { env, fetcher, publicOrigin: publicUrl.origin, startSignIn,
       async getProfile(request) { return (await verifySession(request))?.profile ?? null; },
       isAdmin: profile => typeof profile?.login === 'string' && allowedLogins.has(profile.login.trim().toLowerCase()) };
-    const orderApproval = sharedMasterDb ? registerIndentApproval(app, { db: sharedMasterDb, ...signedIn, alsoOnBot: () => [paymentGroups, paymentApproval, grnApproval, rateApproval, transferOtp].filter(Boolean) }, {
-      ...orderKind, alsoListed: phone => [paymentApproval?.listed(phone) && 'Payment advices', grnApproval?.listed(phone) && 'GRNs', rateApproval?.listed(phone) && 'Rates'].filter(Boolean) }) : undefined;
+    const orderApproval = sharedMasterDb ? registerIndentApproval(app, { db: sharedMasterDb, ...signedIn, alsoOnBot: () => [paymentGroups, paymentApproval, grnApproval, transferOtp].filter(Boolean) }, {
+      ...orderKind, alsoListed: phone => [paymentApproval?.listed(phone) && 'Payment advices', grnApproval?.listed(phone) && 'GRNs'].filter(Boolean) }) : undefined;
     paymentApproval = sharedMasterDb ? registerIndentApproval(app, { db: sharedMasterDb, ...signedIn }, paymentKind) : undefined;
     // A GRN waits for an OTP from anyone on the GRN approver list before it goes into stock.
     grnApproval = sharedMasterDb ? registerIndentApproval(app, { db: sharedMasterDb, ...signedIn }, grnKind) : undefined;
-    // A saved Rate Master rate waits for an OTP from the Rate approver list before purchase orders use it.
-    rateApproval = sharedMasterDb ? registerIndentApproval(app, { db: sharedMasterDb, ...signedIn }, rateKind) : undefined;
-    if (itemSubmissions) rateApprovals = registerRateApproval(app, { engine: rateApproval, store: itemSubmissions, getProfile: signedIn.getProfile, startSignIn });
     // Inter Unit Transfer requests are approved by the people an administrator lists for the site that gives the diesel.
     transferApprovers = sharedMasterDb ? registerTransferApprovers(app, { db: sharedMasterDb, publicOrigin: publicUrl.origin, startSignIn,
       getProfile: signedIn.getProfile, isAdmin: signedIn.isAdmin, contactChat: phone => orderApproval?.contactChat(phone), botName: () => orderApproval?.status().bot.username ?? '' }) : undefined;
@@ -225,7 +220,8 @@ export function registerSignIn(app, { env, fetcher, itemSubmissions, entryReview
     const hosted = registerHostedReview(app,{directory:entryReviewDirectory,publicOrigin:publicUrl.origin,assigned,indentApproval,orderApproval,transferApprovers,otpApprovals,
       isAdmin: profile => typeof profile?.login === 'string' && allowedLogins.has(profile.login.trim().toLowerCase()),
       siteMasterDb:siteStock ? siteMasterDb : undefined,startSignIn,
-      readDieselRates:itemSubmissions?async profile=>effectiveRates(await (rateApprovals?.carry ?? (rows=>rows))(await itemSubmissions.list({id:profile.login.trim().toLowerCase()},'diesel-rate-master',{search:'',offset:0}))):undefined,
+      // A saved rate is used by the purchase order at once; the Rate Master has no approval.
+      readDieselRates:itemSubmissions?profile=>itemSubmissions.list({id:profile.login.trim().toLowerCase()},'diesel-rate-master',{search:'',offset:0}):undefined,
       readSupplierDepots:itemSubmissions?profile=>itemSubmissions.list({id:profile.login.trim().toLowerCase()},'supplier-depot-master',{search:'',offset:0}):undefined,
       // The forms offer what people save in the masters, so each saved record is read with the deleted ones that hide a built-in record.
       readSavedMaster:itemSubmissions?(profile,slug)=>itemSubmissions.list({id:profile.login.trim().toLowerCase()},slug,{search:'',offset:0,includeDeleted:true}):undefined,
