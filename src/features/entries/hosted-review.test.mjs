@@ -1,3 +1,8 @@
+import { randomUUID } from 'node:crypto';
+import { DatabaseSync } from 'node:sqlite';
+import { createEntryStore } from './entry-store.mjs';
+import { businessDay } from './entry-rules.mjs';
+import { roleKey, review } from './review-masters.mjs';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { mkdtemp,readdir,rm } from 'node:fs/promises';
@@ -34,6 +39,15 @@ test('hosted Entry checks Pulse for every site, file, export and role action and
   const offlineScope=html.match(/data-offline-scope="([a-f0-9]{64})"/)?.[1];
   assert.ok(offlineScope);
   assert.doesNotMatch(await (await request('/entries','b')).text(),new RegExp(offlineScope));
+  // A workspace starts with no sample entry in it.
+  for (const type of ['E1','E2']) assert.doesNotMatch(await (await request('/entries/type/'+type,'a')).text(),/\/entries\/record\//);
+  const own=new DatabaseSync(join(dir,offlineScope+'.sqlite')), entries=createEntryStore(own), day=businessDay();
+  const as=role=>({site:'Jayant',profile:roleKey(role),id:'Jayant-'+roleKey(role),hosted:true});
+  let indent=entries.write(randomUUID(),as('Site In-charge'),{type:'E1',action:'Submit',rev:0,day,data:{litres:1500,requiredBy:0,remarks:'Test indent'}});
+  for (const role of ['Project Manager','Head – Procurement']) indent=entries.write(indent.id,as(role),{action:'Approve',rev:indent.rev});
+  entries.write(randomUUID(),as('Procurement Executive'),{type:'E2',action:'Submit',rev:0,day,data:{
+    indent:indent.id,type:'Bulk',supplier:review.supplier,depot:review.depot,basis:'Delivered',kl:1,terms:'Advance'}});
+  own.close();
   const register=await (await request('/entries/type/E2','a')).text();
   const path=register.match(/href="(\/entries\/record\/[a-f0-9-]+)"/)[1];
   assert.match(await (await request(path,'a')).text(),/Purchase order/);

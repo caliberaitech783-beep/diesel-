@@ -1,6 +1,6 @@
 import { companyBanks } from '../payment-advice/company-banks.mjs';
 import { refreshLiveMasters } from './live-masters.mjs';
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { mkdirSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -9,8 +9,7 @@ import { supplierDepotRows } from '../masters/supplier-depots.mjs';
 import { dieselRateRows, tdsRateRows, accountBankRows } from './diesel-rates.mjs';
 import { createEntriesRouter } from './routes.mjs';
 import { createEntryStore } from './entry-store.mjs';
-import { businessDay } from './entry-rules.mjs';
-import { roles, roleKey, sites, review } from './review-masters.mjs';
+import { roles, roleKey, sites } from './review-masters.mjs';
 import { assignedEntryActor, canChooseRole, entryAssignments } from './entry-access.mjs';
 import { siteEntryWorkspace } from './site-entry-workspace.mjs';
 import { siteEntryTypes } from './site-masters.mjs';
@@ -27,23 +26,6 @@ import { siteContextChoice } from './site-selection.mjs';
 const profiles = new Set([...roles.map(roleKey), 'entry-deputy']);
 function reviewActor(site, profile) {
   return { site, profile, id: site+'-'+profile, hosted:true };
-}
-
-function seedWalkthrough(db) {
-  const store = createEntryStore(db);
-  db.exec('BEGIN IMMEDIATE');
-  try {
-    if (!db.prepare('SELECT 1 FROM entry_review_docs LIMIT 1').get()) {
-      const day = businessDay();
-      const actor = role => reviewActor('Jayant',roleKey(role));
-      let indent = store.write(randomUUID(), actor('Site In-charge'), {type:'E1',action:'Submit',rev:0,day,data:{litres:1500,requiredBy:0,remarks:'Sample Jayant indent'}});
-      for (const role of ['Project Manager','Head – Procurement']) indent = store.write(indent.id,actor(role),{action:'Approve',rev:indent.rev});
-      store.write(randomUUID(),actor('Procurement Executive'),{type:'E2',action:'Submit',rev:0,day,data:{
-        indent:indent.id,type:'Bulk',supplier:review.supplier,depot:review.depot,basis:'Delivered',kl:1,terms:'Advance',
-      }});
-    }
-    db.exec('COMMIT');
-  } catch (error) { db.exec('ROLLBACK');throw error; }
 }
 
 // Trial records used to live in one private file per person. They are copied once into the shared trial workspace,
@@ -243,8 +225,8 @@ export function registerHostedReview(app, { directory, publicOrigin, getProfile,
     const db = new DatabaseSync(join(directory,owner+'.sqlite'));
     try {
       db.exec('PRAGMA busy_timeout=5000');
-      if (!assigned || trial) seedWalkthrough(db);
-      if (trial) gatherPrivateTrials(db,directory);
+      // A workspace starts empty: no sample entry is ever added, so an emptied one stays empty after a restart.
+      if (trial) { createEntryStore(db); gatherPrivateTrials(db,directory); }
       const stock = siteStock && !trial ? siteEntryWorkspace(db,siteMasterDb) : {};
       router = createEntriesRouter(db,trial ? {hosted:true,indentApproval,orderApproval,transferApprovers,otpApprovals} : {hosted:true,assigned,...stock,approvalOptions,indentApproval,orderApproval,transferApprovers,otpApprovals});
       routers.set(owner,router);
