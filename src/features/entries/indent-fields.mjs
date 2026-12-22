@@ -30,7 +30,8 @@ export function indentFields(actor,doc,meta,render) {
   const converted={...doc,data:indentFormData(doc)};
   const due=indentDueDate(converted);
   const take=(...keys)=>render(meta.fields.filter(field=>keys.includes(field.key)),converted);
-  const extra=meta.fields.filter(field=>!['litres','unit','priority','requiredBy','reason','remarks'].includes(field.key));
+  // The sanction quantity has its own box under Quantity & delivery, so it is not shown again under Reason & remarks.
+  const extra=meta.fields.filter(field=>!['litres','unit','priority','requiredBy','reason','remarks','sanctionQuantity'].includes(field.key));
   const requester=doc.requester??(doc.maker===actor.id?actor.employee:undefined);
   const requestedBy=requester?`${requester.name} · ${requester.empId}`:doc.requestedBy??(doc.maker===actor.id?actor.requestedBy:undefined)??'Employee details unavailable';
   return `<fieldset class="indent-card"><legend>Request details</legend><div class="indent-details-grid">
