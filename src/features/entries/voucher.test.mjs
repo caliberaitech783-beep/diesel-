@@ -134,24 +134,24 @@ test('the Ledger shows an account\'s opening, every voucher line with its runnin
   assert.match(ledgerPage({ id: 'x', site: 'Jayant' }, vouchers, {}, { sites: [['Jayant', 'Jayant OC']], today: '2026-12-12' }), /Choose an account to see its ledger\./);
 });
 
-test('the Ledger opens for whoever sees the Voucher register, and its card shows only to them', async () => {
+test('the Account Ledger opens in Reports for whoever sees vouchers, and the Ledger card left the Workspace', async () => {
   const { once } = await import('node:events');
   const { openDieselDatabase } = await import('../../data/database.mjs');
   const { createLocalWorkspace } = await import('../local-workspace/app.mjs');
   const { workspaceFor } = await import('./workspace-map.mjs');
-  // The local workspace assigns no entries by role, as on a login that sees every register: the Ledger opens.
   const db = openDieselDatabase(':memory:'), server = createLocalWorkspace(db).listen(0, '127.0.0.1');
   await once(server, 'listening');
   try {
-    const response = await fetch('http://127.0.0.1:' + server.address().port + '/entries/ledger');
+    const base = 'http://127.0.0.1:' + server.address().port;
+    const response = await fetch(base + '/entries/account-ledger');
     assert.equal(response.status, 200);
-    assert.match(await response.text(), /<h1>Ledger<\/h1>[^]*Choose an account to see its ledger\./);
+    assert.match(await response.text(), /<h1>Account Ledger<\/h1>[^]*press Refresh/);
+    const old = await fetch(base + '/entries/ledger?account=INVENTORY%20DIESEL', { redirect: 'manual' });
+    assert.equal(old.status, 302); assert.match(old.headers.get('location'), /^\/entries\/account-ledger\?account=INVENTORY/);
   } finally { await new Promise(resolve => server.close(resolve)); db.close(); }
-  // Where entries are assigned by role, a role without vouchers has no Ledger card, and an Accounts role has it.
   const cards = profile => workspaceFor({ site: 'Jayant', profile, assignments: [{ site: 'Jayant', profile, key: 'Jayant.' + profile }], siteEntryTypes: ['E7', 'E8', 'E21'] })
     .find(category => category.id === 'accounts')?.modules.map(module => module.name) ?? [];
-  assert.ok(cards('entry-5').includes('Ledger'), 'Accounts Executive sees the Ledger');
-  assert.ok(!cards('entry-9').includes('Ledger'), 'Site Store does not');
+  assert.ok(!cards('entry-5').includes('Ledger'), 'the Workspace no longer has a Ledger card');
 });
 
 test('Manual voucher sits after Voucher and before Ledger, and lists only the vouchers entered by hand', async () => {

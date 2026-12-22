@@ -33,7 +33,7 @@ export function partForUrl(value) {
   if (/^\/entries\/fuel-issue([/.]|$)/.test(path)) return partKey('All entries', 'Vehicle fuel issue');
   if (/^\/entries\/material-in([/.]|$)/.test(path)) return partKey('All entries', 'Material In/Gate Entry');
   if (/^\/entries\/stock-statement([/.]|$)/.test(path)) return partKey('Reports', 'Stock Statement');
-  if (/^\/entries\/(ledger|party-ledger)([/.]|$)/.test(path)) return partKey('Reports', 'Ledger');
+  if (/^\/entries\/(ledger|account-ledger|party-ledger)([/.]|$)/.test(path)) return partKey('Reports', 'Ledger');
   if (/^\/entries\/stock-movement-dump([/.]|$)/.test(path)) return partKey('Reports', 'Stock Movement Dump');
   if (/^\/entries\/payment-advice-report([/.]|$)/.test(path)) return partKey('Reports', 'Payment Advice Report');
   if ((match = path.match(/^\/(indent|po|payment|grn|rate|iut)-approvers([/.]|$)/))) return partKey('Administration', { indent: 'Indent approvers', po: 'PO approvers', payment: 'Payment approvers', grn: 'GRN approvers', rate: 'Rate approvers', iut: 'IUT approvers' }[match[1]]);
@@ -100,7 +100,7 @@ export function menuForUrl(value) {
   if (path === '/entries/shell-parts.html') return null;
   if (path === '/entries/dashboard' || path.startsWith('/entries/dashboard/')) return 'Dashboard';
   if (path === '/entries/workspace') return 'Workspace';
-  if (/^\/entries\/(stock-statement|ledger|reports|stock-movement-dump|payment-advice-report)([/.]|$)/.test(path)) return 'Reports';
+  if (/^\/entries\/(stock-statement|ledger|account-ledger|reports|stock-movement-dump|payment-advice-report)([/.]|$)/.test(path)) return 'Reports';
   if (/^\/entries\/approvals([/.]|$)/.test(path) || /^\/(indent|po|payment|grn|rate)-approvals([/.]|$)/.test(path) || /^\/rate-approval\//.test(path)) return 'My approvals';
   if (/^\/entries\/alerts([/.]|$)/.test(path)) return 'My alerts';
   if (/^\/(indent|po|payment|grn|rate|iut)-approvers([/.]|$)/.test(path) || /^\/(summary-recipients|payment-groups)([/.]|$)/.test(path)) return 'Administration';

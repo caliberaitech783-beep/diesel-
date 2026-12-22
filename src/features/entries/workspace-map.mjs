@@ -45,8 +45,7 @@ export const categories = [
   { id: 'vehicle-fuel', name: 'VEHICLE FUEL ENTRY', icon: 'fuel', about: 'Diesel issued to vehicles and equipment', types: ['E11'] },
   { id: 'accounts', name: 'ACCOUNTS & BILLING', icon: 'accounts', about: 'Supplier bills, freight bills, debit notes and vouchers', types: ['E8', 'E9', 'E23', 'E21'],
     // Manual voucher: the vouchers Accounts enters by hand (not the ones Pulse makes from bills, payments and freight); New entry opens the Voucher form.
-    reports: [{ id: 'manual-voucher', name: 'Manual voucher', href: '/entries/manual-vouchers', needs: 'E21', entry: 'E21', about: 'Vouchers entered by hand, not made by Pulse' },
-      { id: 'ledger', name: 'Ledger', href: '/entries/ledger', needs: 'E21', about: 'Opening, every voucher line with its running balance, and closing of an account' }] },
+    reports: [{ id: 'manual-voucher', name: 'Manual voucher', href: '/entries/manual-vouchers', needs: 'E21', entry: 'E21', about: 'Vouchers entered by hand, not made by Pulse' }] },
 ];
 export const categoryOf = type => categories.find(category => category.types.includes(type));
 
