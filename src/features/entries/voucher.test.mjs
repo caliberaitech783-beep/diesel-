@@ -154,7 +154,7 @@ test('the Account Ledger opens in Reports for whoever sees vouchers, and the Led
   assert.ok(!cards('entry-5').includes('Ledger'), 'the Workspace no longer has a Ledger card');
 });
 
-test('Manual voucher sits after Voucher and before Ledger, and lists only the vouchers entered by hand', async () => {
+test('Manual voucher sits after Voucher (the Ledger is in Reports), and lists only the vouchers entered by hand', async () => {
   const { once } = await import('node:events');
   const { openDieselDatabase } = await import('../../data/database.mjs');
   const { createLocalWorkspace } = await import('../local-workspace/app.mjs');
@@ -162,12 +162,12 @@ test('Manual voucher sits after Voucher and before Ledger, and lists only the vo
   const { entryModuleCards } = await import('./entry-module-cards.mjs');
   const actor = { site: 'Jayant', profile: 'entry-5', assignments: [{ site: 'Jayant', profile: 'entry-5', key: 'Jayant.entry-5' }], siteEntryTypes: ['E8', 'E9', 'E23', 'E21'] };
   const names = workspaceFor(actor).find(category => category.id === 'accounts').modules.map(module => module.name);
-  assert.deepEqual(names.slice(names.indexOf('Voucher')), ['Voucher', 'Manual voucher', 'Ledger']);
-  // Its New entry opens the Voucher form; the Ledger card still has none.
+  assert.deepEqual(names.slice(names.indexOf('Voucher')), ['Voucher', 'Manual voucher']);
+  // Its New entry opens the Voucher form.
   const html = entryModuleCards(actor);
   assert.match(html, /<b>Manual voucher<\/b>[^]*?href="\/entries\/manual-vouchers"|href="\/entries\/manual-vouchers"[^]*?<b>Manual voucher<\/b>/);
-  assert.match(html.slice(html.indexOf('Manual voucher'), html.indexOf('<b>Ledger</b>')), /\/entries\/(new|start)\/E21/);
-  assert.doesNotMatch(html.slice(html.indexOf('<b>Ledger</b>')), /New entry/);
+  assert.match(html.slice(html.indexOf('Manual voucher')), /\/entries\/(new|start)\/E21/);
+  assert.doesNotMatch(html, /<b>Ledger<\/b>/);
   const db = openDieselDatabase(':memory:'), server = createLocalWorkspace(db).listen(0, '127.0.0.1');
   await once(server, 'listening');
   try {
