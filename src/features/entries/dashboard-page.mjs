@@ -34,9 +34,10 @@ function change(now, was) {
   return `<span class="kpi-change ${percent >= 0 ? 'up' : 'down'}" title="Against the period just before">${percent >= 0 ? '▲' : '▼'} ${Math.abs(percent)}% vs last period</span>`;
 }
 // A figure card: label and its own icon, value and unit, a one-line note, amber when something needs a look; it opens its records.
-const card = link => ({ label, icon: name, value, unit = '', note, warn, type, now, was }) => {
+// worth: the rupee value of the quantity on the card, in bold under it.
+const card = link => ({ label, icon: name, value, unit = '', worth, note, warn, type, now, was }) => {
   const inside = `<span class="kpi-top"><span class="kpi-label">${esc(label)}</span><span class="kpi-ic">${icon(name)}</span></span>
-  <strong class="kpi-value">${value === null ? '—' : esc(value)}${value !== null && unit ? `<small>${esc(unit)}</small>` : ''}</strong><span class="kpi-note">${warn && value !== null ? icon('alert', 13) : ''}${esc(value === null ? 'No data yet' : note)}${value === null ? '' : change(now, was)}</span>`;
+  <strong class="kpi-value">${value === null ? '—' : esc(value)}${value !== null && unit ? `<small>${esc(unit)}</small>` : ''}</strong>${value !== null && typeof worth === 'number' ? `<b class="kpi-worth">${esc(money(worth).join(' ').trim())}</b>` : ''}<span class="kpi-note">${warn && value !== null ? icon('alert', 13) : ''}${esc(value === null ? 'No data yet' : note)}${value === null ? '' : change(now, was)}</span>`;
   const key = ` data-dash-item="${esc(label)}"`;
   return type ? `<a class="kpi${warn ? ' warn' : ''}"${key} href="${esc(link(type))}" title="Open these records">${inside}</a>` : `<div class="kpi${warn ? ' warn' : ''}"${key}>${inside}</div>`;
 };
@@ -57,15 +58,15 @@ function attention(f, register, tabLink) {
 function cards(tab, f, p, link) {
   const o = f.overview, b = f.buy, r = f.receive, s = f.stock, v = f.issue, a = f.accounts;
   const cover = { label: 'Days of Cover', icon: 'gauge', value: o.daysOfCover === null ? null : one(o.daysOfCover), unit: 'days', note: 'Closing stock ÷ avg daily issue', warn: o.daysOfCover !== null && o.daysOfCover < 5 };
-  const closing = { label: 'Closing Stock', icon: 'warehouse', value: kl(o.closing), unit: LU(), note: 'All storage locations · as on ' + dayText(f.to) };
-  const opening = { label: 'Diesel Opening', icon: 'warehouse', value: kl(o.opening), unit: LU(), note: 'All storage locations · at start of ' + dayText(f.from) };
+  const closing = { label: 'Closing Stock', icon: 'warehouse', value: kl(o.closing), unit: LU(), worth: o.closingValue, note: 'All storage locations · as on ' + dayText(f.to) };
+  const opening = { label: 'Diesel Opening', icon: 'warehouse', value: kl(o.opening), unit: LU(), worth: o.openingValue,
+    note: 'All storage locations · at start of ' + dayText(f.from) + (o.openingBroughtIn ? ', with the opening stock entered' : '') };
   const shortage = { label: 'Shortage', icon: 'alert', value: o.shortage === null ? null : whole(o.shortage), unit: 'L', note: o.shortagePercent === null ? 'Against invoice qty' : two(o.shortagePercent) + '% of invoice qty',
     warn: o.shortagePercent > 0.3, type: 'E7', now: o.shortage, was: p.overview.shortage };
   const list = {
-    overview: [opening, { label: 'Diesel Received', icon: 'droplets', value: kl(o.received), unit: LU(), note: o.grns + ' GRNs posted', type: 'E7', now: o.received, was: p.overview.received },
-      { label: 'Diesel Issued', icon: 'activity', value: kl(o.issued), unit: LU(), note: whole(o.fuelEntries) + ' fuel entries', type: 'E11', now: o.issued, was: p.overview.issued },
+    overview: [opening, { label: 'Diesel Received', icon: 'droplets', value: kl(o.received), unit: LU(), worth: o.receivedValue, note: o.grns + ' GRNs posted', type: 'E7', now: o.received, was: p.overview.received },
+      { label: 'Diesel Issued', icon: 'activity', value: kl(o.issued), unit: LU(), worth: o.issuedValue, note: whole(o.fuelEntries) + ' fuel entries', type: 'E11', now: o.issued, was: p.overview.issued },
       closing,
-      moneyCard(o.purchaseValue, { label: 'Purchase Value', icon: 'rupee', note: o.averageRate === null ? 'Diesel received' : 'Avg rate ₹ ' + two(o.averageRate) + ' / L', type: 'E7', now: o.purchaseValue, was: p.overview.purchaseValue }),
       shortage, cover],
     buy: [{ label: 'Indents Raised', icon: 'file', value: whole(b.indents), note: 'Requirements from sites', type: 'E1', now: b.indents, was: p.buy.indents },
       { label: 'Purchase Orders', icon: 'clipboard', value: whole(b.orders), note: f.poBySupplier.length + ' supplier' + (f.poBySupplier.length === 1 ? '' : 's') + ' used', type: 'E2', now: b.orders, was: p.buy.orders },
