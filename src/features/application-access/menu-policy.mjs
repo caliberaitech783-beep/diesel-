@@ -101,7 +101,7 @@ export function menuForUrl(value) {
   if (path === '/entries/dashboard' || path.startsWith('/entries/dashboard/')) return 'Dashboard';
   if (path === '/entries/workspace') return 'Workspace';
   if (/^\/entries\/(stock-statement|ledger|account-ledger|reports|stock-movement-dump|payment-advice-report)([/.]|$)/.test(path)) return 'Reports';
-  if (/^\/entries\/approvals([/.]|$)/.test(path) || /^\/(indent|po|payment|grn|rate)-approvals([/.]|$)/.test(path) || /^\/rate-approval\//.test(path)) return 'My approvals';
+  if (/^\/entries\/approvals([/.]|$)/.test(path) || /^\/(indent|po|payment|grn)-approvals([/.]|$)/.test(path)) return 'My approvals';
   if (/^\/entries\/alerts([/.]|$)/.test(path)) return 'My alerts';
   if (/^\/(indent|po|payment|grn|rate|iut)-approvers([/.]|$)/.test(path) || /^\/(summary-recipients|payment-groups)([/.]|$)/.test(path)) return 'Administration';
   if (path === '/workspace/role') return 'All entries';
