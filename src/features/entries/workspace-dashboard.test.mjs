@@ -28,6 +28,7 @@ test('the workspace groups every menu entry under the department headings and ke
   assert.doesNotMatch(html, /everything the department records|Requirement, ordering, payment and tanker allocation|ws-badge|<small>3 records/);
   assert.match(html, /<section class="ws-group cat-buy ws-span-4" id="cat-buy"><h2><span class="ws-icon small">.*?<\/span>BUY<\/h2>/s);
   assert.match(html, /<div class="ws-heading ws-heading-bar">[\s\S]*?<h1>Workspace<\/h1>[\s\S]*?id="workspace-filter"/, 'the filter sits beside the Workspace heading');
+  assert.doesNotMatch(html, /\d+ modules? in \d+ areas?/, 'the heading carries no module count');
   assert.match(html, /<a class="ws-card-open" href="\/entries\/type\/E2" title="[^"]+">[\s\S]*?<b>Purchase order<\/b><small>[^<]+<\/small><\/span>/);
   assert.match(html, /<a class="ws-new" href="\/entries\/new\/E2" title="Start a new Purchase order">New entry<\/a>/);
   assert.match(html, /method="post" action="\/entries\/start\/E7"><button class="ws-new"/, 'another module opens its form through a verified assignment');

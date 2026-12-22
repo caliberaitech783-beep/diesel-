@@ -2,10 +2,10 @@ import { esc } from './entry-shell.mjs';
 import { newEntryLink } from './entry-actions.mjs';
 import { icons, workspaceFor } from './workspace-map.mjs';
 
-// The page heading of the Workspace and All entries: the title, how many modules are open, and the filter beside it.
+// The page heading of the Workspace and All entries: the title and the filter. The path sits between them (workspace.css).
 export function moduleHeading(actor, title) {
-  const list = workspaceFor(actor), modules = list.reduce((sum, category) => sum + category.modules.length, 0);
-  return `<div class="ws-heading ws-heading-bar"><div class="ws-title"><h1>${esc(title)}</h1>${modules ? `<p>${modules} module${modules === 1 ? '' : 's'} in ${list.length} area${list.length === 1 ? '' : 's'}</p>` : ''}</div>
+  const modules = workspaceFor(actor).some(category => category.modules.length);
+  return `<div class="ws-heading ws-heading-bar"><div class="ws-title"><h1>${esc(title)}</h1></div>
     ${modules ? `<label class="master-filter ws-filter"><span class="sr-only">Filter entries</span><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" id="workspace-filter" placeholder="Filter entries…" autocomplete="off" hidden></label>` : ''}</div>`;
 }
 
