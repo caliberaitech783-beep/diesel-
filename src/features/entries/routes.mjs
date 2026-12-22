@@ -38,6 +38,8 @@ import { OpeningError } from './inventory-opening.mjs';
 import { fileURLToPath } from 'node:url';
 import { entryAssets } from './entry-assets.mjs';
 import { byId } from './catalog.mjs';
+import { sampleEntrySummary, clearSampleEntries } from './clear-sample-entries.mjs';
+import { clearSampleEntriesPage } from './clear-sample-entries-page.mjs';
 import { entryRole } from './review-masters.mjs';
 import { createEntryStore } from './entry-store.mjs';
 import { registerPage,detailPage,approvalsPage,alertsPage,roleHomePage } from './entry-page.mjs';
@@ -324,6 +326,21 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
   // Ledger of an account from the vouchers of the sites this person may open. It follows the Voucher register's rule:
   // where entries are assigned by role, only those who see vouchers may open it; everyone else who sees vouchers may.
   // The Ledger moved to Reports as the Account Ledger; old links open it with the same account and dates.
+  // Clear sample entries before going live: Diesel administrators only; a backup is saved first; masters stay.
+  const clearPage=(req,res,status,extra)=>res.status(status).send(shellPage('Clear sample entries',req.dieselActor,'','/entries/workspace',clearSampleEntriesPage(sampleEntrySummary(db),extra)));
+  const mayClear=req=>req.dieselActor?.admin===true||(!hosted&&!req.dieselActor?.hosted);
+  router.get('/admin/clear-sample-entries',(req,res)=>{
+    if (!mayClear(req)) return recordNotice(res,403,'Clear sample entries was not opened: only a Diesel administrator may clear entries. Ask the Diesel administrator to do it.');
+    clearPage(req,res,200);
+  });
+  router.post('/admin/clear-sample-entries',express.urlencoded({extended:false,limit:'2kb'}),(req,res)=>{
+    if (!mayClear(req)) return recordNotice(res,403,'Nothing was cleared: only a Diesel administrator may clear entries. Ask the Diesel administrator to do it.');
+    let done;
+    try { done=clearSampleEntries(db,{confirm:req.body?.confirm}); }
+    catch (error) { return clearPage(req,res,400,{error:error.message}); }
+    console.log('Diesel sample entries cleared by '+(req.dieselActor.login??req.dieselActor.name??'an administrator')+': '+done.removed.entries+' entries; backup '+done.backup);
+    clearPage(req,res,200,{done});
+  });
   router.get('/account-ledger',(req,res)=>{
     const actor=req.dieselActor;
     if (enforceVisibility && !mayViewEntryType('E21',actor)) return recordNotice(res,403,'The Account Ledger was not opened: it shows voucher balances, which your role ('+(actor.role??actor.profile??'this role')+') does not see. Ask a Diesel administrator to give you an Accounts role if you need it.');
