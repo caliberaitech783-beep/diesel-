@@ -573,14 +573,18 @@ span.comma-layer.comma-layer.comma-layer.comma-layer[hidden] { display: none; }
 
 /* Workspace and All entries, compact: the title, the path and the filter share one top row, and each module is a
    one-row card (icon, name, what it is for, New entry) so a screen shows every area without scrolling. */
-main:has(> .ws-heading-bar) { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: start; column-gap: 20px; }
-main:has(> .ws-heading-bar) > * { grid-column: 1 / -1; }
-main:has(> .ws-heading-bar) > .context-bar { grid-row: 1; grid-column: 2; align-self: center; min-height: 0; margin: 0; padding: 0; gap: 10px; }
-main:has(> .ws-heading-bar) > .ws-heading-bar { grid-row: 1; grid-column: 1; }
+@media (min-width: 901px) {
+  /* Title, then Back and the path beside it, then the filter at the right edge. */
+  main:has(> .ws-heading-bar) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-content: start; align-items: center; column-gap: 20px; }
+  main:has(> .ws-heading-bar) > * { grid-column: 1 / -1; }
+  main:has(> .ws-heading-bar) > .ws-heading-bar { display: contents; }
+  main > .ws-heading-bar > .ws-title { grid-row: 1; grid-column: 1; margin: 4px 0 18px; }
+  main:has(> .ws-heading-bar) > .context-bar { grid-row: 1; grid-column: 2; min-height: 0; margin: 4px 0 18px; padding: 0; gap: 10px; }
+  main > .ws-heading-bar > .ws-filter { grid-row: 1; grid-column: 3; width: clamp(200px, 22vw, 300px); margin: 4px 0 18px; }
+}
 .ws-heading-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 22px; margin: 4px 0 18px; }
 .ws-heading-bar .ws-title { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
 .ws-heading-bar h1 { margin: 0; font-size: 28px; line-height: 1.15; letter-spacing: -.02em; }
-.ws-heading-bar .ws-title p { margin: 0; color: var(--muted); font-size: 13.5px; font-weight: 500; }
 .ws-filter { position: relative; display: flex; align-items: center; flex: 0 1 300px; min-width: 200px; }
 .ws-filter svg { position: absolute; left: 11px; color: var(--muted); pointer-events: none; }
 .ws-filter input { width: 100%; height: 38px; padding: 0 12px 0 34px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); font: inherit; font-size: 14px; }
@@ -600,7 +604,6 @@ section.ws-group { margin: 0 0 18px; }
 .ws-card-actions { flex: none; padding: 0 12px 0 0; }
 .ws-card-actions .ws-new, .ws-card-actions button.ws-new { padding: 5px 10px; border-radius: 7px; font-size: 12.5px; }
 @media (max-width: 900px) {
-  main:has(> .ws-heading-bar) { display: block; }
   .ws-filter { flex: 1 1 100%; }
 }
 /* Areas sit on a three-column board: a small area (one or two modules) shares its row with the next small one. */
