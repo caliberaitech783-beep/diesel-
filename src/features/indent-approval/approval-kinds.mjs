@@ -32,11 +32,23 @@ export const orderKind = {
   pdf: (doc, sources) => purchaseOrderPdf(doc, sources),
 };
 
+// Payment advices and GRNs each have a bot of their own once its token is set. Until then, or while the value
+// saved is not a token or is another bot's, that list goes on using the PO bot, so nothing stops.
+export function botOf(kind, env = {}) {
+  if (!kind.own) return { kind, note: '' };
+  const token = env[kind.own.tokenName]?.trim();
+  if (!token) return { kind, note: '' };
+  if (!/^\d{6,12}:[\w-]{30,}$/.test(token)) return { kind, note: 'The value saved in ' + kind.own.tokenName + ' does not look like a bot token, so the PO approval bot is still used.' };
+  const used = Object.entries(env).some(([name, value]) => name !== kind.own.tokenName && /^DIESEL_\w*BOT_TOKEN$/.test(name) && String(value ?? '').trim() === token);
+  if (used) return { kind, note: 'The token saved in ' + kind.own.tokenName + ' belongs to another Diesel bot, so the PO approval bot is still used. Give this list a new bot.' };
+  return { kind: { ...kind, ...kind.own, shared: false }, note: '' };
+}
+
 // Payment Advice: approved with OTPs from the people on its own list, sent on the PO bot. Approval sends it to Treasury.
 export const paymentKind = {
   key: 'payment', tables: 'pay', callback: 'pay', quantity: false, otp: true, shared: true, makerMayNotApprove: true,
   noun: 'payment advice', title: 'Payment advice', plural: 'payment advices', label: 'Payment advice', saveAction: 'Save', register: ['/entries/type/E3', 'Payment advices'],
-  tokenName: 'DIESEL_PO_BOT_TOKEN', webhookPath: null, approversPath: '/payment-approvers', approvalsPath: '/payment-approvals',
+  tokenName: 'DIESEL_PO_BOT_TOKEN', webhookPath: null, own: { tokenName: 'DIESEL_PAYMENT_BOT_TOKEN', webhookPath: '/telegram/payment-approval' }, approversPath: '/payment-approvers', approvalsPath: '/payment-approvals',
   summary(doc) {
     const d = doc.data ?? {}, r = doc.result ?? {}, number = formatIndentNumber(doc.number || '');
     const party = r.supplier ?? d.party ?? '', references = Array.isArray(d.references) ? d.references.length : 0;
@@ -53,7 +65,7 @@ export const paymentKind = {
 export const grnKind = {
   key: 'grn', tables: 'grn', callback: 'grn', quantity: false, otp: true, shared: true, makerMayNotApprove: true,
   noun: 'GRN', title: 'GRN', plural: 'GRNs', label: 'GRN & Department Inspection', saveAction: 'Submit', register: ['/entries/type/E7', 'GRNs'],
-  tokenName: 'DIESEL_PO_BOT_TOKEN', webhookPath: null, approversPath: '/grn-approvers', approvalsPath: '/grn-approvals',
+  tokenName: 'DIESEL_PO_BOT_TOKEN', webhookPath: null, own: { tokenName: 'DIESEL_GRN_BOT_TOKEN', webhookPath: '/telegram/grn-approval' }, approversPath: '/grn-approvers', approvalsPath: '/grn-approvals',
   summary(doc) {
     const d = doc.data ?? {}, r = doc.result ?? {}, number = formatIndentNumber(doc.number || '');
     const received = r.received ?? r.litres ?? d.receivedQty ?? d.litres;

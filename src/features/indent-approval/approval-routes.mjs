@@ -3,7 +3,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { createIndentApprovalStore, phoneKey } from './approval-store.mjs';
 import { approvalsDenied, approvalsPage, approversDenied, approversPage } from './approver-page.mjs';
-import { indentKind } from './approval-kinds.mjs';
+import { botOf, indentKind } from './approval-kinds.mjs';
 import { createIndentApproval, decisionView } from './indent-approval.mjs';
 import { createTelegram, validBotToken } from './telegram.mjs';
 
@@ -13,12 +13,15 @@ export const indentWebhookPath = '/telegram/indent-approval';
 // getProfile(request) → the signed-in Pulse profile or null; isAdmin(profile) → may change the approver list.
 // Returns what Entry needs: requested(doc) after Save indent, and decision(docId) for its screens.
 // `kind` says what is being approved: indents by default, or purchase orders with their own approvers, bot and pages.
-export function registerIndentApproval(app, { db, env, fetcher, publicOrigin, getProfile, isAdmin, startSignIn, now = () => new Date().toISOString(), alsoOnBot = () => [] }, kind = indentKind) {
+export function registerIndentApproval(app, { db, env, fetcher, publicOrigin, getProfile, isAdmin, startSignIn, now = () => new Date().toISOString(), alsoOnBot = () => [] }, listKind = indentKind) {
+  const { kind, note } = botOf(listKind, env);
   const { approversPath, approvalsPath } = kind, webhookPath = kind.webhookPath;
   const store = createIndentApprovalStore(db, kind.tables, { bot: kind.tokenName });
   const token = env[kind.tokenName]?.trim();
   const telegram = validBotToken(token) ? createTelegram(token, fetcher) : null;
   const bot = { configured: Boolean(token), username: '', webhook: undefined, calls: 0, since: now() };
+  // Only the lists that send on this bot are passed its button presses; a list with its own bot has its own webhook.
+  if (note) bot.note = note;
   const failures = [];
   // Categories only, for the administrator page and logs: never a token, chat or message.
   const report = error => { failures.push(String(error?.message ?? error).slice(0, 120)); if (failures.length > 20) failures.shift(); };
@@ -69,7 +72,7 @@ export function registerIndentApproval(app, { db, env, fetcher, publicOrigin, ge
       // Always acknowledged, so one bad update is not redelivered for hours.
       try {
         let handled = false;
-        for (const other of alsoOnBot()) if (!handled) handled = await other.update(request.body);
+        for (const other of alsoOnBot()) if (!handled && !other.ownBot) handled = await other.update(request.body);
         if (!handled) await approval.update(request.body);
       } catch (error) { report(error); }
       response.sendStatus(200);
@@ -140,9 +143,11 @@ export function registerIndentApproval(app, { db, env, fetcher, publicOrigin, ge
     // With no bot and nobody on the list there is no one to ask, so the indent simply stays Saved.
     requested: (doc, sources) => telegram || store.approvers().length || kind.approversFor ? approval.requested(doc, sources).catch(error => { report(error); return 0; }) : Promise.resolve(null),
     // Whether anyone can be asked at all. With no bot and no approvers, nothing is sent for approval.
-    active: () => kind.otp && kind.shared ? store.approvers().length > 0 : Boolean(telegram || store.approvers().length),
+    active: () => kind.otp && listKind.shared ? store.approvers().length > 0 : Boolean(telegram || store.approvers().length),
     withdraw: doc => approval.withdraw(doc).catch(report),
     kind,
+    // True once this list has a bot of its own instead of the PO bot.
+    ownBot: Boolean(listKind.shared && !kind.shared),
     // An OTP request says whom it still waits for.
     decision: doc => {
       const request = store.request(doc);

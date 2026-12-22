@@ -199,13 +199,13 @@ export function registerSignIn(app, { env, fetcher, itemSubmissions, entryReview
       isAdmin: profile => typeof profile?.login === 'string' && allowedLogins.has(profile.login.trim().toLowerCase()),
     }) : undefined;
     // Saved purchase orders go to their own list of approvers, on a separate Telegram bot, with an OTP for each approver.
-    // Payment Advice and Inter Unit Transfer requests are sent on the same bot, each to its own list.
+    // Payment advices and GRNs go to their own lists, each on its own bot once its token is set, else on this one.
     let paymentApproval, grnApproval, transferOtp, transferApprovers, paymentGroups;
     const signedIn = { env, fetcher, publicOrigin: publicUrl.origin, startSignIn,
       async getProfile(request) { return (await verifySession(request))?.profile ?? null; },
       isAdmin: profile => typeof profile?.login === 'string' && allowedLogins.has(profile.login.trim().toLowerCase()) };
     const orderApproval = sharedMasterDb ? registerIndentApproval(app, { db: sharedMasterDb, ...signedIn, alsoOnBot: () => [paymentGroups, paymentApproval, grnApproval, transferOtp].filter(Boolean) }, {
-      ...orderKind, alsoListed: phone => [paymentApproval?.listed(phone) && 'Payment advices', grnApproval?.listed(phone) && 'GRNs'].filter(Boolean) }) : undefined;
+      ...orderKind, alsoListed: phone => [!paymentApproval?.ownBot && paymentApproval?.listed(phone) && 'Payment advices', !grnApproval?.ownBot && grnApproval?.listed(phone) && 'GRNs'].filter(Boolean) }) : undefined;
     paymentApproval = sharedMasterDb ? registerIndentApproval(app, { db: sharedMasterDb, ...signedIn }, paymentKind) : undefined;
     // A GRN waits for an OTP from anyone on the GRN approver list before it goes into stock.
     grnApproval = sharedMasterDb ? registerIndentApproval(app, { db: sharedMasterDb, ...signedIn }, grnKind) : undefined;
