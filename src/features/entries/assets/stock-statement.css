@@ -75,3 +75,10 @@ html[data-theme=dark] .ss{--s-navy:#cfe0f1;--s-navybg:#2d5a86;--s-blue:#6ea8dc;-
 @media(max-width:1200px){.ss-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.ss-strip{grid-template-columns:repeat(3,1fr)}.ss-docs{margin-left:0;width:100%}}
 @media(max-width:640px){.ss-grid{grid-template-columns:1fr}.ss-strip{grid-template-columns:repeat(2,1fr)}}
 @media print{.ss-footer,.ss-bar,.ss-toast,.ss-modal,#ss-filters .ss-help{display:none!important}.ss-table-wrap{max-height:none;overflow:visible}.ss-table th,.ss-table tfoot td{position:static}}
+/* Several storage locations: a tick box on each line of the list, and Select all on top. */
+.ss .ss-cbl label.ss-cbi { display: grid; grid-template-columns: 18px 1fr auto; column-gap: 10px; align-items: center; cursor: pointer; }
+.ss .ss-cbl label.ss-cbi input[type=checkbox] { grid-row: span 2; width: 16px; height: 16px; margin: 0; accent-color: #1d4ed8; }
+.ss .ss-cbl label.ss-cbi small { grid-column: 2; }
+.ss .ss-cbl label.ss-cbi em { grid-column: 3; grid-row: 1 / span 2; }
+.ss .ss-cbl label.ss-all { position: sticky; top: 0; z-index: 1; background: #f8fafc; border-bottom: 1px solid #e3e8ef; }
+.ss .ss-cbl label.ss-all input[type=checkbox] { grid-row: auto; }

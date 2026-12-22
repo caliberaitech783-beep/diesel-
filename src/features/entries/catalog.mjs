@@ -16,7 +16,7 @@ const date = (key,label) => ({key,label,type:'date'});
 const pick = (key,label,options,optional=false) => ({key,label,type:'select',options,optional});
 const link = (key,label,source) => ({key,label,type:'link',source});
 // A party chosen from the Account Master. The choices are read when they are needed, so an account saved a moment ago is among them.
-const party = (key,label,first=[]) => ({key,label,type:'select',optional:false,get options(){ return [...first,...accountVendors.map(vendor=>vendor.name)]; }});
+const party = (key,label,first=[]) => ({key,label,type:'select',optional:false,get options(){ return [...new Set([...first,...accountVendors.map(vendor=>vendor.name)])]; }});
 const photo = (key,label) => ({key,label,type:'file',multiple:true});
 const reason = pick('reason','Reason code',review.reasons,true);
 const remarks = text('remarks','Remarks',true);
@@ -82,7 +82,7 @@ export const entries = [
   // The form asks for more than the rule insists on: what the form marks as required is checked there, so receipts saved before these boxes existed stay valid.
   ['E7','GRN & Department Inspection','Receive','Site Store',[text('receivingSite','Site',true),text('materialIn','Material In No.',true),text('location','Location',true),documentTypeField('E7',{key:'docType',optional:false,earlier:['Purchase','Other','Inter Unit Transfer Order']}),
     party('supplier','Party name'),{...po,optional:true},{...link('ds','Delivery / diversion schedule','E4'),optional:true},
-    party('transporter','Transporter name'),text('vehicleNo','Vehicle No.'),pick('vehicleType','Vehicle type',['Tanker','Truck','Other'],true),
+    party('transporter','Transporter name',[inHouseTransporter.name]),text('vehicleNo','Vehicle No.'),pick('vehicleType','Vehicle type',['Tanker','Truck','Other'],true),
     text('driverName','Driver name',true),text('lrNo','LR No.',true),{...date('lrDate','LR date'),optional:true},pick('freightType','Freight type',[...freightTypes,...olderFreightTypes],true),
     text('freightContract','Freight contract',true),number('freightRate','Freight rate',true),pick('freightInBill','Freight include in bill',['Yes'],true),
     text('unloadedBy','Unloaded by',true),text('unloader','Unloader',true),

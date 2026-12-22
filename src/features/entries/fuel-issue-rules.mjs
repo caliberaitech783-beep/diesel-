@@ -13,7 +13,6 @@ const two = value => Math.round(value * 100) / 100;
 export function fuelIssueRules(d, c) {
   const doc = c.doc, key = plate(d.vehicle);
   check(d.litres > 0, 'Enter the diesel quantity in litres.');
-  check(d.source !== 'Manual Entry' || d.driver, 'Enter the driver name.');
   check(d.kmr !== undefined || d.hmr !== undefined || d.override, 'Enter the KMR or the HMR of ' + d.vehicle + '.');
   // The vehicle's earlier fills on this form, up to this entry's date.
   const earlier = c.all.filter(row => row.id !== doc.id && row.status === 'Posted' && isFuelIssue(row) && plate(row.data.vehicle) === key

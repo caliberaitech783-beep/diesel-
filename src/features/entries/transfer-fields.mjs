@@ -92,7 +92,6 @@ export function siteTransferFields(actor, doc, meta, rows, { editable = false } 
       ${field('Item', `<select name="item" required${lock}>${choices([review.item], d.item ?? review.item)}</select>`, true)}
       ${field('Qty Requested (L)', `<input name="litres" type="number" required min="1" step="1" placeholder="0" value="${esc(d.litres ?? '')}"${lock}>`, true)}
       ${field('Requested By', person('requestedBy', d.requestedBy, crew, 'required data-tr-crew="from"' + lock), true)}
-      ${field('Freight Type', `<select name="freightType"${lock}>${choices(freightChoices(d.freightType), d.freightType, 'Select')}</select>`)}
       ${field('Dispatch Category', `<select name="dispatchCategory"${lock}>${choices(['GST Intra State', 'GST Inter State'], d.dispatchCategory ?? 'GST Intra State')}</select>`)}
       ${field('Supply Nature', `<select name="supplyNature"${lock}>${choices(['Non-GST supplies'], d.supplyNature ?? 'Non-GST supplies')}</select>`)}
     </div>`);
@@ -133,7 +132,7 @@ export function siteTransferFields(actor, doc, meta, rows, { editable = false } 
     if (mayReceive) {
       const places = stores(stock, receiver), option = `<option value="">Select storage location</option>${places.map(place => `<option value="${esc(place.code)}">${esc(place.name)}</option>`).join('')}`;
       const row = `<tr><td class="idx"></td><td><select data-tr-alloc-store>${option}</select></td><td><input data-tr-alloc-qty type="number" min="0" step="0.01" placeholder="0.00"></td><td class="del"><button type="button" data-tr-del aria-label="Delete this row">×</button></td></tr>`;
-      const drop = (name, label) => `<label class="tr-drop"><span class="dt">${label}</span><input name="${name}" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"></label>`;
+      const drop = (name, label, required = false) => `<label class="tr-drop"><span class="dt">${label}${required ? star : ''}</span><input name="${name}" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"${required ? ' required data-required="true"' : ''}></label>`;
       receive = carry + panel('Receive', `<div class="tr-grid">${field('Arrival Date &amp; Time', '<input name="arrivalAt" type="datetime-local" data-tr-now>', true)}</div>
         <div class="tr-table" data-tr-receive data-dispatched="${sent.qty}" data-rate="${sent.rate}" data-value="${sent.value ?? ""}" data-lots="${esc(JSON.stringify(sent.lots ?? []))}" data-tolerance="${transitTolerancePercent}"><table><thead><tr><th class="idx">#</th><th>Material Name</th><th class="n">Dispatched Qty (L)</th><th class="n">Received Qty (L)${star}</th><th>Discrepancy Type</th><th class="n">Diesel Rate (₹/L)</th><th class="n">Amount (₹)</th></tr></thead>
           <tbody><tr><td class="idx">1</td><td>${esc(d.item)}</td><td class="n">${fmt(sent.qty)}</td><td><input name="receivedQty" type="number" min="0" step="0.01" placeholder="0.00" data-tr-received></td><td><span class="tr-tag none" data-tr-tag>—</span></td><td class="n">${fmt(sent.rate)}</td><td class="n"><b data-tr-amount>0.00</b></td></tr></tbody></table></div>
@@ -141,7 +140,7 @@ export function siteTransferFields(actor, doc, meta, rows, { editable = false } 
           ${field('Shortage Charged To', `<select name="chargedTo">${choices(chargedTo, '', 'Select')}</select>`)}<div class="tr-field"><span class="tr-lbl">Difference Value (₹)</span><div class="tr-ro n" data-tr-diff-value>0.00</div></div></div>`)
         + `<div class="tr-row2">${panel('Storage Allocation', `<div class="tr-table"><table><thead><tr><th class="idx">#</th><th>Storage Location${star}</th><th class="n">Qty (L)${star}</th><th class="del"></th></tr></thead><tbody data-tr-alloc>${row}</tbody></table><template data-tr-alloc-row>${row}</template></div>
           <div class="tr-foot"><button class="tr-btn" type="button" data-tr-add>＋ Add Location</button><span>Allocated <b data-tr-alloc-total>0.00</b> of <b data-tr-alloc-need>0.00</b> L <span class="tr-tag none" data-tr-alloc-tag>—</span></span></div><input type="hidden" name="allocations" value="[]">`)}
-          ${panel('Attachments', `<div class="tr-drops">${drop('challanCopy', 'Transfer Challan Copy')}${drop('unloadingSlip', 'Unloading Slip')}</div>`, 'Optional · PDF, JPG, PNG · up to 5 MB')}</div>`;
+          ${panel('Attachments', `<div class="tr-drops">${drop('challanCopy', 'Transfer Challan Copy', true)}${drop('unloadingSlip', 'Unloading Slip')}</div>`, 'Transfer Challan Copy required · Unloading Slip optional · PDF, JPG, PNG · up to 5 MB')}</div>`;
     } else if (got) {
       const tag = Math.abs(got.difference) < 0.005 ? ['ok', 'No Discrepancy'] : got.difference < 0 ? [got.reason ? 'short' : 'ok', 'Shortage · ' + fmt(-got.difference) + ' L'] : [got.reason ? 'excess' : 'ok', 'Excess · ' + fmt(got.difference) + ' L'];
       const file = list => (list ?? []).map(item => `<a href="/entries/file/${esc(item.id)}">${esc(item.name)}</a>`).join(', ') || 'No file';
