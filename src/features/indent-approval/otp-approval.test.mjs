@@ -4,7 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import express from 'express';
 import { registerIndentApproval } from './approval-routes.mjs';
-import { orderKind, paymentKind, transferKind } from './approval-kinds.mjs';
+import { botOf, grnKind, orderKind, paymentKind, transferKind } from './approval-kinds.mjs';
 import { createTelegram } from './telegram.mjs';
 import { createEntryStore } from '../entries/entry-store.mjs';
 import { mayDispatchTransfer } from '../entries/site-transfer.mjs';
@@ -115,4 +115,42 @@ test('a GRN waits for one OTP from the GRN approver list; approval posts it, a r
   assert.equal(store.decideGrn('g2', { status: 'declined', by: 'Naresh (OTP)', reason: 'Check the dip' }), true);
   assert.equal(store.read('g2', 'Jayant').status, 'Returned');
   assert.equal(store.decideGrn('g2', { status: 'approved', by: 'x' }), false, 'only a GRN awaiting approval is decided');
+});
+
+test('a list with its own bot token sends, links and hears only on its own bot; the others stay on the PO bot', async t => {
+  const own = '9000000003:' + 'C'.repeat(35), shared = new DatabaseSync(':memory:'), app = express(), sent = [];
+  const fetcher = async (url, options) => {
+    const [, bot, method] = /bot([^/]+)\/(\w+)$/.exec(String(url)), body = options.body instanceof FormData ? Object.fromEntries([...options.body].filter(([, value]) => typeof value === 'string')) : JSON.parse(options.body);
+    sent.push({ bot, method, ...body });
+    return Response.json({ ok: true, result: method === 'getMe' ? { username: bot === own ? 'DieselGRNbot' : 'DieselPObot' } : { message_id: sent.length } });
+  };
+  const base = { db: shared, fetcher, publicOrigin: 'https://diesel.test', getProfile: async () => ({ login: 'admin', name: 'admin' }), isAdmin: () => true,
+    startSignIn: response => response.redirect(303, '/pulse'), env: { DIESEL_PO_BOT_TOKEN: token, DIESEL_GRN_BOT_TOKEN: own, DIESEL_PAYMENT_BOT_TOKEN: token } };
+  let grns, payments;
+  registerIndentApproval(app, { ...base, alsoOnBot: () => [grns, payments] }, orderKind);
+  grns = registerIndentApproval(app, base, grnKind); payments = registerIndentApproval(app, base, paymentKind);
+  const server = app.listen(0, '127.0.0.1'); await once(server, 'listening');
+  t.after(async () => { await new Promise(resolve => server.close(resolve)); shared.close(); });
+  const origin = 'http://127.0.0.1:' + server.address().port;
+  const formPost = (path, fields) => fetch(origin + path, { method: 'POST', redirect: 'manual', body: new URLSearchParams(fields), headers: { Origin: 'https://diesel.test' } });
+  const webhook = (path, secret, update) => fetch(origin + path, { method: 'POST', headers: { 'content-type': 'application/json', 'x-telegram-bot-api-secret-token': createTelegram(secret).webhookSecret }, body: JSON.stringify(update) });
+  assert.deepEqual([grns.ownBot, payments.ownBot, grns.active()], [true, false, false], 'a bot without approvers holds nothing');
+  assert.match(await (await fetch(origin + '/payment-approvers')).text(), /belongs to another Diesel bot, so the PO approval bot is still used/);
+  assert.match(botOf(paymentKind, { DIESEL_PAYMENT_BOT_TOKEN: 'wrong' }).note, /does not look like a bot token/);
+  assert.equal(botOf(paymentKind, {}).kind, paymentKind);
+
+  await formPost('/grn-approvers', { name: 'Prahlad', phone: '9000000021', pulseLogin: 'prahlad' });
+  const contact = { message: { chat: { id: 401, type: 'private' }, from: { id: 401 }, contact: { user_id: 401, phone_number: '+919000000021' } } };
+  await webhook('/telegram/po-approval', token, contact);
+  assert.equal(grns.people()[0].chat, null, 'linking the PO bot does not link the GRN bot');
+  assert.equal((await webhook('/telegram/grn-approval', token, contact)).status, 403);
+  await webhook('/telegram/grn-approval', own, contact);
+  assert.equal(grns.people()[0].chat, '401');
+  sent.length = 0;
+  const grn = { id: 'g-1', rev: 1, type: 'E7', site: 'Jayant', day: '2026-12-22', number: 'CMLL/GRN/JOC/26-27/00001', createdBy: 'Store', data: {}, result: { received: 1000 } };
+  assert.equal(await grns.requested(grn, []), 1);
+  assert.ok(sent.length && sent.every(call => call.bot === own), 'the GRN goes out on its own bot');
+  await webhook('/telegram/grn-approval', own, { callback_query: { id: 'q', data: 'grn:decline:g-1', message: { message_id: 1, chat: { id: 401 } } } });
+  assert.ok(sent.some(call => /Send the reason/.test(call.text ?? '') && call.bot === own));
+  assert.match(await (await fetch(origin + '/grn-approvers')).text(), /Telegram bot connected: <strong>@DieselGRNbot/);
 });

@@ -53,7 +53,7 @@ export function approversPage({ name, approvers, bot, error, kind = indentKind }
   // Connected means Telegram knows where to deliver button presses. The bot's name is a courtesy and may arrive later.
   const connected = bot.webhook === true || (bot.username && bot.webhook === undefined);
   const link = botLink(bot.username), linkLine = link ? ` · Link to send: <a class="bot-link" href="${escape(link)}" target="_blank" rel="noopener">${escape(link)}</a>` : '';
-  const botLine = kind.shared ? `<p class="bot">Sent on the <strong>PO approval bot</strong>${bot.username ? ` (<strong>@${escape(bot.username)}</strong>)` : ''}. A person links once by pressing Start in that bot and sharing their mobile number.${linkLine}</p>`
+  const botLine = kind.shared ? `<p class="bot">Sent on the <strong>PO approval bot</strong>${bot.username ? ` (<strong>@${escape(bot.username)}</strong>)` : ''}. A person links once by pressing Start in that bot and sharing their mobile number.${linkLine}</p>${bot.note ? `<p class="bot off">${escape(bot.note)}</p>` : ''}`
     : connected ? `<p class="bot">Telegram bot connected${bot.username ? `: <strong>@${escape(bot.username)}</strong>` : ''}${linkLine}</p>`
     : `<p class="bot off">${escape(botProblem(bot, kind))}</p>`;
   const rows = approvers.map(person => `<tr><td>${escape(person.name)}</td><td>${escape(person.phone)}</td><td>${escape(person.pulse_login)}</td>
