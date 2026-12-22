@@ -154,6 +154,29 @@ test('the Ledger opens for whoever sees the Voucher register, and its card shows
   assert.ok(!cards('entry-9').includes('Ledger'), 'Site Store does not');
 });
 
+test('Manual voucher sits after Voucher and before Ledger, and lists only the vouchers entered by hand', async () => {
+  const { once } = await import('node:events');
+  const { openDieselDatabase } = await import('../../data/database.mjs');
+  const { createLocalWorkspace } = await import('../local-workspace/app.mjs');
+  const { workspaceFor } = await import('./workspace-map.mjs');
+  const { entryModuleCards } = await import('./entry-module-cards.mjs');
+  const actor = { site: 'Jayant', profile: 'entry-5', assignments: [{ site: 'Jayant', profile: 'entry-5', key: 'Jayant.entry-5' }], siteEntryTypes: ['E8', 'E9', 'E23', 'E21'] };
+  const names = workspaceFor(actor).find(category => category.id === 'accounts').modules.map(module => module.name);
+  assert.deepEqual(names.slice(names.indexOf('Voucher')), ['Voucher', 'Manual voucher', 'Ledger']);
+  // Its New entry opens the Voucher form; the Ledger card still has none.
+  const html = entryModuleCards(actor);
+  assert.match(html, /<b>Manual voucher<\/b>[^]*?href="\/entries\/manual-vouchers"|href="\/entries\/manual-vouchers"[^]*?<b>Manual voucher<\/b>/);
+  assert.match(html.slice(html.indexOf('Manual voucher'), html.indexOf('<b>Ledger</b>')), /\/entries\/(new|start)\/E21/);
+  assert.doesNotMatch(html.slice(html.indexOf('<b>Ledger</b>')), /New entry/);
+  const db = openDieselDatabase(':memory:'), server = createLocalWorkspace(db).listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  try {
+    const response = await fetch('http://127.0.0.1:' + server.address().port + '/entries/manual-vouchers');
+    assert.equal(response.status, 200);
+    assert.match(await response.text(), /<h1>Manual voucher<\/h1>/);
+  } finally { await new Promise(resolve => server.close(resolve)); db.close(); }
+});
+
 test('a passed Purchase Bill makes one ERP purchase voucher with its TDS lines on it', async () => {
   const { billVouchers, tdsAccount } = await import('./bill-vouchers.mjs');
   // The ERP's bill: 35,000 L @ ₹96.64; GRN put ₹41,90,400.70 in GR/IR; bill ₹41,99,999 after a round off; TDS 194Q ₹3,382.

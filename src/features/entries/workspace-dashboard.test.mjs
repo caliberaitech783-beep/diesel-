@@ -34,7 +34,7 @@ test('the workspace groups every menu entry under the department headings and ke
   assert.doesNotMatch(html,/entry-action-menu/,'Workspace has no Options button');
   assert.doesNotMatch(html,/ws-module-menu|<summary[^>]*>Options|>Approval<\/a>/,'modules only offer New entry without a dropdown');
   // Every module has New entry except Delivery \/ Diversion Schedule, which Pulse makes when a PO is approved.
-  assert.equal((html.match(/class="ws-new"/g)??[]).length, placed.filter(id => id !== 'E4').length, 'every workspace module but Delivery \/ Diversion Schedule has New entry');
+  assert.equal((html.match(/class="ws-new"/g)??[]).length, placed.filter(id => id !== 'E4').length + 1, 'every workspace module but Delivery \/ Diversion Schedule has New entry, and so has Manual voucher (it opens the Voucher form)');
   assert.doesNotMatch(html, /href="\/entries\/new\/E4"/);
   assert.ok(html.includes('id="workspace-filter"') && html.indexOf('>BUY<') < html.indexOf('>RECEIVE<') && html.indexOf('>RECEIVE<') < html.indexOf('>ACCOUNTS &amp; BILLING<') && !html.includes('>CONTROL<'), 'categories stay in work order');
   // The menu and the search box reach the new pages from any entry page.

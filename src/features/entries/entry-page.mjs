@@ -177,16 +177,17 @@ function emptyRegister(actor,meta,path,filtered) {
   const actions=filtered?`<a class="secondary" href="${esc(path)}?clear=1" data-clear-filters>Clear filters</a>`:meta?.maker&&meta.id!=='E1'?newEntryLink(actor,meta):'';
   return `<div class="empty empty-state"><p><strong>${esc(headline)}</strong><span>${esc(next)}</span></p>${actions?`<div class="empty-actions">${actions}</div>`:''}</div>`;
 }
-export function registerPage(actor,rows,type,query={},sources=rows) {
+export function registerPage(actor,rows,type,query={},sources=rows,named={}) {
   rows=rows.filter(row=>isRegisterRecord(row,{status:typeof query.status==='string'?query.status:''}));
-  const meta=byId[type], path=meta?'/entries/type/'+type:'/entries';
+  // named: a page of its own over one entry's records (Manual voucher lists the hand-made vouchers).
+  const meta=byId[type], path=named.path??(meta?'/entries/type/'+type:'/entries');
   const filters=registerFilters(query);
   const { q: text, status, from, to, truck, vehicle } = filters, location = [filters.location, filters.site].filter(Boolean).join(',');
   // All entries carries a tab for each kind of entry that has records; kind is the tab chosen.
   const matching=filterRegister(rows, type, filters,sources);
   const kind=!type&&byId[query.kind]&&matching.some(r=>r.type===query.kind)?query.kind:'';
   const relevant=kind?matching.filter(r=>r.type===kind):matching;
-  const title = meta?.name ?? 'All entries';
+  const title = named.title ?? meta?.name ?? 'All entries';
   const heading = `<div class="register-heading"><div><p class="heading-meta">${meta ? esc(meta.group) : esc(actor.site)+' <span> / </span> '+formatDay.format(new Date((actor.businessDay??businessDay())+'T00:00:00Z'))}</p><h1>${esc(title)}</h1></div></div>`;
   // sites: the register was opened across sites, from a Dashboard card. The choice travels with every link on the page.
   const wide=typeof query.sites==='string'&&query.sites&&query.sites!==actor.site?query.sites:'';
