@@ -32,7 +32,7 @@ import { inventoryOpeningPage } from './inventory-opening-page.mjs';
 import { stockMovementDumpPage, dumpRows } from './stock-movement-dump.mjs';
 import { reportsPage } from './reports-page.mjs';
 import { accountLedgerPage } from './account-ledger.mjs';
-import { setRecordTypeLookup, partForUrl, actionAllowed, actionRefusal } from '../application-access/menu-policy.mjs';
+import { setRecordTypeLookup, partForUrl, partAllowed, actionAllowed, actionRefusal } from '../application-access/menu-policy.mjs';
 import { paymentAdviceReportPage, adviceRows } from './payment-advice-report.mjs';
 import { OpeningError } from './inventory-opening.mjs';
 import { fileURLToPath } from 'node:url';
@@ -196,7 +196,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
   router.use((req,_res,next)=>{ try { if(req.dieselActor) store.rememberName(req.dieselActor); } catch { /* names are best effort */ } next(); });
   router.get('/',(req,res)=>{
     const actor=req.dieselActor, sources=registerSources(actor,req.query);
-    res.send(registerPage(actor,sources.filter(doc=>canRead(doc,{...actor,site:doc.site??actor.site})),null,req.query,sources));
+    res.send(registerPage(actor,sources.filter(doc=>mayOpenType(req,doc.type)&&canRead(doc,{...actor,site:doc.site??actor.site})),null,req.query,sources));
   });
   router.get('/approvals',(req,res)=>res.send(approvalsPage(req.dieselActor,visibleRecords(req.dieselActor),req.query.type,store.transferNotices(req.dieselActor))));
   router.get('/workspace',(req,res)=>{
@@ -280,9 +280,11 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
   // `who` names the person signed in, so what they have seen is remembered for them whatever page or site they open.
   router.get('/pending.json',(req,res)=>res.set('Cache-Control','no-store').json({...waitingFor(req.dieselActor),who:String(req.dieselActor.login??req.dieselActor.id??'')}));
   // Search box: saved entries by number, supplier, vehicle or entry name, across the sites this person may open.
+  // A module not ticked for this person in Pulse is left out of the search, the records lists, their counts and exports.
+  const mayOpenType=(req,type)=>!req.dieselRights || partAllowed(req.dieselRights,partForUrl('/entries/type/'+type));
   router.get('/search.json',(req,res)=>{
     const actor=req.dieselActor;
-    res.set('Cache-Control','no-store').json(searchRecords(recordsOf(actor,openSites(actor).map(([value])=>value)),req.query.q));
+    res.set('Cache-Control','no-store').json(searchRecords(recordsOf(actor,openSites(actor).map(([value])=>value)).filter(doc=>mayOpenType(req,doc.type)),req.query.q));
   });
   // A register normally lists the signed-in site. sites=all, or one site this person may open, widens or moves it;
   // that is how a Dashboard card opens the same records it counted.
@@ -405,7 +407,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
   router.get('/home',withAlerts(roleHomePage, true));
   router.get('/type/:type',(req,res)=>{
     if (!allowedType(req.params.type)) return res.sendStatus(404);
-    const actor=req.dieselActor, sources=registerSources(actor,req.query), rows=sources.filter(doc=>canRead(doc,{...actor,site:doc.site??actor.site}));
+    const actor=req.dieselActor, sources=registerSources(actor,req.query), rows=sources.filter(doc=>mayOpenType(req,doc.type)&&canRead(doc,{...actor,site:doc.site??actor.site}));
     if (enforceVisibility && !mayViewEntryType(req.params.type,actor) && !rows.some(row=>row.type===req.params.type)) {
       return res.sendStatus(403);
     }
@@ -802,7 +804,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     .filter(([,value])=>value);
   const exportedRows = (req) => {
     const actor=req.dieselActor,sources=registerSources(actor,req.query);
-    return [picked(filterRegister(sources.filter(doc=>canRead(doc,{...actor,site:doc.site??actor.site})),req.query.type,registerFilters(req.query),sources),req.query.ids),sources];
+    return [picked(filterRegister(sources.filter(doc=>mayOpenType(req,doc.type)&&canRead(doc,{...actor,site:doc.site??actor.site})),req.query.type,registerFilters(req.query),sources),req.query.ids),sources];
   };
   for (const [extension,mime,serialize] of [
     ['csv','text/csv',(rows,sources,cols)=>entryCsv(chosenColumns(purchaseOrdersOnly(rows)?purchaseOrderExportRows(rows,sources):entryCsvRows(rows,sources),cols))],

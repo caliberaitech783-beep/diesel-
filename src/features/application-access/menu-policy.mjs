@@ -120,10 +120,8 @@ export const dieselLanding = profile => menusOnly(apiMenus(profile)).map(menu =>
 export function decorateDieselMenus(html, profile, pagePart = null) {
   if (!hasDieselPolicy(profile)) return html;
   const desktop = permittedMenus(profile, 'desktop'), mobile = permittedMenus(profile, 'mobile');
-  const styles = dieselMenus.map((menu, index) => {
-    const selector = `[data-diesel-menu="${index}"]`;
-    return `${!desktop.includes(menu) ? `@media(min-width:701px){${selector}{display:none!important}}` : ''}${!mobile.includes(menu) ? `@media(max-width:700px){${selector}{display:none!important}}` : ''}`;
-  }).join('');
+  // Where a link is taken off: on every screen, only on the wide one, or only on the narrow one ('' = shown on both).
+  const offOn = (wide, narrow) => wide ? (narrow ? '' : 'mobile') : narrow ? 'desktop' : 'all';
   const tagged = html.replace(/<a\b([^>]*\bhref="([^\"]*)"[^>]*)>/gi, (tag, attributes, href) => {
     if (!href.startsWith('/') || href.startsWith('//')) return tag;
     const index = dieselMenus.indexOf(menuForUrl(href)), part = partForUrl(href);
@@ -131,15 +129,15 @@ export function decorateDieselMenus(html, profile, pagePart = null) {
     // so is a New, Edit or Delete link for a part this account may not create in, edit or delete.
     const action = /^\/entries\/(new|start)\//.test(href) ? 'Create' : /#edit$/.test(href) ? 'Edit' : /#delete$/.test(href) ? 'Delete' : null;
     const may = list => action ? actionAllowed(list, part, action) : partAllowed(list, part);
-    const off = part && !may(desktop) ? (may(mobile) ? ' data-diesel-off="desktop"' : ' data-diesel-off="all"') : part && !may(mobile) ? ' data-diesel-off="mobile"' : '';
-    return index < 0 && !off ? tag : `<a${index < 0 ? '' : ` data-diesel-menu="${index}"`}${off}${attributes}>`;
+    // The number of another module's record stays readable inside a record (the purchase order of a GRN), but is no link.
+    const kept = /^\/entries\/record\/[^/#]+$/.test(href), menuAt = list => index < 0 || list.includes(dieselMenus[index]);
+    const menuOff = kept ? '' : offOn(menuAt(desktop), menuAt(mobile));
+    const partOff = part || kept ? offOn(may(desktop) && (!kept || menuAt(desktop)), may(mobile) && (!kept || menuAt(mobile))) : '';
+    return `<a${index < 0 ? '' : ` data-diesel-menu="${index}"`}${menuOff ? ` data-diesel-menu-off="${menuOff}"` : ''}${partOff ? ` data-diesel-${kept ? 'locked' : 'off'}="${partOff}"` : ''}${attributes}>`;
   });
-  const hide = selector => `${selector},:is(li,.ws-card,.rp-card,.nav-item,.card,.master-card):has(> ${selector}),:is(.ws-card,.master-card):has(> .ws-card-open${selector})`;
-  const parts = `[data-diesel-off="all"]{display:none!important}${hide('[data-diesel-off="all"]')}{display:none!important}@media(min-width:701px){${hide('[data-diesel-off="desktop"]')}{display:none!important}}@media(max-width:700px){${hide('[data-diesel-off="mobile"]')}{display:none!important}}`;
   const page = pagePart && pagePart.startsWith('All entries › ') ? ['Edit', 'Delete'].filter(action => !actionAllowed([...new Set([...desktop, ...mobile])], pagePart, action)) : [];
-  const controls = page.map(action => `[data-record-${action.toLowerCase()}]{display:none!important}`).join('');
-  const style = `<style id="diesel-menu-access">${styles}${parts}${controls}</style>`;
-  return tagged.includes('</head>') ? tagged.replace('</head>', `${style}</head>`) : style + tagged;
+  // The hiding itself is in theme/assets/theme.css: the security policy refuses a <style> written into the page.
+  return page.length ? tagged.replace(/<html\b/i, tag => `${tag} data-diesel-no="${page.join(' ').toLowerCase()}"`) : tagged;
 }
 
 export function installDieselMenuAccess(app, {verifySession}) {

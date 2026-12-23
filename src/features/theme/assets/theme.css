@@ -242,3 +242,18 @@ a.att-see:hover, a.att-see:focus-visible { background: #1f5fd6; color: #fff; }
 .att-body p { margin: 0; padding: 24px; text-align: center; }
 .att-item > a.att-see:first-child { margin-left: 0; }
 @media print { a.att-see, .att-list { display: none !important; } }
+/* What this account is not given in Pulse (Users & employees → Diesel) is not shown; menu-policy.mjs marks it on the page. */
+  :is([data-diesel-menu-off="all"]), li:has(> a:only-of-type[data-diesel-menu-off="all"]), :is([data-diesel-off="all"]), :is(li, .ws-card, .rp-card, .nav-item, .card, .master-card):has(> :is([data-diesel-off="all"])), .ws-card:has(> .ws-card-open:is([data-diesel-off="all"])),
+  section:has(> .ws-cards):not(:has(.ws-card-open:not(:is([data-diesel-off="all"])))), .register-table tbody tr:has(a.record-link:is([data-diesel-locked="all"])) { display: none !important; }
+  :is([data-diesel-locked="all"]) { pointer-events: none; color: inherit !important; text-decoration: none !important; cursor: default; }
+@media (min-width: 701px) {
+  :is([data-diesel-menu-off="desktop"]), li:has(> a:only-of-type[data-diesel-menu-off="desktop"]), :is([data-diesel-off="desktop"]), :is(li, .ws-card, .rp-card, .nav-item, .card, .master-card):has(> :is([data-diesel-off="desktop"])), .ws-card:has(> .ws-card-open:is([data-diesel-off="desktop"])),
+  section:has(> .ws-cards):not(:has(.ws-card-open:not(:is([data-diesel-off="desktop"])))), .register-table tbody tr:has(a.record-link:is([data-diesel-locked="desktop"])) { display: none !important; }
+  :is([data-diesel-locked="desktop"]) { pointer-events: none; color: inherit !important; text-decoration: none !important; cursor: default; }
+}
+@media (max-width: 700px) {
+  :is([data-diesel-menu-off="mobile"]), li:has(> a:only-of-type[data-diesel-menu-off="mobile"]), :is([data-diesel-off="mobile"]), :is(li, .ws-card, .rp-card, .nav-item, .card, .master-card):has(> :is([data-diesel-off="mobile"])), .ws-card:has(> .ws-card-open:is([data-diesel-off="mobile"])),
+  section:has(> .ws-cards):not(:has(.ws-card-open:not(:is([data-diesel-off="mobile"])))), .register-table tbody tr:has(a.record-link:is([data-diesel-locked="mobile"])) { display: none !important; }
+  :is([data-diesel-locked="mobile"]) { pointer-events: none; color: inherit !important; text-decoration: none !important; cursor: default; }
+}
+html[data-diesel-no~="edit"] [data-record-edit], html[data-diesel-no~="delete"] [data-record-delete] { display: none !important; }
