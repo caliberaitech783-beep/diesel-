@@ -116,10 +116,12 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     if (!cache.at) cache.at=new Map(cache.rows.map((row,index)=>[row.id,index]));
     cache.key=key;
   }
-  const all = () => { refresh(); return cache.rows; };
+  // Two workspaces can be open at once (the live one and the one everyone shares), each with its own inventory openings.
+  // The stock book is always worked out from records read here first, so reading them puts this workspace's openings in
+  // use; otherwise the workspace opened last would lend its openings, or none, to every other.
+  const all = () => { useOpenings(openings.list); refresh(); return cache.rows; };
   // Inventory openings from the old software: the oldest lot of each storage location in the stock book.
   const openings = createInventoryOpenings(db);
-  useOpenings(openings.list);
   const copies = rows => rows.map(row=>({...row}));
   // Stock by storage worked out from every record, kept until the next change; each caller gets its own copy.
   let stockMemo=null;
