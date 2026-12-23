@@ -429,6 +429,8 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
   });
   // Vehicle fuel issue opens on the Diesel Issue Register form: Scan & Review of a shift's stock card, and Manual Entry.
   // The live site stock workspace keeps its earlier form.
+  // A stock card is filed under the location on it, so cards are looked for at every site this person may open.
+  const everySite=actor=>recordsOf(actor,[...new Set([actor.site,...openSites(actor).map(([site])=>site)])]);
   const fuelForm = actor => !actor.siteEntryTypes && allowedType('E11') && mayStartEntry(actor,byId.E11);
   const fleetOf = async (req,recent) => {
     try { return (await (req.readFleet ? req.readFleet(recent) : readFleet?.(recent))) ?? {equipment:[],drivers:[]}; }
@@ -479,7 +481,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     if (rows.length>200) return res.status(422).json({error:'A stock card can post up to 200 entries at a time. Split the card and post it in parts.'});
     // One card is posted once: the same file always, and a card that reads the same unless the person said it is another card.
     const fingerprint=/^[a-f0-9]{64}$/.test(req.body.sheet?.cardHash??'')?req.body.sheet.cardHash:'';
-    const again=sameCard({fingerprint,day:req.body.day,shift:rows[0]?.shift,bowser:req.body.sheet?.bowser,lines:rows.map(row=>({vehicle:row?.vehicle,litres:row?.litres}))},store.list(a.site));
+    const again=sameCard({fingerprint,day:req.body.day,shift:rows[0]?.shift,bowser:req.body.sheet?.bowser,lines:rows.map(row=>({vehicle:row?.vehicle,litres:row?.litres}))},everySite(a));
     if (again&&(again.how==='file'||req.body.notDuplicate!==true)) return res.status(409).json({duplicate:again,error:again.how==='file'
       ?'This stock card is already posted as '+(again.first===again.last?again.first:again.first+' – '+again.last)+'. Nothing was posted again.'
       :again.matched+' of '+again.total+' entries on this card are already posted as '+(again.first===again.last?again.first:again.first+' – '+again.last)+'. If it is a different card, confirm it and post again.'});
@@ -512,11 +514,11 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
   });
   // Posted stock cards: the list with a vehicle search, one card with its scan and review, the card as a PDF, a scan page.
   const cardScans=ref=>db.prepare("SELECT name,mime,bytes FROM entry_review_files WHERE doc=? ORDER BY rowid").all('card:'+ref);
-  const cardOf=(a,ref)=>postedCards(store.list(a.site)).find(card=>card.ref===ref);
+  const cardOf=(a,ref)=>postedCards(everySite(a)).find(card=>card.ref===ref);
   router.get('/fuel-issue/cards',(req,res)=>{
     const a=req.dieselActor;
     if (!allowedType('E11')) return res.sendStatus(404);
-    const rows=store.list(a.site), q=typeof req.query.q==='string'?req.query.q.trim().slice(0,40):'';
+    const rows=everySite(a), q=typeof req.query.q==='string'?req.query.q.trim().slice(0,40):'';
     res.send(shellPage('Posted stock cards',a,'E11','/entries/type/E11',cardsList(postedCards(rows),{q,issues:q?vehicleIssues(rows,q):[]})));
   });
   router.get('/fuel-issue/card/:ref.pdf',async (req,res)=>{
@@ -911,7 +913,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     const where=store.whereIs(req.params.id);
     if (!where) return res.status(404).json({error:'This entry is no longer there. It may already have been deleted. Refresh the page.'});
     if (!placesOf(actor).has(where.site)) return res.status(403).json({error:'This entry is filed under '+where.site+', which your login is not working in. Choose '+where.site+' in the site and role picker first.'});
-    const writer={...actor,site:where.site};
+    const writer={...actor,site:where.site,...(actor.id===actor.site+'-'+actor.profile?{homeId:where.site+'-'+actor.profile}:{})};
     try {
       if (step==='delete') {
         store.remove(req.params.id,writer,{admin:actor.admin===true});

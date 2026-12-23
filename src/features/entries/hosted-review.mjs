@@ -10,6 +10,8 @@ import { dieselRateRows, tdsRateRows, accountBankRows } from './diesel-rates.mjs
 import { createEntriesRouter } from './routes.mjs';
 import { createEntryStore } from './entry-store.mjs';
 import { clearFuelIssuesOnce } from './fuel-issue-cleanup.mjs';
+import { refileOnce } from './entry-home.mjs';
+import { canonicalSite } from '../pulse-masters/site-names.mjs';
 import { roles, roleKey, sites } from './review-masters.mjs';
 import { assignedEntryActor, canChooseRole, entryAssignments } from './entry-access.mjs';
 import { siteEntryWorkspace } from './site-entry-workspace.mjs';
@@ -25,6 +27,14 @@ import { indentRequester } from './indent-requester.mjs';
 import { siteContextChoice } from './site-selection.mjs';
 
 const profiles = new Set([...roles.map(roleKey), 'entry-deputy']);
+// Until a site is picked, a person works in their own Pulse site: the Employee Master's, else the first one ticked for them.
+export function homeOf(profile, directory) {
+  for (const name of [profile?.employeeSite, ...(Array.isArray(profile?.pulseSites) ? profile.pulseSites : [])]) {
+    const key = canonicalSite(name ?? ''), found = key && directory.find(row => canonicalSite(row.name) === key || canonicalSite(row.site) === key);
+    if (found) return found.site;
+  }
+  return sites[0];
+}
 function reviewActor(site, profile) {
   return { site, profile, id: site+'-'+profile, hosted:true };
 }
@@ -137,7 +147,7 @@ export function registerHostedReview(app, { directory, publicOrigin, getProfile,
       const trial = siteStock && !live;
       const directory = readEntrySiteDirectory(siteMasterDb,locations);
       req.dieselActor = live ?? (assigned && !trial ? null
-        : reviewActor(sites.includes(site)||directory.some(row=>row.site===site)?site:sites[0],profiles.has(role)?role:roleKey('Site In-charge')));
+        : reviewActor(sites.includes(site)||directory.some(row=>row.site===site)?site:homeOf(profile,directory),profiles.has(role)?role:roleKey('Site In-charge')));
       if (!req.dieselActor) return res.status(403).send('Your Pulse account needs a Diesel Entry role for an approved site.');
       req.dieselActor.selectedSite=siteFilter!=='unfiltered'&&site===req.dieselActor.site&&role===req.dieselActor.profile?site:'';
       req.activateEntryContext=({site:nextSite,role:nextRole})=>{
@@ -236,6 +246,7 @@ export function registerHostedReview(app, { directory, publicOrigin, getProfile,
         try { app.locals.fuelIssueCleanup=clearFuelIssuesOnce(db,router.store); }
         catch (error) { app.locals.fuelIssueCleanup={failed:true}; console.error('Vehicle fuel issue clean-up did not finish:',error); }
       }
+      if (trial) try { const moved=refileOnce(db); if (moved!==null) app.locals.entriesRefiled=moved; } catch (error) { console.error('Entries could not be moved to the site on their form:',error); }
       routers.set(owner,router);
       server?.once('close',()=>{routers.delete(owner);db.close();});
     } catch (error) { db.close();throw error; }
@@ -246,7 +257,7 @@ export function registerHostedReview(app, { directory, publicOrigin, getProfile,
     router(req,res,next);
   });
   // The health check after a release opens the live workspace, so the clean-up is done and counted there and then.
-  if (siteStock) app.locals.openLiveEntries=server=>routerFor('site-stock',false,server);
+  if (siteStock) app.locals.openLiveEntries=server=>{ routerFor(sharedTrial,true,server); routerFor('site-stock',false,server); };
   // The live records (the site stock workspace, or the assigned pilot), for the Telegram summaries. None in a personal review.
   return { liveStore: () => { const owner = siteStock ? 'site-stock' : assigned ? 'assigned-pilot' : null; return owner ? routerFor(owner, false).store : null; } };
 }
