@@ -66,7 +66,8 @@ import { randomUUID } from 'node:crypto';
 import { dayBefore } from './entry-rules.mjs';
 import { siteKey } from './transfer-stock.mjs';
 import { ledgerPage } from './ledger-page.mjs';
-import { fuelIssueDefinition, isFuelIssueData, fleetVehicles, driverNames, fuelLocations, fuelStorages, lastReadings, shiftRow, checkFuelIssue, tankCapacities, plate } from './fuel-issue-masters.mjs';
+import { personById } from './assets/driver-ids.js';
+import { peopleById, fuelIssueDefinition, isFuelIssueData, fleetVehicles, driverNames, fuelLocations, fuelStorages, lastReadings, shiftRow, checkFuelIssue, tankCapacities, plate } from './fuel-issue-masters.mjs';
 import { masterRows } from './live-masters.mjs';
 import { accountBankRows } from './diesel-rates.mjs';
 import { createRemoteApproval } from './remote-approval.mjs';
@@ -447,7 +448,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     const down=await currentBreakdowns();
     const vehicles=fleetVehicles(fleet.equipment,fleet.drivers,tankCapacities(masterRows('cost-centre-vehicle-master'))).map(vehicle=>{
       const row=breakdownOf(vehicle.no,down,vehicle.reg); return row?{...vehicle,down:breakdownMessage(vehicle.no,row)}:vehicle; });
-    a.fuelIssue={ vehicles, drivers:driverNames(fleet.drivers), locations,
+    a.fuelIssue={ vehicles, drivers:driverNames(fleet.drivers), people:peopleById(fleet.drivers), locations,
       storages:Object.fromEntries(locations.map(location=>[location,fuelStorages(location,stock)])), last:lastReadings(issues),
       entries:issues.filter(doc=>doc.day>=dayBefore(today,7)).map(shiftRow), reading:stockCardAi.enabled, today };
     res.set('Content-Security-Policy',fuelPolicy).send(detailPage(a,store.fresh('E11',a),store.list(a.site),[],null,fuelIssueDefinition()));
@@ -485,11 +486,12 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     if (again&&(again.how==='file'||req.body.notDuplicate!==true)) return res.status(409).json({duplicate:again,error:again.how==='file'
       ?'This stock card is already posted as '+(again.first===again.last?again.first:again.first+' – '+again.last)+'. Nothing was posted again.'
       :again.matched+' of '+again.total+' entries on this card are already posted as '+(again.first===again.last?again.first:again.first+' – '+again.last)+'. If it is a different card, confirm it and post again.'});
-    const fleet=await fleetOf(req,false), vehicles=fleetVehicles(fleet.equipment,fleet.drivers), ref=randomUUID();
+    const fleet=await fleetOf(req,false), vehicles=fleetVehicles(fleet.equipment,fleet.drivers), ref=randomUUID(), people=peopleById(fleet.drivers,fleet.employees);
+    const sheet={...req.body.sheet}, bowserDriver=personById(people,sheet.bowserDriver); if (bowserDriver) sheet.bowserDriver=bowserDriver.name;
     const named=(index,row)=>'Entry '+(index+1)+(row?.vehicle?' ('+String(row.vehicle).slice(0,40)+')':'')+' was not posted: ';
     try {
       const prepared=rows.map((row,index)=>{
-        try { return checkFuelIssue(a,{...(row&&typeof row==='object'?row:{}),source:'Scan & Review',register:JSON.stringify({...req.body.sheet,ref})},vehicles); }
+        try { return checkFuelIssue(a,{...(row&&typeof row==='object'?row:{}),source:'Scan & Review',register:JSON.stringify({...sheet,ref})},vehicles,[],people); }
         catch (error) { throw Error(named(index,row)+error.message+' Nothing on this card was posted.'); }
       });
       const saved=[];
@@ -511,6 +513,12 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
       res.json({ref,count:saved.length,litres:saved.reduce((sum,doc)=>sum+doc.data.litres,0),first:formatIndentNumber(saved[0].number),
         last:formatIndentNumber(saved.at(-1).number),at:saved.at(-1).created,entries:saved.map(shiftRow)});
     } catch (error) { res.status(422).json({error:error.message}); }
+  });
+  // The name behind an employee ID that the page's own Driver Master list does not have.
+  router.get('/fuel-issue/person.json',async (req,res)=>{
+    if (!fuelForm(req.dieselActor)) return res.sendStatus(403);
+    const fleet=await fleetOf(req,false);
+    res.set('Cache-Control','no-store').json({person:personById(peopleById(fleet.drivers,fleet.employees),String(req.query.id??'').slice(0,40))});
   });
   // Posted stock cards: the list with a vehicle search, one card with its scan and review, the card as a PDF, a scan page.
   const cardScans=ref=>db.prepare("SELECT name,mime,bytes FROM entry_review_files WHERE doc=? ORDER BY rowid").all('card:'+ref);
@@ -1024,7 +1032,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
             return res.status(409).json({otpRequired:true,error:req.body.data.vehicle+' is under breakdown in BDMS. An OTP was sent on Telegram to '+people.map(person=>person.name).join(', ')+'. Enter it to save.'});
           }
         }
-        req.body.data=checkFuelIssue(actor,req.body.data,vehicles,down);
+        req.body.data=checkFuelIssue(actor,req.body.data,vehicles,down,peopleById(fleet.drivers,fleet.employees));
       }
       // A Delivery / Diversion Schedule is never made without a purchase order, not even as a draft.
       if(req.body.type==='E4' && ['Submit','Save draft'].includes(req.body.action) && !req.body.data?.po) throw Error('Choose a purchase order. A Delivery / Diversion Schedule cannot be saved without one.');
