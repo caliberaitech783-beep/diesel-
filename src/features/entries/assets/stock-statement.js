@@ -9,7 +9,9 @@ import { stockStatement } from './stock-statement-figures.js';
     let D = { storages: [], movements: [], me: {}, today: '' };
     try { D = JSON.parse($('ss-data').textContent); } catch {}
     const ITEM = { name: 'DIESEL (HSD BS VI)', spec: 'IS 1460 · BS VI', unit: 'LITRE' };
-    const fmt = (v, d = 0) => (+v).toLocaleString('en-IN', { minimumFractionDigits: d, maximumFractionDigits: d });
+    // Litres show at least 2 decimals (503.55) and any further ones that were entered; rupees always 2.
+    const fmt = (v, d = 4) => (+v).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: d });
+    const plain = v => { const text = String(v); return (text.split('.')[1] ?? '').length > 2 ? text : (+v).toFixed(2); };
     const dmy = s => s ? s.split('-').reverse().join('-') : '—';
     const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
     const now = new Date(), genAt = [dmy(now.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })), now.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: true }).toUpperCase()];
@@ -120,7 +122,7 @@ import { stockStatement } from './stock-statement-figures.js';
       $('ss-m-sub').textContent = `${line(s)} · ${dmy(from())} to ${dmy(to())}${s.min ? ' · minimum level ' + fmt(s.min) + ' L' : ''}`;
       $('ss-m-strip').innerHTML = `<div><span>Opening</span><b>${fmt(r.opening.qty)} <small>L</small></b></div><div><span>Stock In</span><b>${fmt(r.stockIn.qty)}</b></div><div><span>Stock Out</span><b>${fmt(r.stockOut.qty)}</b></div><div><span>Closing</span><b class="${r.low ? 'neg' : ''}">${fmt(r.closing.qty)} <small>L</small></b></div>`;
       const rows = [...r.lines].reverse().map(x => `<tr><td>${dmy(x.date)}</td><td><span class="ss-tt ${x.qty > 0 ? 'in' : 'out'}">${esc(x.type)}</span></td><td>${esc(x.doc)}</td><td>${esc(x.party)}</td><td class="n">${x.qty > 0 ? fmt(x.qty) : ''}</td><td class="n">${x.qty < 0 ? fmt(-x.qty) : ''}</td><td class="n"><b>${fmt(x.balance)}</b></td><td class="n">${fmt(Math.abs(x.value), 2)}</td></tr>`).join('');
-      $('ss-m-rows').innerHTML = rows + `<tr><td>${dmy(from())}</td><td colspan="5" class="ss-muted">Opening balance</td><td class="n"><b>${fmt(r.opening.qty)}</b></td><td class="n">${fmt(r.opening.value, 2)}</td></tr>`
+      $('ss-m-rows').innerHTML = rows + `<tr><td>${dmy(from())}</td><td colspan="5" class="ss-muted">Opening balance${r.broughtIn.map(x => ` · inventory opening of ${dmy(x.date)}: ${fmt(x.qty)} L`).join('')}</td><td class="n"><b>${fmt(r.opening.qty)}</b></td><td class="n">${fmt(r.opening.value, 2)}</td></tr>`
         + (r.lines.length ? '' : '<tr class="ss-empty"><td colspan="8">No transactions in this period</td></tr>');
       $('ss-modal').hidden = false; $('ss-m-close').focus();
     };
@@ -136,11 +138,11 @@ import { stockStatement } from './stock-statement-figures.js';
       if (!LAST) { toast('Enter dates and select one or more storage locations first'); return; }
       const q = view !== 'v', v = view !== 'q', cell = s => '<td>' + String(s ?? '').replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]) + '</td>';
       const head = ['Item', 'Specification', 'Storage Location', 'Location', 'Unit', ...(q ? ['Opening Qty', 'Stock In Qty', 'Stock Out Qty', 'Closing Qty'] : []), ...(v ? ['Opening Value', 'Stock In Value', 'Stock Out Value', 'Closing Value'] : []), 'Below Minimum'];
-      const figures = r => [...(q ? [r.opening.qty, r.stockIn.qty, r.stockOut.qty, r.closing.qty] : []), ...(v ? [r.opening.value, r.stockIn.value, r.stockOut.value, r.closing.value].map(x => x.toFixed(2)) : [])];
+      const figures = r => [...(q ? [r.opening.qty, r.stockIn.qty, r.stockOut.qty, r.closing.qty].map(plain) : []), ...(v ? [r.opening.value, r.stockIn.value, r.stockOut.value, r.closing.value].map(x => x.toFixed(2)) : [])];
       const stock = LAST.map(({ s, r }) => [ITEM.name, ITEM.spec, label(s), s.loc, ITEM.unit, ...figures(r), r.low ? 'Yes' : '']);
       const T = total(), sum = ['Total', '', LAST.length + ' storage location' + (LAST.length === 1 ? '' : 's'), '', ITEM.unit, ...figures(T), ''];
       const moves = [['Storage Location', 'Date', 'Type', 'Document No.', 'Party / Vehicle', 'In', 'Out', 'Balance', 'Value (Rs.)'],
-        ...LAST.flatMap(({ s, r }) => r.lines.map(x => [label(s), dmy(x.date), x.type, x.doc, x.party, x.qty > 0 ? x.qty : '', x.qty < 0 ? -x.qty : '', x.balance, Math.abs(x.value).toFixed(2)]))];
+        ...LAST.flatMap(({ s, r }) => r.lines.map(x => [label(s), dmy(x.date), x.type, x.doc, x.party, x.qty > 0 ? plain(x.qty) : '', x.qty < 0 ? plain(-x.qty) : '', plain(x.balance), Math.abs(x.value).toFixed(2)]))];
       const text = '<html><head><meta charset="utf-8"></head><body><table>' + [head, ...stock, ...(LAST.length > 1 ? [sum] : []), [], ...moves].map(row => '<tr>' + row.map(cell).join('') + '</tr>').join('') + '</table></body></html>';
       const a = document.createElement('a'), name = LAST.length === 1 ? LAST[0].s.code : LAST.length + '_storages';
       a.href = URL.createObjectURL(new Blob([text], { type: 'application/vnd.ms-excel' }));
