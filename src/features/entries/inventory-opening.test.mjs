@@ -51,3 +51,16 @@ test('Entered by is the person signed in, never the shared site role code', () =
   openings.save([row('T1')], actor, context());
   assert.equal(by().T1, 'SUYOG SUBHASH PATIL');
 });
+
+test('a second workspace opened later does not take away the openings of the first', async () => {
+  const { createEntryStore } = await import('./entry-store.mjs');
+  const first = createEntryStore(new DatabaseSync(':memory:'));
+  first.openings.save([{ location: 'CMPL Nagpur', storage: 'T1', date: '2026-12-01', quantity: '14000', unit: 'L', rate: '113.5' }], { id: 'x', login: 'praful' }, context());
+  const litres = store => store.stockMovements().reduce((sum, move) => sum + move.qty, 0);
+  assert.equal(litres(first), 14000);
+  const second = createEntryStore(new DatabaseSync(':memory:'));
+  assert.equal(litres(second), 0);
+  assert.equal(litres(first), 14000, 'the first still counts its own opening');
+  second.everyEntry(); const rows = first.everyEntry();
+  assert.equal(Object.values(transferStock(rows)).flatMap(place => Object.values(place)).flat().reduce((sum, lot) => sum + lot.qty, 0), 14000, 'pages that work the stock out from its records too');
+});
