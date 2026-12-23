@@ -36,3 +36,18 @@ test('one opening per storage location, saved without approval, editable, and th
   assert.equal(openings.list().length, 0);
   useOpenings(() => []);
 });
+
+test('Entered by is the person signed in, never the shared site role code', () => {
+  const db = new DatabaseSync(':memory:'), openings = createInventoryOpenings(db);
+  const row = storage => ({ location: 'CMPL Nagpur', storage, date: '2026-12-01', quantity: '500', unit: 'L', rate: '90' });
+  const actor = { id: 'Jayant-entry-11', site: 'Jayant', requestedBy: 'SUYOG SUBHASH PATIL', login: 'suyogpatil' };
+  openings.save([row('T1')], actor, context());
+  assert.equal(openings.list()[0].createdBy, 'SUYOG SUBHASH PATIL');
+  // A line saved earlier under the code shows no name, and takes the name of the person who saves it again.
+  db.prepare('UPDATE inventory_opening SET snapshot=?').run(JSON.stringify({ ...openings.list()[0], createdBy: 'Jayant-entry-11' }));
+  openings.save([row('B12')], { id: 'Jayant-entry-11', login: 'praful' }, context());
+  const by = () => Object.fromEntries(openings.list().map(item => [item.storage, item.updatedBy || item.createdBy]));
+  assert.deepEqual(by(), { T1: '', B12: 'praful' });
+  openings.save([row('T1')], actor, context());
+  assert.equal(by().T1, 'SUYOG SUBHASH PATIL');
+});

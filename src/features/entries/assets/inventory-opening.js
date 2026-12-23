@@ -96,7 +96,7 @@ function drawSaved() {
   const rows = openings.filter(row => !words || (row.location + ' ' + row.storage + ' ' + (row.storageName ?? '')).toLowerCase().includes(words));
   saved.innerHTML = rows.length ? rows.map(row => `<tr><td>${esc(row.location)}</td><td><b>${esc(row.storage)}</b>${row.storageName ? ' · ' + esc(row.storageName) : ''}</td><td>${esc(dmy(row.date))}</td>
     <td class="io-r">${esc(qtyText(row.quantity))}</td><td>${esc(row.unit)}</td><td class="io-r">${esc(Number(row.rate).toFixed(5))}</td><td class="io-r">${esc(inr(row.amount))}</td>
-    <td>${esc(row.remarks ?? '')}</td><td class="io-by">${esc(row.updatedBy ?? row.createdBy ?? '')}</td>
+    <td>${esc(row.remarks ?? '')}</td><td class="io-by">${esc(row.updatedBy || row.createdBy || '—')}</td>
     <td class="io-acts"><button type="button" class="io-link" data-edit="${esc(row.site)}|${esc(row.storage)}">Edit</button><button type="button" class="io-link io-del" data-del="${esc(row.site)}|${esc(row.storage)}">Delete</button></td></tr>`).join('')
     : `<tr><td colspan="10" class="io-empty">${openings.length ? 'Nothing matches that search.' : 'No openings saved yet.'}</td></tr>`;
 }

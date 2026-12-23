@@ -23,6 +23,17 @@ export function openingFigures({ quantity, unit = 'L', rate, amount }) {
   return { quantity: round4(qty), unit, rate: round5(perUnit), amount: value, litres, rateLitre: round5(value / litres) };
 }
 
+// The name shown under Entered by: the person signed in. A site role's ID ("Jayant-entry-11") is shared by everyone working
+// in that role, so it is never kept or shown as a name.
+const sharedId = value => /-entry-(?:\d+|deputy)$/.test(String(value ?? ''));
+const personName = actor => [actor?.employee?.name, actor?.requestedBy, actor?.person?.name, actor?.name, actor?.login, actor?.id]
+  .map(text).find(name => name && !sharedId(name)) ?? '';
+const named = row => {
+  const shown = { ...row };
+  for (const key of ['createdBy', 'updatedBy']) if (sharedId(shown[key])) shown[key] = '';
+  return shown;
+};
+
 export function createInventoryOpenings(db) {
   db.exec(`CREATE TABLE IF NOT EXISTS inventory_opening(site TEXT NOT NULL, storage TEXT NOT NULL, snapshot TEXT NOT NULL, PRIMARY KEY(site, storage));
     CREATE TABLE IF NOT EXISTS inventory_opening_history(seq INTEGER PRIMARY KEY, site TEXT NOT NULL, storage TEXT NOT NULL, snapshot TEXT, at TEXT NOT NULL, by TEXT);`);
@@ -31,7 +42,7 @@ export function createInventoryOpenings(db) {
     if (memo?.version === version) return memo.rows;
     let rows;
     // A closed database (a store that has been shut) has no openings to give.
-    try { rows = db.prepare('SELECT snapshot FROM inventory_opening ORDER BY site, storage').all().map(row => JSON.parse(row.snapshot)); } catch { return []; }
+    try { rows = db.prepare('SELECT snapshot FROM inventory_opening ORDER BY site, storage').all().map(row => named(JSON.parse(row.snapshot))); } catch { return []; }
     memo = { version, rows };
     return rows;
   };
@@ -68,7 +79,7 @@ export function createInventoryOpenings(db) {
       } catch (error) { if (error instanceof OpeningError) problems.push('Line ' + (index + 1) + ': ' + error.message); else throw error; }
     });
     check(!problems.length, problems.slice(0, 12).join(' ') + (problems.length > 12 ? ' …and ' + (problems.length - 12) + ' more.' : ''));
-    const at = new Date().toISOString(), by = actor?.employee?.name ?? actor?.name ?? actor?.id ?? '';
+    const at = new Date().toISOString(), by = personName(actor);
     db.exec('BEGIN IMMEDIATE');
     try {
       for (const record of kept) {
@@ -87,7 +98,7 @@ export function createInventoryOpenings(db) {
     const found = db.prepare('SELECT 1 FROM inventory_opening WHERE site=? AND storage=?').get(site, storage);
     check(found, 'That opening was already deleted.', 404);
     db.prepare('DELETE FROM inventory_opening WHERE site=? AND storage=?').run(site, storage);
-    history(site, storage, null, actor?.employee?.name ?? actor?.name ?? actor?.id);
+    history(site, storage, null, personName(actor));
     version++;
   }
   return { list, save, remove, version: () => version };
