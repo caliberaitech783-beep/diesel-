@@ -3,6 +3,7 @@ import { page, esc, option } from './entry-shell.mjs';
 import { newEntryLink, indentEntryActions } from './entry-actions.mjs';
 import { letterheadHtml } from './letterhead.mjs';
 import { byId, entries } from './catalog.mjs';
+import { bulkBar, mayBulkDelete } from './bulk-delete.mjs';
 import { entryRole,roleKey,otherSite,review } from './review-masters.mjs';
 import { businessDay, money, entryDayMin } from './entry-rules.mjs';
 import { sourceChoices } from './entry-choices.mjs';
@@ -236,7 +237,7 @@ export function registerPage(actor,rows,type,query={},sources=rows) {
     ${truck ? `<input type="hidden" name="truck" value="${esc(truck)}"><span>Truck · ${esc(truck)}</span>` : ''}
     ${vehicle ? `<input type="hidden" name="vehicle" value="${esc(vehicle)}"><span>Vehicle · ${esc(vehicle)}</span>` : ''}
     <button>Filter</button>${Object.values(filters).some(Boolean)?`<a href="${path}?clear=1" data-clear-filters>Clear filters</a>`:''}${wide?`<input type="hidden" name="sites" value="${esc(wide)}">`:''}${kind?`<input type="hidden" name="kind" value="${esc(kind)}">`:''}</form>${wide?`<p class="register-wide">Showing ${wide==='all'?'every site you can open':esc(wide)} · <a href="${esc(path+'?'+new URLSearchParams({sites:actor.site}))}">Show only ${esc(actor.site)}</a></p>`:''}${relevant.length?table(relevant,sources,(type??kind)!=='E1',Boolean(type??kind),relevant.slice(0,limit),Boolean(wide)||new Set(relevant.map(r=>r.site)).size>1,type==='E4'):emptyRegister(actor,meta,path,Object.values(filters).some(Boolean))}${more}</section>
-    ${type==='E4'?scheduleActions:''}
+    ${type==='E4'?scheduleActions:''}${relevant.length&&mayBulkDelete(actor.login)?bulkBar:''}
     ${!meta&&!actor.hosted&&!actor.siteEntryTypes?'<a class="legacy-link" href="/entries/indents">Open existing master-linked indent drafts <span aria-hidden="true">→</span></a>':''}`,heading);
 }
 function fieldControl(f,d,rows,actor) {

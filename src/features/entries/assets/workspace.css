@@ -724,3 +724,14 @@ section.ws-group { margin: 0 0 18px; }
 /* The rupee value under a card's quantity; the figures of a row start level whatever the notes' length. */
 .kpi-worth { display: block; margin: 0 0 6px; color: var(--ink); font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .kpi { align-content: start; }
+/* Bulk delete in a records list, for the two people allowed it (bulk-delete.mjs). */
+.bulk-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 0 20px 12px; padding: 8px 12px; border: 1px solid #f0c4be; border-radius: 8px; background: #fef6f5; color: #7a1d14; font-size: 13px; }
+.bulk-bar[hidden], .bulk-box [hidden] { display: none; }
+button.bulk-delete { min-height: 34px; padding: 6px 14px; border: 1px solid #b42318; border-radius: 7px; background: #b42318; color: #fff; font-weight: 600; cursor: pointer; }
+button.bulk-delete:hover { background: #8f1c13; }
+.bulk-box { width: min(520px, 92vw); padding: 20px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--ink); }
+.bulk-box::backdrop { background: #0b1f3a80; }
+.bulk-box h2 { margin: 0 0 8px; font-size: 18px; } .bulk-box p { margin: 0 0 12px; }
+.bulk-box ul { max-height: 40vh; margin: 0 0 14px; padding-left: 18px; overflow-y: auto; font-size: 13px; } .bulk-box li { margin-bottom: 6px; }
+.bulk-buttons { display: flex; justify-content: flex-end; gap: 10px; }
+@media (max-width: 720px) { .bulk-bar { margin: 0 12px 10px; } .register-table.has-bulk .pick { display: table-cell; } }
