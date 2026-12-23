@@ -232,3 +232,16 @@ test('diesel to a vehicle under breakdown is saved only with the OTP the Indent 
   const done=await save({breakdownOtp:code});
   assert.equal(done.code,200,done.error);
 });
+
+test('Scan & Review offers the Driver Master in Operator / Driver, and the card\'s location sets the vehicles offered', async () => {
+  const { fuelIssuePage } = await import('./fuel-issue-fields.mjs');
+  const { readFile } = await import('node:fs/promises');
+  const page = drivers => fuelIssuePage({ id: 'u', name: 'Operator' }, { today: '2026-12-23', vehicles: [], drivers, locations: [], storages: {}, last: {}, entries: [] });
+  assert.match(page(['Akhilesh', 'Md Waris']), /<datalist id="drvList"><option value="Akhilesh"><\/option><option value="Md Waris"><\/option><\/datalist>/);
+  assert.match(page(['Akhilesh']), /<input id="h_driver" maxlength="200" list="drvList" data-smart>/);
+  assert.doesNotMatch(page(['Akhilesh']), /did not come from Pulse/);
+  assert.match(page([]), /The Driver Master list did not come from Pulse just now\. Type the names/);
+  const script = await readFile(new URL('./assets/fuel-issue-register.js', import.meta.url), 'utf8');
+  assert.equal(script.match(/<input data-k="op"[^\n]*?\$\{drvList\}>/g).length, 2, 'the table and the manual view');
+  assert.match(script, /function build\(\) \{[^}]*?eqOptions\(\); R\.forEach\(check\);/);
+});

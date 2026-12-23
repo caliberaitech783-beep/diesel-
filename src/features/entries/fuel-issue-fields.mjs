@@ -65,7 +65,7 @@ export function fuelIssuePage(actor, data) {
         <div class="field"><label for="h_date">Date${req}</label><input type="date" id="h_date" min="${esc(earliest)}" max="${esc(today)}"></div>
         <div class="field"><label for="h_shift">Shift${req}</label><select id="h_shift"><option>Morning</option><option>Evening</option><option>Night</option></select></div>
         <div class="field"><label for="h_bowser">Bowser No. (Storage)${req}</label><select id="h_bowser"></select><span class="hint" id="h_bowserH"></span></div>
-        <div class="field"><label for="h_driver">Bowser Driver</label><input id="h_driver" maxlength="200"></div>
+        <div class="field"><label for="h_driver">Bowser Driver</label><input id="h_driver" maxlength="200"${data.drivers?.length ? ' list="drvList" data-smart' : ''}></div>
         <div class="field"><label for="h_sup">Supervisor (Issuing Authority)${req}</label><input id="h_sup" maxlength="200"></div>
         <div class="field"><label for="h_mo">Pump Meter Opening${req}</label><input type="number" id="h_mo" step="any" min="0"></div>
         <div class="field"><label for="h_mc">Pump Meter Closing${req}</label><input type="number" id="h_mc" step="any" min="0"></div>
@@ -92,7 +92,8 @@ export function fuelIssuePage(actor, data) {
         <tbody id="rows"></tbody>
         <tfoot><tr><td></td><td></td><td colspan="4">Total issued (entries)</td><td class="n" id="totQty">0</td><td colspan="6"></td></tr></tfoot>
       </table></div>
-      <datalist id="eqList"></datalist>
+      <datalist id="eqList"></datalist><datalist id="drvList">${(data.drivers ?? []).map(name => `<option value="${esc(name)}"></option>`).join('')}</datalist>
+      ${data.drivers?.length ? '' : '<p class="hint" id="drvNone">The Driver Master list did not come from Pulse just now. Type the names, or refresh the page to try again.</p>'}
       <div class="tbl-foot">
         <span class="add-row"><select id="addGrp" aria-label="Equipment group">${groups.map(group => `<option>${group}</option>`).join('')}</select><button class="btn sm" type="button" id="bAdd">＋ Add Missing Entry</button></span>
         <div class="legend"><span><i class="lg-low"></i>Hard to read · check with scan</span><span><i class="lg-err"></i>Rule not met</span></div>
