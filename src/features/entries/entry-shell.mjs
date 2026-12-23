@@ -47,7 +47,8 @@ function searchItems(actor, active) {
     .filter(([name]) => active !== 'E1' || name !== 'My approvals');
   const modules = workspaceFor(actor).flatMap(category => category.modules.map(module => [module.name, module.href, 'Workspace · ' + category.name]));
   const masterData = actor.canOpenMasters === false ? [] : [['Master Data', '/master-data', 'Home'],
-    ...masters.filter(({ slug }) => slug !== 'location-master').map(({ name, slug }) => [name, '/master-data?master=' + slug, 'Master Data'])];
+    ...masters.filter(({ slug }) => slug !== 'location-master').map(({ name, slug }) => [name, '/master-data?master=' + slug, 'Master Data']),
+    ['Employee Master (HR)', '/hr-employee-master', 'Master Data']];
   return [...pages, ...modules, ...masterData];
 }
 const searchDialog = (actor, active) => `<dialog id="global-search" aria-label="Search modules"><form method="dialog"><label class="search-box">${icons.search}<input type="search" id="global-search-input" placeholder="Search a document number, vehicle, supplier, module or master" autocomplete="off" aria-controls="global-search-results"></label></form>

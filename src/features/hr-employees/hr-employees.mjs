@@ -39,7 +39,7 @@ export function notListed(people, ...lists) {
 
 export function createHrEmployees({ db, key, origin = hrOrigin, fetcher = fetch, now = Date.now }) {
   const configured = Boolean(db) && typeof key === 'string' && key.length >= 32;
-  if (!configured) return { configured, people: () => [], drivers: () => [], ensure: async () => {}, state: () => (key ? 'key too short' : 'no key') };
+  if (!configured) return { configured, people: () => [], drivers: () => [], ensure: async () => {}, readAt: () => 0, problem: () => '', state: () => (key ? 'key too short' : 'no key') };
   if (new URL(origin).protocol !== 'https:') throw new Error('The HR address must use HTTPS.');
   // The kept copy only bridges a restart: Diesel starts and reads HR without it when the file cannot be used.
   let row, kept = false;
@@ -69,6 +69,8 @@ export function createHrEmployees({ db, key, origin = hrOrigin, fetcher = fetch,
       if (now() - syncedAt >= staleAfter && now() >= retryAt) pending ??= read().finally(() => { pending = undefined; });
       if (pending && !people.length) await pending;
     },
+    // When the list held was read from HR, and why the latest read failed ('' when it did not).
+    readAt: () => syncedAt, problem: () => problem,
     state: () => (problem ? problem : people.length ? 'ready' : 'not read yet'),
   };
 }

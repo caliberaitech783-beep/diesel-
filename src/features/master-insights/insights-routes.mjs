@@ -12,7 +12,7 @@ const assets = fileURLToPath(new URL('./assets/', import.meta.url));
 const unavailable = 'Pulse could not be reached just now. Showing the last fetched copy.';
 
 // readPulse(slug, access) → { records, syncedAt, fresh }; listRecords(actor, slug) → that person's visible records.
-export function registerMasterInsights(app, { getAccess, readPulse, listRecords, startSignIn, db }) {
+export function registerMasterInsights(app, { getAccess, readPulse, listRecords, startSignIn, db, otherCards }) {
   // Decisions and history need the shared database; without it the checks still show, only without those two.
   const notes = db ? createCheckNotes(db) : null;
   app.use('/master-insights/assets', express.static(assets, { index: false }));
@@ -62,7 +62,7 @@ export function registerMasterInsights(app, { getAccess, readPulse, listRecords,
     const { copies, fresh } = await pulseCopy(access);
     const escape = value => String(value).replace(/[&<>"']/g, char => '&#' + char.charCodeAt(0) + ';');
     // The Master Data home is the masters themselves, as cards. The checks and the Pulse tables are under Data review.
-    return `${fresh ? '' : `<p class="record-meta pulse-notice" role="alert">${escape(unavailable)}</p>`}${masterCards(await overviewData(access, copies))}`;
+    return `${fresh ? '' : `<p class="record-meta pulse-notice" role="alert">${escape(unavailable)}</p>`}${masterCards({ ...await overviewData(access, copies), others: await otherCards?.(access) ?? [] })}`;
   }
 
   app.get('/api/master-insights/counts', route(async (_request, response, access) => {

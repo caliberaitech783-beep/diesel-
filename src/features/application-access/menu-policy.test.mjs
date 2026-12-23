@@ -15,7 +15,7 @@ test('managed menus are a strict selection, API uses both views, legacy remains 
   assert.equal(decorateDieselMenus('<head></head>',{}),'<head></head>');
 });
 test('pages, writes, exports and master APIs share the same menu boundary', () => {
-  for(const [path,menu] of [['/entries/new/E1','All entries'],['/entries/record/42/submit','All entries'],['/entries/export.xlsx','All entries'],['/api/masters/item-master/records','Master'],['/?master=item-master','Master'],['/pulse-masters/download?master=employee','Master Data'],['/masters-workspace/api/masters/item-master','Master Data'],['/entries/ledger.xlsx','Reports'],['/po-approvers/remove','Administration'],['/payment-approvals/decide','My approvals']])assert.equal(menuForUrl(path),menu,path);
+  for(const [path,menu] of [['/entries/new/E1','All entries'],['/entries/record/42/submit','All entries'],['/entries/export.xlsx','All entries'],['/api/masters/item-master/records','Master'],['/?master=item-master','Master'],['/pulse-masters/download?master=employee','Master Data'],['/hr-employee-master/records?q=a','Master Data'],['/masters-workspace/api/masters/item-master','Master Data'],['/entries/ledger.xlsx','Reports'],['/po-approvers/remove','Administration'],['/payment-approvals/decide','My approvals']])assert.equal(menuForUrl(path),menu,path);
   assert.equal(menuForUrl('/unrecognized'),'unassigned');
 });
 test('direct denied requests never reach handlers, changed permissions take effect next request', async () => {
