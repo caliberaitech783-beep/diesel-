@@ -2,7 +2,7 @@ import express from 'express';
 import { stringify } from 'csv-stringify/sync';
 import { pulseMaster, pulseMastersPath } from './pulse-master-catalog.mjs';
 import { pulseMasterPage } from './pulse-master-page.mjs';
-import { filterParam, forSite, matching, quickFilters, readAddedRecords, readPulseMasters } from './pulse-master-rules.mjs';
+import { filterParam, driversForSite, forSite, matching, quickFilters, readAddedRecords, readPulseMasters } from './pulse-master-rules.mjs';
 import { createPulseMasterStore } from './pulse-master-store.mjs';
 import { pulseMasterExport } from './pulse-master-export.mjs';
 import { filterAndSort } from '../master-insights/insights.mjs';
@@ -73,7 +73,8 @@ export function registerPulseMasters(app, { db, getAccess, fetchMasters, startSi
   };
   const visible = (master, access) => {
     const { records, syncedAt } = store.read(master.slug);
-    return { records: forSite(master, records, access.sites), syncedAt };
+    return { records: master.slug === 'driver' ? driversForSite(master, records, store.read('employee').records, access.sites)
+      : forSite(master, records, access.sites), syncedAt };
   };
   async function ensureFresh(master, access) {
     const { syncedAt } = store.read(master.slug);

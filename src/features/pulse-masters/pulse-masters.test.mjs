@@ -7,7 +7,7 @@ import test from 'node:test';
 import { createApp } from '../../server.mjs';
 import { openHostedMasterDatabase } from '../masters/hosted-master-storage.mjs';
 import { openItemSubmissions } from '../masters/item-submissions.mjs';
-import { forSite, readPulseMasters } from './pulse-master-rules.mjs';
+import { driversForSite, forSite, matching, readPulseMasters } from './pulse-master-rules.mjs';
 import { createPulseMasterStore } from './pulse-master-store.mjs';
 import { pulseMaster } from './pulse-master-catalog.mjs';
 
@@ -41,6 +41,18 @@ test('a Pulse master copy keeps only listed columns and rejects an incomplete re
   assert.deepEqual(forSite(equipment, copy.equipment, ['Majri OC', undefined]).map(row => row.door), ['T-202']);
   assert.equal(forSite(equipment, copy.equipment, []).length, 2);
   assert.equal(forSite(pulseMaster('region'), copy.region, ['Sasti']).length, 1);
+});
+
+test('the Driver Master finds a driver by the ID HR shows, and at the site the person is posted to now', () => {
+  const driver = pulseMaster('driver'), rows = [{ empId: 'CMPL12740', name: 'Other', site: 'Majri OC' }, { empId: 'CMPL1274', name: 'Ramesh Kumar', site: 'Jayant OB' }];
+  for (const typed of ['CMLL1274', 'cmll-1274', '1274', 'CMPL1274']) assert.equal(matching(driver, rows, typed)[0].name, 'Ramesh Kumar', typed);
+  assert.equal(matching(driver, [{ empId: '1274', name: 'Bare number' }], 'CMLL1274').length, 1);
+  assert.equal(matching(driver, rows, '274').length, 2, 'a part of an ID still searches');
+  const employees = [{ empId: 'CMLL1274', site: 'Sasti OC' }, { empId: 'CMPL12740', site: 'Majri OC' }];
+  assert.deepEqual(driversForSite(driver, rows, employees, ['Sasti']).map(row => row.name), ['Ramesh Kumar']);
+  assert.deepEqual(driversForSite(driver, rows, employees, ['Jayant OB']).map(row => row.name), ['Ramesh Kumar'], 'the last logbook site still counts');
+  assert.deepEqual(driversForSite(driver, rows, employees, ['Dhoptala']), []);
+  assert.equal(driversForSite(driver, rows, employees, []).length, 2);
 });
 
 test('Master Data lists the Pulse Location, Region, Equipment, Employee and Driver masters read-only', async t => {
