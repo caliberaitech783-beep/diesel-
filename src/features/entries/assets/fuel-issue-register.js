@@ -517,8 +517,9 @@ function typeahead(input, items, id) {
     else if (event.key === 'Tab') { if (!list.hidden && at >= 0 && input.value.trim()) pick(at); close(); }
   }, true);
 }
-// A vehicle under breakdown in BDMS shows in red; it can be picked, and saving it needs an OTP from the Indent approvers.
-typeahead($('m_veh'), () => VEH.filter(v => atLoc(v, $('m_loc').value)).map(v => ({ value: v.no, note: [v.type, v.reg].filter(Boolean).join(' · '), warn: v.down ? 'Breakdown · OTP needed' : '',
+// A vehicle under breakdown in BDMS for more than 24 hours shows in red; it can be picked, and saving it needs an OTP from
+// the Indent approvers. A newer breakdown is only named.
+typeahead($('m_veh'), () => VEH.filter(v => atLoc(v, $('m_loc').value)).map(v => ({ value: v.no, note: [v.type, v.reg, v.downNew ? 'Breakdown under 24 hrs · no OTP' : ''].filter(Boolean).join(' · '), warn: v.down ? 'Breakdown · OTP needed' : '',
   find: [v.no, v.reg, v.type].join(' ').toLowerCase().replace(/[\s\-./]+/g, '') })), 'm_vehTa');
 // The drivers the Driver Master links to the chosen vehicle, the latest first. A vehicle with none: the name is typed.
 // An employee ID can be typed instead: everyone in the Driver Master is then searched by ID, the exact one first.
@@ -542,7 +543,7 @@ $('m_shift').addEventListener('keydown', e => { const k = e.key.toLowerCase();
 /* ----- vehicle & reading ----- */
 function onVehicle() {
   const v = V(), L = v ? lastOf(v.no) : {}; clr($('m_veh')); twice();
-  if (v?.down) toast(v.no + ' is under breakdown in BDMS. Saving it sends an OTP on Telegram to the Indent approvers.', true);
+  if (v?.down) toast(v.no + ' is under breakdown in BDMS for more than 24 hours. Saving it sends an OTP on Telegram to the Indent approvers.', true);
   $('m_veh').classList.toggle('veh-down', Boolean(v?.down));
   if (v && v.drv && (!$('m_drv').value || $('m_drv').dataset.auto)) { $('m_drv').value = v.drv; $('m_drv').dataset.auto = '1'; }
   else if ($('m_drv').dataset.auto && !v?.drv) { $('m_drv').value = ''; delete $('m_drv').dataset.auto; }

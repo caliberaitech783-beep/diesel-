@@ -1,5 +1,5 @@
-// Vehicles under breakdown in BDMS (Pulse), for the Vehicle Fuel Issue: no diesel is issued to a vehicle whose
-// breakdown is open (Open, In progress, Awaiting parts) until BDMS releases it. Diesel keeps a copy for one minute and
+// Vehicles under breakdown in BDMS (Pulse), for the Vehicle Fuel Issue: a vehicle whose breakdown has been open (Open,
+// In progress, Awaiting parts) for more than 24 hours gets diesel only with an OTP. Diesel keeps a copy for one minute and
 // refreshes it in the background; if BDMS cannot be reached, fuel issue goes on as before rather than stopping the pump.
 const plate = value => String(value ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 
@@ -28,6 +28,12 @@ export function breakdownOf(vehicle, list = copy, registration = '') {
   const keys = new Set([plate(vehicle), plate(registration)].filter(Boolean));
   return list.find(row => keys.has(plate(row.door)) || keys.has(plate(row.reg)));
 }
+
+// The breakdowns that need the OTP: open for more than 24 hours, counted from their start in BDMS, the oldest first. One
+// whose start BDMS does not say needs it too.
+const otpAfter = 24 * 60 * 60_000;
+export const breakdownsNeedingOtp = (list = copy, now = Date.now()) => list.filter(row => !(now - Date.parse(row.since) <= otpAfter))
+  .sort((a, b) => String(a.since ?? '').localeCompare(String(b.since ?? '')));
 
 export const breakdownMessage = (vehicle, row) => 'Fuel not issued: ' + vehicle + ' is under breakdown in BDMS'
   + (row.since ? ' since ' + dmy(row.since) : '') + (row.reference ? ' (request ' + row.reference + (row.status ? ', ' + row.status : '') + ')' : '')
