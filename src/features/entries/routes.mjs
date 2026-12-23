@@ -58,7 +58,7 @@ import { approvedPolicyReader, siteEntryWorkspace } from './site-entry-workspace
 import { registerOpeningStock } from './opening-stock-routes.mjs';
 import { openingStockSetupPage } from './opening-stock-page.mjs';
 import { isInvoiceImage, readInvoiceImage } from './invoice-ocr.mjs';
-import { materialInNumbers, materialInMatches, materialInSchedules, materialInSelection, materialInSites } from './material-in-schedules.mjs';
+import { materialInActor, materialInNumbers, materialInMatches, materialInSchedules, materialInSelection, materialInSites } from './material-in-schedules.mjs';
 import { readInvoiceFile } from './invoice-pdf.mjs';
 import { createInvoiceAi, invoiceKind } from './invoice-ai.mjs';
 import { createStockCardAi } from './stock-card-ai.mjs';
@@ -1044,6 +1044,15 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
         writer=materialInSelection(actor,rows,{ds:req.body.data.ds,site:req.body.data.receivingSite,day:req.body.day,recordId:existing?.id,savedSite:existing?.site});
         if((writer.site!==actor.site||writer.profile!==actor.profile)&&!req.activateEntryContext) throw Error('Open Material In from the site of its Delivery / Diversion Schedule.');
       }
+      // A new GRN is filed under the site of its purchase order, as the Material In is, whichever site the login works in.
+      if(req.body.type==='E7' && ['Submit','Save draft'].includes(req.body.action) && req.body.data?.po && !store.typeOf(req.params.id)) {
+        const home=store.whereIs(req.body.data.po)?.site;
+        if(home&&home!==actor.site) {
+          writer=materialInActor(actor,home);
+          if(!writer||!placesOf(actor).has(home)) throw Error('The GRN was not saved: its purchase order is of '+home+', where your login may not receive diesel. Ask for the Site Store role at '+home+'.');
+          if(!req.activateEntryContext) throw Error('Open the GRN from the site of its purchase order.');
+        }
+      }
       // A new or draft payment advice is filed under the site of the references chosen for its location.
       if(req.body.type==='E3' && ['Submit','Save draft'].includes(req.body.action) && req.body.data?.location) {
         const places=new Map();
@@ -1081,7 +1090,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
       if(req.body.action==='Confirm UTR'){ const current=store.list(writer.site).find(row=>row.id===req.params.id); const party=current?.result?.supplier??current?.data?.party;
         if(party&&actor.accountBanks?.[party]) req.body.bankDetails=actor.accountBanks[party]; }
       const doc=store.write(req.params.id,writer,req.body);
-      if(['E3','E4','E8','E9','E18','E21','E23','E24'].includes(doc.type)&&(writer.site!==actor.site||writer.profile!==actor.profile)) req.activateEntryContext({site:writer.site,role:writer.profile});
+      if(['E3','E4','E7','E8','E9','E18','E21','E23','E24'].includes(doc.type)&&(writer.site!==actor.site||writer.profile!==actor.profile)) req.activateEntryContext({site:writer.site,role:writer.profile});
       // A saved indent goes to its approvers on Telegram. Delivery never holds up or fails the save.
       if (req.body.action==='Save indent' && doc.type==='E1') { if (req.body.reopen===true) await indentApproval?.withdraw?.(doc.id); indentApproval?.requested(doc); }
       // A saved purchase order goes to its own approvers with its PDF. Taking it back to edit withdraws the request.
