@@ -6,6 +6,7 @@ import { openItemSubmissions } from './features/masters/item-submissions.mjs';
 import { registerItemFileAssets } from './features/masters/item-file-assets.mjs';
 import { registerSignIn } from './features/sign-in/routes.mjs';
 import { openHostedMasterDatabase } from './features/masters/hosted-master-storage.mjs';
+import { masterFile, repairReport, scheduleMasterRepair } from './features/masters/master-file-repair.mjs';
 import { approvedLocationDirectory } from './features/masters/records.mjs';
 import { registerResponseCompression, staticAssets } from './features/page-delivery/response-delivery.mjs';
 import { entryAssets } from './features/entries/entry-assets.mjs';
@@ -40,6 +41,7 @@ export function createApp({ env = process.env, fetcher = fetch, itemSubmissions,
           : approvedLocationDirectory(masterSource).length ? 'ready'
             : 'no approved Location Master record in ' + (env.DIESEL_SITE_MASTER_DB ? 'the separate site master file' : 'shared Master Data'),
         ...(app.locals.masterHealth?.() ?? {}),
+        ...(app.locals.masterFile ? { masterFile: app.locals.masterFile } : {}),
         ...(app.locals.entriesRefiled !== undefined ? { entriesRefiled: app.locals.entriesRefiled } : {}),
         ...(app.locals.fuelIssueCleanup ? { fuelIssueCleanup: app.locals.fuelIssueCleanup } : {}),
         ...(app.locals.entryLocationRun ? { entryLocationRun: app.locals.entryLocationRun } : {}),
@@ -59,6 +61,7 @@ export function createApp({ env = process.env, fetcher = fetch, itemSubmissions,
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const port = Number(process.env.PORT || 3000);
   let itemSubmissions, sharedMasterDb;
+  const masterPath = '/home/data/diesel-master-data/masters.sqlite';
   if (process.env.WEBSITE_SITE_NAME && process.env.WEBSITES_ENABLE_APP_SERVICE_STORAGE?.toLowerCase() !== 'false') {
     try {
       itemSubmissions = await openItemSubmissions('/home/data/diesel-item-submissions');
@@ -69,7 +72,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     // starting without the shared Master Data.
     for (let attempt = 1; attempt <= 20 && !sharedMasterDb; attempt++) {
       try {
-        sharedMasterDb = openHostedMasterDatabase('/home/data/diesel-master-data/masters.sqlite');
+        sharedMasterDb = openHostedMasterDatabase(masterFile(masterPath));
       } catch (error) {
         console.error('Could not open shared Diesel Master Data storage (attempt ' + attempt + ' of 20):', error.code ?? error.message);
         if (attempt < 20) await new Promise(resolve => setTimeout(resolve, 1500));
@@ -90,7 +93,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       console.error('Diesel site stock setup incomplete:',error.code??error.message);
     }
   }
-  const server=createApp({ itemSubmissions, sharedMasterDb, entryReviewDirectory, siteMasterDb })
+  const app=createApp({ itemSubmissions, sharedMasterDb, entryReviewDirectory, siteMasterDb });
+  if (sharedMasterDb) {
+    app.locals.masterFile=repairReport(masterPath);
+    if (!app.locals.masterFile) scheduleMasterRepair(masterPath,{report:outcome=>{ app.locals.masterFile=outcome; }});
+  }
+  const server=app
     .listen(port, '0.0.0.0', () => console.log(`Diesel listening on port ${port}`));
   server.once('close',()=>{ siteMasterDb?.close(); sharedMasterDb?.close(); });
 }

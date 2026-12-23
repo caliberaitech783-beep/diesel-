@@ -41,8 +41,12 @@ export function createHrEmployees({ db, key, origin = hrOrigin, fetcher = fetch,
   const configured = Boolean(db) && typeof key === 'string' && key.length >= 32;
   if (!configured) return { configured, people: () => [], drivers: () => [], ensure: async () => {}, state: () => (key ? 'key too short' : 'no key') };
   if (new URL(origin).protocol !== 'https:') throw new Error('The HR address must use HTTPS.');
-  db.exec('CREATE TABLE IF NOT EXISTS hr_employee_copy(id INTEGER PRIMARY KEY CHECK(id=1), records TEXT NOT NULL, synced_at INTEGER NOT NULL)');
-  const row = db.prepare('SELECT records, synced_at FROM hr_employee_copy WHERE id=1').get();
+  // The kept copy only bridges a restart: Diesel starts and reads HR without it when the file cannot be used.
+  let row, kept = false;
+  try {
+    db.exec('CREATE TABLE IF NOT EXISTS hr_employee_copy(id INTEGER PRIMARY KEY CHECK(id=1), records TEXT NOT NULL, synced_at INTEGER NOT NULL)');
+    row = db.prepare('SELECT records, synced_at FROM hr_employee_copy WHERE id=1').get(); kept = true;
+  } catch (error) { console.error('The kept HR list cannot be used:', error.message); }
   let people = row ? JSON.parse(row.records) : [], syncedAt = row?.synced_at ?? 0, retryAt = 0, problem = '', pending;
   async function read() {
     try {
@@ -50,7 +54,7 @@ export function createHrEmployees({ db, key, origin = hrOrigin, fetcher = fetch,
       if (!response.ok) throw new Error(response.status === 401 ? 'HR refused the key' : 'HR answered ' + response.status);
       people = readHrEmployees(await response.json());
       syncedAt = now(); problem = '';
-      db.prepare('INSERT INTO hr_employee_copy(id,records,synced_at) VALUES(1,?,?) ON CONFLICT(id) DO UPDATE SET records=excluded.records, synced_at=excluded.synced_at').run(JSON.stringify(people), syncedAt);
+      if (kept) db.prepare('INSERT INTO hr_employee_copy(id,records,synced_at) VALUES(1,?,?) ON CONFLICT(id) DO UPDATE SET records=excluded.records, synced_at=excluded.synced_at').run(JSON.stringify(people), syncedAt);
     } catch (error) {
       problem = error.name === 'TimeoutError' ? 'HR did not answer in 20 seconds' : error.message; retryAt = now() + retryAfter;
       console.error('The HR employee list could not be read:', problem);
