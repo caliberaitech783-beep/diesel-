@@ -21,6 +21,8 @@ function score(option, query) {
   if (!terms.length) return 1;
   if (!terms.every(term => text.includes(term))) return 0;
   const name = norm(option.label);
+  // An ID or code typed in full comes first (employee CMPL127 before CMPL1274).
+  if (/\d/.test(query) && words(option.extra).includes(norm(query))) return 5;
   return name.startsWith(norm(query)) ? 4 : terms.every(term => name.split(' ').some(word => word.startsWith(term))) ? 3 : 2;
 }
 

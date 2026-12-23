@@ -237,7 +237,9 @@ export function registerSignIn(app, { env, fetcher, itemSubmissions, entryReview
           try { return pulseMasterCopies.stored(slug); } catch { return []; }
         };
         const [equipment,drivers]=await Promise.all([copy('equipment'),copy('driver')]);
-        return {equipment,drivers};
+        // An employee ID that is not in the Driver Master is looked up in the Employee Master held here.
+        let employees=[]; try { employees=pulseMasterCopies.stored('employee'); } catch { /* The Driver Master alone is used. */ }
+        return {equipment,drivers,employees};
       }:undefined,
       approvalOptions:delivery ? { delivery, secret: env.DIESEL_SSO_CLIENT_SECRET } : undefined,
       async getProfile(request) {

@@ -8,6 +8,7 @@ import { masterRows } from './live-masters.mjs';
 import { lotsAt, available } from './transfer-stock.mjs';
 import { formatIndentNumber } from './indent-details.mjs';
 import { documentTypeField } from './document-types.mjs';
+import { personById } from './assets/driver-ids.js';
 
 export const fuelIssueSources = ['Manual Entry', 'Scan & Review'];
 export const fuelIssueShifts = ['Morning', 'Evening', 'Night'];
@@ -86,6 +87,12 @@ export const findVehicle = (vehicles, value) => {
   const key = plate(value);
   return key ? vehicles.find(vehicle => plate(vehicle.no) === key || (vehicle.full && plate(vehicle.full) === key) || (vehicle.reg && plate(vehicle.reg) === key)) : undefined;
 };
+// [employee ID, name] of everyone in the lists given, each ID once: the Driver Master's name comes before the Employee Master's.
+export function peopleById(...lists) {
+  const found = new Map();
+  for (const row of lists.flatMap(list => list ?? [])) { const id = clean(row?.empId), name = clean(row?.name); if (id && name && !found.has(plate(id))) found.set(plate(id), [id, name]); }
+  return [...found.values()];
+}
 export const driverNames = drivers => [...new Set((drivers ?? []).map(driver => clean(driver?.name)).filter(Boolean))].sort((a, b) => a.localeCompare(b));
 
 // The locations the person may choose, by their names.
@@ -132,7 +139,7 @@ export function shiftRow(doc) {
 }
 
 // What is checked against the masters before an entry is saved, and the vehicle number as the Equipment Master writes it.
-export function checkFuelIssue(actor, data, vehicles, breakdowns = []) {
+export function checkFuelIssue(actor, data, vehicles, breakdowns = [], people = []) {
   const fail = message => { throw Error(message); };
   const location = clean(data.location);
   if (!location) fail('Select the location.');
@@ -155,5 +162,7 @@ export function checkFuelIssue(actor, data, vehicles, breakdowns = []) {
     if (!found.loc) fail(found.no + ' has no Current location in the Equipment Master, so it cannot be issued diesel. Set its Current location in the Equipment Master, then save again.');
     if (!sameLocation(found.loc, location)) fail(found.no + ' is at ' + found.loc + ' in the Equipment Master, not ' + location + '. Choose a ' + location + ' vehicle, or update its Current location in the Equipment Master.');
   }
-  return { ...data, location, storage, vehicle: found ? found.no : vehicle };
+  // An employee ID typed as the driver is saved as that person's name.
+  const person = personById(people, data.driver);
+  return { ...data, location, storage, vehicle: found ? found.no : vehicle, ...(person ? { driver: person.name } : {}) };
 }

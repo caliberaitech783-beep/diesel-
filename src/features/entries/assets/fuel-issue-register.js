@@ -1,6 +1,7 @@
 // Vehicle fuel issue · Diesel Issue Register: Scan & Review of a shift's stock card, and Manual Entry.
 // Vehicles and drivers come from the Pulse Equipment and Driver Masters, bowsers and tanks from the Storage Location Master,
 // stock from the GRNs and transfers into each storage. Saving goes to Diesel; nothing here is sample data.
+import { looksLikeId, personById } from './driver-ids.js';
 {
 const root = document.querySelector('#fir');
 if (root) {
@@ -89,13 +90,31 @@ const eqOptions = () => { $('eqList').innerHTML = VEH.filter(v => atLoc(v, $('h_
 eqOptions(); $('h_loc').addEventListener('change', eqOptions);
 // The Driver Master for the scanned lines: the drivers linked to the line's vehicle come first (the latest on top), then
 // every other driver. A name not in the master can still be typed, and a blank name is never filled in on its own.
+const PEOPLE = D.people ?? [], idsOf = new Map();
+for (const [id, name] of PEOPLE) idsOf.set(name, idsOf.has(name) ? idsOf.get(name) + ', ' + id : id);
 const drvOption = new Map([...$('drvList').options].map(option => [option.value, option]));
 const drvList = drvOption.size ? ' list="drvList" data-smart' : '';
 function driverOptions(vehicle) {
   const linked = (findVeh(vehicle)?.drvs ?? []).filter(name => drvOption.has(name));
-  for (const [name, option] of drvOption) option.label = linked.includes(name) ? 'Drives ' + vehicle + (name === linked[0] ? ' · latest' : '') : driverVehicle.get(name) ? 'Drives ' + driverVehicle.get(name) : '';
+  for (const [name, option] of drvOption) option.label = [idsOf.get(name), linked.includes(name) ? 'Drives ' + vehicle + (name === linked[0] ? ' · latest' : '') : driverVehicle.get(name) ? 'Drives ' + driverVehicle.get(name) : ''].filter(Boolean).join(' · ');
   $('drvList').replaceChildren(...linked.map(name => drvOption.get(name)), ...[...drvOption].filter(([name]) => !linked.includes(name)).map(([, option]) => option));
 }
+// An employee ID left in a driver box is replaced by the person's name. The Employee Master is asked when the Driver
+// Master on this page does not have the ID; the box is left alone if it was changed meanwhile.
+async function nameFromId(box) {
+  const typed = box.value.trim(); if (!looksLikeId(typed)) return;
+  let person = personById(PEOPLE, typed), asked = false;
+  if (!person) try {
+    const response = await fetch('/entries/fuel-issue/person.json?id=' + encodeURIComponent(typed), { headers: { Accept: 'application/json' } });
+    if (response.ok) { person = (await response.json()).person; asked = true; }
+  } catch { /* The save looks the ID up again. */ }
+  if (!box.isConnected) { const line = R.find(row => row.op === typed); box = line && document.querySelector('#rows tr[data-i="' + line.id + '"] [data-k=op]'); }
+  if (!box || box.value.trim() !== typed) return;
+  if (person) { box.value = person.name; box.dispatchEvent(new Event('input', { bubbles: true })); if (box.id === 'm_drv' && $('m_drvH')) $('m_drvH').textContent = person.id + ' · from the ' + (asked ? 'Employee' : 'Driver') + ' Master'; }
+  else if (asked && box.id === 'm_drv') { box.dataset.id = typed; driverNote(); }
+}
+// Before the line redraws itself (capture). An answer from the Employee Master comes after that, to the line's new box.
+document.addEventListener('change', event => { if (event.target.matches?.('#rows [data-k=op], #mview [data-k=op], #h_driver')) nameFromId(event.target); }, true);
 // Runs before the box opens its list.
 document.addEventListener('focus', event => {
   if (!drvOption.size || !event.target.matches?.('#rows [data-k=op], #mview [data-k=op], #h_driver')) return;
@@ -502,7 +521,15 @@ function typeahead(input, items, id) {
 typeahead($('m_veh'), () => VEH.filter(v => atLoc(v, $('m_loc').value)).map(v => ({ value: v.no, note: [v.type, v.reg].filter(Boolean).join(' · '), warn: v.down ? 'Breakdown · OTP needed' : '',
   find: [v.no, v.reg, v.type].join(' ').toLowerCase().replace(/[\s\-./]+/g, '') })), 'm_vehTa');
 // The drivers the Driver Master links to the chosen vehicle, the latest first. A vehicle with none: the name is typed.
-typeahead($('m_drv'), () => (V()?.drvs ?? []).map((name, i) => ({ value: name, note: i === 0 ? 'Latest' : '', find: String(name).toLowerCase().replace(/[\s\-./]+/g, '') })), 'm_drvTa');
+// An employee ID can be typed instead: everyone in the Driver Master is then searched by ID, the exact one first.
+const squash = text => String(text ?? '').toLowerCase().replace(/[\s\-./]+/g, '');
+typeahead($('m_drv'), () => {
+  const typed = $('m_drv').value.trim(), linked = (V()?.drvs ?? []).map((name, i) => ({ value: name, note: i === 0 ? 'Latest' : '', find: squash(name) }));
+  if (!/\d/.test(typed)) return linked;
+  const exact = personById(PEOPLE, typed), rest = PEOPLE.filter(([id]) => id !== exact?.id && squash(id).includes(squash(typed)));
+  return [...(exact ? [[exact.id, exact.name]] : []), ...rest].map(([id, name]) => ({ value: name, note: id, find: squash(id) + squash(typed) }));
+}, 'm_drvTa');
+
 function setShift(s) { mShift = s; document.querySelectorAll('#m_shift button').forEach(b => { b.classList.toggle('on', b.dataset.s === s); b.setAttribute('aria-checked', b.dataset.s === s); }); clr($('m_shift')); renderList(); stockInfo(); }
 setShift(new Date().getHours() < 14 ? 'Morning' : 'Evening');
 $('m_shift').onclick = e => { const b = e.target.closest('button'); if (b) setShift(b.dataset.s); $('m_shift').focus(); };
@@ -520,7 +547,7 @@ function onVehicle() {
   if (v && v.drv && (!$('m_drv').value || $('m_drv').dataset.auto)) { $('m_drv').value = v.drv; $('m_drv').dataset.auto = '1'; }
   else if ($('m_drv').dataset.auto && !v?.drv) { $('m_drv').value = ''; delete $('m_drv').dataset.auto; }
   // No driver linked to the vehicle in the Driver Master: the name is typed by hand.
-  $('m_drv').placeholder = v && !(v.drvs ?? []).length ? 'No driver linked · type the name' : 'Fills from vehicle';
+  $('m_drv').placeholder = v && !(v.drvs ?? []).length ? 'Type the employee ID or name' : 'Fills from vehicle, or type the ID';
   driverNote();
   $('m_vehH').innerHTML = v ? `<b>${esc(v.type || v.name || 'Equipment Master')}</b>${v.loc ? ' · ' + esc(v.loc) : ''}` : '&nbsp;';
   $('m_kmrH').innerHTML = L.kmr != null ? `Last <b>${fmt(L.kmr, 1)}</b> · ${esc(dmy(L.kmrAt))}` : '&nbsp;';
@@ -529,12 +556,16 @@ function onVehicle() {
 }
 ['m_kmr', 'm_hmr'].forEach(k => $(k).addEventListener('input', () => { clr($('m_kmr')); clr($('m_hmr')); calc(); }));
 $('m_veh').addEventListener('input', onVehicle);
-$('m_drv').addEventListener('input', () => { delete $('m_drv').dataset.auto; clr($('m_drv')); driverNote(); });
+$('m_drv').addEventListener('input', () => { delete $('m_drv').dataset.auto; delete $('m_drv').dataset.id; clr($('m_drv')); driverNote(); });
+$('m_drv').addEventListener('change', () => nameFromId($('m_drv')));
 // A driver the Driver Master links to another vehicle is allowed, with a warning.
 function driverNote() {
   const v = V(), name = $('m_drv').value.trim(), other = name && driverVehicle.get(name), note = $('m_drvH');
   if (!note) return;
-  if (v && !(v.drvs ?? []).length && !name) note.textContent = 'No driver linked to ' + v.no + ' in the Driver Master';
+  const person = personById(PEOPLE, name), missing = $('m_drv').dataset.id;
+  if (person) note.textContent = person.id + ' · ' + person.name;
+  else if (missing) note.innerHTML = '<span class="warn">⚠ No one has employee ID ' + esc(missing) + ' in the Driver or Employee Master. Check it, or type the name.</span>';
+  else if (v && !(v.drvs ?? []).length && !name) note.textContent = 'No driver linked to ' + v.no + ' in the Driver Master';
   else if (v && other && other !== v.no && !(v.drvs ?? []).includes(name)) note.innerHTML = '<span class="warn">⚠ ' + esc(name) + ' drives ' + esc(other) + ' in the Driver Master</span>';
   else note.textContent = '';
 }
