@@ -851,6 +851,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     ? all().find(row=>row.id!==doc.id && stockTypes.includes(row.type) && row.status!=='Draft' && row.status!=='Superseded'
       && (row.site===doc.site || [row.data?.fromSite,row.data?.toSite,row.data?.location].includes(doc.site)) && String(row.created)>String(doc.created))
     : undefined;
+  const madeByLogin = (doc,actor) => Boolean(doc.makerLogin) && doc.makerLogin===String(actor?.login??'').trim().toLowerCase();
   // Why this person cannot edit or delete this entry now, or nothing when they can. Only the last stage of a chain can
   // be changed: an entry another entry was made from is changed only after that later entry is deleted.
   function changeRefusal(doc,actor,{admin=false,verb='changed'}={}) {
@@ -860,7 +861,10 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     const anyBuyer=doc.type==='E4' && entryRole(actor)==='Procurement Executive';
     // Every Pulse user who can open a Vehicle fuel issue may edit or delete it, whoever made it.
     const anyUser=doc.type==='E11';
-    if (!(admin || doc.maker===actor.id || anyBuyer || anyUser || (madeBySystem && byId[doc.type].maker===entryRole(actor))))
+    // A site role's ID changes with the site and role chosen, so the person's own login also says who made an entry. Only for
+    // deleting: an entry reopened to edit is saved from the site and role it was made in.
+    const own=verb==='deleted' && madeByLogin(doc,actor);
+    if (!(admin || doc.maker===actor.id || own || anyBuyer || anyUser || (madeBySystem && byId[doc.type].maker===entryRole(actor))))
       return name+' was not '+verb+' because only the person who made it, or a Diesel administrator, can do that. Ask '+(doc.createdBy||'that person')+' or an administrator.';
     const user=usedBy(doc);
     if (user) return name+' was not '+verb+' because '+named(user)+' was made from it. Delete that later entry first, then come back to this one.';
@@ -1043,7 +1047,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     check(doc && doc.type==='E9','This entry is no longer there. It may already have been deleted. Refresh the list.');
     const kind=isFreightAdvice(doc)?'Freight Advice':'debit note';
     const name=doc.number?'The '+kind+' '+formatIndentNumber(doc.number):'This draft '+kind;
-    check(admin || doc.maker===actor.id,name+' was not deleted because only the person who made it, or a Diesel administrator, can delete it. Ask '+(doc.createdBy||'that person')+' or an administrator to delete it.');
+    check(admin || doc.maker===actor.id || madeByLogin(doc,actor),name+' was not deleted because only the person who made it, or a Diesel administrator, can delete it. Ask '+(doc.createdBy||'that person')+' or an administrator to delete it.');
     check(!closed(doc.site,doc.day),name+' was not deleted because the month of its date is closed. A closed month cannot be changed.');
     return {doc,vouchers:deleteFreightAdvice(doc)};
   }

@@ -152,7 +152,7 @@ test('Azure requires Pulse and denies direct master access outside the explicit 
 });
 
 test('the Pulse usernames given full access are let in even when Diesel is limited to listed logins', async t => {
-  for (const [login, status] of [['SuyogPatil', 'in'], ['prafulgunde', 'in'], ['someoneelse', 403]]) {
+  for (const [login, status] of [['SuyogPatil', 'in'], ['prafulgunde', 'in'], ['Praful', 'in'], ['someoneelse', 403]]) {
     const app = createApp({
       env: { WEBSITE_SITE_NAME: 'diesel', DIESEL_ACCESS_MODE: 'guest', DIESEL_ALLOWED_PULSE_LOGINS: '', DIESEL_PULSE_ACCESS: 'listed', DIESEL_SSO_CLIENT_SECRET: 's'.repeat(43) },
       fetcher: async () => Response.json({ profile: { login, name: login } }),
