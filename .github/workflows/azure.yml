@@ -93,7 +93,7 @@ jobs:
               if curl --silent --max-time 10 -o /dev/null -w '%{http_code} %{redirect_url}\n' "$origin/api/sign-in/start" |
                 grep -Eq '^303 https://pulse\.cmll\.in/\?dieselSignIn=1&state=[A-Za-z0-9_-]{43}&code_challenge=[A-Za-z0-9_-]{43}$' &&
                 [ "$(curl --silent --max-time 10 -o /dev/null -w '%{http_code}' "$origin/records?master=account-master")" = 303 ]; then
-                curl --silent --max-time 10 "$origin/healthz" | jq -c '{fuelIssueCleanup}'
+                curl --silent --max-time 10 "$origin/healthz" | jq -c '{fuelIssueCleanup,entriesRefiled}'
                 exit 0
               fi
             fi

@@ -1,3 +1,4 @@
+import { homeSite, homedTypes } from './entry-home.mjs';
 import { freightAdviceVouchers, isFreightAdvice } from './freight-advice.mjs';
 import { referenceTexts } from './document-references.mjs';
 import { randomUUID } from 'node:crypto';
@@ -663,6 +664,8 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
         doc.status='Draft';
         if (action==='Submit' || saveIndent) {
           doc.data=validateFields(formOf(doc),doc.data);
+          // Filed, and numbered, under the site of the Location on the form.
+          if (!siteFor && homeSite(doc)!==doc.site) { doc.site=homeSite(doc); checkLocks(doc); }
           if (config) {
             const problem=reasonError(doc,config.reasons);
             check(!problem,problem);
@@ -704,7 +707,10 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
         check(!refusal,refusal);
         checkLocks(doc);
         // A Vehicle fuel issue reopened by another user opens as theirs to save; who first made it is kept.
-        if (doc.type==='E11') { releaseFuelIssue(doc,actor,'Reopened for editing'); if (doc.maker!==actor.id) { doc.result={...doc.result,editedFrom:doc.maker}; doc.maker=actor.id; } }
+        // homeId: this person's ID at the site the entry is filed under, where its form opens.
+        if (doc.type==='E11') releaseFuelIssue(doc,actor,'Reopened for editing');
+        const editor=actor.homeId??actor.id;
+        if (homedTypes.includes(doc.type) && doc.maker!==editor) { doc.result={...doc.result,editedFrom:doc.maker}; doc.maker=editor; }
         // A reopened indent keeps its place in the indent list (as Draft) until it is saved again.
         if (doc.type==='E1') doc.reopened=true;
         doc.status='Draft';doc.stage=0;log='Reopened for editing';
