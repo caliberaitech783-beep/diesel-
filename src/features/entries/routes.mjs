@@ -764,8 +764,10 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
   router.get('/file/:id',(req,res)=>{
     try {
       const actor = req.dieselActor;
-      const f=store.file(req.params.id,actor.site);
-      if (!canRead(store.read(f.doc,actor.site),actor)) return res.sendStatus(404);
+      // A file opens wherever its record does: at the site worked in, or at another site this person may open.
+      const home=store.whereIs(store.fileOf(req.params.id))?.site, site=home&&placesOf(actor).has(home)?home:actor.site;
+      const f=store.file(req.params.id,site);
+      if (!canRead(store.read(f.doc,site),{...actor,site})) return res.sendStatus(404);
       res.attachment(f.name).type(f.mime).send(Buffer.from(f.bytes));
     }
     catch { res.sendStatus(404); }

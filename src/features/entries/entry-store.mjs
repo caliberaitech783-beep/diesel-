@@ -1130,5 +1130,6 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
         return lastAction ? {...named,meta:{...lastAction,...(shift ? {shift:shift.name} : {})}} : named;
       }),
     roleName,rememberName,knownName,learnNames,routeSchedule,
+    fileOf:id=>db.prepare('SELECT doc FROM entry_review_files WHERE id=?').get(id)?.doc,
     file(id,site) { const f=db.prepare('SELECT * FROM entry_review_files WHERE id=?').get(id);check(f,'Attachment unavailable.');read(f.doc,site);return f; }};
 }

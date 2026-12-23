@@ -44,9 +44,9 @@ export function grnFields(actor, doc, meta, rows) {
   const input = (key, label, placeholder, { required = false, type = 'text', attrs = '' } = {}) =>
     `<label><span>${esc(label)}${required ? star : ''}</span><input name="${key}" type="${type}"${required ? ' data-required="true"' : ''}${type === 'number' ? ' min="0" step="any" inputmode="decimal"' : ''} ${attrs} placeholder="${esc(placeholder)}" value="${esc(d[key] ?? '')}"></label>`;
   const linked = key => sourceChoices(field(key), doc, rows, actor).map(row => [row.id, formatIndentNumber(row.number) + (row.data.supplier ? ' · ' + row.data.supplier : '')]);
-  const file = (key, label) => {
+  const file = (key, label, required = false) => {
     const saved = Array.isArray(d[key]) ? d[key] : [];
-    return `<label class="grn-upload"><span>${esc(label)}</span><input type="file" name="${key}" accept="image/png,image/jpeg,application/pdf" multiple data-saved="${esc(JSON.stringify(saved))}">
+    return `<label class="grn-upload"><span>${esc(label)}${required ? star : ''}</span><input type="file" name="${key}" accept="image/png,image/jpeg,application/pdf" multiple data-saved="${esc(JSON.stringify(saved))}">
       <small>${saved.length ? esc(saved.map(item => item.name).join(', ')) : 'PDF, JPG, PNG · up to 5 MB each'}</small></label>`;
   };
   // Storage Allocation lists the storage locations of the Site chosen at the top: the site that receives the diesel
@@ -133,7 +133,7 @@ export function grnFields(actor, doc, meta, rows) {
       <div class="grn-tbl-foot"><button type="button" class="grn-btn" data-add-row="storage">＋ Add Allocation</button>
         <output class="grn-alloc">Allocated <b data-grn="allocatedQty">0.00</b> of <b data-grn="allocNeed">0.00</b> L <span class="grn-st" data-grn-status></span></output></div>
       <input type="hidden" name="storage" value="${esc(JSON.stringify(allocations))}">`)}
-    ${panel('07', 'Attachments', 'PDF, JPG, PNG · up to 5 MB each', `<div class="grn-drops">${file('unloadingSlip', 'Unloading Slip')}${file('invoiceFile', 'Invoice')}</div>`)}
+    ${panel('07', 'Attachments', 'PDF, JPG, PNG · up to 5 MB each', `<div class="grn-drops">${file('unloadingSlip', 'Unloading Slip', true)}${file('invoiceFile', 'Invoice')}</div>`)}
     </div><p class="grn-hint">Fields marked ${star} are required</p></div>`;
 }
 

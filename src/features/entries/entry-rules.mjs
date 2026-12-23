@@ -26,7 +26,7 @@ export function validateFields(type,input) {
     const raw = input[field.key] ?? field.default;
     if (field.type === 'file') {
       if (raw?.length) data[field.key] = raw;
-      else requireValue(field.optional,'Add ' + field.label.toLowerCase() + '.');
+      else requireValue(field.optional,field.missing ?? 'Add ' + field.label.toLowerCase() + '.');
       continue;
     }
     if (field.type === 'rows') {

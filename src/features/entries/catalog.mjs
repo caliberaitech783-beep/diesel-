@@ -96,7 +96,7 @@ export const entries = [
     {key:'materials',label:'Material details',type:'rows',columns:[text('material','Material name'),number('invoiceQty','Diesel invoice qty (L)'),number('receivedQty','Diesel received qty (L)'),number('rate','Diesel rate (₹/L)')]},
     {key:'storage',label:'Storage allocation',type:'rows',columns:[text('storage','Storage location'),number('litres','Diesel qty (L)')]},
     text('inspectionNo','Inspection No.',true),{...date('inspectionDate','Inspection date'),optional:true},number('acceptedQty','Accepted qty (L)',true),text('inspector','Inspector',true),
-    {...photo('unloadingSlip','Unloading slip'),optional:true},{...photo('invoiceFile','Invoice'),optional:true}]],
+    {...photo('unloadingSlip','Unloading slip'),missing:'The GRN was not saved: the Unloading Slip is not attached. Choose it (PDF, JPG or PNG, up to 5 MB) under Attachments, then save again.'},{...photo('invoiceFile','Invoice'),optional:true}]],
   // The Purchase Bill & Pass form: the bill of one posted GRN, saved first and then passed. Bill quantity, rate and invoice
   // discount belong to bills matched before that form and stay readable on them.
   ['E8','Purchase bill','Money','Accounts Executive',[grn,documentTypeField('E8'),text('location','Location',true),text('party','Party name',true),text('bill','Bill No.'),date('billDate','Bill date'),
