@@ -3,21 +3,21 @@ import test from 'node:test';
 import { cstPercent, rateSheet, rateProblem } from './assets/diesel-rate-formula.mjs';
 import { ratePeriods } from './rate-periods.mjs';
 
-test('the Rate Master follows the template: typed CST %, CST amount to 4 decimals, Landed Rate, then gross and net landed cost', () => {
+test('the Rate Master follows the template: typed CST %, VAT not rounded before the Landed Rate, then gross and net landed cost', () => {
   assert.equal(cstPercent, 14.9, 'a rate saved before CST (%) had a box was worked at 14.9%');
-  // CST = 14.9% of (117.22176 + 1.8 + 2 + 0 + 4) = 18.62824224, rounded to 4 decimals.
+  // CST = 14.9% of (117.22176 + 1.8 + 2 + 0 + 4) = 18.62824224.
   const sheet = { basic: '117.22176', excise: '1.8', additionalExcise: '2', specialExcise: '0', aid: '4', cstRate: '14.9', freight: '5.90', postSaleDiscount: '0', basis: 'EXMI' };
   // Gross and net landed cost take VAT at its VAT %, with every other term.
-  assert.deepEqual(rateSheet(sheet), { cst: 18.6282, landed: 143.64996, gross: 143.64996, net: 149.54996 });
-  assert.equal(rateSheet({ ...sheet, cstRate: '5' }).cst, 6.2511, 'the CST percent is the one typed');
+  assert.deepEqual(rateSheet(sheet), { cst: 18.6282422, landed: 143.6500022, gross: 143.6500022, net: 149.5500022 });
+  assert.equal(rateSheet({ ...sheet, cstRate: '5' }).cst, 6.251088, 'the CST percent is the one typed');
   assert.equal(rateSheet({ ...sheet, cstRate: '' }).cst, 0, 'a blank CST percent means no CST');
   // The discount on basic price comes off the Landed Rate, not off the amount CST is worked on.
-  assert.deepEqual(rateSheet({ ...sheet, discount: '1.65' }), { cst: 18.6282, landed: 141.99996, gross: 141.99996, net: 147.89996 });
+  assert.deepEqual(rateSheet({ ...sheet, discount: '1.65' }), { cst: 18.6282422, landed: 142.0000022, gross: 142.0000022, net: 147.9000022 });
   for (const discountType of ['Post sale', 'Delivered']) {
-    assert.deepEqual(rateSheet({ ...sheet, discountType, postSaleDiscount: '2' }), { cst: 18.6282, landed: 143.64996, gross: 141.64996, net: 147.54996 });
+    assert.deepEqual(rateSheet({ ...sheet, discountType, postSaleDiscount: '2' }), { cst: 18.6282422, landed: 143.6500022, gross: 141.6500022, net: 147.5500022 });
   }
   assert.equal(rateSheet({ ...sheet, postSaleDiscount: '2' }), null, 'an amount needs its type');
-  assert.deepEqual(rateSheet({ ...sheet, basis: 'Delivered' }), { cst: 18.6282, landed: 143.64996, gross: 143.64996, net: 143.64996 }, 'a Delivered price has no freight');
+  assert.deepEqual(rateSheet({ ...sheet, basis: 'Delivered' }), { cst: 18.6282422, landed: 143.6500022, gross: 143.6500022, net: 143.6500022 }, 'a Delivered price has no freight');
   assert.deepEqual(rateSheet({ basic: 100 }), { cst: 0, landed: 100, gross: 100, net: 100 }, 'every box but the basic rate may be left blank');
   for (const invalid of [{ ...sheet, basic: '0' }, { ...sheet, basic: '' }, { ...sheet, excise: '-1' }, { ...sheet, aid: 'x' }, { ...sheet, cstRate: '101' },
     { ...sheet, discount: '500' }, { ...sheet, discountType: 'Post sale', postSaleDiscount: '500' }, { ...sheet, freight: '-1' }]) {
@@ -27,6 +27,12 @@ test('the Rate Master follows the template: typed CST %, CST amount to 4 decimal
   assert.equal(rateProblem({ ...sheet, discount: '500' }), 'The discount on basic price cannot be more than the basic rate.');
   assert.equal(rateProblem({ ...sheet, postSaleDiscount: '2' }), 'Choose the discount type for the discount amount.');
   assert.equal(rateProblem(sheet), '');
+});
+
+test('the owner’s sheet of 23-12-2026: 35,000 L at the Landed Rate comes to the sheet’s total', () => {
+  const sheet = rateSheet({ basic: '91.02726', discount: '0', excise: '1.8', additionalExcise: '2', specialExcise: '0', aid: '4', cstRate: '14.9', discountType: 'Post sale', postSaleDiscount: '11', freight: '4.25', basis: 'EXMI' });
+  assert.deepEqual([sheet.landed, sheet.gross, sheet.net], [113.5525217, 102.5525217, 106.8025217]);
+  assert.equal(Math.round(sheet.landed * 35000 * 100) / 100, 3974338.26);
 });
 
 test('a new rate closes the earlier open rate the day before it starts, and a real overlap is refused', () => {

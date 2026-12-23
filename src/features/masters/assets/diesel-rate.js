@@ -7,12 +7,12 @@ const inputs = { basic: control('basic-rate'), discount: control('rate-discount'
   freight: control('transport-rate') };
 const basis = document.querySelector('[name="Price basis (EXMI / Delivered)"]');
 const from = document.querySelector('[name="Effective from"]'), to = document.querySelector('[name="Effective to"]');
-const outputs = { cst: control('cst'), landed: control('worked-out-rate'), gross: control('landed-cost'), net: control('net-landed-cost') };
+const outputs = { landed: control('worked-out-rate'), gross: control('landed-cost'), net: control('net-landed-cost') };
 const landedNote = hintOf(outputs.landed), landedInstruction = landedNote?.textContent ?? '';
-const cstNote = hintOf(outputs.cst), cstInstruction = cstNote?.textContent ?? '';
 const breakup = document.getElementById('rm-breakup');
 const f4 = n => (Number(n) || 0).toFixed(4);
-const f5 = n => (Number(n) || 0).toFixed(5);
+// The Landed Rate and the landed costs: 5 to 7 decimals, as on the owner's sheet (113.5525217).
+const f7 = n => (Number(n) || 0).toFixed(7).replace(/0{1,2}$/, '');
 const num = input => parseFloat(input?.value) || 0;
 const say = (input, text, bad = false) => { const note = hintOf(input); if (note) { note.textContent = text || ' '; note.classList.toggle('rm-bad', bad); } };
 if (inputs.cstRate) inputs.cstRate.placeholder = 'e.g. 14.9';
@@ -37,16 +37,14 @@ function showRates() {
   const values = Object.fromEntries(Object.entries(inputs).map(([name, input]) => [name, input?.value]));
   values.basis = basis?.value;
   const result = rateSheet(values);
-  for (const [name, output] of Object.entries(outputs)) if (output) output.value = result ? (name === 'cst' ? f4 : f5)(result[name]) : '';
-  if (landedNote) landedNote.textContent = result && !breakup ? `₹${f5(result.landed)} per litre` : landedInstruction;
-  const duties = num(inputs.basic) + num(inputs.excise) + num(inputs.additionalExcise) + num(inputs.specialExcise) + num(inputs.aid);
-  if (cstNote) cstNote.textContent = result && inputs.cstRate?.value ? `${num(inputs.cstRate)}% of ₹ ${f4(duties)} = ₹ ${f4(duties * num(inputs.cstRate) / 100)} → rounded ₹ ${f4(result.cst)}` : cstInstruction;
+  for (const [name, output] of Object.entries(outputs)) if (output) output.value = result ? f7(result[name]) : '';
+  if (landedNote) landedNote.textContent = result && !breakup ? `₹${f7(result.landed)} per litre` : landedInstruction;
   if (breakup) {
     const disc = num(inputs.postSaleDiscount), freight = delivered ? 0 : num(inputs.freight);
     breakup.innerHTML = result ? [['Basic', num(inputs.basic)], ['− Disc. on basic', num(inputs.discount)], ['+ Excise', num(inputs.excise)], ['+ Addl. Excise', num(inputs.additionalExcise)],
       ['+ SAED', num(inputs.specialExcise)], ['+ AID', num(inputs.aid)], ['+ VAT ' + num(inputs.cstRate) + '%', result.cst], ['= Landed', result.landed],
       ['− Discount' + (type ? ' (' + type + ')' : ''), disc], ['= Gross Landed', result.gross], ['+ Freight', freight], ['= Net Landed', result.net]]
-      .map(([label, value]) => `<span>${label}: <b>${/Landed/.test(label) ? f5(value) : f4(value)}</b></span>`).join('<span class="rm-pipe">|</span>')
+      .map(([label, value]) => `<span>${label}: <b>${/Landed/.test(label) ? f7(value) : f4(value)}</b></span>`).join('<span class="rm-pipe">|</span>')
       : `<span class="field-hint">${inputs.basic?.value ? 'Check the figures: a rate cannot be negative and the landed cost must stay above 0.' : 'Enter Basic rate to see the cost break-up.'}</span>`;
   }
 }
@@ -110,11 +108,11 @@ const cst = row => vatOf(row, '(%)') !== '' ? vatOf(row, '(%)') : vatOf(row, '(�
       <td><b>${esc(row.code)}</b></td><td>${esc(v(row, 'Location') || '-')}</td><td>${esc(v(row, 'Supplier'))}</td><td>${esc(v(row, 'Depot'))}</td><td>${esc(v(row, 'Price basis (EXMI / Delivered)'))}</td>
       <td>${dmy(v(row, 'Effective from'))}</td><td>${v(row, 'Effective to') ? dmy(v(row, 'Effective to')) : 'Open'}</td>
       ${['Basic rate (₹/Ltr)', 'Discount (₹/Ltr) on Basic price', 'Excise duty (₹/Ltr)', 'Additional Excise duty (₹/Ltr)', 'Special Additional Excise duty (₹/Ltr)', 'AID (₹/Ltr)'].map(key => `<td class="n">${f4(v(row, key))}</td>`).join('')}
-      <td class="n">${esc(cst(row))}</td><td class="n">${f4(vatOf(row, '(₹/Ltr)'))}</td><td class="n"><b>${f5(v(row, 'Landed Rate (₹/Ltr)'))}</b></td>
-      <td class="n">${f4(v(row, 'Discount amount (₹/Ltr)'))}</td><td class="n">${f4(v(row, 'Freight rate (₹/Ltr)'))}</td><td class="n"><b>${f5(v(row, 'Net landed cost (₹/Ltr)'))}</b></td>
+      <td class="n">${esc(cst(row))}</td><td class="n"><b>${f7(v(row, 'Landed Rate (₹/Ltr)'))}</b></td>
+      <td class="n">${f4(v(row, 'Discount amount (₹/Ltr)'))}</td><td class="n">${f4(v(row, 'Freight rate (₹/Ltr)'))}</td><td class="n"><b>${f7(v(row, 'Net landed cost (₹/Ltr)'))}</b></td>
       <td><span class="rm-tag ${s === 'Active' ? 'a' : s === 'Future' ? 'f' : 'x'}">${s}</span></td>
       <td class="rm-links"><a class="rm-lnk" href="${esc(link(row.id))}">Edit</a><button type="button" class="rm-lnk" data-copy="${esc(row.id)}">Copy</button><a class="rm-lnk d" href="${esc(link(row.id))}&amp;delete=1">Delete</a></td></tr>`; }).join('')
-      : `<tr><td colspan="21" class="rm-empty">${register.length ? 'No rates match this search' : 'No rates saved yet'}</td></tr>`;
+      : `<tr><td colspan="20" class="rm-empty">${register.length ? 'No rates match this search' : 'No rates saved yet'}</td></tr>`;
   }
   text.addEventListener('input', render); state.addEventListener('change', render); render();
   // A new rate starts effective from today, as on the template.

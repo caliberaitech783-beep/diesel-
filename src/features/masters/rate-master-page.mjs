@@ -8,15 +8,14 @@ const shown = {
   'Price basis (EXMI / Delivered)': { help: ' ' },
   'Effective to': { help: 'Blank = valid until next rate.' },
   'Special Additional Excise duty (₹/Ltr)': { label: 'Spl. Addl. Excise duty (₹/Ltr)' },
-  'VAT (%)': { help: 'VAT rate in percent. VAT amount is rounded to 4 decimals.' },
-  'VAT (₹/Ltr)': { label: 'VAT amount (₹/Ltr)' },
+  'VAT (%)': { help: 'VAT rate in percent, on Basic plus the duties and AID.' },
   'Discount type': { help: ' ' },
   'Discount amount (₹/Ltr)': { help: ' ' },
   'Freight rate (₹/Ltr)': { help: ' ' },
 };
 const supplierFields = ['Location', 'Supplier', 'Depot', 'Price basis (EXMI / Delivered)', 'Effective from', 'Effective to'];
 const componentFields = ['Basic rate (₹/Ltr)', 'Discount (₹/Ltr) on Basic price', 'Excise duty (₹/Ltr)', 'Additional Excise duty (₹/Ltr)',
-  'Special Additional Excise duty (₹/Ltr)', 'AID (₹/Ltr)', 'VAT (%)', 'VAT (₹/Ltr)', 'Landed Rate (₹/Ltr)', 'Discount type', 'Discount amount (₹/Ltr)',
+  'Special Additional Excise duty (₹/Ltr)', 'AID (₹/Ltr)', 'VAT (%)', 'Landed Rate (₹/Ltr)', 'Discount type', 'Discount amount (₹/Ltr)',
   'Freight rate (₹/Ltr)', 'Gross landed cost (₹/Ltr)', 'Net landed cost (₹/Ltr)'];
 
 export function rateMasterContent({ master, record, renderField, editable, actions, register = [], home, history, extras = '', formOpen, fileMenu = '', rateId }) {
@@ -56,7 +55,7 @@ export function rateMasterContent({ master, record, renderField, editable, actio
     <div class="rm-body">
       <div class="rm-filters"><input id="rm-ftext" placeholder="Search supplier / depot / location" aria-label="Search rates"><select id="rm-fstatus" aria-label="Status"><option value="">All status</option><option>Active</option><option>Future</option><option>Expired</option></select></div>
       <div class="rm-scroll"><table><thead><tr><th>Rate ID</th><th>Location</th><th>Supplier</th><th>Depot</th><th>Basis</th><th>From</th><th>To</th>
-        <th class="n">Basic</th><th class="n">Disc.</th><th class="n">Excise</th><th class="n">Addl.</th><th class="n">SAED</th><th class="n">AID</th><th class="n">VAT %</th><th class="n">VAT Amt</th>
+        <th class="n">Basic</th><th class="n">Disc.</th><th class="n">Excise</th><th class="n">Addl.</th><th class="n">SAED</th><th class="n">AID</th><th class="n">VAT %</th>
         <th class="n">Landed</th><th class="n">Disc. Amt</th><th class="n">Freight</th><th class="n">Net Landed</th><th>Status</th><th></th></tr></thead>
         <tbody id="rm-body"></tbody></table></div>
     </div>
