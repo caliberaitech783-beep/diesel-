@@ -1,5 +1,6 @@
 import { pulseMasters } from './pulse-master-catalog.mjs';
 import { canonicalSite } from './site-names.mjs';
+import { idKey, looksLikeId, sameId } from '../entries/assets/driver-ids.js';
 
 const maximumRecords = 50_000;
 const text = value => (typeof value === 'string' || typeof value === 'number' ? String(value) : '')
@@ -36,6 +37,15 @@ export function forSite(master, records, sites) {
   return records.filter(record => keys.has(canonicalSite(record[master.siteColumn])));
 }
 
+// The drivers of a site: those last in its logbook, and those the Employee Master posts there now. A driver moved to a
+// new site is there before the first logbook line is.
+export function driversForSite(master, drivers, employees, sites) {
+  const last = forSite(master, drivers, sites);
+  if (last.length === drivers.length) return drivers;
+  const posted = new Set(forSite({ siteColumn: 'site' }, employees, sites).map(row => idKey(row.empId)).filter(Boolean)), kept = new Set(last);
+  return drivers.filter(row => kept.has(row) || posted.has(idKey(row.empId)));
+}
+
 // Every word must be found somewhere in the record, in any order; spaces, dashes, dots and slashes are ignored, so
 // "S-225", "s225" and "MH34 BZ5159" all find their vehicle.
 const squash = value => String(value ?? '').toLowerCase().replace(/[\s\-./]+/g, '');
@@ -43,7 +53,11 @@ export function matching(master, records, search) {
   const words = String(search ?? '').toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return records;
   // Smart search (theme/assets/smart-search.js), best matches first.
-  return globalThis.dieselSmart.rank(records, record => master.columns.map(([key]) => record[key]).join(' '), search);
+  const found = globalThis.dieselSmart.rank(records, record => master.columns.map(([key]) => record[key]).join(' '), search);
+  if (master.columns[0][0] !== 'empId' || !looksLikeId(search)) return found;
+  // An employee ID puts its person first, whether HR writes it CMPL1274, CMLL1274 or 1274.
+  const person = records.filter(record => sameId(record.empId, search));
+  return [...person, ...found.filter(record => !person.includes(record))];
 }
 // The quick filters of a master: its site column, then the columns it lists (category, status).
 export const quickFilters = master => [...(master.siteColumn ? [[master.siteColumn, 'sites']] : []), ...(master.filters ?? [])];
