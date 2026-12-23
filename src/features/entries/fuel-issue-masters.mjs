@@ -150,7 +150,7 @@ export function checkFuelIssue(actor, data, vehicles, breakdowns = [], people = 
   const vehicle = clean(data.vehicle);
   if (!vehicle) fail('Enter the vehicle number.');
   const found = findVehicle(vehicles, vehicle);
-  // A vehicle under breakdown in BDMS gets no diesel until BDMS releases it.
+  // The breakdowns given here are those that stop the issue: open for more than 24 hours and not allowed by an OTP.
   const down = breakdownOf(vehicle, breakdowns, found?.reg ?? found?.no ?? '');
   if (down) fail(breakdownMessage(vehicle, down));
   if (!found && !clean(data.override)) {

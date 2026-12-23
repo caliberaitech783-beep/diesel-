@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { breakdownMessage, breakdownOf, currentBreakdowns, setBreakdownReader } from './vehicle-breakdowns.mjs';
+import { breakdownMessage, breakdownOf, breakdownsNeedingOtp, currentBreakdowns, setBreakdownReader } from './vehicle-breakdowns.mjs';
 
 test('a vehicle under breakdown in BDMS is found by its door or registration number and refused with the reason', async () => {
   const rows = [{ reference: 'BD-1', door: 'B12', reg: 'MH34AB1234', status: 'In progress', site: 'Jayant OC', since: '2026-12-14T03:00:00.000Z' }];
@@ -17,4 +17,10 @@ test('a vehicle under breakdown in BDMS is found by its door or registration num
   setBreakdownReader(async () => { throw Error('BDMS down'); });
   assert.deepEqual(await currentBreakdowns(), [], 'BDMS out of reach: fuel issue goes on, nothing is refused');
   setBreakdownReader(null);
+});
+
+test('only a breakdown open for more than 24 hours needs the OTP, the oldest first', () => {
+  const now = Date.parse('2026-12-23T12:00:00Z'), at = since => ({ since });
+  const exact = at('2026-12-22T12:00:00.000Z'), over = at('2026-12-22T11:59:59.000Z'), old = at('2026-12-01T00:00:00.000Z'), fresh = at('2026-12-23T11:00:00.000Z'), unknown = at('');
+  assert.deepEqual(breakdownsNeedingOtp([fresh, over, exact, old, unknown], now), [unknown, old, over]);
 });

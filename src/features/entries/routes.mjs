@@ -9,7 +9,7 @@ import { paymentAdvicePdf } from '../payment-advice/payment-advice-pdf.mjs';
 import { recordActionTools } from './record-actions.mjs';
 import { documentReferences } from './document-references.mjs';
 import { quickView } from './quick-view.mjs';
-import { breakdownMessage, breakdownOf, currentBreakdowns } from './vehicle-breakdowns.mjs';
+import { breakdownMessage, breakdownOf, breakdownsNeedingOtp, currentBreakdowns } from './vehicle-breakdowns.mjs';
 import { formatIndentNumber } from './indent-details.mjs';
 import { locationName } from './site-locations.mjs';
 import { entrySiteDirectory } from './entry-sites.mjs';
@@ -444,10 +444,10 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     if (!fuelForm(a)) return next();
     const fleet=await fleetOf(req,true), stock=store.transferStock(), issues=store.fuelIssues(), today=a.businessDay??store.dayFor(a.site);
     const locations=fuelLocations(a);
-    // A vehicle under breakdown in BDMS carries the reason, so the form refuses it before saving.
-    const down=await currentBreakdowns();
+    // A vehicle under breakdown in BDMS for more than 24 hours carries the reason: saving it needs the OTP. A newer breakdown is only named.
+    const open=await currentBreakdowns(), down=breakdownsNeedingOtp(open);
     const vehicles=fleetVehicles(fleet.equipment,fleet.drivers,tankCapacities(masterRows('cost-centre-vehicle-master'))).map(vehicle=>{
-      const row=breakdownOf(vehicle.no,down,vehicle.reg); return row?{...vehicle,down:breakdownMessage(vehicle.no,row)}:vehicle; });
+      const row=breakdownOf(vehicle.no,down,vehicle.reg); return row?{...vehicle,down:breakdownMessage(vehicle.no,row)}:breakdownOf(vehicle.no,open,vehicle.reg)?{...vehicle,downNew:true}:vehicle; });
     a.fuelIssue={ vehicles, drivers:driverNames(fleet.drivers), people:peopleById(fleet.drivers), locations,
       storages:Object.fromEntries(locations.map(location=>[location,fuelStorages(location,stock)])), last:lastReadings(issues),
       entries:issues.filter(doc=>doc.day>=dayBefore(today,7)).map(shiftRow), reading:stockCardAi.enabled, today };
@@ -1010,15 +1010,15 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
       if(req.body.type==='E11' && isFuelIssueData('E11',req.body.data) && ['Submit','Save draft'].includes(req.body.action)) {
         if(!fuelForm(actor)) throw Error('Vehicle fuel issue is entered in the Bowser operator role. Open it from Workspace, New entry.');
         const fleet=await fleetOf(req,false), vehicles=fleetVehicles(fleet.equipment,fleet.drivers);
-        let down=await currentBreakdowns();
-        // A vehicle under breakdown in BDMS can still be given diesel, but only with an OTP the Indent approvers get on Telegram.
+        let down=breakdownsNeedingOtp(await currentBreakdowns());
+        // A vehicle under breakdown in BDMS for more than 24 hours can still be given diesel, but only with an OTP the Indent approvers get on Telegram.
         const listed=vehicles.find(v=>String(v.no).toUpperCase()===String(req.body.data?.vehicle??'').toUpperCase());
         const broken=req.body.action==='Submit'?breakdownOf(req.body.data?.vehicle,down,listed?.reg??''):null;
         if (broken) {
           const otpKey=actor.id+'|'+String(req.body.data.vehicle).toUpperCase(), held=breakdownOtps.get(otpKey), typed=String(req.body.breakdownOtp??'').trim();
           if (held && held.expires>Date.now() && typed && typed===held.code) {
             breakdownOtps.delete(otpKey);
-            down=down.filter(row=>row!==broken);
+            for (let row=broken; row; row=breakdownOf(req.body.data.vehicle,down,listed?.reg??'')) down=down.filter(other=>other!==row);
             req.body.data={...req.body.data,breakdownIssue:{reference:broken.reference??'',status:broken.status??'',since:broken.since??'',otpTo:held.to,at:new Date().toISOString()}};
           } else {
             if (typed) return res.status(409).json({otpRequired:true,error:'That OTP is wrong or has expired. Enter the OTP sent on Telegram, or ask for a new one.'});
@@ -1026,10 +1026,10 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
             if (!people.length||!bot) return res.status(422).json({error:breakdownMessage(req.body.data.vehicle,broken)+' No Indent approver has Telegram linked to receive the OTP, so it cannot be issued now.'});
             const code=String(randomInt(100000,1000000));
             breakdownOtps.set(otpKey,{code,expires:Date.now()+10*60_000,to:people.map(person=>person.name)});
-            const text='🔧 OTP '+code+' to issue diesel to '+req.body.data.vehicle+', under breakdown in BDMS'+(broken.reference?' ('+broken.reference+(broken.status?', '+broken.status:'')+')':'')+'.\n'
+            const text='🔧 OTP '+code+' to issue diesel to '+req.body.data.vehicle+', under breakdown in BDMS for more than 24 hours'+(broken.reference?' ('+broken.reference+(broken.status?', '+broken.status:'')+')':'')+'.\n'
               +'Asked by '+(actor.employee?.name??actor.requestedBy??'a Diesel user')+' at '+(req.body.data.location??actor.site)+' for '+Number(req.body.data.litres||0).toLocaleString('en-IN')+' L.\nValid 10 minutes. Share it only if this issue is allowed.';
             await Promise.all(people.map(person=>bot.send('sendMessage',{chat_id:person.chat,text}).catch(()=>null)));
-            return res.status(409).json({otpRequired:true,error:req.body.data.vehicle+' is under breakdown in BDMS. An OTP was sent on Telegram to '+people.map(person=>person.name).join(', ')+'. Enter it to save.'});
+            return res.status(409).json({otpRequired:true,error:req.body.data.vehicle+' is under breakdown in BDMS for more than 24 hours. An OTP was sent on Telegram to '+people.map(person=>person.name).join(', ')+'. Enter it to save.'});
           }
         }
         req.body.data=checkFuelIssue(actor,req.body.data,vehicles,down,peopleById(fleet.drivers,fleet.employees));
