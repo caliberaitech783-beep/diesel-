@@ -26,11 +26,18 @@ const startingLocations = [
   { name: 'CMPL Chandrapur', region: '', regionCode: '', state: 'MH', gstNo: '27AAFCC6938B1ZQ' },
 ];
 
-export function registerPulseMasters(app, { db, getAccess, fetchMasters, startSignIn, publicOrigin, now = Date.now }) {
+export function registerPulseMasters(app, { db, getAccess, fetchMasters, startSignIn, publicOrigin, hr, now = Date.now }) {
   const store = createPulseMasterStore(db);
   store.seed('cmpl-locations', 'site', startingLocations, new Date(now()).toISOString());
   // Offices added before the GST No. column existed get their numbers once; a number typed later is kept.
   store.fillOnce('cmpl-gst', 'site', 'gstNo', startingLocations);
+  // The Driver Master is Pulse's list, the drivers added in Diesel, and then the drivers only HR has.
+  const read = slug => {
+    const copy = store.read(slug);
+    return slug === 'driver' && hr ? { ...copy, records: [...copy.records, ...hr.drivers(copy.records)] } : copy;
+  };
+  // Why the last fetch failed, for the log and the health check: the step and the reason, never a record.
+  let failure = '';
   let refreshing;
   let retryAt = 0;
   // Keep Pulse's ERP availability notice while automatically retrying the feed.
@@ -40,13 +47,20 @@ export function registerPulseMasters(app, { db, getAccess, fetchMasters, startSi
   function refresh(grant) {
     if (now() < retryAt) return false;
     refreshing ??= (async () => {
+      let step;
       try {
+        step = 'Pulse';
         const reply = await fetchMasters(grant);
-        store.replace(readPulseMasters(reply), new Date(now()).toISOString());
+        step = 'reading the reply';
+        const copy = readPulseMasters(reply);
+        step = 'saving the copy';
+        store.replace(copy, new Date(now()).toISOString());
         withoutErpDrivers = reply.erpDrivers === false;
-        retryAt = 0;
+        retryAt = 0; failure = '';
         return true;
-      } catch {
+      } catch (error) {
+        failure = step + ': ' + (error.name === 'TimeoutError' ? 'no answer in time' : error.message);
+        console.error('The Pulse masters could not be fetched —', failure);
         retryAt = now() + staleAfter;
         return false;
       } finally {
@@ -72,11 +86,12 @@ export function registerPulseMasters(app, { db, getAccess, fetchMasters, startSi
     }
   };
   const visible = (master, access) => {
-    const { records, syncedAt } = store.read(master.slug);
+    const { records, syncedAt } = read(master.slug);
     return { records: master.slug === 'driver' ? driversForSite(master, records, store.read('employee').records, access.sites)
       : forSite(master, records, access.sites), syncedAt };
   };
   async function ensureFresh(master, access) {
+    if (master.slug === 'driver') await hr?.ensure();
     const { syncedAt } = store.read(master.slug);
     return Boolean(syncedAt && now() - Date.parse(syncedAt) < staleAfter) || await refresh(access.grant);
   }
@@ -165,6 +180,7 @@ export function registerPulseMasters(app, { db, getAccess, fetchMasters, startSi
   // For the overview pages: a copy fetched within the last quarter of an hour answers at once and is refreshed
   // behind the page, so they do not wait on Pulse every time. An older copy, or none, is fetched before answering.
   async readRecent(slug, access) {
+    if (slug === 'driver') void hr?.ensure();
     const master = pulseMaster(slug), { syncedAt } = store.read(master.slug);
     const age = syncedAt ? now() - Date.parse(syncedAt) : Infinity;
     if (age < staleAfter) return { ...visible(master, access), fresh: true };
@@ -177,5 +193,6 @@ export function registerPulseMasters(app, { db, getAccess, fetchMasters, startSi
     return { ...visible(master, access), fresh };
   },
   // The copy as last stored, with the records added in Diesel, without asking Pulse again.
-  stored: slug => store.read(slug).records };
+  stored: slug => read(slug).records,
+  health: () => ({ fetchedAt: store.read('driver').syncedAt, ...(failure ? { failed: failure } : {}) }) };
 }
