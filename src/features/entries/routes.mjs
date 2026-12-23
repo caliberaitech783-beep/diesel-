@@ -719,7 +719,9 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     // Every saved record ends with its Document Reference strip: the earlier and later documents of its chain.
     // A saved record also gets Edit / Delete at the top right, which opens a small window over the page.
     { const send=res.send.bind(res), refs=documentReferences(doc,store.everyEntry());
-      const tools=recordActionTools(doc, doc.status==='Draft' ? '' : store.changeRefusal(doc.id,{...a,site:doc.site},{admin:a.admin===true,verb:'changed'}));
+      const why=verb=>doc.status==='Draft' ? '' : store.changeRefusal(doc.id,{...a,site:doc.site},{admin:a.admin===true,verb});
+      // The person who made it may delete it from any site and role; Edit asks for the one it was made in.
+      const change=why('changed'), tools=recordActionTools(doc, change&&why('deleted') ? change : '', Boolean(change));
       res.send=body=>{
         if (typeof body!=='string') return send(body);
         let page=body;
