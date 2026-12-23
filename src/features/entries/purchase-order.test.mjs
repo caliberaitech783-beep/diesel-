@@ -458,7 +458,8 @@ test('E7 Goods receipt note is the merged gate entry and GRN form, and Gate entr
   // the attachments are optional, and a figure may carry as many decimals as are typed.
   const crewed=detailPage({...keeper,siteEmployees:[{name:'Ravi Kumar',site:'Jayant OB'},{name:'Asha Rao',site:'JAYANT OC'},{name:'Far Away',site:'Sasti'}]},store.fresh('E7',keeper),store.list('Jayant'),[],null,store.definition('E7','Jayant'));
   assert.match(crewed,/<select name="unloadedBy" data-grn-unloaded data-employees="\{&quot;jayant ob&quot;:\[&quot;Asha Rao&quot;,&quot;Ravi Kumar&quot;\],&quot;sasti ob&quot;:\[&quot;Far Away&quot;\]\}"><option value="">Select a site first<\/option><\/select>/,'names by site, each site under one spelling');
-  assert.doesNotMatch(form,/Freight Contract|step="0\.01"|step="0\.001"|Unloading Slip<span class="req"|Invoice<span class="req"/);
+  assert.doesNotMatch(form,/Freight Contract|step="0\.01"|step="0\.001"|Invoice <b class="req"/);
+  assert.match(form,/Unloading Slip <b class="req"/);
   // The Diesel Rate is fetched from the purchase order and cannot be typed; the purchase order must be chosen.
   assert.match(form,/data-col="rate" type="number" min="0" step="any" readonly tabindex="-1"/);
   assert.match(form,/<select name="po" data-grn-order data-required="true">/);
@@ -524,7 +525,8 @@ test('E7 Goods receipt note is the merged gate entry and GRN form, and Gate entr
   assert.match(opened,new RegExp('<input name="day" type="text" data-required="true" value="'+short+'">'));
   assert.doesNotMatch(opened.match(/<fieldset class="record-locked"[\s\S]*?<\/fieldset>/)[0],/type="date"/);
   // A receipt saves without its attachments.
-  const {unloadingSlip:_slip,invoiceFile:_bill,...bare}=inspected;
+  const {invoiceFile:_bill,...bare}=inspected, {unloadingSlip:_slip,...noSlip}=bare;
+  assert.throws(()=>save({...noSlip,vehicleNo:'MH34BZ3283',refDocNo:'INV-79'}),/The GRN was not saved: the Unloading Slip is not attached/);
   assert.equal(save({...bare,vehicleNo:'MH34BZ3283',refDocNo:'INV-79'}).status,'Posted');
   assert.match(opened,/<fieldset class="record-locked" data-locked disabled><div class="grn-sheet">/);
   for (const part of ['Supplier &amp; Vehicle Details','Material Details','value="LR-9"','Attached files','>slip.pdf</a>','<section class="print-only"><h2>Entry details</h2>'])assert.ok(opened.includes(part),part);

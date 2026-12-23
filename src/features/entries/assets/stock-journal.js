@@ -110,6 +110,7 @@ if (root && root.dataset.editable === 'true') {
       const saved = JSON.parse(input.dataset.saved || '[]');
       list.innerHTML = saved.map(file => `<li data-file="${esc(file.id)}"><a href="/entries/file/${esc(file.id)}" download>${esc(file.name)}</a><button type="button" class="sj-file-x" data-sj-file-remove title="Remove this file">Remove</button></li>`).join('')
         + [...input.files].map(file => `<li class="sj-file-new"><span>${esc(file.name)}</span><small>to upload on save</small></li>`).join('');
+      list.querySelectorAll('.sj-file-new').forEach((item, index) => { if (globalThis.dieselAttachments) item.append(globalThis.dieselAttachments.see(input.files[index], input.files[index].name)); });
     };
     input.addEventListener('change', draw);
     list.addEventListener('click', event => {

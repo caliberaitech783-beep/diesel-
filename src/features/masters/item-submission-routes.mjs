@@ -93,7 +93,7 @@ export function registerItemSubmissions(app, { store, getProfile, isAdmin, publi
     if (historical && !record) throw new MasterRecordError('Record revision not found.',404);
     const limit = 50;
     const rows = record || creating ? [] : (await listWithCompany(actor,slug,search,{ request:req })).slice(offset,offset+limit);
-    res.set('Content-Security-Policy', `default-src 'none'; style-src 'self'; font-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self'${slug === 'item-master' ? ' blob:' : ''}; frame-src 'self'; frame-ancestors 'self' https://pulse.cmll.in; form-action 'self'; base-uri 'none'`);
+    res.set('Content-Security-Policy', `default-src 'none'; style-src 'self'; font-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self' blob:; frame-src 'self' blob:; frame-ancestors 'self' https://pulse.cmll.in; form-action 'self'; base-uri 'none'`);
     // The Rate Master form shows the rate register under it.
     let register, rateId;
     if (slug === rateSlug && (record || creating) && req.query.dialog !== '1') {

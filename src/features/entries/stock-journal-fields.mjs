@@ -59,7 +59,7 @@ export function stockJournalFields(actor, doc, meta, rows, { editable = false } 
     <section class="msec sj-attach"><div class="mh"><i>3</i>Attachments${star}</div>
       <div class="sj-files" data-sj-files>
         <ul class="sj-file-list" data-sj-file-list>${files.map(file => `<li data-file="${esc(file.id)}"><a href="/entries/file/${esc(file.id)}" download>${esc(file.name)}</a>${editable ? '<button type="button" class="sj-file-x" data-sj-file-remove title="Remove this file">Remove</button>' : ''}</li>`).join('') || (editable ? '' : '<li class="sj-file-none">No file attached</li>')}</ul>
-        ${editable ? `<label class="btn-sm sj-upload">Upload files<input type="file" name="attachments" accept="image/png,image/jpeg,application/pdf" multiple data-keep-saved data-saved="${esc(JSON.stringify(files))}"></label>
+        ${editable ? `<label class="btn-sm sj-upload">Upload files<input type="file" name="attachments" accept="image/png,image/jpeg,application/pdf" multiple data-own-preview data-keep-saved data-saved="${esc(JSON.stringify(files))}"></label>
         <span class="help">PDF, PNG or JPEG · up to 5 MB each · at least one file is needed to save</span>` : ''}
       </div></section>
   </div>`;

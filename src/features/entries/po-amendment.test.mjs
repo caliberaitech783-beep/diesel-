@@ -51,7 +51,7 @@ test('Amend PO: the amendment goes for approval like an order, then the order ta
 
 test('a bill above its purchase order is refused until the order is amended', t => {
   const { store, approve, po, amend } = setup(t);
-  const grn = store.write(randomUUID(), who('Site Store'), { type: 'E7', action: 'Submit', rev: 0, day, data: { docType: 'Purchase', receivingSite: 'Jayant OC', supplier: SUP, po: po.id, transporter: SUP, vehicleNo: 'MH34BZ4428',
+  const grn = store.write(randomUUID(), who('Site Store'), { type: 'E7', action: 'Submit', rev: 0, day, data: { unloadingSlip: [{ name: 'slip.pdf', base64: Buffer.from('%PDF-1.4\n%%EOF').toString('base64') }], docType: 'Purchase', receivingSite: 'Jayant OC', supplier: SUP, po: po.id, transporter: SUP, vehicleNo: 'MH34BZ4428',
     freightType: 'To Pay (Outsourced)', freightRate: 4.25, refDocNo: 'INV-9', refDocDate: day, receiveDate: day,
     materials: JSON.stringify([{ material: review.item, invoiceQty: 11000, receivedQty: 11000, rate: 90 }]), storage: JSON.stringify([{ storage: 'JCS 1', litres: 11000 }]) } });
   assert.throws(() => amend({ kl: 9, litres: 9000, amendReason: 'less' }), /less than the 11,000 L already received/);
