@@ -40,6 +40,18 @@ test('the statement gives opening, stock in, stock out and closing for the perio
   assert.deepEqual([whole.opening.qty, whole.stockIn.qty, whole.stockOut.qty, whole.closing.qty], [0, 1000, 500, 500]);
 });
 
+test('inventory opening from the old software is opening stock, not stock in, even when dated inside the period', () => {
+  const move = (date, type, qty) => ({ site: bowser.site, storage: 'B12', date, type, qty, value: qty * 100, doc: type });
+  const log = [move('2026-12-19', 'Opening', 503.55), move('2026-12-20', 'GRN', 1000.5), move('2026-12-21', 'Diesel Issue', -100.25)];
+  const r = stockStatement(log, bowser, '2026-12-19', '2026-12-23');
+  assert.deepEqual([r.opening.qty, r.stockIn.qty, r.stockOut.qty, r.closing.qty], [503.55, 1000.5, 100.25, 1403.8]);
+  assert.deepEqual(r.lines.map(line => [line.type, line.balance]), [['GRN', 1504.05], ['Diesel Issue', 1403.8]]);
+  assert.equal(r.broughtIn.length, 1);
+  assert.equal(stockStatement(log, bowser, '2026-12-01', '2026-12-18').closing.qty, 0, 'not counted before its own date');
+  const later = stockStatement(log, bowser, '2026-12-21', '2026-12-23');
+  assert.deepEqual([later.opening.qty, later.broughtIn.length], [1504.05, 0]);
+});
+
 test('storages come from the active Storage Location Master rows', () => {
   const rows = [{ 'Storage Loc Code': 'B12', 'Storage Loc. Name': 'B12', Location: 'Majri OC', 'Storage type': 'Mobile Bowser', 'Minimum level (L)': '600', 'Bowser registration No.': 'MH34BZ4428' },
     { 'Storage Loc Code': 'OLD', Location: 'Majri OC', Status: 'Inactive' }];
