@@ -27,7 +27,8 @@ export function createApp({ env = process.env, fetcher = fetch, itemSubmissions,
     });
     next();
   });
-  app.get('/healthz', (_request, response) => {
+  app.get('/healthz', (request, response) => {
+    if (!app.locals.fuelIssueCleanup) try { app.locals.openLiveEntries?.(request.socket.server); } catch (error) { console.error('The live entries could not be opened by the health check:', error); }
     response.json({ status: 'ok', commit: manifest.releaseCommit ?? null,
       ...(itemSubmissions || sharedMasterDb ? { itemMaster: 'ready', masters: 'ready' } : {}),
       ...(sharedMasterDb ? { sharedMasters: 'ready' } : {}),
@@ -38,6 +39,7 @@ export function createApp({ env = process.env, fetcher = fetch, itemSubmissions,
         entrySetup: !entryReviewDirectory || !masterSource ? 'approved master data cannot be read'
           : approvedLocationDirectory(masterSource).length ? 'ready'
             : 'no approved Location Master record in ' + (env.DIESEL_SITE_MASTER_DB ? 'the separate site master file' : 'shared Master Data'),
+        ...(app.locals.fuelIssueCleanup ? { fuelIssueCleanup: app.locals.fuelIssueCleanup } : {}),
         ...(app.locals.entryLocationRun ? { entryLocationRun: app.locals.entryLocationRun } : {}),
       } : {}) });
   });

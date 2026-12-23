@@ -9,6 +9,7 @@ import { supplierDepotRows } from '../masters/supplier-depots.mjs';
 import { dieselRateRows, tdsRateRows, accountBankRows } from './diesel-rates.mjs';
 import { createEntriesRouter } from './routes.mjs';
 import { createEntryStore } from './entry-store.mjs';
+import { clearFuelIssuesOnce } from './fuel-issue-cleanup.mjs';
 import { roles, roleKey, sites } from './review-masters.mjs';
 import { assignedEntryActor, canChooseRole, entryAssignments } from './entry-access.mjs';
 import { siteEntryWorkspace } from './site-entry-workspace.mjs';
@@ -230,6 +231,11 @@ export function registerHostedReview(app, { directory, publicOrigin, getProfile,
       if (trial) { createEntryStore(db); gatherPrivateTrials(db,directory); }
       const stock = siteStock && !trial ? siteEntryWorkspace(db,siteMasterDb) : {};
       router = createEntriesRouter(db,trial ? {hosted:true,indentApproval,orderApproval,transferApprovers,otpApprovals} : {hosted:true,assigned,...stock,approvalOptions,indentApproval,orderApproval,transferApprovers,otpApprovals});
+      // A clean-up that fails leaves every page working; the reason goes to the server log and it is tried at the next start.
+      if (owner==='site-stock' || owner==='assigned-pilot') {
+        try { app.locals.fuelIssueCleanup=clearFuelIssuesOnce(db,router.store); }
+        catch (error) { app.locals.fuelIssueCleanup={failed:true}; console.error('Vehicle fuel issue clean-up did not finish:',error); }
+      }
       routers.set(owner,router);
       server?.once('close',()=>{routers.delete(owner);db.close();});
     } catch (error) { db.close();throw error; }
@@ -239,6 +245,8 @@ export function registerHostedReview(app, { directory, publicOrigin, getProfile,
     const router = routerFor(req.reviewOwner, Boolean(req.dieselActor.trial), req.socket.server);
     router(req,res,next);
   });
+  // The health check after a release opens the live workspace, so the clean-up is done and counted there and then.
+  if (siteStock) app.locals.openLiveEntries=server=>routerFor('site-stock',false,server);
   // The live records (the site stock workspace, or the assigned pilot), for the Telegram summaries. None in a personal review.
   return { liveStore: () => { const owner = siteStock ? 'site-stock' : assigned ? 'assigned-pilot' : null; return owner ? routerFor(owner, false).store : null; } };
 }
