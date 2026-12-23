@@ -87,6 +87,21 @@ $('h_loc').addEventListener('change', () => { bowsers(''); summary(); });
 $('h_bowser').addEventListener('change', () => { bowserHint(); summary(); });
 const eqOptions = () => { $('eqList').innerHTML = VEH.filter(v => atLoc(v, $('h_loc').value)).map(v => `<option value="${esc(v.no)}">`).join(''); };
 eqOptions(); $('h_loc').addEventListener('change', eqOptions);
+// The Driver Master for the scanned lines: the drivers linked to the line's vehicle come first (the latest on top), then
+// every other driver. A name not in the master can still be typed, and a blank name is never filled in on its own.
+const drvOption = new Map([...$('drvList').options].map(option => [option.value, option]));
+const drvList = drvOption.size ? ' list="drvList" data-smart' : '';
+function driverOptions(vehicle) {
+  const linked = (findVeh(vehicle)?.drvs ?? []).filter(name => drvOption.has(name));
+  for (const [name, option] of drvOption) option.label = linked.includes(name) ? 'Drives ' + vehicle + (name === linked[0] ? ' · latest' : '') : driverVehicle.get(name) ? 'Drives ' + driverVehicle.get(name) : '';
+  $('drvList').replaceChildren(...linked.map(name => drvOption.get(name)), ...[...drvOption].filter(([name]) => !linked.includes(name)).map(([, option]) => option));
+}
+// Runs before the box opens its list.
+document.addEventListener('focus', event => {
+  if (!drvOption.size || !event.target.matches?.('#rows [data-k=op], #mview [data-k=op], #h_driver')) return;
+  const line = event.target.closest('[data-i]');
+  driverOptions(line ? R.find(row => row.id == line.dataset.i)?.eq : '');
+}, true);
 
 /* ---------- upload: one card or a batch of cards ---------- */
 // Each chosen file is one stock card; a file marked "Same card as above" is another page of the card before it. The
@@ -276,7 +291,7 @@ function rowHtml(r, i) {
    <td class="${c('hmr')}"><input data-k="hmr" type="number" step="any" min="0" value="${esc(r.hmr)}" aria-label="HMR"></td>
    <td class="${c('kmr')}"><input data-k="kmr" type="number" step="any" min="0" value="${esc(r.kmr)}" aria-label="KMR"></td>
    <td class="${c('qty')}"><input data-k="qty" type="number" step="any" min="0" value="${esc(r.qty)}" aria-label="Quantity"></td>
-   <td class="${c('op')}"><input data-k="op" value="${esc(r.op)}" placeholder="Name" aria-label="Operator or driver"></td>
+   <td class="${c('op')}"><input data-k="op" value="${esc(r.op)}" placeholder="Name" aria-label="Operator or driver"${drvList}></td>
    <td class="t n">${r.run ? fmt(r.run.v, 1) + ' ' + r.run.u : '—'}</td>
    <td class="t n">${r.avg ? fmt(r.avg.v, 2) + ' ' + r.avg.u : '—'}</td>
    <td class="t">${st}<span class="why">${esc(why)}</span></td>
@@ -285,7 +300,8 @@ function rowHtml(r, i) {
    <td class="del"><button type="button" data-x aria-label="Delete">×</button></td></tr>`;
 }
 function build() {
-  R.forEach(check);
+  // A card or draft sets the location by itself, so the vehicles offered are those of that location.
+  eqOptions(); R.forEach(check);
   let html = '', n = 0; const groups = [...new Set(R.map(r => r.g))];
   groups.forEach(g => { const list = R.filter(r => r.g === g); const s = list.reduce((a, r) => a + (num(r.qty) || 0), 0);
     html += `<tr class="grp"><td colspan="13">${esc(g)}<span>${list.length} entries · ${fmt(s, 0)} L</span></td></tr>`;
@@ -293,8 +309,10 @@ function build() {
   $('rows').innerHTML = html;
   applyFilter(); summary(); if (typeof renderManual === 'function') renderManual();
 }
-function refreshRow(r) { check(r); const tr = document.querySelector(`tr[data-i="${r.id}"]`); const i = tr.cells[0].textContent;
-  const tmp = document.createElement('tbody'); tmp.innerHTML = rowHtml(r, i); tr.replaceWith(tmp.firstElementChild); }
+// Taking out the row being typed in fires its change once more; that second call has nothing left to redraw.
+let redrawing = false;
+function refreshRow(r) { if (redrawing) return; check(r); const tr = document.querySelector(`tr[data-i="${r.id}"]`); const i = tr.cells[0].textContent;
+  const tmp = document.createElement('tbody'); tmp.innerHTML = rowHtml(r, i); redrawing = true; try { tr.replaceWith(tmp.firstElementChild); } finally { redrawing = false; } }
 $('rows').addEventListener('input', e => { const k = e.target.dataset.k; if (!k) return; const r = R.find(x => x.id == e.target.closest('tr').dataset.i);
   r[k] = e.target.value.trim(); r.low.delete(k); r.verified = false; e.target.closest('td').classList.remove('low'); });
 $('rows').addEventListener('change', e => { if (!e.target.dataset.k) return; const tr = e.target.closest('tr'), r = R.find(x => x.id == tr.dataset.i);
@@ -393,7 +411,7 @@ function renderManual() {
     return `<article class="mv-card ${tone}" data-i="${r.id}"><header><b>${i + 1}</b><span>Card S.No. ${esc(r.sn || '—')}</span><span class="st ${tone === 'done' ? 'done' : tone}">${{ err: 'Fix', warn: 'Check', ok: 'OK', done: 'Reviewed' }[tone]}</span>
       <small>${esc([...(r.problems ?? []), ...(r.verified ? [] : r.warns ?? [])].join(' · '))}</small></header>
       <div class="mv-grid"><label>Vehicle No.<input data-k="eq" value="${esc(r.eq)}" list="eqList"></label><label>Time<input data-k="time" value="${esc(r.time)}" placeholder="hh:mm"></label>
-      <label>Operator / Driver<input data-k="op" value="${esc(r.op)}"></label><label>HMR (Closing)<input data-k="hmr" type="number" step="any" min="0" value="${esc(r.hmr)}"></label>
+      <label>Operator / Driver<input data-k="op" value="${esc(r.op)}"${drvList}></label><label>HMR (Closing)<input data-k="hmr" type="number" step="any" min="0" value="${esc(r.hmr)}"></label>
       <label>KMR (Closing)<input data-k="kmr" type="number" step="any" min="0" value="${esc(r.kmr)}"></label><label>Diesel Quantity (L)<input data-k="qty" type="number" step="any" min="0" value="${esc(r.qty)}"></label></div>
       <p class="mv-info">${v ? esc([v.type, v.name, v.loc ? 'at ' + v.loc : '', v.cap ? 'tank ' + fmt(v.cap, 0) + ' L' : ''].filter(Boolean).join(' · ')) : 'Not found in the Equipment Master'}${L.hmr != null || L.kmr != null ? ' · last ' + [L.hmr != null ? 'HMR ' + fmt(L.hmr, 1) : '', L.kmr != null ? 'KMR ' + fmt(L.kmr, 1) : ''].filter(Boolean).join(', ') : ''}${r.run ? ' · run ' + fmt(r.run.v, 1) + ' ' + r.run.u : ''}${r.avg ? ' · ' + fmt(r.avg.v, 2) + ' ' + r.avg.u : ''}</p></article>`; }).join('');
 }
