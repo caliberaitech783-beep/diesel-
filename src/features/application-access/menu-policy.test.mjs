@@ -83,6 +83,24 @@ test('Create, Edit and Delete can be given per module; older selections keep eve
   assert.doesNotMatch(html, /data-diesel-off="all"[^>]*href="\/entries\/new\/E2"/);
   assert.match(html, /data-diesel-off="all"[^>]*href="\/entries\/new\/E1"/);
   assert.match(html, /data-diesel-off="all"[^>]*href="\/entries\/record\/r1#edit"/);
-  assert.match(html, /\[data-record-edit\]\{display:none!important\}/);
+  assert.match(html, /<html data-diesel-no="edit delete">/);
+  assert.doesNotMatch(html, /<style/, 'the security policy refuses styles written into the page; theme.css hides what is marked');
+  setRecordTypeLookup(null);
+});
+
+test('what is not ticked is marked for theme.css to hide; another module\'s record number stays readable, not a link', async () => {
+  const { setRecordTypeLookup } = await import('./menu-policy.mjs');
+  const { readFile } = await import('node:fs/promises');
+  setRecordTypeLookup(id => ({ po: 'E2', grn: 'E7' })[id]);
+  const only = ['Workspace', 'All entries › GRN & Department Inspection'];
+  const page = '<html><head></head><body><a href="/entries/dashboard">D</a><a href="/entries/workspace">W</a><a href="/entries/record/po">PO 1</a><a href="/entries/record/grn">GRN 1</a><a href="/entries/type/E2">PO</a></body></html>';
+  const html = decorateDieselMenus(page, { dieselAccess: true, dieselDesktopAccess: only, dieselMobileAccess: ['Dashboard'] });
+  assert.match(html, /data-diesel-menu-off="desktop" href="\/entries\/dashboard"/);
+  assert.match(html, /data-diesel-menu-off="mobile" href="\/entries\/workspace"/);
+  assert.match(html, /data-diesel-locked="all" href="\/entries\/record\/po"/);
+  assert.match(html, /data-diesel-locked="mobile" href="\/entries\/record\/grn"/);
+  assert.match(html, /data-diesel-off="all" href="\/entries\/type\/E2"/);
+  const css = await readFile(new URL('../theme/assets/theme.css', import.meta.url), 'utf8');
+  for (const name of ['menu-off', 'off', 'locked']) for (const where of ['all', 'desktop', 'mobile']) assert.ok(css.includes(`[data-diesel-${name}="${where}"]`), name + ' ' + where);
   setRecordTypeLookup(null);
 });
