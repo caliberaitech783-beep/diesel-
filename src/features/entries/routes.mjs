@@ -40,6 +40,7 @@ import { entryAssets } from './entry-assets.mjs';
 import { byId } from './catalog.mjs';
 import { sampleEntrySummary, clearSampleEntries } from './clear-sample-entries.mjs';
 import { clearSampleEntriesPage } from './clear-sample-entries-page.mjs';
+import { bulkDeleteRoute } from './bulk-delete.mjs';
 import { entryRole } from './review-masters.mjs';
 import { createEntryStore } from './entry-store.mjs';
 import { registerPage,detailPage,approvalsPage,alertsPage,roleHomePage } from './entry-page.mjs';
@@ -895,13 +896,15 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
   });
   // Edit and Delete of any saved record, from the small window at the top right of the record. Only the last stage of a
   // chain can be changed; the window says why when it cannot.
+  const placesOf=actor=>new Set([actor.site,...openSites(actor).map(([site])=>site),...materialInSites(actor),...deliveryScheduleSites(actor)]);
+  // Several ticked records of a records list deleted together, by the people named in bulk-delete.mjs.
+  router.post('/bulk-delete',express.json({limit:'100kb'}),bulkDeleteRoute({db,store,placesOf}));
   for (const step of ['edit','delete']) router.post('/record/:id/'+step,express.json({limit:'2kb'}),(req,res)=>{
     const actor=req.dieselActor;
     if (req.body?.actor!==(actor.actionContext ?? actor.id)) return res.status(403).json({error:'This page was opened under another site or role. Refresh the page and try again.'});
     const where=store.whereIs(req.params.id);
     if (!where) return res.status(404).json({error:'This entry is no longer there. It may already have been deleted. Refresh the page.'});
-    const places=new Set([actor.site,...openSites(actor).map(([site])=>site),...materialInSites(actor),...deliveryScheduleSites(actor)]);
-    if (!places.has(where.site)) return res.status(403).json({error:'This entry is filed under '+where.site+', which your login is not working in. Choose '+where.site+' in the site and role picker first.'});
+    if (!placesOf(actor).has(where.site)) return res.status(403).json({error:'This entry is filed under '+where.site+', which your login is not working in. Choose '+where.site+' in the site and role picker first.'});
     const writer={...actor,site:where.site};
     try {
       if (step==='delete') {
