@@ -1,3 +1,4 @@
+import { createHrEmployees, notListed } from '../hr-employees/hr-employees.mjs';
 import { setBreakdownReader } from '../entries/vehicle-breakdowns.mjs';
 import { fileURLToPath } from 'node:url';
 import { taxMasterRecords } from '../entries/diesel-rates.mjs';
@@ -126,6 +127,9 @@ export function registerSignIn(app, { env, fetcher, itemSubmissions, entryReview
   installDieselMenuAccess(app, {verifySession});
 
   let pulseMasterCopies, pulseMasterAccess;
+  // HR's people, found by employee ID on the Vehicle fuel issue and listed in the Driver Master when they drive.
+  const hrEmployees = createHrEmployees({ db: sharedMasterDb, key: env.DIESEL_HR_SYNC_KEY, fetcher, ...(pulseMasterClock ? { now: pulseMasterClock } : {}) });
+  app.locals.masterHealth = () => ({ pulseMasters: pulseMasterCopies?.health(), hrEmployees: hrEmployees.state() });
   const costCentres = createPulseCostCentres({
     getAccess: request => pulseMasterAccess?.(request),
     readEquipment: access => pulseMasterCopies.read('equipment', access),
@@ -146,6 +150,7 @@ export function registerSignIn(app, { env, fetcher, itemSubmissions, entryReview
   if (itemSubmissions || hostedMasters) {
     // Pulse's own masters, read-only. A listed login sees every site; a site role sees its site.
     pulseMasterCopies = registerPulseMasters(app, {
+      hr: hrEmployees,
       db: sharedMasterDb ?? new DatabaseSync(':memory:'), publicOrigin: publicUrl.origin, startSignIn,
       fetchMasters: grant => pulse.masters(grant), now: pulseMasterClock,
       getAccess: pulseMasterAccess = async request => {
@@ -239,6 +244,8 @@ export function registerSignIn(app, { env, fetcher, itemSubmissions, entryReview
         const [equipment,drivers]=await Promise.all([copy('equipment'),copy('driver')]);
         // An employee ID that is not in the Driver Master is looked up in the Employee Master held here.
         let employees=[]; try { employees=pulseMasterCopies.stored('employee'); } catch { /* The Driver Master alone is used. */ }
+        await hrEmployees.ensure();
+        employees=[...employees,...notListed(hrEmployees.people(),drivers,employees)];
         return {equipment,drivers,employees};
       }:undefined,
       approvalOptions:delivery ? { delivery, secret: env.DIESEL_SSO_CLIENT_SECRET } : undefined,

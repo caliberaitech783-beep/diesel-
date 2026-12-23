@@ -39,6 +39,7 @@ export function createApp({ env = process.env, fetcher = fetch, itemSubmissions,
         entrySetup: !entryReviewDirectory || !masterSource ? 'approved master data cannot be read'
           : approvedLocationDirectory(masterSource).length ? 'ready'
             : 'no approved Location Master record in ' + (env.DIESEL_SITE_MASTER_DB ? 'the separate site master file' : 'shared Master Data'),
+        ...(app.locals.masterHealth?.() ?? {}),
         ...(app.locals.entriesRefiled !== undefined ? { entriesRefiled: app.locals.entriesRefiled } : {}),
         ...(app.locals.fuelIssueCleanup ? { fuelIssueCleanup: app.locals.fuelIssueCleanup } : {}),
         ...(app.locals.entryLocationRun ? { entryLocationRun: app.locals.entryLocationRun } : {}),

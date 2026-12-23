@@ -24,7 +24,7 @@ export function createPulseClient({ origin, secret, fetcher }) {
     async masters(grant) {
       // Pulse may read the ERP driver list first, so this waits longer than a sign-in check.
       const result = await this.request('masters', { grant }, 20_000);
-      if (!result?.masters) throw new Error('Pulse masters unavailable.');
+      if (!result?.masters) throw new Error('Pulse refused this sign-in or sent no masters.');
       return result;
     },
     async request(operation, payload, timeout = 8000) {
@@ -37,7 +37,7 @@ export function createPulseClient({ origin, secret, fetcher }) {
       });
       if ([401, 403, 428].includes(response.status)) return null;
       if (response.status === 204) return {};
-      if (!response.ok) throw new Error('Pulse sign-in service unavailable.');
+      if (!response.ok) throw new Error('Pulse sign-in service unavailable (' + response.status + ').');
       return response.json();
     },
   };

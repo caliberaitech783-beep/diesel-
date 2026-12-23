@@ -53,11 +53,14 @@ export function matching(master, records, search) {
   const words = String(search ?? '').toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return records;
   // Smart search (theme/assets/smart-search.js), best matches first.
-  const found = globalThis.dieselSmart.rank(records, record => master.columns.map(([key]) => record[key]).join(' '), search);
+  const textOf = record => master.columns.map(([key]) => record[key]).join(' ');
+  const found = globalThis.dieselSmart.rank(records, textOf, search);
   if (master.columns[0][0] !== 'empId' || !looksLikeId(search)) return found;
   // An employee ID puts its person first, whether HR writes it CMPL1274, CMLL1274 or 1274.
   const person = records.filter(record => sameId(record.empId, search));
-  return [...person, ...found.filter(record => !person.includes(record))];
+  // A spelling slip is not forgiven in an ID: CMPL12777 is another person, not a slip for CMPL22477.
+  return [...person, ...found.filter(record => !person.includes(record)
+    && (squash(textOf(record)).includes(squash(search)) || idKey(record.empId).includes(idKey(search))))];
 }
 // The quick filters of a master: its site column, then the columns it lists (category, status).
 export const quickFilters = master => [...(master.siteColumn ? [[master.siteColumn, 'sites']] : []), ...(master.filters ?? [])];
