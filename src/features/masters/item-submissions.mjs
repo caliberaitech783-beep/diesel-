@@ -24,11 +24,11 @@ function current(record) {
   for (const [before, after] of Object.entries(names)) {
     if (record?.values && before in record.values) { record.values[after] ??= record.values[before]; delete record.values[before]; }
   }
-  // A saved rate shows its Gross and Net landed cost as worked out now (VAT included), not as worked out when it was saved.
+  // A saved rate shows its Landed Rate, VAT and landed costs as worked out now, not as worked out when it was saved.
   const v = record?.values;
   if (v && 'Gross landed cost (₹/Ltr)' in v && v['Basic rate (₹/Ltr)'] !== undefined) {
     const rate = savedRateSheet(v);
-    if (rate) { v['Gross landed cost (₹/Ltr)'] = String(rate.gross); v['Net landed cost (₹/Ltr)'] = String(rate.net); }
+    if (rate) { v['VAT (₹/Ltr)'] = String(rate.cst); v['Landed Rate (₹/Ltr)'] = String(rate.landed); v['Gross landed cost (₹/Ltr)'] = String(rate.gross); v['Net landed cost (₹/Ltr)'] = String(rate.net); }
   }
   return record;
 }

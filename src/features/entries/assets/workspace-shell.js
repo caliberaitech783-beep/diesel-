@@ -487,13 +487,13 @@ if (workspaceFilter) {
 if (entryForm) {
   const numeric = field => field instanceof HTMLInputElement && field.type === 'number';
   for (const field of entryForm.querySelectorAll('input[type=number]')) if (!field.min && field.name !== 'temperature') field.min = '0';
-  // A quantity, rate or amount can be typed with up to 6 decimals (a landed rate such as 96.643571); more are cut.
+  // A quantity, rate or amount can be typed with up to 7 decimals (a landed rate such as 113.5525217); more are cut.
   for (const field of entryForm.querySelectorAll('input[type=number]')) if (field.step && field.step !== 'any' && Number(field.step) < 1) field.step = 'any';
   entryForm.addEventListener('input', event => {
     const field = event.target;
     if (!numeric(field)) return;
     const [whole, decimals] = String(field.value).split('.');
-    if (decimals?.length > 6) field.value = whole + '.' + decimals.slice(0, 6);
+    if (decimals?.length > 7) field.value = whole + '.' + decimals.slice(0, 7);
   });
   // The minus key does nothing in a number box, and a pasted negative value is cleared.
   entryForm.addEventListener('keydown', event => { if (numeric(event.target) && event.target.name !== 'temperature' && (event.key === '-' || event.key === 'Subtract')) event.preventDefault(); });

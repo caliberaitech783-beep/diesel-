@@ -1,13 +1,13 @@
 // The Rate Master follows the owner's rate sheet, all in ₹ per litre:
-//   VAT amount        = (basic + excise + additional excise + special additional excise + AID) × VAT %, rounded to 4 decimals
-//   Landed Rate       (5 decimals) = basic − discount on basic price + excise + additional excise + special additional excise + AID + VAT amount
+//   Total             = basic + excise + additional excise + special additional excise + AID
+//   Landed Rate       = Total + VAT % of the Total − discount on basic price, to 7 decimals (35,000 L at 113.5525217 = ₹ 39,74,338.26)
+// The VAT is not rounded on its own before it is added, and it is not shown as a box; it is kept on the record for the
+// purchase order's breakup and the purchase bill.
 //   Gross landed cost = Landed Rate − discount amount (VAT at its VAT % included)
 //   Net landed cost   = Gross landed cost + freight rate (nil on a Delivered price basis)
 // The VAT percent is typed on each rate. A rate saved before the box existed was worked at 14.9%.
 export const cstPercent = 14.9;
-const four = value => Math.round((value + Number.EPSILON) * 10000) / 10000;
-// The Landed Rate and the landed costs are kept to 5 decimals.
-const five = value => Math.round((value + Number.EPSILON) * 100000) / 100000;
+const seven = value => Math.round((value + Number.EPSILON) * 1e7) / 1e7;
 
 export const discountTypes = ['Post sale', 'Delivered'];
 
@@ -25,8 +25,8 @@ export function rateSheet({ basic, discount, excise, additionalExcise, specialEx
   if (less > Number(basic)) return null;
   const carriage = basis === 'Delivered' ? 0 : typedFreight;
   const duties = Number(basic) + duty + additional + special + infra;
-  const cst = four(duties * percent / 100);
-  const landed = five(duties - less + cst), gross = five(landed - later), net = five(gross + carriage);
+  const cst = seven(duties * percent / 100);
+  const landed = seven(duties * (1 + percent / 100) - less), gross = seven(landed - later), net = seven(gross + carriage);
   if (!(Number(basic) > 0 && landed > 0 && gross > 0 && net > 0)) return null;
   return { cst, landed, gross, net };
 }

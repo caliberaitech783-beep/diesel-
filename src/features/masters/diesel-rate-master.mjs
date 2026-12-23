@@ -20,7 +20,7 @@ export const dieselRateMaster = [
       { label: 'Additional Excise duty (₹/Ltr)', required: false, type: 'number', key: 'additional-excise' },
       { label: 'Special Additional Excise duty (₹/Ltr)', required: false, type: 'number', key: 'special-excise' },
       { label: 'AID (₹/Ltr)', required: false, type: 'number', key: 'aid' },
-      { label: 'VAT (%)', required: false, type: 'number', key: 'cst-percent', aliases: ['CST (%)'], hint: 'VAT rate in percent. VAT amount is rounded to 4 decimals.' },
+      { label: 'VAT (%)', required: false, type: 'number', key: 'cst-percent', aliases: ['CST (%)'], hint: 'VAT rate in percent, on Basic plus the duties and AID.' },
       { label: 'VAT (₹/Ltr)', required: false, type: 'number', readOnly: true, key: 'cst', aliases: ['VAT', 'CST', 'CST (₹/Ltr)'], hint: 'VAT % on Basic rate plus Excise, Additional Excise, Spl. Additional Excise and AID.' },
       {
         label: 'Landed Rate (₹/Ltr)',
