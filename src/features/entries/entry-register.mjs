@@ -27,15 +27,16 @@ export function simpleStatus(row) {
   if (row.type === 'E2' && row.status === 'Awaiting approval') return 'Awaiting approval';
   return 'Draft';
 }
-export const isRegisterRecord = (row, filters) => row.type!=='E1' || indentStatus(row)==='Saved' || (row.status==='Draft' && (filters?.status==='Draft' || (row.reopened===true && !filters?.status)));
+export const isRegisterRecord = (row, filters) => row.type!=='E1' || ['Saved','Closed'].includes(indentStatus(row)) || (row.status==='Draft' && (filters?.status==='Draft' || (row.reopened===true && !filters?.status)));
 // The three states an indent register filters by.
 export const indentState = row => row.status==='Draft'?'Draft':row.status==='Posted'?'Approved':'Saved';
 // The Status filter of the Diesel indent register: Draft (made, not approved yet), Open (approved, no purchase order made
-// or started from it), Close (a purchase order is made from it).
+// or started from it), Close (a purchase order is made from it, or the indent was closed by hand).
 export const indentStages = ['Draft', 'Open', 'Close'];
 const deadOrder = status => ['Superseded', 'Rejected', 'Cancelled'].includes(status);
 export function indentStage(row, sources) {
   if (row.status !== 'Posted') return 'Draft';
+  if (row.closed) return 'Close';
   return (sources ?? []).some(order => order.type === 'E2' && order.data?.indent === row.id && !deadOrder(order.status)) ? 'Close' : 'Open';
 }
 
@@ -172,11 +173,11 @@ export function entryExportRows(rows, sources = rows) {
       ['UTR / bank reference',row=>row.result?.utr],['Payment date',row=>row.result?.paymentDate],['Payment mode',row=>row.result?.paymentMode],
       ['Paying bank',row=>row.result?.paymentBank],['Confirmed by',row=>row.result?.confirmedBy],['Payment evidence',row=>(row.data?.utrEvidence??[]).map(file=>file.name).join(', ')]] : [];
     return [['Document', ...(hasLegacy?['Previous document number']:[]), 'Posting Date', 'Status', 'Site', ...fields.map(field => field.label), ...extra.map(([label]) => label), 'Creation Date', 'Creation Time', 'Created By'],
-      ...rows.map(row => [formatIndentNumber(row.number), ...priorNumbers(row), dmy(row.day), row.status, row.site, ...fields.map(field => fieldCell(field, row.data?.[field.key], numberOf, referenceNumber)),
+      ...rows.map(row => [formatIndentNumber(row.number), ...priorNumbers(row), dmy(row.day), row.closed ? 'Closed' : row.status, row.site, ...fields.map(field => fieldCell(field, row.data?.[field.key], numberOf, referenceNumber)),
         ...extra.map(([, value]) => value(row)), ...createdCells(row)])];
   }
   return [['Document', ...(hasLegacy?['Previous document number']:[]), 'Entry', 'Site', 'Posting Date', 'Status', 'Details', 'Creation Date', 'Creation Time', 'Created By'],
-    ...rows.map(row => [formatIndentNumber(row.number), ...priorNumbers(row), byId[row.type].name, row.site, dmy(row.day), row.status,
+    ...rows.map(row => [formatIndentNumber(row.number), ...priorNumbers(row), byId[row.type].name, row.site, dmy(row.day), row.closed ? 'Closed' : row.status,
       byId[row.type].fields.map(field => [field.label, fieldCell(field, row.data?.[field.key], numberOf, referenceNumber)]).filter(([, cell]) => cell !== '').map(([label, cell]) => label + ': ' + cell).join('; '),
       ...createdCells(row)])];
 }

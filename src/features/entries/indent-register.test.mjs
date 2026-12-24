@@ -47,7 +47,7 @@ test('indent records, totals and exports leave drafts out unless the Draft filte
     if(path.startsWith('/entries/type/E1')) {
       assert.match(html,new RegExp(saved.number));
       assert.match(html,/Records <small>1<\/small>/);
-      assert.match(html,/<option value=""( selected)?>All<\/option><option value="Draft">Draft · not approved yet<\/option><option value="Open">Open · approved, no PO yet<\/option><option value="Close">Close · converted to PO<\/option>/,"the indent register filters by Draft, Open and Close");
+      assert.match(html,/<option value=""( selected)?>All<\/option><option value="Draft">Draft · not approved yet<\/option><option value="Open">Open · approved, no PO yet<\/option><option value="Close">Close · PO made or closed<\/option>/,"the indent register filters by Draft, Open and Close");
       assert.doesNotMatch(html,/<option value="Returned"/);
     }
     if(path==='/entries') assert.match(html,/<h1>All entries<\/h1>/);

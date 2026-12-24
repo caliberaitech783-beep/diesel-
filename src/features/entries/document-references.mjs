@@ -51,7 +51,7 @@ export function documentReferences(doc, all) {
   if (!related.length) return '';
   const row = (item, self = false) => `<tr${self ? ' class="self"' : ''}><td>${esc(byId[item.type]?.name ?? item.type)}</td>
     <td>${item.number ? `<span class="doc-ref-no">${esc(formatIndentNumber(item.number))}</span>` : '<span class="muted">Not numbered</span>'}${self ? ' <small>(this document)</small>' : ''}</td>
-    <td>${dmy(item.day)}</td><td>${esc(item.status ?? '')}</td></tr>`;
+    <td>${dmy(item.day)}</td><td>${esc(item.closed ? 'Closed' : item.status ?? '')}</td></tr>`;
   const list = [...related, doc].sort((a, b) => rank(a.type) - rank(b.type) || String(a.day).localeCompare(String(b.day)));
   return `<section class="doc-references" aria-label="Document reference"><h2>Document Reference</h2>
     <p class="doc-ref-hint">Click a document number for a quick view; double-click to open it.</p>

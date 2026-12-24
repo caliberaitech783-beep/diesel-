@@ -125,3 +125,10 @@ body.order-workspace [class*="panel-head"] { padding-top:8px; padding-bottom:8px
 @keyframes scan-turn{to{transform:rotate(360deg)}}
 .scan-reading section:not(.mi-start),.scan-reading fieldset{opacity:.55;pointer-events:none;transition:opacity .2s}
 @media (prefers-reduced-motion:reduce){.scan-busy::before{animation-duration:2.4s}}
+
+/* The Close indent window: approved, ordered and left, then an optional reason. */
+.indent-close-figures{display:grid;grid-template-columns:1fr auto;gap:4px 12px;margin:8px 16px 10px;font-size:14px}
+.indent-close-figures dt{color:var(--muted,#64748b)}
+.indent-close-figures dd{margin:0;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.indent-close-reason{display:block;margin:0 16px 14px;font-size:13px}
+.indent-close-reason input{display:block;width:100%;box-sizing:border-box;margin-top:4px}

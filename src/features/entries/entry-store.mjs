@@ -1,3 +1,4 @@
+import { closeRefusal, indentBalance } from './indent-close.mjs';
 import { homeSite, homedTypes } from './entry-home.mjs';
 import { freightAdviceVouchers, isFreightAdvice } from './freight-advice.mjs';
 import { referenceTexts } from './document-references.mjs';
@@ -884,6 +885,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     const own=verb==='deleted' && madeByLogin(doc,actor);
     if (!(admin || doc.maker===actor.id || own || anyBuyer || anyUser || (madeBySystem && byId[doc.type].maker===entryRole(actor))))
       return name+' was not '+verb+' because only the person who made it, or a Diesel administrator, can do that. Ask '+(doc.createdBy||'that person')+' or an administrator.';
+    if (doc.closed) return name+' was not '+verb+' because it is closed. A closed indent is kept as it is.';
     const user=usedBy(doc);
     if (user) return name+' was not '+verb+' because '+named(user)+' was made from it. Delete that later entry first, then come back to this one.';
     if (closed(doc.site,doc.day)) return name+' was not '+verb+' because the month of its date is closed. A closed month cannot be changed.';
@@ -936,6 +938,22 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     doc.status='Posted';
     persist(doc,by||'Approver','Approved · sanctioned '+sanctioned+' L');
     return true;
+  }
+  // An approved indent closed for good by its maker, an indent approver or an administrator (see indent-close.mjs).
+  const mayCloseIndent=(doc,actor,{admin=false,approver=false}={})=>admin||approver||doc.maker===actor.id||madeByLogin(doc,actor);
+  function closeIndent(id,actor,{admin,approver,reason=''}={}) {
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const doc=get(id);
+      check(doc && doc.type==='E1' && visible(doc,actor.site),'Only a Diesel indent of the site you are working in can be closed.');
+      const refusal=closeRefusal(doc,all(),mayCloseIndent(doc,actor,{admin,approver}));
+      check(!refusal,refusal);
+      const why=String(reason??'').trim().slice(0,300), by=personOf(actor)||knownName(actor.id)||'a Diesel user';
+      doc.closed={by,at:new Date().toISOString(),...indentBalance(doc,all()),...(why?{reason:why}:{})};
+      persist(doc,actor.id,'Closed · '+doc.closed.left+' L given up'+(why?' · '+why:''),personOf(actor));
+      db.exec('COMMIT');
+      return doc;
+    } catch(e) { db.exec('ROLLBACK');throw e; }
   }
   // A purchase order decided by a listed approver, on Telegram or in Diesel. Approval posts it; a decline returns it to its maker.
   function decideOrder(id,{status,by,reason}) {
@@ -1117,7 +1135,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
   rebuildPaymentVouchers();
   retireFreightAdvices(['CMLL/DNF/MOB/26-27/00001']);
   const editRefusal=(id,actor,{admin=false}={})=>{ const doc=get(id); return doc?changeRefusal(doc,actor,{admin,verb:'edited'}):'This entry is no longer there.'; };
-  return {read,write,remove,editRefusal,removeFreightAdvice,fresh,openIndent,definition,stockPicture,storageBalances,dayFor,approveIndent,decideOrder,decideGrn,decidePayment,decideTransfer,savePayment,previewPayment,
+  return {read,write,remove,editRefusal,removeFreightAdvice,fresh,openIndent,definition,stockPicture,storageBalances,dayFor,approveIndent,closeIndent,mayCloseIndent,decideOrder,decideGrn,decidePayment,decideTransfer,savePayment,previewPayment,
     paymentReferences:(actor,query)=>paymentReferences(paymentContext(actor,query),all()),
     transferStock:exclude=>stockNow(exclude),
     // Every movement in or out of a storage, in date order, for the Stock Statement.
