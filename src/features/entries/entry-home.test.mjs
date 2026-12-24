@@ -40,8 +40,9 @@ test('a fuel issue saved while working at Jayant is filed and numbered under the
   // Edited from Jayant: it opens at Sasti for the same person, and saves again with its number.
   assert.equal((await post('/record/' + id + '/edit', {})).error, undefined);
   assert.deepEqual(chosen, { site: 'Sasti', role: bowserRole });
+  assert.equal(store.entry(id).status, 'Posted', 'Edit alone changes nothing');
   actor = who('Sasti', bowserRole);
-  const again = await post('/record/' + id, { type: 'E11', action: 'Submit', rev: store.entry(id).rev, day, data: { ...data, litres: 300 } });
+  const again = await post('/record/' + id, { type: 'E11', action: 'Submit', reopen: true, rev: store.entry(id).rev, day, data: { ...data, litres: 300 } });
   assert.equal(again.status, 'Posted', again.error); assert.equal(again.number, saved.number); assert.equal(store.entry(id).data.litres, 300);
 });
 

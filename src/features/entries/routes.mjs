@@ -67,7 +67,7 @@ import { dayBefore } from './entry-rules.mjs';
 import { siteKey } from './transfer-stock.mjs';
 import { ledgerPage } from './ledger-page.mjs';
 import { personById } from './assets/driver-ids.js';
-import { peopleById, fuelIssueDefinition, isFuelIssueData, fleetVehicles, driverNames, fuelLocations, fuelStorages, lastReadings, shiftRow, checkFuelIssue, tankCapacities, plate } from './fuel-issue-masters.mjs';
+import { peopleById, fuelIssueDefinition, isFuelIssueData, isFuelIssue, fleetVehicles, driverNames, fuelLocations, fuelStorages, lastReadings, shiftRow, checkFuelIssue, tankCapacities, plate } from './fuel-issue-masters.mjs';
 import { masterRows } from './live-masters.mjs';
 import { accountBankRows } from './diesel-rates.mjs';
 import { createRemoteApproval } from './remote-approval.mjs';
@@ -439,19 +439,40 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
   };
   // The page shows a preview of the scanned card, so it may show images and PDFs the person chose on their own computer.
   const fuelPolicy="default-src 'none'; style-src 'self'; font-src 'self'; script-src 'self'; connect-src 'self'; frame-src 'self' blob:; img-src 'self' blob:; base-uri 'none'; form-action 'self'; frame-ancestors 'self' https://pulse.cmll.in";
-  router.get('/new/E11',async (req,res,next)=>{
-    const a=req.dieselActor;
-    if (!fuelForm(a)) return next();
-    const fleet=await fleetOf(req,true), stock=store.transferStock(), issues=store.fuelIssues(), today=a.businessDay??store.dayFor(a.site);
+  // What the form needs from the masters and the books. An entry being edited is left out of the stock and the last
+  // readings, so the form shows them as they were before it.
+  async function fuelIssueData(req,a,edit) {
+    const fleet=await fleetOf(req,true), stock=store.transferStock(edit?.id), today=a.businessDay??store.dayFor(a.site);
+    const issues=store.fuelIssues().filter(doc=>doc.id!==edit?.id);
+    const before=edit?issues.filter(doc=>doc.day<edit.day||(doc.day===edit.day&&String(doc.created??'')<=String(edit.created??''))):issues;
     const locations=fuelLocations(a);
     // A vehicle under breakdown in BDMS for more than 24 hours carries the reason: saving it needs the OTP. A newer breakdown is only named.
     const open=await currentBreakdowns(), down=breakdownsNeedingOtp(open);
     const vehicles=fleetVehicles(fleet.equipment,fleet.drivers,tankCapacities(masterRows('cost-centre-vehicle-master'))).map(vehicle=>{
       const row=breakdownOf(vehicle.no,down,vehicle.reg); return row?{...vehicle,down:breakdownMessage(vehicle.no,row)}:breakdownOf(vehicle.no,open,vehicle.reg)?{...vehicle,downNew:true}:vehicle; });
-    a.fuelIssue={ vehicles, drivers:driverNames(fleet.drivers), people:peopleById(fleet.drivers), locations,
-      storages:Object.fromEntries(locations.map(location=>[location,fuelStorages(location,stock)])), last:lastReadings(issues),
-      entries:issues.filter(doc=>doc.day>=dayBefore(today,7)).map(shiftRow), reading:stockCardAi.enabled, today };
+    return { vehicles, drivers:driverNames(fleet.drivers), people:peopleById(fleet.drivers), locations,
+      storages:Object.fromEntries(locations.map(location=>[location,fuelStorages(location,stock)])), last:lastReadings(before),
+      entries:issues.filter(doc=>doc.day>=dayBefore(today,7)).map(shiftRow), reading:stockCardAi.enabled, today,
+      ...(edit?{edit:{id:edit.id,rev:edit.rev,day:edit.day,no:formatIndentNumber(edit.number),at:edit.created,by:edit.createdBy??'',data:edit.data}}:{}) };
+  }
+  // The form of a saved fuel issue opens only for someone who may save it: the Bowser operator role of its site, with the
+  // right to edit, and an entry nothing else holds.
+  const mayEditFuelIssue=(req,doc,a)=>isFuelIssue(doc)&&['Posted','Draft'].includes(doc.status)&&a.site===doc.site&&fuelForm(a)
+    &&(!req.dieselRights||actionAllowed(req.dieselRights,partForUrl('/entries/type/E11'),'Edit'))&&!store.editRefusal(doc.id,a,{admin:a.admin===true});
+  router.get('/new/E11',async (req,res,next)=>{
+    const a=req.dieselActor;
+    if (!fuelForm(a)) return next();
+    a.fuelIssue=await fuelIssueData(req,a);
     res.set('Content-Security-Policy',fuelPolicy).send(detailPage(a,store.fresh('E11',a),store.list(a.site),[],null,fuelIssueDefinition()));
+  });
+  // Edit on a saved fuel issue: the same form, filled in. Nothing changes until it is saved.
+  router.get('/record/:id',async (req,res,next)=>{
+    if (req.query.edit!=='1') return next();
+    const a=req.dieselActor;
+    let doc; try { doc=store.read(req.params.id,a.site,a); } catch { return next(); }
+    if (!mayEditFuelIssue(req,doc,a)) return next();
+    a.fuelIssue=await fuelIssueData(req,a,doc);
+    res.set('Content-Security-Policy',fuelPolicy).send(detailPage(a,{...doc,editing:true},store.list(a.site),[],null,fuelIssueDefinition()));
   });
   // A stock card is read for the Scan & Review page. Nothing is saved by reading it.
   router.post('/fuel-issue/read-card',express.json({limit:'30mb'}),async (req,res)=>{
@@ -936,6 +957,15 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
         if (where.site!==actor.site) req.activateEntryContext?.({site:where.site,role:actor.profile});
         return res.json({url:'/entries/record/'+doc.id+'?edit=1'});
       }
+      // A Vehicle fuel issue opens its form and stays posted, with its stock and voucher, until it is saved again.
+      if (isFuelIssue(doc)) {
+        const refusal=store.editRefusal(doc.id,writer,{admin:actor.admin===true});
+        if (refusal) return res.status(422).json({error:refusal});
+        const place=entryCreationContext({...actor,site:where.site},byId.E11);
+        const here=place&&place.site===actor.site&&place.role===actor.profile;
+        if (!place||place.site!==where.site||(!here&&!req.activateEntryContext?.(place))) return res.status(422).json({error:'The Vehicle fuel issue '+formatIndentNumber(doc.number)+' was not opened because it is edited in the Bowser operator role of '+where.site+', which your login does not have. Ask your Pulse administrator for that role.'});
+        return res.json({url:'/entries/record/'+doc.id+'?edit=1'});
+      }
       if (doc.status!=='Draft') store.write(doc.id,writer,{action:'Edit',rev:doc.rev,admin:actor.admin===true});
       if (doc.type==='E1') indentApproval?.withdraw?.(doc.id);
       if (doc.type==='E2') orderApproval?.withdraw?.(doc.id);
@@ -996,6 +1026,11 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     if (req.dieselRights && req.body.type!==undefined && !store.typeOf(req.params.id)) {
       const part=partForUrl('/entries/type/'+req.body.type);
       if (part && !actionAllowed(req.dieselRights,part,'Create')) return res.status(403).json({error:actionRefusal(part,'Create')});
+    }
+    // Saving a changed fuel issue needs the Edit right, as opening it does.
+    if (req.dieselRights && req.body.reopen===true && store.typeOf(req.params.id)==='E11') {
+      const part=partForUrl('/entries/type/E11');
+      if (part && !actionAllowed(req.dieselRights,part,'Edit')) return res.status(403).json({error:actionRefusal(part,'Edit')});
     }
     if ((req.body.action==='Save indent'||(req.body.type==='E1'&&req.body.action==='Save draft')) && req.body.site!==actor.site) {
       return res.status(422).json({error:'Select a location before saving this indent.'});

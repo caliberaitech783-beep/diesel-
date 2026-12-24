@@ -463,10 +463,16 @@ renderDocs();
 
 /* =========================================== MANUAL ENTRY =========================================== */
 let mStore = null, mShift = '', mLastNo = null;
+// A saved entry opened with Edit: the form is filled with it, and nothing changes until it is saved.
+const EDIT = D.edit ?? null;
+// A vehicle once accepted though it is not in the Equipment Master stays accepted while it is not changed.
+const accepted = () => Boolean(EDIT?.data.override) && plate($('m_veh').value) === plate(EDIT.data.vehicle);
 const V = () => findVeh($('m_veh').value);
 const RD = () => ({ kmr: num($('m_kmr').value), hmr: num($('m_hmr').value) });
 function inShift(e) { return e.loc === $('m_loc').value && e.date === $('m_date').value && e.shift === mShift; }
 function mDocs() {
+  if (EDIT) { const [date, ...time] = stamp(EDIT.at).split(' ');
+    $('docs').innerHTML = `<div><span>Entry No.</span><b>${esc(EDIT.no)}</b><small>Editing · not changed until saved</small></div><div><span>Created On</span><b>${esc(date)}</b><small>${esc(time.join(' '))}</small></div><div><span>Created By</span><b>${esc(EDIT.by || '—')}</b><small>&nbsp;</small></div>`; return; }
   // The same three as every form; Created By stays blank until the entry is saved.
   $('docs').innerHTML = `<div class="${mLastNo ? '' : 'pend'}"><span>Entry No.</span><b>${mLastNo ? esc(mLastNo.no) : 'Auto-generated'}</b><small>${mLastNo ? 'Saved' : 'On save'}</small></div>`
    + `<div class="${mLastNo ? '' : 'pend'}"><span>Created On</span><b>${mLastNo ? esc(mLastNo.at.split(' ')[0]) : '—'}</b><small>${mLastNo ? esc(mLastNo.at.split(' ').slice(1).join(' ')) : '&nbsp;'}</small></div>`
@@ -649,11 +655,11 @@ function validate() { const er = [], v = V(), q = num($('m_qty').value);
   else if ($('m_date').value > D.today || $('m_date').value < D.earliest) er.push([$('m_date'), 'Date from ' + dmy(D.earliest) + ' to ' + dmy(D.today)]);
   if (!mShift) er.push([$('m_shift'), 'Select shift']);
   if (!$('m_doc').value) er.push([$('m_doc'), 'Select document type']);
-  if (!$('m_veh').value.trim()) er.push([$('m_veh'), 'Enter vehicle']); else if (!v) er.push([$('m_veh'), 'Not in Equipment Master']); 
+  if (!$('m_veh').value.trim()) er.push([$('m_veh'), 'Enter vehicle']); else if (accepted()) { /* accepted before */ } else if (!v) er.push([$('m_veh'), 'Not in Equipment Master']); 
   else if ($('m_loc').value && !atLoc(v, $('m_loc').value)) er.push([$('m_veh'), v.loc ? 'At ' + v.loc + ', not ' + $('m_loc').value : 'No Current location in Equipment Master']);
   { const r = RD(), L = v ? lastOf(v.no) : {};
-    if (isNaN(r.kmr) && isNaN(r.hmr)) er.push([$('m_kmr'), 'Enter KMR or HMR']);
-    ['kmr', 'hmr'].forEach(k => { if (!isNaN(r[k]) && r[k] < 0) er.push([$('m_' + k), 'Cannot be negative']); else if (!isNaN(r[k]) && L[k] != null && r[k] <= L[k]) er.push([$('m_' + k), `Must be above last (${fmt(L[k], 1)})`]); }); }
+    if (!accepted() && isNaN(r.kmr) && isNaN(r.hmr)) er.push([$('m_kmr'), 'Enter KMR or HMR']);
+    ['kmr', 'hmr'].forEach(k => { if (!isNaN(r[k]) && r[k] < 0) er.push([$('m_' + k), 'Cannot be negative']); else if (!accepted() && !isNaN(r[k]) && L[k] != null && r[k] <= L[k]) er.push([$('m_' + k), `Must be above last (${fmt(L[k], 1)})`]); }); }
   if (!mStore) er.push([$('m_sto'), 'Select bowser / tank']);
   else if ($('m_loc').value && mStore.at !== $('m_loc').value) er.push([$('m_sto'), `Not at ${$('m_loc').value}`]);
   if (!$('m_twiceF').hidden && !$('m_twice').value) er.push([$('m_twice'), 'Choose the reason for a second filling']);
@@ -666,15 +672,17 @@ async function mSave(andNew) {
   if (saving) return;
   const er = validate();
   if (er.length) { er.forEach(([el, m]) => bad(el, m)); toast(er.map(x => x[1]).join(' · ')); er[0][0].focus(); return; }
-  const v = V(), r = RD(), q = num($('m_qty').value), sto = mStore;
-  const data = { source: 'Manual Entry', documentType: $('m_doc').value, location: $('m_loc').value, shift: mShift, vehicle: v.no, driver: $('m_drv').value.trim(), storage: sto.code, litres: q, time: clock() };
+  const v = V() ?? { no: $('m_veh').value.trim() }, r = RD(), q = num($('m_qty').value), sto = mStore;
+  // An edited entry keeps what this form does not show: its stock card, serial number, time and review notes.
+  const { kmr, hmr, remarks, closingMeter, secondFillReason, ...kept } = EDIT?.data ?? {};
+  const data = { ...kept, source: EDIT?.data.source ?? 'Manual Entry', documentType: $('m_doc').value, location: $('m_loc').value, shift: mShift, vehicle: v.no, driver: $('m_drv').value.trim(), storage: sto.code, litres: q, time: EDIT ? EDIT.data.time : clock() };
   if (!isNaN(r.kmr)) data.kmr = r.kmr; if (!isNaN(r.hmr)) data.hmr = r.hmr; if ($('m_rm').value.trim()) data.remarks = $('m_rm').value.trim();
   { const cmr = num($('m_cmr').value); if (!isNaN(cmr)) data.closingMeter = cmr; }
   if (!$('m_twiceF').hidden && $('m_twice').value) data.secondFillReason = $('m_twice').value;
   if (globalThis.confirmSave && !(await globalThis.confirmSave(`Save ${fmt(q, 0)} L to ${v.no}?`))) return;
   saving = true; ['mSave', 'mSaveNew'].forEach(id => $(id).disabled = true);
   try {
-    const id = uuid(), body = { actor, type: 'E11', action: 'Submit', rev: 0, day: $('m_date').value, data };
+    const id = EDIT?.id ?? uuid(), body = { actor, type: 'E11', action: 'Submit', rev: EDIT?.rev ?? 0, day: $('m_date').value, data, ...(EDIT ? { reopen: true } : {}) };
     let done;
     try { done = await send('/entries/record/' + id, body); }
     catch (error) {
@@ -689,6 +697,7 @@ async function mSave(andNew) {
       }
       if (!done) throw Error('Not saved: the OTP was not accepted.');
     }
+    if (EDIT) { location.assign(done.url); return; }
     const e = done.entry;
     sto.stock = +(sto.stock - q).toFixed(2); takeFifo(sto, q);
     const L = (LAST[plate(v.no)] ??= {}); if (data.kmr != null) { L.kmr = data.kmr; L.kmrAt = $('m_date').value; } if (data.hmr != null) { L.hmr = data.hmr; L.hmrAt = $('m_date').value; }
@@ -736,6 +745,15 @@ if (!VEH.length) toast('Diesel has no copy of the Equipment Master from Pulse ye
 showSto(); calc(); renderList();
 // The page opens on Manual Entry; Scan & Review is the other tab.
 setPage('manual');
+if (EDIT) {
+  const d = EDIT.data, set = (id, value) => { $(id).value = value ?? ''; };
+  root.classList.add('editing');
+  $('m_loc').value = d.location ?? ''; $('m_date').value = EDIT.day; if (d.shift) setShift(d.shift);
+  set('m_veh', d.vehicle); set('m_drv', d.driver); set('m_kmr', d.kmr); set('m_hmr', d.hmr); set('m_qty', d.litres); set('m_cmr', d.closingMeter); set('m_rm', d.remarks);
+  pickSto(storesAt(d.location).find(s => s.code === d.storage) ?? null); onVehicle(); set('m_drv', d.driver); driverNote(); calc(); renderList(); mDocs();
+  $('mSave').textContent = 'Save changes'; $('mSave').classList.add('primary');
+  $('mClear').textContent = 'Cancel'; $('mClear').onclick = () => location.assign('/entries/record/' + EDIT.id);
+}
 }
 }
 
