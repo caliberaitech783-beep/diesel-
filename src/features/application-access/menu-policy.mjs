@@ -1,3 +1,4 @@
+import { fullAccessLogins } from '../sign-in/full-access.mjs';
 export const dieselMenus = ['Dashboard', 'Workspace', 'All entries', 'Master', 'Master Data', 'My approvals', 'My alerts', 'Reports', 'Administration'];
 // Each main menu can be narrowed to some of its parts: a module, a report, a master or an approver page.
 // A part is kept as "Menu › Part". A menu ticked with none of its parts keeps all of them, so older accounts lose nothing.
@@ -17,9 +18,15 @@ const masterSlugs = { 'item-master': 'Item Master', 'account-master': 'Account M
   'storage-location-master': 'Storage Location Master', 'route-wise-diesel-master': 'Route Wise Diesel Master', 'driver-master': 'Driver Master', 'tax-master-tds': 'Tax Master (TDS)',
   'location-master': 'Location Master', 'gst-master': 'GST Master', 'supplier-depot-master': 'Depot Master', 'diesel-rate-master': 'Rate Master', 'approval-limit-master': 'Approval Limit Master',
   'shift-master': 'Shift Master', 'document-type-master': 'Document Type Master' };
-// A record's type for /entries/record/:id links; the entries router sets it once its store is open.
-let recordType = () => undefined;
-export const setRecordTypeLookup = lookup => { recordType = typeof lookup === 'function' ? lookup : () => undefined; };
+// A record's type for /entries/record/:id links. Each workspace's entries router adds the lookup of its own store when it
+// opens; Diesel keeps two workspaces, so every one is asked. One lookup alone answered for the workspace opened last,
+// and the rights of the other's records were not known.
+let recordTypes = [];
+export const setRecordTypeLookup = lookup => { recordTypes = typeof lookup === 'function' ? [lookup, ...recordTypes.filter(kept => kept !== lookup)].slice(0, 8) : []; };
+const recordType = id => {
+  for (const lookup of recordTypes) { try { const type = lookup(id); if (type) return type; } catch { /* that workspace is closed */ } }
+  return undefined;
+};
 
 // The part of a menu a URL opens, or null when it opens the menu as a whole (lists, lookups and the like).
 export function partForUrl(value) {
@@ -28,7 +35,7 @@ export function partForUrl(value) {
   let match;
   const entry = type => entryTypes[String(type).replace(/[A-C]$/, '').toUpperCase()] ?? (/^E10/i.test(type) ? 'Vehicle fuel issue' : undefined);
   if ((match = path.match(/^\/entries\/(?:type|new|start)\/(E\d+[A-C]?)/i))) { const part = entry(match[1]); return part ? partKey('All entries', part) : null; }
-  if ((match = path.match(/^\/entries\/(?:record|approval|bank-file|accounting|delivery-schedule|freight-advice)\/([^/.]+)/))) { let type; try { type = recordType(match[1]); } catch { type = undefined; } const part = type && entry(type); return part ? partKey('All entries', part) : null; }
+  if ((match = path.match(/^\/entries\/(?:record|approval|bank-file|accounting|delivery-schedule|freight-advice)\/([^/.]+)/))) { const type = recordType(match[1]), part = type && entry(type); return part ? partKey('All entries', part) : null; }
   if (/^\/entries\/(inventory-opening|opening-stock)([/.]|$)/.test(path)) return partKey('All entries', 'Inventory opening');
   if (/^\/entries\/fuel-issue([/.]|$)/.test(path)) return partKey('All entries', 'Vehicle fuel issue');
   if (/^\/entries\/material-in([/.]|$)/.test(path)) return partKey('All entries', 'Material In/Gate Entry');
@@ -88,7 +95,10 @@ const selection = raw => {
 export function permittedMenus(profile, view) {
   if (!hasDieselPolicy(profile)) return [...dieselMenus];
   if (profile.dieselAccess !== true) return [];
-  return selection(profile[view === 'mobile' ? 'dieselMobileAccess' : 'dieselDesktopAccess']);
+  const ticked = selection(profile[view === 'mobile' ? 'dieselMobileAccess' : 'dieselDesktopAccess']);
+  // The people the owner gave full access may create, edit and delete in every module they can open, ticked or not.
+  if (!fullAccessLogins.includes(String(profile.login ?? '').trim().toLowerCase())) return ticked;
+  return [...new Set([...ticked, ...dieselMenus.flatMap(menu => allowedParts(ticked, menu)).flatMap(part => ['Create', 'Edit', 'Delete'].map(action => part + ' › ' + action))])];
 }
 export const apiMenus = profile => [...new Set([...permittedMenus(profile, 'desktop'), ...permittedMenus(profile, 'mobile')])];
 export const menusOnly = list => list.filter(menu => dieselMenus.includes(menu));

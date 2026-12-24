@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
 import {once} from 'node:events';
-import {apiMenus,permittedMenus,menuForUrl,dieselLanding,decorateDieselMenus,installDieselMenuAccess} from './menu-policy.mjs';
+import {apiMenus,actionAllowed,partAllowed,partForUrl,setRecordTypeLookup,permittedMenus,menuForUrl,dieselLanding,decorateDieselMenus,installDieselMenuAccess} from './menu-policy.mjs';
 
 test('managed menus are a strict selection, API uses both views, legacy remains unchanged', () => {
   const profile={dieselAccess:true,dieselDesktopAccess:['Dashboard','unknown'],dieselMobileAccess:['Reports']};
@@ -103,4 +103,22 @@ test('what is not ticked is marked for theme.css to hide; another module\'s reco
   const css = await readFile(new URL('../theme/assets/theme.css', import.meta.url), 'utf8');
   for (const name of ['menu-off', 'off', 'locked']) for (const where of ['all', 'desktop', 'mobile']) assert.ok(css.includes(`[data-diesel-${name}="${where}"]`), name + ' ' + where);
   setRecordTypeLookup(null);
+});
+
+test('a record keeps its rights whichever workspace was opened last', () => {
+  setRecordTypeLookup(id => ({ issue: 'E11' })[id]);
+  setRecordTypeLookup(() => undefined);
+  setRecordTypeLookup(() => { throw new Error('closed'); });
+  assert.equal(partForUrl('/entries/record/issue/edit'), 'All entries › Vehicle fuel issue');
+  assert.equal(partForUrl('/entries/record/unknown'), null);
+  setRecordTypeLookup(null);
+});
+
+test('the full-access logins create, edit and delete in every module they open; others only where it is ticked', () => {
+  const ticks = ['All entries', 'All entries › Vehicle fuel issue', 'All entries › Vehicle fuel issue › Create'], part = 'All entries › Vehicle fuel issue';
+  const rights = login => apiMenus({ login, dieselAccess: true, dieselDesktopAccess: ticks, dieselMobileAccess: [] });
+  for (const login of ['suyogpatil', 'praful', 'PrafulGunde']) for (const action of ['Create', 'Edit', 'Delete']) assert.ok(actionAllowed(rights(login), part, action), login + ' ' + action);
+  assert.equal(actionAllowed(rights('someone'), part, 'Edit'), false);
+  assert.equal(partAllowed(rights('praful'), 'All entries › Purchase order'), false, 'a module not ticked stays closed');
+  assert.deepEqual(apiMenus({ login: 'praful', dieselAccess: false, dieselDesktopAccess: ticks }), []);
 });
