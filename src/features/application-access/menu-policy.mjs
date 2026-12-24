@@ -71,7 +71,7 @@ export const actionRefusal = (part, action) => 'You do not have the right to ' +
 export function actionForRequest(method, value) {
   const path = new URL(String(value), 'https://diesel.invalid').pathname;
   if (/^\/entries\/(new|start)\//.test(path)) return 'Create';
-  if (method === 'POST' && /^\/entries\/record\/[^/]+\/edit$/.test(path)) return 'Edit';
+  if (method === 'POST' && /^\/entries\/record\/[^/]+\/(edit|close)$/.test(path)) return 'Edit';
   if (method === 'POST' && /^\/entries\/record\/[^/]+\/delete$/.test(path)) return 'Delete';
   if (/^\/api\/masters\/[^/]+\/records\/?$/.test(path) && method === 'POST') return 'Create';
   if (/^\/api\/masters\/[^/]+\/records\/[^/]+$/.test(path) && (method === 'PUT' || method === 'PATCH')) return 'Edit';

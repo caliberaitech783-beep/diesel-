@@ -8,6 +8,8 @@ export function sourceChoices(field,doc,rows,actor) {
     .filter(r=>r.type===type && r.data[key]===id).reduce((sum,r)=>sum+Number(r.result[result]??0),0);
   if(field.source==='correctable') return posted.filter(r=>r.maker===actor.id && correctionTypes.includes(r.type));
   return posted.filter(r=>r.type===field.source).filter(r=>{
+    // A closed indent is never offered again. Only an amendment of an order already made from it still shows it.
+    if(doc.type==='E2'&&r.closed)return Boolean(doc.data?.amendOf)&&doc.data.indent===r.id;
     if(doc.type==='E2')return amount('E2','indent',r.id,'litres')<r.result.litres;
     if(doc.type==='E3')return allocatedToOrder(active.filter(row=>row.type==='E3'),r.id)<r.result.value;
     if(doc.type==='E4')return amount('E4','po',r.id,'litres')<r.result.litres;

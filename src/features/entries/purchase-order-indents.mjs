@@ -11,6 +11,6 @@ export function purchaseOrderIndents(doc, rows, actor) {
       && !['Draft', 'Returned', 'Superseded'].includes(order.status)).reduce((sum, order) => sum + Number(order.result.litres ?? 0), 0);
     // The indent's required date becomes the order's delivery date when the indent is chosen.
     return { value: row.id, label: formatIndentNumber(row.number), site, day: row.day, required: indentDueDate(row),
-      litres: row.result.litres, remaining: Math.max(0, row.result.litres - ordered), remarks: row.data.remarks ?? '' };
+      litres: row.result.litres, remaining: row.closed ? Number(local.find(order => order.id === doc.data?.amendOf)?.result?.litres ?? 0) : Math.max(0, row.result.litres - ordered), remarks: row.data.remarks ?? '' };
   }).sort((a, b) => b.day.localeCompare(a.day) || a.label.localeCompare(b.label, 'en', { numeric: true }));
 }

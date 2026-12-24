@@ -65,7 +65,7 @@ export const purchasing = {
     const due=legacyDate?d.requiredBy:requiredDate(c.doc.day,d.requiredBy);
     check(litres<=suggested || d.reason,'Select a reason for requesting more than suggested.');
     // An indent is open while it waits for approval or still has quantity without a purchase order.
-    const openIndents = c.reserved('E1').filter(r=>r.status!=='Posted'
+    const openIndents = c.reserved('E1').filter(r=>!r.closed).filter(r=>r.status!=='Posted'
       || r.result.litres>c.sum(c.reserved('E2').filter(p=>p.data.indent===r.id),'litres'));
     check(!openIndents.length || d.reason,'Indent '+(formatIndentNumber(openIndents[0]?.number)||'for this site')+' is still open. Select a reason to raise another.');
     const approvals = ['Project Manager','Head – Procurement'];
@@ -86,6 +86,10 @@ export const purchasing = {
     if (days) d.deliveryDate=addDays(amended?.day??c.doc.day,days);
     else if (d.deliveryDate) check(d.deliveryDate>=c.doc.day,'The Delivery Date is before the PO date. Choose a date from the PO date onwards.');
     const indent = c.linked('indent','E1');
+    if (indent.closed) {
+      check(amended,'The Diesel indent '+formatIndentNumber(indent.number)+' is closed, so no purchase order can be made from it. Choose another approved indent, or raise a new one.');
+      check(round(d.kl===undefined?Number(d.litres??0):d.kl*1000)<=amended.result.litres,'The Diesel indent '+formatIndentNumber(indent.number)+' is closed, so this amendment cannot order more than the '+amended.result.litres.toLocaleString('en-IN')+' litres already ordered.');
+    }
     const allocated = c.sum(c.reserved('E2').filter(p=>p.data.indent===indent.id),'litres');
     if (d.kl===undefined) return singlePageOrder(d,c,indent,allocated);
     const litres=round(d.kl*1000);

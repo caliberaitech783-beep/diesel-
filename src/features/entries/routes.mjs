@@ -7,6 +7,7 @@ import { transferOpenTo } from './site-transfer.mjs';
 import { partyLedger } from '../payment-advice/party-ledger.mjs';
 import { paymentAdvicePdf } from '../payment-advice/payment-advice-pdf.mjs';
 import { recordActionTools } from './record-actions.mjs';
+import { indentCloseTools } from './indent-close.mjs';
 import { documentReferences } from './document-references.mjs';
 import { quickView } from './quick-view.mjs';
 import { breakdownMessage, breakdownOf, breakdownsNeedingOtp, currentBreakdowns } from './vehicle-breakdowns.mjs';
@@ -146,6 +147,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     }
     return docs;
   };
+  const closeRights = actor => ({admin:actor.admin===true,approver:Boolean(indentApproval?.mayDecide?.(actor.login))});
   // Approvals are recorded outside the entry store, so each request first carries any new approval onto its indent.
   const carryApprovals = site => {
     if (orderApproval) for (const doc of store.list(site)) if (doc.type==='E2' && doc.status==='Awaiting approval') {
@@ -762,11 +764,14 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
       const why=verb=>doc.status==='Draft' ? '' : store.changeRefusal(doc.id,{...a,site:doc.site},{admin:a.admin===true,verb});
       // The person who made it may delete it from any site and role; Edit asks for the one it was made in.
       const change=why('changed'), tools=recordActionTools(doc, change&&why('deleted') ? change : '', Boolean(change));
+      // An approved indent also gets Close indent, for the people who may close it and hold the Edit right in Pulse.
+      const close=doc.type==='E1'&&indentCloseTools(doc,store.everyEntry(),store.mayCloseIndent(doc,a,closeRights(a))&&(!req.dieselRights||actionAllowed(req.dieselRights,partForUrl('/entries/type/E1'),'Edit')));
       res.send=body=>{
         if (typeof body!=='string') return send(body);
         let page=body;
         if (refs&&page.includes('<section id="offline-entries"')) page=page.replace('<section id="offline-entries"',refs+'<section id="offline-entries"');
         if (tools&&page.includes('<div class="page-tools">')) page=page.replace('<div class="page-tools">','<div class="page-tools">'+tools.button).replace('</body>',tools.window+'<script type="module" src="/entries/assets/record-actions.js"></script></body>');
+        if (close&&page.includes('<div class="page-tools">')) page=page.replace('<div class="page-tools">','<div class="page-tools">'+close.button).replace('</body>',close.window+'<script type="module" src="/entries/assets/indent-close.js"></script></body>');
         return send(page);
       }; }
     if (!canRead(doc,a) && !transferOpenTo(doc,a,approverLogins)) return recordNotice(res,404,doc.status==='Draft'
@@ -980,6 +985,19 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
       res.json({url:'/entries/record/'+doc.id});
     }
     catch (e) { res.status(422).json({error:e.message}); }
+  });
+  // Close indent: the litres left on an approved indent are given up for good.
+  router.post('/record/:id/close',express.json({limit:'2kb'}),(req,res)=>{
+    const actor=req.dieselActor;
+    if (req.body?.actor!==(actor.actionContext ?? actor.id)) return res.status(403).json({error:'This page was opened under another site or role. Refresh the page and try again.'});
+    const where=store.whereIs(req.params.id);
+    if (!where||where.type!=='E1') return res.status(404).json({error:'This Diesel indent is no longer there. Refresh the page.'});
+    if (!placesOf(actor).has(where.site)) return res.status(403).json({error:'This indent is filed under '+where.site+', which your login is not working in. Choose '+where.site+' in the site and role picker first.'});
+    try {
+      carryApprovals(where.site);
+      const doc=store.closeIndent(req.params.id,{...actor,site:where.site},{...closeRights(actor),reason:req.body.reason});
+      res.json({url:'/entries/record/'+doc.id,message:'Closed'});
+    } catch (e) { res.status(422).json({error:e.message}); }
   });
   // Update Route on a Delivery / Diversion Schedule made from a PO, by the Procurement Executive of its site.
   router.post('/record/:id/route',express.json({limit:'2kb'}),(req,res)=>{

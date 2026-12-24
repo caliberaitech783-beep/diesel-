@@ -5,6 +5,7 @@ export const formatIndentNumber = value => typeof value==='string'
     (_number,site,year,sequence)=>`CMLL/${site.toUpperCase()}/IND/${year}/${sequence}`) : value;
 
 export function indentStatus(doc) {
+  if (doc.type==='E1'&&doc.closed) return 'Closed';
   return doc.type==='E1'&&['Awaiting approval','Posted'].includes(doc.status)?'Saved':doc.status;
 }
 
