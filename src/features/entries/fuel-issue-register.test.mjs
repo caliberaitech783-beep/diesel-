@@ -31,7 +31,7 @@ test('a stock card read by the service keeps only sound values',()=>{
 });
 
 test('Vehicle fuel issue opens the Diesel Issue Register and saves against the masters and the stock',async t=>{
-  const db=openDieselDatabase(':memory:'); createEntryStore(db); t.after(()=>db.close());
+  const db=openDieselDatabase(':memory:'); const store=createEntryStore(db); t.after(()=>db.close());
   // A posted GRN puts 1,000 L into bowser B13 at Jayant OC.
   db.prepare('INSERT INTO entry_review_docs VALUES(?,?)').run('grn',JSON.stringify({id:'grn',type:'E7',site:'Jayant',status:'Posted',number:'CMLL/GRN/JOC/26-27/00001',day,created:new Date(Date.parse(day)-3600e3).toISOString(),rev:1,
     data:{receivingSite:'Jayant OC',storage:[{storage:'B13',litres:1000}]},result:{landedRate:95}}));
@@ -122,9 +122,30 @@ test('Vehicle fuel issue opens the Diesel Issue Register and saves against the m
   const voucherId=JSON.parse(firstDoc().document).result.voucher.id;
   const edit=await post('/entries/record/'+firstId+'/edit',{actor:as.id});
   assert.equal(edit.code,200,edit.error);
-  const reopened=JSON.parse(firstDoc().document);
-  assert.deepEqual([reopened.status,reopened.maker,reopened.result.voucher],['Draft','other-user',undefined]);
-  assert.equal(JSON.parse(db.prepare('SELECT document FROM entry_review_docs WHERE id=?').get(voucherId).document).status,'Superseded');
+  const saved=id=>JSON.parse(db.prepare('SELECT document FROM entry_review_docs WHERE id=?').get(id).document), vouchers=()=>store.everyEntry().filter(row=>row.type==='E21'&&row.data?.issue===firstId&&row.status==='Posted');
+  // Edit opens the filled form. Until it is saved the issue stays posted, with its stock and its one voucher.
+  assert.match(edit.url,/\?edit=1$/);
+  const form=await (await fetch(origin+edit.url)).text(), given=JSON.parse(form.match(/id="fir-data">([\s\S]*?)<\/script>/)[1]);
+  assert.deepEqual([given.edit.id,given.edit.data.vehicle,given.edit.data.litres],[firstId,'V-335',100]);
+  assert.equal(given.storages['Jayant OC'].find(s=>s.code==='B13').stock,1000-40-120,'its own litres can be issued again');
+  assert.deepEqual([saved(firstId).status,saved(voucherId).status],['Posted','Posted']);
+  // Refused: nothing changes.
+  const change=(data,extra={})=>post('/entries/record/'+firstId,{actor:as.id,type:'E11',action:'Submit',reopen:true,rev:saved(firstId).rev,day,data:{...given.edit.data,...data},...extra});
+  assert.equal((await change({litres:99999})).code,422);
+  assert.deepEqual([saved(firstId).status,saved(voucherId).status,saved(firstId).data.litres],['Posted','Posted',100]);
+  // Saved: posted again in one step with its number, and exactly one voucher in the books.
+  const number=saved(firstId).number, changed=await change({litres:90});
+  assert.equal(changed.code,200,changed.error);
+  assert.deepEqual([saved(firstId).status,saved(firstId).number,saved(firstId).data.litres,saved(firstId).maker],['Posted',number,90,'other-user']);
+  assert.equal(saved(voucherId).status,'Superseded'); assert.equal(vouchers().length,1); assert.equal(vouchers()[0].id,saved(firstId).result.voucher.id);
+  // An entry left as a draft by the earlier Edit shows no stock or voucher, and its form saves it.
+  { const doc=saved(firstId), voucher=saved(doc.result.voucher.id); voucher.status='Superseded'; doc.status='Draft'; delete doc.result.voucher;
+    const put=db.prepare('UPDATE entry_review_docs SET document=? WHERE id=?'); put.run(JSON.stringify(voucher),voucher.id); put.run(JSON.stringify(doc),doc.id); }
+  const draft=await (await fetch(origin+'/entries/record/'+firstId)).text();
+  assert.match(draft,/Draft · not posted/); assert.doesNotMatch(draft,/CMLL\/GRN\/JOC\/26-27\/00001<\/td>/); assert.match(draft,/data-record-edit/);
+  assert.equal(vouchers().length,0);
+  assert.equal((await post('/entries/record/'+firstId+'/edit',{actor:as.id})).code,200);
+  assert.equal((await change({})).code,200); assert.equal(saved(firstId).status,'Posted'); assert.equal(vouchers().length,1);
   const removed=await post('/entries/record/'+firstId+'/delete',{actor:as.id});
   assert.equal(removed.code,200,removed.error); assert.equal(firstDoc(),undefined);
   const stockNow=JSON.parse((await (await fetch(origin+'/entries/new/E11')).text()).match(/id="fir-data">([\s\S]*?)<\/script>/)[1]);

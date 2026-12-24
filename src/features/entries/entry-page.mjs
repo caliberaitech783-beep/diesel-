@@ -345,7 +345,7 @@ function transporterMail(d) {
 }
 export function detailPage(actor,d,rows,history,picture,meta=byId[d.type],remoteApproval=false) {
   // Vehicle fuel issue: a new entry opens the Diesel Issue Register form, and an entry made on it opens in that layout.
-  if (d.type==='E11'&&actor.fuelIssue&&!d.rev) return page(meta.name,actor,'E11','/entries/new/E11',fuelIssuePage(actor,actor.fuelIssue),fuelIssueHeading(d));
+  if (d.type==='E11'&&actor.fuelIssue&&(!d.rev||d.editing)) return page(meta.name,actor,'E11','/entries/new/E11',fuelIssuePage(actor,actor.fuelIssue),fuelIssueHeading(d.editing?{...d,rev:0}:d));
   if (d.rev>0&&isFuelIssue(d)) return page(meta.name,actor,'E11',recordPath(d),`<p class="record-back"><a href="/entries/type/E11">← ${esc(allOf(meta))}</a></p>${fuelIssueView(d)}
     ${history.length?`<section class="record-history"><h2>History</h2><ol>${history.map(h=>`<li>${esc(h.action)} · ${esc(h.actor)} · <time datetime="${esc(h.stamp)}">${esc(istDateTime(h.stamp)||h.stamp)}</time></li>`).join('')}</ol></section>`:''}`,withDocStrip(fuelIssueHeading({...d,rev:0}),d,stripOptions(d)));
   // A Delivery / Diversion Schedule made by Pulse from an approved PO opens in its own layout: details, route and route history.
