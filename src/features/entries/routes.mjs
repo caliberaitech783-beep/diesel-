@@ -450,7 +450,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     const open=await currentBreakdowns(), down=breakdownsNeedingOtp(open);
     const vehicles=fleetVehicles(fleet.equipment,fleet.drivers,tankCapacities(masterRows('cost-centre-vehicle-master'))).map(vehicle=>{
       const row=breakdownOf(vehicle.no,down,vehicle.reg); return row?{...vehicle,down:breakdownMessage(vehicle.no,row)}:breakdownOf(vehicle.no,open,vehicle.reg)?{...vehicle,downNew:true}:vehicle; });
-    return { vehicles, drivers:driverNames(fleet.drivers), people:peopleById(fleet.drivers), locations,
+    return { vehicles, drivers:driverNames(fleet.drivers), people:peopleById(fleet.drivers), locations, held:Boolean(a.siteLock),
       storages:Object.fromEntries(locations.map(location=>[location,fuelStorages(location,stock)])), last:lastReadings(before),
       entries:issues.filter(doc=>doc.day>=dayBefore(today,7)).map(shiftRow), reading:stockCardAi.enabled, today,
       ...(edit?{edit:{id:edit.id,rev:edit.rev,day:edit.day,no:formatIndentNumber(edit.number),at:edit.created,by:edit.createdBy??'',data:edit.data}}:{}) };

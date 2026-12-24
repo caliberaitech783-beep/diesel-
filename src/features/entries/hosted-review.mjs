@@ -25,6 +25,7 @@ import { createPulseMasterStore } from '../pulse-masters/pulse-master-store.mjs'
 import { readEntrySiteDirectory } from './entry-site-directory.mjs';
 import { indentRequester } from './indent-requester.mjs';
 import { siteContextChoice } from './site-selection.mjs';
+import { siteLock } from './site-lock.mjs';
 
 const profiles = new Set([...roles.map(roleKey), 'entry-deputy']);
 // Until a site is picked, a person works in their own Pulse site: the Employee Master's, else the first one ticked for them.
@@ -145,11 +146,16 @@ export function registerHostedReview(app, { directory, publicOrigin, getProfile,
       // It never touches the live ledger, and live Entry opens for them once Pulse assigns a role at an approved site.
       const live = assigned && (!siteStock || locations.length) ? assignedEntryActor(profile, entryAssignments(profile,siteStock,locations), site+'.'+role) : null;
       const trial = siteStock && !live;
-      const directory = readEntrySiteDirectory(siteMasterDb,locations);
+      const everywhere = readEntrySiteDirectory(siteMasterDb,locations);
+      // A supervisor is held to the site assigned in Pulse; a site kept from an earlier choice is dropped.
+      const held = live ? null : siteLock(profile,everywhere,{admin:isAdmin?.(profile)===true,employee:employeeOf(profile)});
+      const directory = held ?? everywhere;
       req.dieselActor = live ?? (assigned && !trial ? null
-        : reviewActor(sites.includes(site)||directory.some(row=>row.site===site)?site:homeOf(profile,directory),profiles.has(role)?role:roleKey('Site In-charge')));
+        : reviewActor((!held&&sites.includes(site))||directory.some(row=>row.site===site)?site:homeOf(profile,directory),profiles.has(role)?role:roleKey('Site In-charge')));
       if (!req.dieselActor) return res.status(403).send('Your Pulse account needs a Diesel Entry role for an approved site.');
       req.dieselActor.selectedSite=siteFilter!=='unfiltered'&&site===req.dieselActor.site&&role===req.dieselActor.profile?site:'';
+      if (held) req.dieselActor.siteLock=[...new Set(held.map(row=>row.site))];
+      req.dieselActor.entrySites=directory;
       req.activateEntryContext=({site:nextSite,role:nextRole})=>{
         if (!canChooseRole(req.dieselActor,nextSite,nextRole)) return false;
         const suffix=req.dieselActor.selectedSite===nextSite?'':'.unfiltered';
@@ -209,7 +215,6 @@ export function registerHostedReview(app, { directory, publicOrigin, getProfile,
       if (readTaxRules && ['/new/E3','/new/E8'].includes(req.path)) {
         try { req.dieselActor.tdsRates=tdsRateRows(await readTaxRules(profile)); } catch { req.dieselActor.tdsRates=[]; }
       }
-      req.dieselActor.entrySites=directory;
       if (trial) { req.dieselActor.trial = locations.length ? 'role' : 'location'; req.dieselActor.trialReason = trialReason(pulseOutcome,profile,locations); }
       else if (siteStock) req.dieselActor.siteEntryTypes = siteEntryTypes;
       if (siteStock && !trial && approvalOptions) req.dieselActor.approvalContact = approvalContact(profile);
@@ -229,6 +234,17 @@ export function registerHostedReview(app, { directory, publicOrigin, getProfile,
     const target=typeof returnTo==='string' && /^\/entries(?:\/[a-zA-Z0-9-]+)*$/.test(returnTo) ? returnTo:'/entries';
     res.redirect(303,target+((target==='/entries/new/E1'&&req.body.indentSite==='1')||(target==='/entries/new/E2'&&req.body.orderSite==='1')?'?site='+encodeURIComponent(site):''));
   });
+  // The person's own line in the Employee Master copy, by employee ID. The copy is read again only when it changed.
+  let staff = { at: null, byId: new Map() };
+  function employeeOf(profile) {
+    const id = String(profile?.empId ?? '').trim().toUpperCase();
+    if (!id || !siteMasterDb) return undefined;
+    try {
+      const at = siteMasterDb.prepare("SELECT synced_at FROM pulse_master_copies WHERE master='employee'").get()?.synced_at ?? '';
+      if (staff.at !== at) staff = { at, byId: new Map(createPulseMasterStore(siteMasterDb).read('employee').records.map(row => [String(row.empId ?? '').trim().toUpperCase(), row])) };
+      return staff.byId.get(id);
+    } catch { return undefined; }
+  }
   // One router, with its own entry store, for each workspace database, opened the first time it is needed.
   function routerFor(owner, trial, server) {
     let router = routers.get(owner);
