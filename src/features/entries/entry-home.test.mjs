@@ -90,3 +90,15 @@ test('a GRN saved while working at Jayant goes under the site of its Sasti purch
   assert.equal(store.entry(id).site, 'Sasti'); assert.match(answer.number, /\/SCO\//);
   assert.deepEqual(chosen, { site: 'Sasti', role: storeRole });
 });
+
+test('the fuel issue form can read the stock of its storages again without reloading', async t => {
+  const db = new DatabaseSync(':memory:'), app = express();
+  createEntryStore(db);
+  app.use((req, res, next) => { req.dieselActor = { id: 'op', site: 'Sasti', profile: bowserRole, hosted: true }; next(); });
+  app.use('/entries', createEntriesRouter(db, {}));
+  const server = app.listen(0); await once(server, 'listening'); t.after(() => { server.close(); db.close(); });
+  const read = () => fetch('http://127.0.0.1:' + server.address().port + '/entries/fuel-issue/stock.json');
+  const reply = await read(); assert.equal(reply.status, 200); assert.equal(reply.headers.get('cache-control'), 'no-store');
+  const { storages } = await reply.json();
+  assert.ok(Object.values(storages).flat().some(row => row.code === fuelStorages('Sasti OC')[0].code && row.stock === 0 && Array.isArray(row.lots)));
+});

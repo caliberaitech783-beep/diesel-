@@ -474,6 +474,13 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     a.fuelIssue=await fuelIssueData(req,a,doc);
     res.set('Content-Security-Policy',fuelPolicy).send(detailPage(a,{...doc,editing:true},store.list(a.site),[],null,fuelIssueDefinition()));
   });
+  // The stock of each storage now, for a form that has been open while others saved. An entry being edited is left out.
+  router.get('/fuel-issue/stock.json',(req,res)=>{
+    const a=req.dieselActor;
+    if (!fuelForm(a)) return res.sendStatus(403);
+    const edit=typeof req.query.edit==='string' && /^[\w-]{1,64}$/.test(req.query.edit) ? req.query.edit : undefined, stock=store.transferStock(edit);
+    res.set('Cache-Control','no-store').json({storages:Object.fromEntries(fuelLocations(a).map(location=>[location,fuelStorages(location,stock).map(({code,stock:litres,lots})=>({code,stock:litres,lots}))]))});
+  });
   // A stock card is read for the Scan & Review page. Nothing is saved by reading it.
   router.post('/fuel-issue/read-card',express.json({limit:'30mb'}),async (req,res)=>{
     if (!fuelForm(req.dieselActor)) return res.sendStatus(403);

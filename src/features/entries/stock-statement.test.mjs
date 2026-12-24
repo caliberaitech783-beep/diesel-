@@ -65,3 +65,20 @@ test('the Stock Statement page follows the template and starts with nothing chos
   assert.match(html, /<select id="ss-loc"><option value="">All locations<\/option><option>Majri OC<\/option><\/select>/);
   assert.match(html, /<input type="date" id="ss-from" max="2026-12-09">/);
 });
+
+test('the stock an entry form offers always equals the Stock Statement, whatever order issues and transfers were dated in', () => {
+  const site = canonicalSite('Sasti OC'), held = (stock, code) => (stock[site]?.[code] ?? []).reduce((sum, row) => sum + row.qty, 0);
+  const grn = { id: 'g', type: 'E7', status: 'Posted', site: 'Sasti OC', day: '2026-12-20', number: 'G1', created: '1', data: { receivingSite: 'Sasti OC', storage: [{ storage: 'SCS', litres: 9000 }] }, result: { landedRate: 100 } };
+  const source = { ref: 'G1', date: '2026-12-20', rate: 100 };
+  const move = (id, day, created, litres) => ({ id, type: 'E20', status: 'Posted', site: 'Sasti OC', day, number: id, created, data: { place: 'Sasti OC', fromStorage: 'SCS', transfers: [{ to: 'T27', litres }] }, result: { litres, lots: [{ ...source, take: litres }] } });
+  const issue = (id, day, created, take, ref = source) => ({ id, type: 'E11', status: 'Posted', site: 'Sasti OC', day, number: id, created, data: { location: 'Sasti OC', storage: 'T27', vehicle: 'V' }, result: { lots: [{ ...ref, take }] } });
+  const check = (docs, litres, message) => {
+    const log = [], stock = transferStock(docs, { log });
+    const statement = stockStatement(log, { site, code: 'T27', min: 0 }, '2026-12-24', '2026-12-24').closing.qty;
+    assert.equal(statement, litres, message + ' (statement)'); assert.equal(Math.round(held(stock, 'T27') * 100) / 100, litres, message + ' (form)');
+  };
+  check([grn, move('t', '2026-12-24', '2', 7000), issue('i', '2026-12-23', '3', 370)], 6630, 'an issue dated before the transfer that brought its diesel');
+  check([grn, move('t', '2026-12-24', '5', 7000), issue('i', '2026-12-24', '2', 74)], 6926, 'an issue first saved before the transfer and edited after it');
+  check([grn, move('t', '2026-12-23', '2', 100), issue('i', '2026-12-23', '3', 150), move('u', '2026-12-24', '4', 500)], 450, 'partly covered by the lot, the rest by the next transfer');
+  check([grn, move('t', '2026-12-23', '2', 1000), issue('i', '2026-12-24', '3', 40, { ref: 'GONE', date: '2026-12-01', rate: 90 })], 960, 'issued from a lot that is no longer there');
+});
