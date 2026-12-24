@@ -64,14 +64,23 @@ export function transferStock(all, { exclude, log } = {}) {
     place[storage] ??= [];
     const key = site + '\u0000' + storage;
     let found = shelves.get(key);
-    if (!found) { found = { site, storage, exact: new Map(), byRefDate: new Map() }; shelves.set(key, found); }
+    if (!found) { found = { site, storage, exact: new Map(), byRefDate: new Map(), owed: new Map() }; shelves.set(key, found); }
     return found;
   };
   const note = (site, storage, qty, value, move) => { if (log && qty) log.push({ site, storage, qty: round(qty), value: money(value), ...move }); };
   const add = (site, storage, lot, move) => {
     if (!(lot.qty > 0)) return;
     note(site, storage, lot.qty, lot.qty * lot.rate, move);
-    const place = shelf(site, storage), exact = lot.ref + '\u0000' + lot.date + '\u0000' + lot.rate, same = place.exact.get(exact);
+    const place = shelf(site, storage), from = lot.ref + '\u0000' + lot.date, owed = place.owed.get(from) ?? 0;
+    // Diesel of this lot already issued on an earlier date (an issue dated before the transfer that brought it, or edited
+    // after it) comes off the lot as it arrives, so the lots always add up to the movements the Stock Statement shows.
+    if (owed > 0) {
+      const paid = Math.min(owed, lot.qty), left = round(owed - paid);
+      if (left > 0) place.owed.set(from, left); else place.owed.delete(from);
+      lot = { ...lot, qty: round(lot.qty - paid) };
+      if (!(lot.qty > 0)) return;
+    }
+    const exact = lot.ref + '\u0000' + lot.date + '\u0000' + lot.rate, same = place.exact.get(exact);
     if (same) { same.qty = round(same.qty + lot.qty); return; }
     const kept = { ...lot, qty: round(lot.qty) };
     Object.defineProperty(kept, 'made', { value: made++, enumerable: false });
@@ -85,8 +94,14 @@ export function transferStock(all, { exclude, log } = {}) {
     note(site, storage, -qty, -(taken ?? []).reduce((sum, lot) => sum + Number(lot.take || 0) * Number(lot.rate || 0), 0), move);
     const touched = [];
     for (const lot of taken ?? []) {
-      const from = place.byRefDate.get(lot.ref + '\u0000' + lot.date)?.[0];
-      if (from) { from.qty = round(Math.max(0, from.qty - lot.take)); touched.push(from); }
+      const pair = lot.ref + '\u0000' + lot.date;
+      let left = round(Number(lot.take) || 0);
+      for (const from of place.byRefDate.get(pair) ?? []) {
+        if (!(left > 0)) break;
+        const take = Math.min(from.qty, left);
+        from.qty = round(from.qty - take); left = round(left - take); touched.push(from);
+      }
+      if (left > 0) place.owed.set(pair, round((place.owed.get(pair) ?? 0) + left));
     }
     // Lots taken to nothing leave the storage, as before.
     for (const from of touched) if (!(from.qty > 0)) {
@@ -143,6 +158,13 @@ export function transferStock(all, { exclude, log } = {}) {
   for (const place of shelves.values()) {
     const lots = [...place.byRefDate.values()].flat().filter(lot => lot.qty > 0)
       .sort((a, b) => a.date.localeCompare(b.date) || a.ref.localeCompare(b.ref, 'en', { numeric: true }) || a.made - b.made);
+    // Whatever was issued from a lot that never came is taken from the oldest diesel there is.
+    let owed = round([...place.owed.values()].reduce((sum, qty) => sum + qty, 0));
+    while (owed > 0 && lots.length) {
+      const take = Math.min(lots[0].qty, owed);
+      lots[0].qty = round(lots[0].qty - take); owed = round(owed - take);
+      if (!(lots[0].qty > 0)) lots.shift();
+    }
     stock[place.site][place.storage] = lots;
   }
   return stock;

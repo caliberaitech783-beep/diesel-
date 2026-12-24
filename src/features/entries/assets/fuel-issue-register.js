@@ -663,6 +663,22 @@ function cbRender() { const L = $('m_stoL'); L.hidden = false; $('m_sto').setAtt
   if (!cbList.length) { L.innerHTML = '<div class="cbe">No bowser / tank found' + ($('m_loc').value ? ' at ' + esc($('m_loc').value) : '') + '</div>'; return; }
   L.innerHTML = cbList.map((s, i) => `<div class="cbi ${i === cbIdx ? 'on' : ''}" data-i="${i}"><b>${esc(s.code)}</b><span>${esc(s.reg || s.name || s.kind)}</span><small>${esc(s.kind)} · ${esc(s.at)}</small><em class="${s.cap && s.stock / s.cap < .15 ? 'low' : ''}">${fmt(s.stock, 0)} L</em></div>`).join('');
   L.querySelector('.cbi.on')?.scrollIntoView({ block: 'nearest' }); }
+// Others issue from the same bowsers while this form is open, so its stock is read again when the storage list opens, when
+// the page is looked at again and after each save. If Diesel cannot be reached the last figures stay; saving checks again.
+let stockAsked = 0;
+async function refreshStock() {
+  const asked = ++stockAsked;
+  try {
+    const response = await fetch('/entries/fuel-issue/stock.json' + (EDIT ? '?edit=' + encodeURIComponent(EDIT.id) : ''), { headers: { Accept: 'application/json' } });
+    if (!response.ok) return;
+    const { storages } = await response.json();
+    if (asked !== stockAsked || saving) return;
+    for (const s of STORE) { const now = storages[s.at]?.find(row => row.code === s.code); if (now) { s.stock = now.stock; s.lots = now.lots; } }
+    if (!$('m_stoL').hidden) cbRender();
+    stockInfo(); bowserHint();
+  } catch { /* the figures already shown stay */ }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshStock(); });
 function cbOpen() { cbList = stoMatches(mStore ? '' : $('m_sto').value); cbIdx = cbList.length ? Math.max(0, cbList.indexOf(mStore)) : -1; cbRender(); }
 function cbClose() { $('m_stoL').hidden = true; $('m_sto').setAttribute('aria-expanded', 'false'); }
 function pickSto(s) { mStore = s || null; $('m_sto').value = s ? sLabel(s) : ''; cbClose(); clr($('m_sto'));
@@ -673,7 +689,7 @@ function showSto() { const s = mStore;
   $('m_stoH').innerHTML = s ? `<b>${esc(s.kind)}</b>${s.cap ? ' · capacity ' + fmt(s.cap, 0) + ' L' : ''}` : '&nbsp;';
   stockInfo(); }
 $('m_sto').addEventListener('input', () => { if (mStore) { mStore = null; showSto(); } clr($('m_sto')); cbList = stoMatches($('m_sto').value); cbIdx = cbList.length ? 0 : -1; cbRender(); });
-$('m_sto').addEventListener('focus', () => { $('m_sto').select(); cbOpen(); });
+$('m_sto').addEventListener('focus', () => { $('m_sto').select(); cbOpen(); refreshStock(); });
 $('m_sto').addEventListener('blur', () => setTimeout(() => { cbClose();
   if (!mStore && $('m_sto').value.trim()) { const t = $('m_sto').value.trim().toUpperCase(), m = stoMatches(t);
     const ex = m.find(s => s.code.toUpperCase() === t || sLabel(s).toUpperCase() === t) || (m.length === 1 ? m[0] : null); if (ex) pickSto(ex); } }, 120));
@@ -754,7 +770,7 @@ async function mSave(andNew) {
     // Filled earlier this shift from another device: show the reason box with the server's message.
     toast(error.message, true);
   }
-  finally { saving = false; ['mSave', 'mSaveNew'].forEach(id => $(id).disabled = false); }
+  finally { saving = false; ['mSave', 'mSaveNew'].forEach(id => $(id).disabled = false); refreshStock(); }
 }
 function mClear(keepHead) { ['m_veh', 'm_drv', 'm_kmr', 'm_hmr', 'm_qty', 'm_cmr', 'm_rm', 'm_rate', 'm_amt'].forEach(k => $(k).value = ''); delete $('m_drv').dataset.auto;
   document.querySelectorAll('#manPage .field.bad').forEach(f => clr(f.querySelector('input,select,.seg'))); $('m_twice').value = '';
