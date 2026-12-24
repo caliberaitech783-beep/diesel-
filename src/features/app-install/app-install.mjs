@@ -15,7 +15,7 @@ export const appInstallHead = `<link rel="manifest" href="/manifest.webmanifest"
   <script defer src="/app-install/assets/app-install.js"></script>`;
 
 export const manifest = {
-  name: appName, short_name: 'Diesel', id: '/', start_url: '/entries/workspace?source=app', scope: '/', display: 'standalone', orientation: 'any',
+  name: appName, short_name: 'Diesel', id: '/', start_url: '/?source=app', scope: '/', display: 'standalone', orientation: 'any',
   background_color: '#F5F7FA', theme_color: '#185FA5', description: 'Caliber Pulse Diesel: indents, orders, receipts, stock, fuel issue and accounts.',
   icons: [{ src: '/app-install/assets/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
     { src: '/app-install/assets/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },

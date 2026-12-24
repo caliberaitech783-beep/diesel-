@@ -122,3 +122,11 @@ test('the full-access logins create, edit and delete in every module they open; 
   assert.equal(partAllowed(rights('praful'), 'All entries › Purchase order'), false, 'a module not ticked stays closed');
   assert.deepEqual(apiMenus({ login: 'praful', dieselAccess: false, dieselDesktopAccess: ticks }), []);
 });
+
+test('a sign-in opens the Dashboard whatever was ticked first in Pulse; without it, the first menu of the menu order', () => {
+  const landing = (...menus) => dieselLanding({ dieselAccess: true, dieselDesktopAccess: menus, dieselMobileAccess: [] });
+  assert.equal(landing('All entries', 'Reports', 'Dashboard'), '/entries/dashboard');
+  assert.equal(landing('All entries', 'Workspace'), '/entries/workspace');
+  assert.equal(landing('All entries'), '/entries');
+  assert.equal(landing(), undefined);
+});

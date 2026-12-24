@@ -331,7 +331,6 @@ export function registerSignIn(app, { env, fetcher, itemSubmissions, entryReview
       return response.redirect(303,'/entries/opening-stock');
     }
     if (entryAllowed(verified?.profile) && telegramApprovalPath(destination)) return response.redirect(303, destination);
-    if (hostedEntries && (destination === '/entries' || destination === 'entries')) return response.redirect(303, '/entries');
     // A plain sign-in opens the Dashboard for both assigned and shared-workspace users.
     response.redirect(303, dashboardAllowed(verified?.profile) ? '/entries/dashboard' : '/');
   }));
