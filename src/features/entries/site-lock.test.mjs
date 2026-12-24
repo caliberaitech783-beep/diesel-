@@ -1,0 +1,49 @@
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+import { createApp } from '../../server.mjs';
+import { openHostedMasterDatabase } from '../masters/hosted-master-storage.mjs';
+import { createPulseMasterStore } from '../pulse-masters/pulse-master-store.mjs';
+import { siteLock } from './site-lock.mjs';
+import { entrySites } from './entry-sites.mjs';
+import { roleKey } from './review-masters.mjs';
+
+const only = ['Workspace', 'All entries', 'All entries › Vehicle fuel issue', 'All entries › Vehicle fuel issue › Create'];
+const supervisor = sites => ({ dieselAccess: true, dieselDesktopAccess: only, dieselMobileAccess: only, pulseSites: sites });
+const names = lock => lock && lock.map(row => row.name);
+
+test('who is held to a site: supervisors with an assigned site, never an administrator or office staff', () => {
+  assert.deepEqual(names(siteLock(supervisor(['Majri OC']), entrySites)), ['Majri OC']);
+  assert.deepEqual(names(siteLock(supervisor(['sasti ob ']), entrySites)), ['Sasti OC'], 'however the site is spelt');
+  assert.deepEqual(names(siteLock(supervisor(['Dudhichua OC', 'Dudhichua East OC']), entrySites)), ['Dudhichua OC', 'Dudhichua East OC']);
+  assert.deepEqual(names(siteLock({ ...supervisor([]), employeeSite: 'Majri OB' }, entrySites)), ['Majri OC'], 'else the Employee Master');
+  assert.equal(siteLock(supervisor([]), entrySites), null, 'no assigned site');
+  assert.equal(siteLock(supervisor(['Majri OC']), entrySites, { admin: true }), null);
+  const buyer = { dieselAccess: true, dieselDesktopAccess: ['All entries', 'All entries › Purchase order', 'All entries › Vehicle fuel issue'], pulseSites: ['Majri OC'] };
+  assert.equal(siteLock(buyer, entrySites), null);
+  assert.deepEqual(names(siteLock(buyer, entrySites, { employee: { designation: 'SUPERVISOR _ SITE' } })), ['Majri OC']);
+});
+
+test('a Majri supervisor sees and saves Majri only, whatever site was chosen before', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'diesel-lock-')), db = openHostedMasterDatabase(join(dir, 'masters.sqlite'));
+  createPulseMasterStore(db).replace({ site: entrySites.map(row => ({ name: row.name })), region: [], equipment: [], employee: [], driver: [] }, new Date().toISOString());
+  const profile = { login: 'supervisor', name: 'Supervisor', ...supervisor(['Majri OC']) };
+  const app = createApp({ env: { WEBSITE_SITE_NAME: 'diesel', DIESEL_PUBLIC_ORIGIN: 'https://diesel.test', DIESEL_SSO_CLIENT_SECRET: 's'.repeat(43) }, sharedMasterDb: db, siteMasterDb: db, entryReviewDirectory: join(dir, 'entries'),
+    fetcher: async url => url.pathname?.endsWith('/masters') ? new Response('', { status: 503 }) : Response.json({ profile, breakdowns: [] }) });
+  const server = app.listen(0, '127.0.0.1'); await once(server, 'listening');
+  t.after(async () => { await new Promise(resolve => server.close(resolve)); db.close(); await rm(dir, { recursive: true, force: true }); });
+  const bowser = roleKey('Bowser operator'), base = 'http://127.0.0.1:' + server.address().port;
+  const call = (path, body, site = 'Jayant') => fetch(base + path, { redirect: 'manual', method: body ? 'POST' : 'GET', body,
+    headers: { Origin: 'https://diesel.test', ...(typeof body === 'string' ? { 'Content-Type': 'application/json' } : {}), cookie: '__Host-diesel_session=' + 'a'.repeat(43) + '; __Host-diesel_stock_assignment=' + encodeURIComponent(site + '.' + bowser) } });
+  const page = await (await call('/entries/new/E11')).text(), form = JSON.parse(page.match(/id="fir-data">([\s\S]*?)<\/script>/)[1]);
+  assert.deepEqual([form.locations, form.held], [['Majri OC'], true]);
+  assert.deepEqual(Object.keys(form.storages), ['Majri OC']);
+  const actor = page.match(/id="fir" data-actor="([^"]+)"/)[1];
+  const refused = await call('/entries/record/' + crypto.randomUUID(), JSON.stringify({ actor, type: 'E11', action: 'Submit', rev: 0, day: form.today, data: { source: 'Manual Entry', location: 'Sasti OC', shift: 'Morning', vehicle: 'V1', storage: 'T27', litres: 10 } }));
+  assert.equal(refused.status, 422); assert.match((await refused.json()).error, /Sasti OC is not one of your locations/);
+  assert.equal((await call('/workspace/role', new URLSearchParams({ site: 'Sasti', role: bowser }))).status, 400);
+  assert.equal((await call('/workspace/role', new URLSearchParams({ site: 'Majri OC', role: bowser }))).status, 303);
+});

@@ -78,6 +78,10 @@ function renderDocs() {
    + `<div class="${posted ? '' : 'pend'}"><span>Created By</span><b>${posted ? esc(posted.by) : '—'}</b><small>&nbsp;</small></div>`;
 }
 $('h_loc').innerHTML = '<option value="">Select</option>' + LOCS.map(l => `<option>${esc(l)}</option>`).join('');
+// A supervisor assigned to one site: its location is filled in and cannot be changed.
+const LOCKED = D.held && LOCS.length === 1 ? LOCS[0] : '';
+const lockLoc = id => { if (!LOCKED) return; $(id).value = LOCKED; $(id).disabled = true; $(id).title = 'Locked to your assigned site in Pulse'; };
+lockLoc('h_loc');
 function bowsers(selected) {
   const list = storesAt($('h_loc').value);
   $('h_bowser').innerHTML = '<option value="">Select</option>' + list.map(s => `<option value="${esc(s.code)}"${s.code === selected ? ' selected' : ''}>${esc(sLabel(s))}</option>`).join('');
@@ -258,7 +262,7 @@ function showScans(imgs) {
 }
 function loadCard(card, imgs) {
   showScans(imgs);
-  const h = card.header, loc = matchLoc(h.location) || ($('h_loc').value);
+  const h = card.header, loc = LOCKED || matchLoc(h.location) || ($('h_loc').value);
   $('h_loc').value = loc; bowsers(matchBowser(loc, h.bowser));
   const set = { date: h.date && h.date >= D.earliest && h.date <= D.today ? h.date : D.today, shift: h.shift || 'Morning', driver: h.driver, sup: h.supervisor,
     mo: h.pumpOpening, mc: h.pumpClosing, op: h.openingHsd, rc: h.receivedHsd, is: h.issuedHsd, bal: h.balanceHsd };
@@ -267,6 +271,8 @@ function loadCard(card, imgs) {
   document.querySelectorAll('#hdrPanel .field').forEach(f => f.classList.remove('low'));
   for (const key of h.unclear ?? []) $('h_' + unclear[key])?.closest('.field').classList.add('low');
   if (!loc) $('h_loc').closest('.field').classList.add('low');
+  // The card names another place: it may be another site's card, so the person is told before posting it here.
+  if (LOCKED && h.location && matchLoc(h.location) !== LOCKED) { $('h_loc').closest('.field').classList.add('low'); toast('This card says ' + h.location + ', but you are assigned to ' + LOCKED + '. Check that it is a card of ' + LOCKED + ' before posting.', true); }
   if (!$('h_bowser').value) $('h_bowser').closest('.field').classList.add('low');
   const rowKey = { serial: 'sn', equipment: 'eq', operator: 'op', time: 'time', hmr: 'hmr', kmr: 'kmr', qty: 'qty' };
   R = card.rows.map((r, i) => ({ id: i, sn: r.serial || '', g: r.group || 'Dumpers', time: r.time || '', eq: r.equipment || '', hmr: r.hmr ?? '', kmr: r.kmr ?? '', qty: r.qty == null ? '' : String(r.qty), op: r.operator || '',
@@ -481,6 +487,7 @@ function mDocs() {
    + (mLastNo?.voucher ? `<div><span>Consumption Voucher No.</span><b><a href="/entries/record/${esc(mLastNo.voucher.id)}" target="_blank" rel="noopener">${esc(mLastNo.voucher.no)}</a></b><small>Consumption · Inventory Cr</small></div>` : '');
 }
 $('m_loc').innerHTML = '<option value="">Select</option>' + LOCS.map(l => `<option>${esc(l)}</option>`).join('');
+lockLoc('m_loc');
 /* Type-ahead lists: as letters or numbers are typed, the list under the box shows only the matching entries.
    Every typed word must appear in the door no., registration, type or name, ignoring spaces and dashes; entries
    that start with the typed text come first. Arrow keys move, Enter or a click picks, Esc closes. */
