@@ -25,7 +25,9 @@ export function fuelIssueHeading(doc) {
 
 // The form for a new entry. Everything the page needs from the masters travels in one JSON block.
 export function fuelIssuePage(actor, data) {
-  const today = data.today, earliest = earliestEntryDay(today) || today;
+  const today = data.today, open = earliestEntryDay(today) || today;
+  // An entry being edited may keep its own date.
+  const earliest = data.edit && data.edit.day < open ? data.edit.day : open;
   const me = actor.employee ? { name: actor.employee.name, code: actor.employee.empId } : { name: actor.requestedBy ?? actor.name ?? actor.id, code: '' };
   const page = { ...data, earliest, me, role: 'Bowser operator', scope: actor.offlineScope ?? '' };
   // Two ways in: Scan & Review of a shift's stock card, and Manual Entry. The page opens on Manual Entry.
@@ -194,13 +196,14 @@ export function fuelIssueView(doc) {
   const run = [r.runKm !== undefined ? fmt(r.runKm, 1) + ' km' : '', r.runHr !== undefined ? fmt(r.runHr, 1) + ' hr' : ''].filter(Boolean).join(' · ') || '—';
   const avg = [r.kmPerLitre !== undefined ? fmt(r.kmPerLitre) + ' km/L' : '', r.litresPerHour !== undefined ? fmt(r.litresPerHour) + ' L/hr' : ''].filter(Boolean).join(' · ') || '—';
   const last = [r.lastKmr !== undefined ? fmt(r.lastKmr, 1) + ' km' : '', r.lastHmr !== undefined ? fmt(r.lastHmr, 1) + ' hr' : ''].filter(Boolean).join(' · ') || '—';
-  const lots = r.lots ?? [];
-  return `<div class="fir fir-view">
+  // A draft has taken no stock and has no voucher, whatever was worked out for it before.
+  const draft = doc.status === 'Draft', lots = draft ? [] : r.lots ?? [];
+  return `<div class="fir fir-view">${draft ? '<p class="fi-draft" role="status"><b>Draft · not posted.</b> No stock is taken and there is no voucher. Press Edit / Delete, then Edit, and save it to post it.</p>' : ''}
   <div class="panel mform"><div class="panel-head"><h2>Diesel Issue Entry</h2><span class="sub">${esc(d.source ?? '')}${d.reviewedBy ? ' · Reviewed by ' + esc(d.reviewedBy) : ''}</span></div><div class="panel-body">
    <div class="msec"><div class="mh"><i>1</i>Entry Details</div><div class="fgrid">${box('Location', d.location)}${d.documentType ? box('Document Type', d.documentType) : ''}${box('Posting Date', dmy(doc.day))}${box('Shift', d.shift)}${box('Time', d.time)}</div></div>
    <div class="msec"><div class="mh"><i>2</i>Vehicle Details</div><div class="fgrid">${box('Vehicle No.', d.vehicle)}${box('Driver Name', d.driver)}${box('KMR (Closing)', figure(d.kmr))}${box('HMR (Closing)', figure(d.hmr))}
      <div class="snum istrip"><div><span>Last Closing</span><b>${esc(last)}</b></div><div><span>Running</span><b>${esc(run)}</b></div><div><span>Average</span><b>${esc(avg)}</b></div></div></div></div>
-   <div class="msec"><div class="mh"><i>3</i>Storage &amp; Issue</div><div class="fgrid">${box('Storage Location', d.storage)}${box('Diesel Quantity (L)', fmt(d.litres))}${box('Rate (₹/L)', r.rate === undefined ? '' : fmt(r.rate))}${box('Amount (₹)', r.value === undefined ? '' : fmt(r.value))}${d.closingMeter !== undefined ? box('Closing Meter Reading', figure(d.closingMeter)) : ''}${box('Remark', d.remarks)}${d.override ? box('Accepted with reason', d.override) : ''}</div></div>
+   <div class="msec"><div class="mh"><i>3</i>Storage &amp; Issue</div><div class="fgrid">${box('Storage Location', d.storage)}${box('Diesel Quantity (L)', fmt(d.litres))}${box('Rate (₹/L)', draft || r.rate === undefined ? '' : fmt(r.rate))}${box('Amount (₹)', draft || r.value === undefined ? '' : fmt(r.value))}${d.closingMeter !== undefined ? box('Closing Meter Reading', figure(d.closingMeter)) : ''}${box('Remark', d.remarks)}${d.override ? box('Accepted with reason', d.override) : ''}</div></div>
   </div></div>
   <div class="panel"><div class="panel-head"><h2>Stock Taken</h2><span class="sub">Oldest GRN first</span></div><div class="panel-body list-body"><div class="table-wrap"><table>
     <thead><tr><th>Material Ref.</th><th>GRN Date</th><th class="n">Diesel Qty (L)</th><th class="n">Rate (₹/L)</th><th class="n">Value (₹)</th></tr></thead>

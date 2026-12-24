@@ -641,6 +641,15 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
         if (doc.maker!==actor.id) { doc.result={...doc.result,editedFrom:doc.maker}; doc.maker=actor.id; }
         doc.status='Draft'; doc.stage=0; doc.reopened=true;
       }
+      // A Vehicle fuel issue changed after Edit: only this save takes the earlier one out of the books, so its stock and its
+      // Consumption voucher stay until the changed one is posted in the same step. A refused save leaves it as it was.
+      if (action==='Submit' && body.reopen===true && doc.rev>0 && isFuelIssue(doc) && ['Posted','Draft'].includes(doc.status)) {
+        const refusal=changeRefusal(doc,actor,{verb:'edited'});
+        check(!refusal,refusal);
+        checkLocks(doc);
+        releaseFuelIssue(doc,actor,'Edited');
+        doc.maker=actor.id; doc.status='Draft'; doc.stage=0; log='Edited and saved';
+      }
       if (action==='Save draft' || action==='Submit' || action==='Save indent') {
         const saveIndent=action==='Save indent';
         check(!saveIndent || doc.type==='E1','Save indent is only available for Diesel indent.');
@@ -704,6 +713,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
         // The maker takes a saved entry back to change it. It keeps its number, and saving it runs its checks and approvals
         // again. Only the last stage of a chain can be reopened: see changeRefusal.
         const name=doc.number?'The '+byId[doc.type].name+' '+formatIndentNumber(doc.number):'This '+byId[doc.type].name;
+        check(!isFuelIssue(doc),name+' was not opened for editing because this page is out of date. Refresh it and press Edit again.');
         check(doc.status!=='Draft',name+' is already open for editing. Change it on this page and save it.');
         const refusal=changeRefusal(doc,actor,{admin:body.admin===true,verb:'opened for editing'});
         check(!refusal,refusal);
