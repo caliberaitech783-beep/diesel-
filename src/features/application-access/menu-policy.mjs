@@ -101,7 +101,6 @@ export function permittedMenus(profile, view) {
   return [...new Set([...ticked, ...dieselMenus.flatMap(menu => allowedParts(ticked, menu)).flatMap(part => ['Create', 'Edit', 'Delete'].map(action => part + ' › ' + action))])];
 }
 export const apiMenus = profile => [...new Set([...permittedMenus(profile, 'desktop'), ...permittedMenus(profile, 'mobile')])];
-export const menusOnly = list => list.filter(menu => dieselMenus.includes(menu));
 
 export function menuForUrl(value) {
   const url = new URL(String(value).replaceAll('&amp;', '&'), 'https://diesel.invalid');
@@ -123,7 +122,9 @@ export function menuForUrl(value) {
 }
 
 const destinations = {'Dashboard':'/entries/dashboard','Workspace':'/entries/workspace','All entries':'/entries','Master':'/?master=item-master','Master Data':'/master-data','My approvals':'/entries/approvals','My alerts':'/entries/alerts','Reports':'/entries/reports','Administration':'/indent-approvers'};
-export const dieselLanding = profile => menusOnly(apiMenus(profile)).map(menu => destinations[menu]).find(Boolean);
+// The page a sign-in opens: the Dashboard, else the first menu this person has, in the menu's own order (never the order
+// in which the menus were ticked in Pulse).
+export const dieselLanding = profile => { const ticked = apiMenus(profile); return destinations[dieselMenus.find(menu => ticked.includes(menu))]; };
 
 // The API enforces the union of desktop/mobile menus. Responsive menu links
 // follow their own selection, matching Pulse's two-view permission model.

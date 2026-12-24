@@ -58,7 +58,7 @@ test('verified Pulse role grants share pilot entries by site and require a diffe
   const callback = await request('/api/sign-in/callback?' + new URLSearchParams({ state, code: 'c'.repeat(43) }),
     null, { headers: { cookie: signIn.headers.get('set-cookie').split(';')[0] } });
   assert.equal(callback.status, 303);
-  assert.equal(callback.headers.get('location'), '/entries');
+  assert.equal(callback.headers.get('location'), '/entries/dashboard');
   // A plain sign-in, with no page asked for, opens the Diesel Dashboard.
   const plain = await request('/api/sign-in/start');
   const plainState = new URL(plain.headers.get('location')).searchParams.get('state');
