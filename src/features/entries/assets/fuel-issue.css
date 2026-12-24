@@ -426,3 +426,14 @@ input.veh-down{border-color:#e5484d!important;color:#b42318!important;background
 /* A draft fuel issue says that nothing is posted yet. */
 .fir .fi-draft{margin:0 0 12px;padding:10px 14px;border-radius:8px;background:var(--ambers);color:var(--amber);font-size:14px}
 .fir.editing .pages,.fir.editing #mSaveNew{display:none}
+
+/* The remark written when a scanned entry or a sheet check is accepted with "Other". */
+.fi-remark{width:min(440px,calc(100vw - 32px));padding:20px;border:1px solid var(--bd);border-radius:12px;background:var(--card);color:inherit;box-shadow:0 18px 50px #0b1f3a40}
+.fi-remark::backdrop{background:#0b1f3a66}
+.fi-remark h2{margin:0 0 4px;font-size:17px;color:var(--navy)}
+.fi-remark p{margin:0 0 12px;font-size:13px;color:var(--red)}
+.fi-remark label{display:block;margin-bottom:4px;font-size:13px;font-weight:600}
+.fir .fi-remark textarea{height:auto;min-height:78px;padding:8px 11px;resize:vertical}
+.fi-remark small{display:block;margin-top:4px;font-size:12px;color:var(--label);text-align:right}
+.fi-remark small.bad{color:var(--red);text-align:left}
+.fi-remark-act{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}

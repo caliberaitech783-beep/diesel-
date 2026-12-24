@@ -280,3 +280,13 @@ test('Scan & Review offers the Driver Master in Operator / Driver, and the card\
   assert.equal(script.match(/<input data-k="op"[^\n]*?\$\{drvList\}>/g).length, 2, 'the table and the manual view');
   assert.match(script, /function build\(\) \{[^}]*?eqOptions\(\); R\.forEach\(check\);/);
 });
+
+test('Scan & Review: accepting with Other asks for a remark, and the remark is saved and shown on the entry', async () => {
+  const script=await readFile(new URL('./assets/fuel-issue-register.js',import.meta.url),'utf8');
+  assert.match(script,/Other – write remark…/);
+  assert.equal((script.match(/await writeRemark\(/g)??[]).length,2,'for an entry and for a sheet check');
+  assert.match(script,/Write the remark, or press Cancel/);
+  const { fuelIssueView } = await import('./fuel-issue-fields.mjs');
+  const view=fuelIssueView({type:'E11',status:'Posted',day,data:{source:'Scan & Review',location:'Sasti OC',vehicle:'S-38',litres:208,override:'Old card <posted late>'},result:{}});
+  assert.match(view,/Accepted with reason[\s\S]*Old card &lt;posted late&gt;/);
+});

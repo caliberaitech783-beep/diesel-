@@ -304,6 +304,34 @@ function check(r) {
   if (p.length && r.override && r.canOverride) r.state = 'done';
   else { r.override = p.length ? (r.canOverride ? r.override : '') : ''; r.state = p.length ? 'err' : (w.length && !r.verified ? 'warn' : (r.verified ? 'done' : 'ok')); }
 }
+// The reasons offered when an entry or a sheet check is accepted. "Other" opens a box to write the remark in; a remark
+// written on this card is then offered for its other entries too, so it is typed once.
+const otherRemark = 'other…';
+const written = list => [...new Set([...R.map(r => r.override), ...Object.values(ACC)].filter(reason => reason && (reason === 'Other' || (!OVR.includes(reason) && !SHEET_OVR.includes(reason)))))].filter(reason => !list.includes(reason));
+function reasonOptions(first, list, chosen) {
+  const option = reason => `<option value="${esc(reason)}"${reason === chosen ? ' selected' : ''}>${esc(reason)}</option>`, mine = written(list), fixed = list.filter(reason => reason !== 'Other');
+  return `<option value="">${first}</option>${fixed.map(option).join('')}${mine.length ? `<optgroup label="Written on this card">${mine.map(option).join('')}</optgroup>` : ''}<option value="${otherRemark}">Other – write remark…</option>`;
+}
+// Resolves with the remark, or null when it is cancelled.
+function writeRemark(title, why, before = '') {
+  return new Promise(resolve => {
+    const box = document.createElement('dialog'); box.className = 'fi-remark'; box.setAttribute('aria-labelledby', 'fi-remark-h');
+    box.innerHTML = `<form method="dialog"><h2 id="fi-remark-h">${esc(title)}</h2>${why ? `<p>${esc(why)}</p>` : ''}<label for="fi-remark-t">Remark <span class="req">*</span></label>
+      <textarea id="fi-remark-t" rows="3" maxlength="200" placeholder="Why is this correct?"></textarea><small id="fi-remark-n" aria-live="polite"></small>
+      <div class="fi-remark-act"><button type="button" class="btn" data-no>Cancel</button><button type="submit" class="btn primary">Save remark</button></div></form>`;
+    root.append(box);
+    const input = box.querySelector('textarea'), note = box.querySelector('#fi-remark-n'); input.value = before;
+    const count = () => { note.classList.remove('bad'); note.textContent = input.value.length + ' / 200'; };
+    let answer = null;
+    const save = () => { const text = input.value.replace(/\s+/g, ' ').trim(); if (!text) { note.classList.add('bad'); note.textContent = 'Write the remark, or press Cancel.'; input.focus(); return; } answer = text; box.close(); };
+    input.addEventListener('input', count);
+    input.addEventListener('keydown', event => { if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); save(); } });
+    box.querySelector('form').addEventListener('submit', event => { event.preventDefault(); save(); });
+    box.querySelector('[data-no]').addEventListener('click', () => box.close());
+    box.addEventListener('close', () => { box.remove(); resolve(answer); });
+    count(); box.showModal(); input.focus();
+  });
+}
 function rowHtml(r, i) {
   const c = k => r.low.has(k) ? ' low' : '';
   const st = { err: '<span class="st err">Fix</span>', warn: '<span class="st warn">Check</span>', ok: '<span class="st ok">OK</span>', done: '<span class="st done">Reviewed</span>' }[r.state];
@@ -320,7 +348,7 @@ function rowHtml(r, i) {
    <td class="t n">${r.run ? fmt(r.run.v, 1) + ' ' + r.run.u : '—'}</td>
    <td class="t n">${r.avg ? fmt(r.avg.v, 2) + ' ' + r.avg.u : '—'}</td>
    <td class="t">${st}<span class="why">${esc(why)}</span></td>
-   <td class="t">${r.problems.length ? (r.canOverride ? `<select class="ovr" data-o title="Accept with reason"><option value="">Accept…</option>${OVR.map(o => `<option ${o === r.override ? 'selected' : ''}>${o}</option>`).join('')}</select>` : '<span class="why">Fill or delete</span>')
+   <td class="t">${r.problems.length ? (r.canOverride ? `<select class="ovr" data-o title="Accept with reason">${reasonOptions('Accept…', OVR, r.override)}</select>` : '<span class="why">Fill or delete</span>')
      : (r.state === 'warn' || r.state === 'done' ? `<button type="button" class="vbtn ${r.verified ? 'on' : ''}" data-v>${r.verified ? '✓ Done' : 'Confirm'}</button>` : '')}</td>
    <td class="del"><button type="button" data-x aria-label="Delete">×</button></td></tr>`;
 }
@@ -342,7 +370,13 @@ $('rows').addEventListener('input', e => { const k = e.target.dataset.k; if (!k)
   r[k] = e.target.value.trim(); r.low.delete(k); r.verified = false; e.target.closest('td').classList.remove('low'); });
 $('rows').addEventListener('change', e => { if (!e.target.dataset.k) return; const tr = e.target.closest('tr'), r = R.find(x => x.id == tr.dataset.i);
   if (e.target.dataset.k === 'eq') build(); else { refreshRow(r); summary(); applyFilter(); } });
-$('rows').addEventListener('change', e => { if (!e.target.matches('[data-o]')) return; const r = R.find(x => x.id == e.target.closest('tr').dataset.i); r.override = e.target.value; refreshRow(r); summary(); applyFilter(); });
+$('rows').addEventListener('change', async e => { if (!e.target.matches('[data-o]')) return; const r = R.find(x => x.id == e.target.closest('tr').dataset.i);
+  let reason = e.target.value; const custom = reason === otherRemark;
+  if (custom) reason = await writeRemark('Remark for ' + (r.eq || 'this entry'), r.problems.join(' · '), OVR.includes(r.override) ? '' : r.override) ?? r.override ?? '';
+  // The card may have been closed or the entry deleted while the box was open.
+  if (!R.includes(r)) return;
+  r.override = reason; if (custom) R.forEach(row => { if (row.problems?.length) refreshRow(row); }); else refreshRow(r);
+  summary(); applyFilter(); if (custom) document.querySelector(`#rows tr[data-i="${r.id}"] [data-o]`)?.focus(); });
 $('rows').addEventListener('click', e => { const tr = e.target.closest('tr[data-i]'); if (!tr) return; const r = R.find(x => x.id == tr.dataset.i);
   if (e.target.closest('[data-v]')) { r.verified = !r.verified; refreshRow(r); summary(); applyFilter(); }
   if (e.target.closest('[data-x]')) { R = R.filter(x => x !== r); build(); toast(`Entry ${r.eq || '(blank)'} removed`); } });
@@ -354,14 +388,19 @@ function applyFilter() { document.querySelectorAll('#rows tr[data-i]').forEach(t
   document.querySelectorAll('#rows tr.grp').forEach(g => { let n = g.nextElementSibling, any = false; while (n && !n.classList.contains('grp')) { if (n.dataset.i && !n.classList.contains('hide')) any = true; n = n.nextElementSibling; } g.classList.toggle('hide', !any); }); }
 
 /* ---------- sheet checks ---------- */
-$('checks').addEventListener('change', e => { const k = e.target.dataset.acc; if (!k) return; if (e.target.value) ACC[k] = e.target.value; else delete ACC[k]; summary(); });
+$('checks').addEventListener('change', async e => { const k = e.target.dataset.acc; if (!k) return;
+  let reason = e.target.value; const custom = reason === otherRemark, card = R;
+  if (custom) { const check = e.target.closest('.chk'); reason = await writeRemark('Remark for ' + check.querySelector('span').textContent, check.querySelector('small').textContent, SHEET_OVR.includes(ACC[k]) ? '' : ACC[k]) ?? ACC[k] ?? ''; }
+  if (custom && R !== card) return;
+  if (reason) ACC[k] = reason; else delete ACC[k];
+  if (custom) { R.forEach(row => { if (row.problems?.length) refreshRow(row); }); applyFilter(); } summary(); });
 ['mo', 'mc', 'op', 'rc', 'is', 'bal', 'driver', 'sup', 'date', 'shift'].forEach(k => $('h_' + k).addEventListener('input', () => { $('h_' + k).closest('.field').classList.remove('low'); summary(); }));
 function summary() {
   const v = k => num($('h_' + k).value), tot = R.reduce((a, r) => a + (num(r.qty) || 0), 0);
   $('totQty').textContent = fmt(tot, 0);
   const meter = v('mc') - v('mo'), C = [];
   let ci = 0; const mk = (t, val, ok, msg) => { const k = 'c' + (ci++); if (ok) delete ACC[k]; const a = !ok && ACC[k];
-    C.push(`<div class="chk ${ok ? 'ok' : a ? 'acc' : 'bad'}"><span>${t}</span><b>${val}</b><small>${ok ? '✓ Matches' : msg}</small>${ok ? '' : `<select data-acc="${k}" aria-label="Accept difference"><option value="">Accept difference…</option>${SHEET_OVR.map(o => `<option ${o === a ? 'selected' : ''}>${o}</option>`).join('')}</select>`}</div>`); };
+    C.push(`<div class="chk ${ok ? 'ok' : a ? 'acc' : 'bad'}"><span>${t}</span><b>${val}</b><small>${ok ? '✓ Matches' : msg}</small>${ok ? '' : `<select data-acc="${k}" aria-label="Accept difference">${reasonOptions('Accept difference…', SHEET_OVR, a)}</select>`}</div>`); };
   mk('Opening + Received', fmt(v('op') + (v('rc') || 0)), Math.abs(v('op') + (v('rc') || 0) - (v('bal') + v('is'))) < 0.01, `≠ Balance + Issued (${fmt(v('bal') + v('is'))})`);
   mk('Pump meter (Closing − Opening)', fmt(meter, 0) + ' L', Math.abs(meter - v('is')) < 0.5, `≠ Issued as written (${fmt(v('is'), 0)} L)`);
   mk('Total of entries', fmt(tot, 0) + ' L', Math.abs(tot - v('is')) < 0.5, `≠ Issued as written (${fmt(v('is'), 0)} L) · diff ${fmt(tot - v('is'), 0)}`);
