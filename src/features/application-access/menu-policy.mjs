@@ -106,7 +106,7 @@ export function menuForUrl(value) {
   if (/^\/(indent|po|payment|grn|rate|iut)-approvers([/.]|$)/.test(path) || /^\/(summary-recipients|payment-groups)([/.]|$)/.test(path)) return 'Administration';
   if (path === '/workspace/role') return 'All entries';
   if (path === '/entries' || path.startsWith('/entries/')) return 'All entries';
-  if (/^\/(master-data|master-insights|pulse-masters)([/.]|$)/.test(path) || /^\/api\/(master-data|master-insights)([/.]|$)/.test(path)) return 'Master Data';
+  if (/^\/(master-data|master-insights|pulse-masters|hr-employee-master)([/.]|$)/.test(path) || /^\/api\/(master-data|master-insights)([/.]|$)/.test(path)) return 'Master Data';
   if (path.startsWith('/masters-workspace')) return 'Master Data';
   if (path === '/' && url.searchParams.has('master') || path === '/records' || path.startsWith('/api/masters') || path.startsWith('/item-directory')) return 'Master';
   return 'unassigned';

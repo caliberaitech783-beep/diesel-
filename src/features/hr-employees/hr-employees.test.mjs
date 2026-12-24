@@ -9,6 +9,7 @@ import { openItemSubmissions } from '../masters/item-submissions.mjs';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { createHrEmployees, notListed, readHrEmployees } from './hr-employees.mjs';
+import { hrEmployeeNotice, hrEmployeesForSites, narrowHrEmployees } from './hr-employee-master.mjs';
 import '../theme/assets/smart-search.js';
 import { roleKey } from '../entries/review-masters.mjs';
 import { matching } from '../pulse-masters/pulse-master-rules.mjs';
@@ -73,6 +74,33 @@ test('a person only HR has is in the Driver Master and is found by ID on the Veh
   assert.doesNotMatch(await get('/pulse-masters?master=employee'), /ABHAY KUMAR/);
   for (const typed of ['22477', 'CMPL22477', 'CMLL22477']) assert.equal(JSON.parse(await get('/entries/fuel-issue/person.json?id=' + typed)).person?.name, 'ABHAY KUMAR', typed);
   assert.equal(JSON.parse(await get('/entries/fuel-issue/person.json?id=CMLL1862')).person.id, '1862', 'Pulse is not doubled by HR');
+  // The Employee Master (HR): HR's own working people, read only, with no contact detail.
+  const list = await get('/hr-employee-master');
+  assert.match(list, /<h1 id="workspace-title">Employee Master \(HR\)<\/h1>/); assert.match(list, /Showing <b>3<\/b> employees/);
+  for (const name of ['ABHAY KUMAR', 'KALLA SRINU', 'OFFICE MAN']) assert.match(list, new RegExp(name));
+  assert.doesNotMatch(list, /GONE MAN|FIRST PERSON|9999999999|Add a record|Import CSV|Remove/);
+  assert.match(list, /Read only, from HR · list read at \d{1,2}:\d\d [AP]M on \d\d-\d\d-\d{4}\./);
+  const one = await get('/hr-employee-master?q=22477');
+  assert.match(one, /Showing <b>1<\/b> of 3 employee /); assert.doesNotMatch(one, /OFFICE MAN/);
+  assert.doesNotMatch(await get('/hr-employee-master?f_site=' + encodeURIComponent('Dudhichua East OC')), /ABHAY KUMAR/);
+  const file = JSON.parse(await get('/hr-employee-master/records?f_department='));
+  assert.deepEqual(file.columns, ['Emp ID', 'Employee name', 'Site', 'Designation', 'Department', 'Category']);
+  assert.deepEqual(file.records.map(row => row.code), ['CMLL22477', 'CMLL1862', 'CMLL600']);
+  assert.match(await get('/master-data'), /<a class="master-card" href="\/hr-employee-master"[^>]*>[\s\S]*?<b>Employee Master \(HR\)<\/b><small>3 records <i class="from-pulse">HR<\/i><\/small>/);
   const health = JSON.parse(await get('/healthz'));
   assert.equal(health.hrEmployees, 'ready'); assert.ok(health.pulseMasters.fetchedAt); assert.equal(health.pulseMasters.failed, undefined);
+});
+
+test('Employee Master (HR): a site role sees its own site, and a missing list says why and what to do', () => {
+  const people = readHrEmployees(payload);
+  assert.deepEqual(hrEmployeesForSites(people, ['Dudhichua East OC']).map(row => row.empId), ['CMLL600']);
+  assert.equal(hrEmployeesForSites(people, []).length, 3, 'a listed login sees every site');
+  assert.deepEqual(narrowHrEmployees(people).found.map(row => row.name), ['ABHAY KUMAR', 'KALLA SRINU', 'OFFICE MAN']);
+  assert.deepEqual(narrowHrEmployees(people, { f_site: 'Sasti OC', q: 'volvo' }).found.map(row => row.empId), ['CMLL1862']);
+  assert.equal(narrowHrEmployees(people, { f_site: 'Nowhere' }).found.length, 3, 'a site HR does not have is not a filter');
+  const when = () => 'at 10:28 AM on 15-12-2026';
+  assert.match(hrEmployeeNotice({ configured: false, when }), /DIESEL_HR_SYNC_KEY\) is not set on the Diesel server\. Ask the Diesel administrator/);
+  assert.match(hrEmployeeNotice({ configured: true, problem: 'HR refused the key', count: 0, when }), /could not be read from HR: HR refused the key\. Diesel tries again every minute/);
+  assert.equal(hrEmployeeNotice({ configured: true, problem: 'HR answered 500', count: 3, readAt: 1, when }), 'HR could not be reached just now (HR answered 500). Showing the list read at 10:28 AM on 15-12-2026.');
+  assert.equal(hrEmployeeNotice({ configured: true, problem: '', count: 3, when }), '');
 });

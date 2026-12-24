@@ -1,4 +1,5 @@
 import { createHrEmployees, notListed } from '../hr-employees/hr-employees.mjs';
+import { registerHrEmployeeMaster } from '../hr-employees/hr-employee-master-routes.mjs';
 import { setBreakdownReader } from '../entries/vehicle-breakdowns.mjs';
 import { fileURLToPath } from 'node:url';
 import { taxMasterRecords } from '../entries/diesel-rates.mjs';
@@ -165,6 +166,9 @@ export function registerSignIn(app, { env, fetcher, itemSubmissions, entryReview
     });
   }
 
+  // HR's own employee list, read only, beside the Employee Master that Pulse sends.
+  const hrEmployeeMaster = pulseMasterAccess && registerHrEmployeeMaster(app, { hr: hrEmployees, getAccess: pulseMasterAccess, startSignIn });
+
   // Rate Master approval, set up with the approver lists below; a saved rate goes to it.
   if (itemSubmissions) {
     let insights;
@@ -182,6 +186,7 @@ export function registerSignIn(app, { env, fetcher, itemSubmissions, entryReview
     });
     // Counts, the site checklist and data checks over the Pulse masters and a person's visible records.
     insights = registerMasterInsights(app, { startSignIn, readPulse: pulseMasterCopies.readRecent, listRecords: submissions.listRecords, db: sharedMasterDb,
+      otherCards: async access => [await hrEmployeeMaster.card(access)],
       async getAccess(request) {
         const access = await pulseMasterAccess(request);
         return access && access.masterDataPath === '/master-data' ? access : null;

@@ -12,7 +12,7 @@ const staleAfter = 30_000;
 const recentEnough = 15 * 60_000;
 const unavailable = 'Pulse could not be reached just now. Showing the last fetched copy.';
 // When a copy was fetched, as India shows the time: "at 10:28 AM on 15-12-2026".
-const fetchedAt = iso => { if (!iso) return 'earlier'; const date = new Date(iso);
+export const fetchedAt = iso => { if (!iso) return 'earlier'; const date = new Date(iso);
   return 'at ' + new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit', hour12: true }).format(date).toUpperCase()
     + ' on ' + new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', day: '2-digit', month: '2-digit', year: 'numeric' }).format(date).replace(/\//g, '-'); };
 const driversPartial = 'Pulse could not read the ERP driver list just now, so only directory drivers are shown. Retrying automatically.';
