@@ -101,10 +101,10 @@ import { billFigures, passFigures } from './supplier-bill-figures.js';
       const on = sheet.querySelector('[data-pb="tdsOn"]');
       // Only the figure is shown; how it was reached is in the tooltip.
       if (on) on.title = pass.taxedBefore ? 'Basic ' + two(bill.base) + ' less ' + two(pass.taxedBefore) + ' taxed on advance ' + chosen.advanceTaxed.advances.map(item => item.number).join(', ') : '';
-      // A bill above what its PO allows is refused: the warning offers Amend PO.
+      // A bill above what its PO allows is refused: the warning offers Amend PO. A bill opened only to read has nothing to pass.
       let over = sheet.querySelector('[data-pb-over]');
       const limit = chosen?.poLimit, excess = limit ? Math.round((bill.pb - limit.left) * 100) / 100 : 0;
-      if (limit && excess > 1) {
+      if (!locked && limit && excess > 1) {
         if (!over) { over = document.createElement('div'); over.className = 'pb-over'; over.dataset.pbOver = ''; sheet.querySelector('[data-pb="pb"]')?.closest('.pb-srow')?.after(over); }
         over.replaceChildren();
         const text = document.createElement('span');

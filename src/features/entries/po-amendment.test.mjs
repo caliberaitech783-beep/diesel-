@@ -67,6 +67,14 @@ test('a bill above its purchase order is refused until the order is amended', t 
   const passed = pass(after);
   assert.equal(passed.status, 'Posted');
   assert.equal(passed.result.pbAmount, 990000, 'the bill equals the amended order to the rupee: VAT % as it is');
+  // Opened again, the passed bill is not counted against itself, whether or not its GRN is among the pending bills.
+  const [opened] = supplierBillChoices(who('Accounts Executive'), s => store.list(s), { recordId: passed.id, savedGrn: grn.id, orderOf: store.entry }).bills;
+  assert.deepEqual([opened.poLimit.billed, opened.poLimit.left], [0, 990000]);
+  const page = detailPage({ ...who('Accounts Executive'), supplierBills: { bills: [], drafts: [] }, orderOf: store.entry }, passed, store.list(site), [], null, store.definition('E8', site));
+  assert.match(page.replaceAll('&quot;', '"'), /"poLimit":\{"value":990000,"billed":0,"left":990000/);
+  // Another bill still sees what this one has used.
+  const [other] = supplierBillChoices(who('Accounts Executive'), s => store.list(s), { recordId: 'another', savedGrn: grn.id, orderOf: store.entry }).bills;
+  assert.equal(other.poLimit.left, 0);
 });
 
 test('Amend PO opens the order form with its details and every field open, naming the order and asking why', async t => {

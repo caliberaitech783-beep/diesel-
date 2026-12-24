@@ -106,6 +106,7 @@ export function grnBill(grn, rows, siteName = grn.site, exceptBill, orderOf) {
       rate: basic ?? (Number(line.rate) || 0), rateSource: basic ? 'Basic rate' : 'GRN rate', chq: Number(line.invoiceQty) || 0, rec: Number(line.receivedQty) || 0 })) };
 }
 
+// The opened bill (recordId) is left out of what its order has billed and taxed: it is not one of its own earlier bills.
 // The posted GRNs of every site this person may pass bills for that have no bill yet, and the bills they saved but have not passed.
 export function supplierBillChoices(actor, recordsOf, { recordId, savedGrn, orderOf } = {}) {
   const bills = [], drafts = [];
@@ -113,7 +114,7 @@ export function supplierBillChoices(actor, recordsOf, { recordId, savedGrn, orde
     const rows = recordsOf(place.site);
     const billed = new Set(rows.filter(row => row.type === 'E8' && row.id !== recordId && open(row)).map(row => row.data?.grn));
     for (const grn of rows.filter(row => row.type === 'E7' && row.site === place.site && row.status === 'Posted')) {
-      if (!billed.has(grn.id) || grn.id === savedGrn) bills.push(grnBill(grn, rows, place.name, undefined, orderOf));
+      if (!billed.has(grn.id) || grn.id === savedGrn) bills.push(grnBill(grn, rows, place.name, recordId, orderOf));
     }
     for (const draft of rows.filter(row => row.type === 'E8' && row.site === place.site && row.status === 'Draft' && row.rev > 0 && row.id !== recordId)) {
       drafts.push({ id: draft.id, party: draft.data?.party ?? '', bill: draft.data?.bill ?? '', day: draft.day, site: place.name });
