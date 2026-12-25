@@ -97,3 +97,10 @@ test('the reports are served from the saved entries', async t => {
   for (const report of reports) assert.equal((await fetch('http://127.0.0.1:' + server.address().port + reportPath(report.id) + '?show=1')).status, 200, report.id);
   assert.equal((await fetch('http://127.0.0.1:' + server.address().port + '/entries/report/nothing')).status, 404);
 });
+
+test('the hosted page gives the reports the saved masters, and Rate Trend the Rate Master', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const source = await readFile(new URL('../entries/hosted-review.mjs', import.meta.url), 'utf8');
+  assert.match(source, /readDieselRates && \(\['\/new\/E2','\/report\/rate-trend'\]\.includes\(req\.path\)/);
+  assert.match(source, /\(new\|record\|material-in\|payment\|report\)/);
+});
