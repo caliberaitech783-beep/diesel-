@@ -99,7 +99,9 @@ export function peopleById(...lists) {
 export const driverNames = drivers => [...new Set((drivers ?? []).map(driver => clean(driver?.name)).filter(Boolean))].sort((a, b) => a.localeCompare(b));
 
 // The locations the person may choose, by their names.
-export const fuelLocations = actor => entrySiteDirectory(actor).map(row => row.name);
+// A person held to one site for fuel issues (fuelSite) has that one alone.
+export const fuelSiteOpen = (actor, site) => !actor.fuelSite || canonicalSite(entrySites.find(row => row.site === site)?.name ?? site) === canonicalSite(actor.fuelSite);
+export const fuelLocations = actor => entrySiteDirectory(actor).map(row => row.name).filter(name => fuelSiteOpen(actor, name));
 
 // Storage locations of a location, from the Storage Location Master, with the stock in each.
 // As on the GRN, every active storage is offered when the location has none listed.

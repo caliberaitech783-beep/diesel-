@@ -25,7 +25,7 @@ import { createPulseMasterStore } from '../pulse-masters/pulse-master-store.mjs'
 import { readEntrySiteDirectory } from './entry-site-directory.mjs';
 import { indentRequester } from './indent-requester.mjs';
 import { siteContextChoice } from './site-selection.mjs';
-import { isSupervisor, siteLock } from './site-lock.mjs';
+import { fuelOfficeSite, isSupervisor, siteLock } from './site-lock.mjs';
 
 const profiles = new Set([...roles.map(roleKey), 'entry-deputy']);
 // Until a site is picked, a person works in their own Pulse site: the Employee Master's, else the first one ticked for them.
@@ -172,6 +172,7 @@ export function registerHostedReview(app, { directory, publicOrigin, getProfile,
       req.dieselActor.admin=isAdmin?.(profile)===true;
       // A supervisor's vehicle fuel issue waits for the office to post it.
       req.dieselActor.treasuryPeople=true;
+      if (!req.dieselActor.admin&&fuelOfficeSite(profile)) req.dieselActor.fuelSite=fuelOfficeSite(profile);
       req.dieselActor.supervisor=!req.dieselActor.admin&&isSupervisor(profile,employeeOf(profile));
       // The Vehicle fuel issue form offers the Equipment and Driver Masters from Pulse. They are read only when a page asks.
       if (readFleet) req.readFleet = recent => readFleet(req, recent);
