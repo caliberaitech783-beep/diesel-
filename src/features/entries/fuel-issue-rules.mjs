@@ -11,7 +11,7 @@ const dmy = day => String(day ?? '').split('-').reverse().join('-');
 const two = value => Math.round(value * 100) / 100;
 
 // The other fills of a vehicle before and after a place in time (a date, then the order they were made that day), oldest first.
-const inOrder = (a, b) => String(a.day).localeCompare(String(b.day)) || String(a.created ?? '').localeCompare(String(b.created ?? ''));
+export const inOrder = (a, b) => String(a.day).localeCompare(String(b.day)) || String(a.created ?? '').localeCompare(String(b.created ?? ''));
 export function fillsAround(rows, { id, key, day, created }) {
   const fills = rows.filter(row => row.id !== id && row.status === 'Posted' && isFuelIssue(row) && plate(row.data.vehicle) === key).sort(inOrder);
   const isBefore = row => row.day < day || (row.day === day && String(row.created ?? '') <= String(created ?? ''));
