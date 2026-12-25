@@ -1,3 +1,4 @@
+import { treasuryOnly, treasuryPage, treasuryPerson, treasuryWaiting, waitingPath } from '../payment-advice/treasury-people.mjs';
 import { cardFingerprint, sameCard } from './fuel-card-duplicates.mjs';
 import { freightDebitNote } from './freight-debit-note.mjs';
 import { isFreightAdvice } from './freight-advice.mjs';
@@ -91,14 +92,14 @@ export function registerEntries(app,masterDb,siteDb) {
   app.use('/entries',createEntriesRouter(siteDb??masterDb,options));
 }
 
-export function createEntriesRouter(db, { hosted = false, assigned = false, policyFor = () => entryPolicy(),siteFor,opening,mastersFor,calendarFor,approvalOptions,indentApproval,orderApproval,transferApprovers,otpApprovals = {},invoiceAi = createInvoiceAi(),stockCardAi = createStockCardAi(),readFleet } = {}) {
+export function createEntriesRouter(db, { hosted = false, assigned = false, policyFor = () => entryPolicy(),siteFor,opening,mastersFor,calendarFor,approvalOptions,indentApproval,orderApproval,transferApprovers,otpApprovals = {},treasuryPeople = false,invoiceAi = createInvoiceAi(),stockCardAi = createStockCardAi(),readFleet } = {}) {
   // The Pulse usernames that approve an Inter Unit Transfer for a site; none when no list is kept.
   const approverLogins=site=>transferApprovers?.logins(site)??[];
   const paymentApproval=otpApprovals.payment, grnApproval=otpApprovals.grn, transferOtp=otpApprovals.transfer;
   // OTPs for diesel to a vehicle under breakdown: one per person and vehicle, for 10 minutes.
   const breakdownOtps=new Map();
   // A Payment Advice waits for its approvers' OTPs when anyone is on the Payment approver list.
-  const store=createEntryStore(db,{policyFor,siteFor,calendarFor,approverLogins,holdPayment:()=>Boolean(paymentApproval?.active()),holdGrn:()=>Boolean(grnApproval?.active())});
+  const store=createEntryStore(db,{treasuryPeople,policyFor,siteFor,calendarFor,approverLogins,holdPayment:()=>Boolean(paymentApproval?.active()),holdGrn:()=>Boolean(grnApproval?.active())});
   setRecordTypeLookup(store.typeOf);
   // Telegram notices were withdrawn. Remove the chat IDs they stored.
   db.exec('DROP TABLE IF EXISTS entry_notice_contacts');
@@ -108,7 +109,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
   const router=express.Router();
   registerPaymentAdvice(router,{store,enabled:allowedType('E3')});
   const enforceVisibility = Boolean(assigned && opening);
-  const canRead = (doc, actor) => !enforceVisibility || mayViewEntry(doc,actor);
+  const canRead = (doc, actor) => !enforceVisibility || mayViewEntry(doc,actor) || (treasuryPeople && doc.type==='E3' && doc.status!=='Draft' && treasuryPerson(actor));
   // Each indent carries its Telegram approval outcome to the screens, and whether this person may edit it.
   const withApproval = (docs, actor) => {
     // A purchase order sent to the listed approvers carries its outcome too, and the controls for a person on that list.
@@ -162,7 +163,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
       const engine=doc.type==='E3'&&doc.status==='Awaiting approval'?paymentApproval:doc.type==='E7'&&doc.status==='Awaiting approval'?grnApproval:doc.type==='E19'&&doc.status==='Requested'?transferOtp:null;
       const decision=engine?.waiting(doc.id);
       if (!decision || decision.status==='pending') continue;
-      if (doc.type==='E3') store.decidePayment(doc.id,{status:decision.status,by:decision.decided_by,reason:decision.reason});
+      if (doc.type==='E3') store.decidePayment(doc.id,{status:decision.status,by:decision.decided_by,login:decision.decided_login,reason:decision.reason});
       else if (doc.type==='E7') store.decideGrn(doc.id,{status:decision.status,by:decision.decided_by,reason:decision.reason});
       else store.decideTransfer(doc.id,{status:decision.status,by:decision.decided_by,reason:decision.reason});
     }
@@ -201,7 +202,21 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
   router.use((req,_res,next)=>{ if(req.dieselActor) req.dieselActor.approverLogins=approverLogins; next(); });
   // Every signed-in visit keeps the account's person name, so steps saved under that ID read as a name.
   router.use((req,_res,next)=>{ try { if(req.dieselActor) store.rememberName(req.dieselActor); } catch { /* names are best effort */ } next(); });
+  // Payment advices waiting for this person's Treasury approval or payment, whatever site they are filed under.
+  const paymentsWaiting = actor => {
+    if (!treasuryPeople || !allowedType('E3') || !treasuryPerson(actor)) return [];
+    for (const site of new Set(store.everyEntry().filter(doc=>doc.type==='E3'&&doc.status==='Awaiting approval').map(doc=>doc.site))) carryApprovals(site);
+    return treasuryWaiting(store.everyEntry(),actor);
+  };
+  router.get('/payment-advice/waiting',(req,res)=>{
+    const actor=req.dieselActor;
+    if (!treasuryPeople || !allowedType('E3')) return res.sendStatus(404);
+    if (!treasuryPerson(actor)) return res.status(403).send('Only the Treasury approvers, the person who enters payments and Diesel administrators open this page.');
+    res.set('Cache-Control','no-store').send(shellPage('Payment advices waiting for you',actor,'E3',waitingPath,treasuryPage(paymentsWaiting(actor))));
+  });
   router.get('/',(req,res)=>{
+    // The Treasury people start on what waits for them.
+    if (treasuryPeople && treasuryOnly(req.dieselActor) && !Object.keys(req.query).length) return res.redirect(303,waitingPath);
     const actor=req.dieselActor, sources=registerSources(actor,req.query);
     res.send(registerPage(actor,sources.filter(doc=>mayOpenType(req,doc.type)&&canRead(doc,{...actor,site:doc.site??actor.site})),null,req.query,sources));
   });
@@ -286,8 +301,13 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
   router.get('/shell-parts.html',(req,res)=>res.set('Cache-Control','no-store').type('html').send(shellParts(req.dieselActor)));
   // `who` names the person signed in, so what they have seen is remembered for them whatever page or site they open.
   router.get('/pending.json',(req,res)=>{
+    const who=String(req.dieselActor.login??req.dieselActor.id??'');
+    if (treasuryPeople && treasuryOnly(req.dieselActor)) {
+      const rows=paymentsWaiting(req.dieselActor);
+      return res.set('Cache-Control','no-store').json({approvals:0,returned:0,drafts:0,transfers:0,fuel:0,payments:rows.length,total:rows.length,keys:{give:rows.map(doc=>doc.id+':'+doc.rev+':'+doc.status),back:[]},who});
+    }
     const work=waitingFor(req.dieselActor), fuel=fuelOffice(req.dieselActor)&&mayPostFuel(req,req.dieselActor)?waitingFuel(req.dieselActor).length:0;
-    res.set('Cache-Control','no-store').json({...work,fuel,total:work.total+fuel,who:String(req.dieselActor.login??req.dieselActor.id??'')});
+    res.set('Cache-Control','no-store').json({...work,fuel,total:work.total+fuel,who});
   });
   // Search box: saved entries by number, supplier, vehicle or entry name, across the sites this person may open.
   // A module not ticked for this person in Pulse is left out of the search, the records lists, their counts and exports.
@@ -456,6 +476,8 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
   // without that right, waits in Pending for Posting.
   const mayEditFuel = req => !req.dieselRights||actionAllowed(req.dieselRights,partForUrl('/entries/type/E11'),'Edit');
   const mayPostFuel = (req,actor) => actor.admin===true||(actor.supervisor!==true&&mayEditFuel(req));
+  // Whoever cannot post works in Manual Entry alone: scanning, Pending for Posting and the posted cards are the office's.
+  const manualOnly = req => !mayPostFuel(req,req.dieselActor), manualOnlyText='Your login makes vehicle fuel issues with Manual Entry only. Scan & Review, Pending for Posting and Posted cards are for the office.';
   // Posting needs no Bowser operator role: the office works in whichever role it has chosen. Edit changes to that role itself.
   const fuelOffice = actor => !actor.siteEntryTypes && allowedType('E11');
   const fuelSites = actor => [...new Set([actor.site,...openSites(actor).map(([site])=>site)])];
@@ -514,6 +536,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     res.set('Cache-Control','no-store').json({storages:Object.fromEntries(fuelLocations(a).map(location=>[location,fuelStorages(location,stock).map(({code,stock:litres,lots})=>({code,stock:litres,lots}))]))});
   });
   // A stock card is read for the Scan & Review page. Nothing is saved by reading it.
+  router.post(['/fuel-issue/read-card','/fuel-issue/register'],(req,res,next)=>manualOnly(req)?res.status(403).json({error:manualOnlyText}):next());
   router.post('/fuel-issue/read-card',express.json({limit:'30mb'}),async (req,res)=>{
     if (!fuelForm(req.dieselActor)) return res.sendStatus(403);
     res.set('Cache-Control','no-store');
@@ -612,6 +635,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
   const cardOf=(a,ref)=>postedCards(everySite(a),{waiting:true}).find(card=>card.ref===ref);
   // Pending for Posting: what the supervisors made, for the office to check, correct and post.
   router.get('/fuel-issue/pending',async (req,res,next)=>{
+    if (manualOnly(req)) return res.status(403).type('text').send(manualOnlyText);
     const a=req.dieselActor;
     if (!allowedType('E11')) return res.sendStatus(404);
     try {
@@ -636,11 +660,13 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     res.json({posted,kept});
   });
   router.get('/fuel-issue/cards',(req,res)=>{
+    if (manualOnly(req)) return res.status(403).type('text').send(manualOnlyText);
     const a=req.dieselActor;
     if (!allowedType('E11')) return res.sendStatus(404);
     const rows=everySite(a), q=typeof req.query.q==='string'?req.query.q.trim().slice(0,40):'';
     res.send(shellPage('Posted stock cards',a,'E11','/entries/type/E11',cardsList(postedCards(rows),{q,issues:q?vehicleIssues(rows,q):[]})));
   });
+  router.use('/fuel-issue/card',(req,res,next)=>manualOnly(req)?res.status(403).type('text').send(manualOnlyText):next());
   router.get('/fuel-issue/card/:ref.pdf',async (req,res)=>{
     const card=allowedType('E11')&&cardOf(req.dieselActor,req.params.ref);
     if (!card) return res.status(404).type('text').send('This stock card is not posted at your site, so it cannot be exported. Open it from Posted stock cards.');
@@ -902,7 +928,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
   router.get('/bank-file/:id',(req,res)=>{
     try {
       const d=store.read(req.params.id,req.dieselActor.site);
-      if(entryRole(req.dieselActor)!=='Treasury'||d.type!=='E3'||!d.result.bankFileAt||!canRead(d,req.dieselActor)) return res.sendStatus(403);
+      if(!(treasuryPeople?treasuryPerson(req.dieselActor):entryRole(req.dieselActor)==='Treasury')||d.type!=='E3'||!d.result.bankFileAt||!canRead(d,req.dieselActor)) return res.sendStatus(403);
       res.attachment(d.number+(opening?'-advice.csv':'-review.csv')).type('text/csv')
         .send(entryCsv(paymentAdviceCsvRows(d,store.list(d.site))));
     } catch {res.sendStatus(404);}
@@ -1004,7 +1030,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
       if (outcome.approved) {
         const decision=engine.waiting(doc.id);
         if (doc.type==='E2') store.decideOrder(doc.id,{status:'approved',by:decision?.decided_by});
-        else if (doc.type==='E3') store.decidePayment(doc.id,{status:'approved',by:decision?.decided_by});
+        else if (doc.type==='E3') store.decidePayment(doc.id,{status:'approved',by:decision?.decided_by,login:decision?.decided_login});
         else if (doc.type==='E7') store.decideGrn(doc.id,{status:'approved',by:decision?.decided_by});
         else store.decideTransfer(doc.id,{status:'approved',by:decision?.decided_by});
         return res.json({approved:true,url:'/entries/record/'+doc.id,message:'Approved.'});
@@ -1241,12 +1267,18 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
         writer=voucherWriter(actor,req.body.data?.location,places.get(req.params.id),req.body.type==='E23'?'debit note':'voucher');
         if((writer.site!==actor.site||writer.profile!==actor.profile)&&!req.activateEntryContext) throw Error('Open the '+(req.body.type==='E23'?'debit note':'voucher')+' from the site of its Location.');
       }
+      // The Treasury approval, the payment and a return are recorded at the advice's own site, whichever site the person works in.
+      const release=treasuryPeople && ['Treasury approve','Return to Accounts','Confirm UTR'].includes(req.body.action);
+      if (release) {
+        const home=store.whereIs(req.params.id)?.site;
+        if (home) writer={...actor,site:home};
+      }
       // The vendor bank details Treasury pays to are kept on the advice, from the Account Master, never from the page.
       delete req.body.bankDetails;
       if(req.body.action==='Confirm UTR'){ const current=store.list(writer.site).find(row=>row.id===req.params.id); const party=current?.result?.supplier??current?.data?.party;
         if(party&&actor.accountBanks?.[party]) req.body.bankDetails=actor.accountBanks[party]; }
       const doc=store.write(req.params.id,writer,req.body);
-      if(['E3','E4','E7','E8','E9','E18','E21','E23','E24'].includes(doc.type)&&(writer.site!==actor.site||writer.profile!==actor.profile)) req.activateEntryContext({site:writer.site,role:writer.profile});
+      if(!release&&['E3','E4','E7','E8','E9','E18','E21','E23','E24'].includes(doc.type)&&(writer.site!==actor.site||writer.profile!==actor.profile)) req.activateEntryContext({site:writer.site,role:writer.profile});
       // A saved indent goes to its approvers on Telegram. Delivery never holds up or fails the save.
       if (req.body.action==='Save indent' && doc.type==='E1') { if (req.body.reopen===true) await indentApproval?.withdraw?.(doc.id); indentApproval?.requested(doc); }
       // A saved purchase order goes to its own approvers with its PDF. Taking it back to edit withdraws the request.

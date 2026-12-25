@@ -792,7 +792,7 @@ async function mSave(andNew) {
   try {
     const id = EDIT?.id ?? uuid(), body = { actor, type: 'E11', action: 'Submit', rev: EDIT?.rev ?? 0, day: $('m_date').value, data, ...(EDIT ? { reopen: true } : {}) };
     const done = await withBreakdownOtp(otp => send('/entries/record/' + id, { ...body, ...otp }), v.no);
-    if (EDIT) { location.assign(EDIT.pending ? '/entries/fuel-issue/pending' : done.url); return; }
+    if (EDIT) { location.assign(EDIT.pending && D.mayPost !== false ? '/entries/fuel-issue/pending' : done.url); return; }
     const e = done.entry;
     sto.stock = +(sto.stock - q).toFixed(2); takeFifo(sto, q);
     if (e.pending) $('fpCount').textContent = Number($('fpCount').textContent) + 1;
@@ -841,7 +841,7 @@ document.addEventListener('keydown', e => { if (root.classList.contains('manual'
 if (!VEH.length) toast('Diesel has no copy of the Equipment Master from Pulse yet. Open Master Data, then Equipment Master, once, then reopen this page.', true);
 showSto(); calc(); renderList();
 // The page opens on Manual Entry; Scan & Review is the other tab.
-setPage(!EDIT && location.hash === '#scan' ? 'scan' : 'manual');
+setPage(!EDIT && D.mayPost !== false && location.hash === '#scan' ? 'scan' : 'manual');
 if (EDIT) {
   const d = EDIT.data, set = (id, value) => { $(id).value = value ?? ''; };
   root.classList.add('editing');

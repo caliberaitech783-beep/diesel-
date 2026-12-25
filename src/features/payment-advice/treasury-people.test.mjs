@@ -1,0 +1,72 @@
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import test from 'node:test';
+import express from 'express';
+import { openDieselDatabase } from '../../data/database.mjs';
+import { createEntriesRouter } from '../entries/routes.mjs';
+import { decorateDieselMenus } from '../application-access/menu-policy.mjs';
+import { businessDay } from '../entries/entry-rules.mjs';
+import { roleKey, review } from '../entries/review-masters.mjs';
+
+const day = businessDay(), profile = roleKey('Site In-charge'), dir = [{ site: 'Jayant', name: 'Jayant OC' }, { site: 'Dudhichua', name: 'Dudhichua OC' }];
+// Everyone here works at Dudhichua, in a role that has nothing to do with Treasury; the advice is filed at Jayant.
+const person = (login, name, extra = {}) => ({ site: 'Dudhichua', profile, id: 'Dudhichua-' + profile, login, requestedBy: name, person: { name, login }, hosted: true, treasuryPeople: true, entrySites: dir, ...extra });
+const vinod = person('vinodjaiswal', 'VINOD JAISWAL'), himanshu = person('himanshudomkundwar', 'HIMANSHU DOMKUNDWAR'), suraj = person('surajmoon', 'SURAJ MOON'),
+  naresh = person('naresh', 'NARESH'), admin = person('siddharth', 'SIDDHARTH HOONKA', { admin: true });
+async function open(t, result = {}) {
+  const db = openDieselDatabase(':memory:'), who = { as: vinod }, app = express();
+  app.use((req, _res, next) => { req.dieselActor = { ...who.as, businessDay: day }; next(); });
+  app.use('/entries', createEntriesRouter(db, { hosted: true, treasuryPeople: true }));
+  const put = (id, extra = {}) => db.prepare('INSERT INTO entry_review_docs VALUES(?,?)').run(id, JSON.stringify({ id, type: 'E3', site: 'Jayant', day, created: new Date().toISOString(), rev: 1, stage: 0, status: 'Awaiting Treasury', number: 'CMLL/PA/JOC/26-27/0000' + id.length,
+    maker: 'Jayant-x', makerLogin: 'naresh', createdBy: 'NARESH', data: { party: review.supplier, narration: 'Paid' }, result: { supplier: review.supplier, amount: 1000, tds: 0, net: 1000, approvals: [], paymentApprovedBy: 'Akshay Dixit', paymentApprovedLogin: 'akshaydixit', ...result }, ...extra }));
+  put('a');
+  const server = app.listen(0, '127.0.0.1'); await once(server, 'listening'); t.after(async () => { await new Promise(done => server.close(done)); db.close(); });
+  const at = 'http://127.0.0.1:' + server.address().port + '/entries', doc = (id = 'a') => JSON.parse(db.prepare('SELECT document FROM entry_review_docs WHERE id=?').get(id).document);
+  const get = async (as, path) => { who.as = as; const response = await fetch(at + path, { redirect: 'manual' }); return { code: response.status, to: response.headers.get('location'), text: await response.text() }; };
+  const act = async (as, action, body = {}, id = 'a') => { who.as = as; const response = await fetch(at + '/record/' + id, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ actor: as.id, action, rev: doc(id).rev, ...body }) }); return { code: response.status, ...await response.json().catch(() => ({})) }; };
+  return { put, doc, get, act };
+}
+const paid = { utr: 'UTR12345', paymentDate: day, paymentMode: 'RTGS', paymentBank: 'SBI NAGPUR CA' };
+
+test('an approved advice needs the Treasury approval of Vinod or Himanshu, then Suraj Moon’s payment details', async t => {
+  const { doc, get, act } = await open(t);
+  for (const who of [vinod, himanshu]) { const bell = JSON.parse((await get(who, '/pending.json')).text); assert.deepEqual([bell.payments, bell.total], [1, 1], 'told of an advice at another site'); }
+  assert.equal(JSON.parse((await get(suraj, '/pending.json')).text).total, 0);
+  assert.deepEqual([(await get(vinod, '/')).code, (await get(vinod, '/')).to], [303, '/entries/payment-advice/waiting']);
+  const list = (await get(vinod, '/payment-advice/waiting')).text; assert.match(list, /1 waiting for you/); assert.match(list, /id="pending-bell" href="\/entries\/payment-advice\/waiting"/);
+  assert.match((await get(vinod, '/record/a')).text, /value="Treasury approve"/);
+  // Nobody else can release it, in any role, and nobody pays before the approval.
+  const other = await get(naresh, '/record/a'); assert.doesNotMatch(other.text, /Treasury approve"|Confirm UTR"|Open as Treasury/); assert.match(other.text, /Waiting for the Treasury approval of Vinod Jaiswal or Himanshu Domkundwar/);
+  assert.equal((await get(naresh, '/payment-advice/waiting')).code, 403);
+  for (const who of [{ ...naresh, login: 'prahlad', profile: roleKey('Treasury') }, suraj]) assert.match((await act(who, 'Treasury approve')).error, /gives the Treasury approval/);
+  assert.match((await act(vinod, 'Confirm UTR', paid)).error, /needs its Treasury approval first/);
+  { const ok = await act(himanshu, 'Treasury approve'); assert.equal(ok.code, 200, ok.error); }
+  assert.deepEqual([doc().status, doc().site, doc().result.treasuryApprovedBy], ['Awaiting payment', 'Jayant', 'HIMANSHU DOMKUNDWAR']);
+  assert.equal(JSON.parse((await get(vinod, '/pending.json')).text).total, 0, 'one approval is enough'); assert.match((await act(vinod, 'Treasury approve')).error, /Only Suraj Moon/);
+  const form = (await get(suraj, '/record/a')).text; assert.match(form, /name="utr"/); assert.match(form, />Save payment</); assert.doesNotMatch(form, /name="amount"/);
+  assert.equal(JSON.parse((await get(suraj, '/pending.json')).text).payments, 1);
+  assert.match((await act(suraj, 'Confirm UTR', { ...paid, utr: '' })).error, /valid unique UTR/);
+  const done = await act(suraj, 'Confirm UTR', { ...paid, amount: 5, party: 'X' }); assert.equal(done.code, 200, done.error);
+  assert.deepEqual([doc().status, doc().result.confirmedBy, doc().result.amount, doc().result.supplier], ['Posted', 'SURAJ MOON', 1000, review.supplier]); assert.ok(doc().result.paymentVoucher.number);
+});
+
+test('either step can send an advice back with a reason', async t => {
+  const { put, doc, act } = await open(t);
+  assert.match((await act(vinod, 'Return to Accounts')).error, /reason/);
+  assert.equal((await act(vinod, 'Return to Accounts', { reason: 'Wrong bill' })).code, 200); assert.equal(doc().status, 'Returned');
+  put('bb', { status: 'Awaiting payment' }); assert.equal((await act(suraj, 'Return to Accounts', { reason: 'Bank details' }, 'bb')).code, 200); assert.equal(doc('bb').status, 'Returned');
+});
+
+test('an administrator may do a Treasury step, but nobody does two steps of one advice', async t => {
+  const { put, act, doc } = await open(t);
+  assert.equal((await act(admin, 'Treasury approve')).code, 200); assert.match((await act(admin, 'Confirm UTR', paid)).error, /You gave its Treasury approval/);
+  put('bb', { makerLogin: 'siddharth' }); assert.match((await act(admin, 'Treasury approve', {}, 'bb')).error, /You made/);
+  put('ccc', { result: { ...doc().result, treasuryApprovedLogin: undefined, paymentApprovedLogin: 'siddharth' } }); assert.match((await act(admin, 'Treasury approve', {}, 'ccc')).error, /You approved/);
+  put('dddd', { result: { net: 1, paymentApprovedBy: 'Siddharth Hoonka (OTP)' } }); assert.match((await act(admin, 'Treasury approve', {}, 'dddd')).error, /You approved/);
+});
+
+test('the approver heading leaves the menu with its pages', () => {
+  const html = '<html><p class="rail-label">Approvers &amp; Telegram</p><a href="/po-approvers">PO approvers</a></html>', ticks = list => ({ login: 'x', dieselAccess: true, dieselDesktopAccess: list, dieselMobileAccess: list });
+  assert.match(decorateDieselMenus(html, ticks(['All entries', 'All entries › Payment advice'])), /<p class="rail-label" data-diesel-off="all">/);
+  assert.match(decorateDieselMenus(html, ticks(['Administration'])), /<p class="rail-label">/);
+});

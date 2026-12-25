@@ -33,7 +33,7 @@ export function fuelIssuePage(actor, data) {
   // Two ways in: Scan & Review of a shift's stock card, and Manual Entry. The page opens on Manual Entry.
   return `<div class="fir manual" id="fir" data-actor="${esc(actor.actionContext ?? actor.id)}">
 <script type="application/json" id="fir-data">${json(page)}</script>
-<div class="pages" id="pages" role="tablist" aria-label="Entry method"><button type="button" role="tab" data-p="scan" aria-selected="false" title="Scan or photograph the shift's stock card">📷 Scan &amp; Review</button><button type="button" role="tab" class="on" data-p="manual">✎ Manual Entry</button><a class="pages-link" href="/entries/fuel-issue/pending">⏳ Pending for Posting <b id="fpCount">${Number(data.waiting) || 0}</b></a><a class="pages-link" href="/entries/fuel-issue/cards">▤ Posted cards &amp; vehicle search</a></div>
+<div class="pages" id="pages" role="tablist"${data.mayPost===false?' hidden':''} aria-label="Entry method"><button type="button" role="tab" data-p="scan" aria-selected="false" title="Scan or photograph the shift's stock card">📷 Scan &amp; Review</button><button type="button" role="tab" class="on" data-p="manual">✎ Manual Entry</button><a class="pages-link" href="/entries/fuel-issue/pending">⏳ Pending for Posting <b id="fpCount">${Number(data.waiting) || 0}</b></a><a class="pages-link" href="/entries/fuel-issue/cards">▤ Posted cards &amp; vehicle search</a></div>
 
 <div id="scanPage">
 <nav class="track" aria-label="Steps">

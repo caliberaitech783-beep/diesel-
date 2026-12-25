@@ -118,7 +118,8 @@ function notify(bell, waiting) {
   try { seen = JSON.parse(localStorage.getItem(key) ?? '[]'); if (!Array.isArray(seen)) seen = []; } catch { seen = []; }
   const remember = () => { try { localStorage.setItem(key, JSON.stringify([...new Set([...seen, ...give, ...back])].slice(-500))); } catch { /* storage unavailable */ } };
   // Opening My approvals or the returned entries counts as seeing them all.
-  if (location.pathname === '/entries/approvals' || new URLSearchParams(location.search).get('status') === 'Returned') { remember(); return; }
+  const givePath = waiting.payments ? '/entries/payment-advice/waiting' : '/entries/approvals';
+  if (location.pathname === givePath || new URLSearchParams(location.search).get('status') === 'Returned') { remember(); return; }
   bell.addEventListener('click', remember, { once: true });
   const known = new Set(seen), freshGive = give.filter(tag => !known.has(tag)).length, freshBack = back.filter(tag => !known.has(tag)).length;
   if (!freshGive && !freshBack) { bell.classList.remove('ringing'); return; }
@@ -129,7 +130,7 @@ function notify(bell, waiting) {
     document.body.append(card);
   }
   const parts = [freshGive ? freshGive + ' new ' + (freshGive === 1 ? 'approval is' : 'approvals are') + ' waiting for you' : '', freshBack ? freshBack + (freshBack === 1 ? ' entry was' : ' entries were') + ' returned to you' : ''].filter(Boolean);
-  const open = make('a', { className: 'primary', href: freshGive ? '/entries/approvals' : '/entries?status=Returned', textContent: 'Open' });
+  const open = make('a', { className: 'primary', href: freshGive ? givePath : '/entries?status=Returned', textContent: 'Open' });
   const dismiss = make('button', { type: 'button', className: 'secondary', textContent: 'Dismiss' });
   card.replaceChildren(make('strong', { textContent: 'New notification' }), make('p', { textContent: parts.join(' · ') + '.' }), make('div', { className: 'notice-pop-buttons' }, dismiss, open));
   card.hidden = false;
@@ -146,6 +147,7 @@ function setupBell(bell) {
     bell.hidden = false;
     bell.querySelector('#pending-count').textContent = waiting.total ? String(waiting.total) : '';
     bell.title = waiting.total ? waiting.approvals + ' approvals to give · ' + waiting.returned + ' returned to you' + (waiting.transfers ? ' · ' + waiting.transfers + ' Inter Unit Transfer' + (waiting.transfers === 1 ? '' : 's') + ' waiting for you' : '') : 'Nothing is waiting for you';
+    if (waiting.payments) { bell.title = waiting.payments + ' payment advice' + (waiting.payments === 1 ? '' : 's') + ' waiting for you'; bell.href = '/entries/payment-advice/waiting'; }
     if (waiting.fuel) { bell.title += ' · ' + waiting.fuel + ' fuel issue' + (waiting.fuel === 1 ? '' : 's') + ' to post'; if (!waiting.approvals && !waiting.transfers) bell.href = '/entries/fuel-issue/pending'; }
     else if (!waiting.approvals && !waiting.transfers && waiting.returned) bell.href = '/entries?status=Returned';
   }).catch(() => {});
