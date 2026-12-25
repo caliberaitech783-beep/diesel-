@@ -1,3 +1,4 @@
+import { treasuryListed } from '../payment-advice/treasury-people.mjs';
 import { fullAccessLogins } from '../sign-in/full-access.mjs';
 import { reportAccess } from '../diesel-reports/report-access.mjs';
 export const dieselMenus = ['Dashboard', 'Workspace', 'All entries', 'Master', 'Master Data', 'My approvals', 'My alerts', 'Reports', 'Administration'];
@@ -83,6 +84,8 @@ export function actionForRequest(method, value) {
 }
 
 
+// A list with no action key at all is read as an older account with every action, so this one carries a key of no module.
+const treasuryMenus = ['All entries', partKey('All entries', 'Payment advice'), 'All entries › (view only) › Edit'];
 export const hasDieselPolicy = profile => Object.hasOwn(profile || {}, 'dieselAccess');
 const selection = raw => {
   const known = key => dieselMenus.includes(key) || allParts.has(key) || (actionKey.test(key) && allParts.has(key.replace(actionKey, '$1')));
@@ -98,6 +101,8 @@ const selection = raw => {
 export function permittedMenus(profile, view) {
   if (!hasDieselPolicy(profile)) return [...dieselMenus];
   if (profile.dieselAccess !== true) return [];
+  // The Treasury people see Payment advice alone, and never make, edit or delete one, whatever is ticked for them.
+  if (treasuryListed(profile)) return [...treasuryMenus];
   const ticked = selection(profile[view === 'mobile' ? 'dieselMobileAccess' : 'dieselDesktopAccess']);
   // The people the owner gave full access may create, edit and delete in every module they can open, ticked or not.
   if (!fullAccessLogins.includes(String(profile.login ?? '').trim().toLowerCase())) return ticked;

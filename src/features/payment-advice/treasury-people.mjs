@@ -14,7 +14,8 @@ const either = people => Object.values(people).join(' or ');
 // The step an approved, unpaid advice waits on.
 export const treasuryStep = doc => doc?.type !== 'E3' ? null : doc.status === 'Awaiting Treasury' ? 'approve' : doc.status === 'Awaiting payment' ? 'pay' : null;
 // These people work on payment advices alone: their bell and first page show nothing else.
-export const treasuryOnly = actor => actor?.admin !== true && (listed(treasuryApprovers, actor?.login) || listed(paymentReleasers, actor?.login));
+export const treasuryListed = person => listed(treasuryApprovers, person?.login) || listed(paymentReleasers, person?.login);
+export const treasuryOnly = actor => actor?.admin !== true && treasuryListed(actor);
 export const treasuryPerson = actor => Boolean(key(actor?.login)) && (actor.admin === true || treasuryOnly(actor));
 export const waitsFor = step => either(step === 'approve' ? treasuryApprovers : paymentReleasers);
 

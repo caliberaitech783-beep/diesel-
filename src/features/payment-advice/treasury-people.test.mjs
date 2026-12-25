@@ -4,7 +4,7 @@ import test from 'node:test';
 import express from 'express';
 import { openDieselDatabase } from '../../data/database.mjs';
 import { createEntriesRouter } from '../entries/routes.mjs';
-import { decorateDieselMenus } from '../application-access/menu-policy.mjs';
+import { actionAllowed, apiMenus, decorateDieselMenus, partAllowed } from '../application-access/menu-policy.mjs';
 import { businessDay } from '../entries/entry-rules.mjs';
 import { roleKey, review } from '../entries/review-masters.mjs';
 
@@ -69,4 +69,11 @@ test('the approver heading leaves the menu with its pages', () => {
   const html = '<html><p class="rail-label">Approvers &amp; Telegram</p><a href="/po-approvers">PO approvers</a></html>', ticks = list => ({ login: 'x', dieselAccess: true, dieselDesktopAccess: list, dieselMobileAccess: list });
   assert.match(decorateDieselMenus(html, ticks(['All entries', 'All entries › Payment advice'])), /<p class="rail-label" data-diesel-off="all">/);
   assert.match(decorateDieselMenus(html, ticks(['Administration'])), /<p class="rail-label">/);
+});
+
+test('the Treasury people open Payment advice alone and cannot make, edit or delete one, whatever is ticked', () => {
+  const rights = apiMenus({ login: 'SURAJMOON', dieselAccess: true, dieselDesktopAccess: ['Dashboard', 'Reports', 'All entries', 'All entries › Payment advice', 'All entries › Purchase order'], dieselMobileAccess: [] }), part = 'All entries › Payment advice';
+  assert.deepEqual([partAllowed(rights, part), partAllowed(rights, 'All entries › Purchase order'), rights.includes('Dashboard'), rights.includes('Reports')], [true, false, false, false]);
+  for (const action of ['Create', 'Edit', 'Delete']) assert.equal(actionAllowed(rights, part, action), false, action);
+  assert.deepEqual(apiMenus({ login: 'vinodjaiswal', dieselAccess: false }), []);
 });
