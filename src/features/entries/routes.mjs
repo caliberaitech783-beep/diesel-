@@ -73,7 +73,7 @@ import { dayBefore } from './entry-rules.mjs';
 import { siteKey } from './transfer-stock.mjs';
 import { ledgerPage } from './ledger-page.mjs';
 import { personById } from './assets/driver-ids.js';
-import { peopleById, fuelIssueDefinition, isFuelIssueData, isFuelIssue, fleetVehicles, driverNames, fuelLocations, fuelStorages, lastReadings, nextReadings, pendingPosting, shiftRow, checkFuelIssue, tankCapacities, plate } from './fuel-issue-masters.mjs';
+import { peopleById, fuelIssueDefinition, isFuelIssueData, isFuelIssue, fleetVehicles, driverNames, fuelLocations, fuelSiteOpen, fuelStorages, lastReadings, nextReadings, pendingPosting, shiftRow, checkFuelIssue, tankCapacities, plate } from './fuel-issue-masters.mjs';
 import { masterRows } from './live-masters.mjs';
 import { accountBankRows } from './diesel-rates.mjs';
 import { createRemoteApproval } from './remote-approval.mjs';
@@ -480,7 +480,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
   const manualOnly = req => !mayPostFuel(req,req.dieselActor), manualOnlyText='Your login makes vehicle fuel issues with Manual Entry only. Scan & Review, Pending for Posting and Posted cards are for the office.';
   // Posting needs no Bowser operator role: the office works in whichever role it has chosen. Edit changes to that role itself.
   const fuelOffice = actor => !actor.siteEntryTypes && allowedType('E11');
-  const fuelSites = actor => [...new Set([actor.site,...openSites(actor).map(([site])=>site)])];
+  const fuelSites = actor => [...new Set([actor.site,...openSites(actor).map(([site])=>site)])].filter(site=>fuelSiteOpen(actor,site));
   const waitingFuel = actor => { const sites=fuelSites(actor); return store.pendingFuel().filter(doc=>sites.includes(doc.site)); };
   const fuelForm = actor => !actor.siteEntryTypes && allowedType('E11') && mayStartEntry(actor,byId.E11);
   const fleetOf = async (req,recent) => {
@@ -502,7 +502,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     const open=await currentBreakdowns(), down=breakdownsNeedingOtp(open);
     const vehicles=fleetVehicles(fleet.equipment,fleet.drivers,tankCapacities(masterRows('cost-centre-vehicle-master'))).map(vehicle=>{
       const row=breakdownOf(vehicle.no,down,vehicle.reg); return row?{...vehicle,down:breakdownMessage(vehicle.no,row)}:breakdownOf(vehicle.no,open,vehicle.reg)?{...vehicle,downNew:true}:vehicle; });
-    return { vehicles, drivers:driverNames(fleet.drivers), people:peopleById(fleet.drivers), locations, held:Boolean(a.siteLock),
+    return { vehicles, drivers:driverNames(fleet.drivers), people:peopleById(fleet.drivers), locations, held:Boolean(a.siteLock||a.fuelSite),
       storages:Object.fromEntries(locations.map(location=>[location,fuelStorages(location,stock)])), older:lastReadings(issues.filter(doc=>doc.day<week)),
       ...(edit?{last:lastReadings(before),next:nextReadings((kept=>issues.filter(doc=>!kept.has(doc)))(new Set(before)))}:{}),
       entries:issues.filter(doc=>doc.day>=week).map(shiftRow), reading:stockCardAi.enabled, today,
@@ -511,7 +511,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
   }
   // The form of a saved fuel issue opens only for someone who may save it: the Bowser operator role of its site, with the
   // right to edit, and an entry nothing else holds.
-  const mayEditFuelIssue=(req,doc,a)=>isFuelIssue(doc)&&['Posted','Draft',pendingPosting].includes(doc.status)&&a.site===doc.site&&fuelForm(a)
+  const mayEditFuelIssue=(req,doc,a)=>isFuelIssue(doc)&&fuelSiteOpen(a,doc.site)&&['Posted','Draft',pendingPosting].includes(doc.status)&&a.site===doc.site&&fuelForm(a)
     &&(!req.dieselRights||actionAllowed(req.dieselRights,partForUrl('/entries/type/E11'),'Edit'))&&!store.editRefusal(doc.id,a,{admin:a.admin===true});
   router.get('/new/E11',async (req,res,next)=>{
     const a=req.dieselActor;
@@ -632,7 +632,8 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
   });
   // Posted stock cards: the list with a vehicle search, one card with its scan and review, the card as a PDF, a scan page.
   const cardScans=ref=>db.prepare("SELECT name,mime,bytes FROM entry_review_files WHERE doc=? ORDER BY rowid").all('card:'+ref);
-  const cardOf=(a,ref)=>postedCards(everySite(a),{waiting:true}).find(card=>card.ref===ref);
+  const fuelRecords=a=>everySite(a).filter(doc=>doc.type!=='E11'||fuelSiteOpen(a,doc.site));
+  const cardOf=(a,ref)=>postedCards(fuelRecords(a),{waiting:true}).find(card=>card.ref===ref);
   // Pending for Posting: what the supervisors made, for the office to check, correct and post.
   router.get('/fuel-issue/pending',async (req,res,next)=>{
     if (manualOnly(req)) return res.status(403).type('text').send(manualOnlyText);
@@ -663,7 +664,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     if (manualOnly(req)) return res.status(403).type('text').send(manualOnlyText);
     const a=req.dieselActor;
     if (!allowedType('E11')) return res.sendStatus(404);
-    const rows=everySite(a), q=typeof req.query.q==='string'?req.query.q.trim().slice(0,40):'';
+    const rows=fuelRecords(a), q=typeof req.query.q==='string'?req.query.q.trim().slice(0,40):'';
     res.send(shellPage('Posted stock cards',a,'E11','/entries/type/E11',cardsList(postedCards(rows),{q,issues:q?vehicleIssues(rows,q):[]})));
   });
   router.use('/fuel-issue/card',(req,res,next)=>manualOnly(req)?res.status(403).type('text').send(manualOnlyText):next());
@@ -1062,6 +1063,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     const where=store.whereIs(req.params.id);
     if (!where) return res.status(404).json({error:'This entry is no longer there. It may already have been deleted. Refresh the page.'});
     if (!placesOf(actor).has(where.site)) return res.status(403).json({error:'This entry is filed under '+where.site+', which your login is not working in. Choose '+where.site+' in the site and role picker first.'});
+    if (where.type==='E11'&&!fuelSiteOpen(actor,where.site)) return res.status(403).json({error:'You work on vehicle fuel issues of '+actor.fuelSite+' only. This one is of '+where.site+'.'});
     const writer={...actor,site:where.site,...(actor.id===actor.site+'-'+actor.profile?{homeId:where.site+'-'+actor.profile}:{})};
     try {
       if (step==='delete') {

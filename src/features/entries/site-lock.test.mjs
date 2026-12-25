@@ -7,7 +7,7 @@ import test from 'node:test';
 import { createApp } from '../../server.mjs';
 import { openHostedMasterDatabase } from '../masters/hosted-master-storage.mjs';
 import { createPulseMasterStore } from '../pulse-masters/pulse-master-store.mjs';
-import { siteLock } from './site-lock.mjs';
+import { fuelOfficeSite, isSupervisor, siteLock } from './site-lock.mjs';
 import { entrySites } from './entry-sites.mjs';
 import { roleKey } from './review-masters.mjs';
 
@@ -47,4 +47,28 @@ test('a Majri supervisor sees and saves Majri only, whatever site was chosen bef
   assert.equal(refused.status, 422); assert.match((await refused.json()).error, /Sasti OC is not one of your locations/);
   assert.equal((await call('/workspace/role', new URLSearchParams({ site: 'Sasti', role: bowser }))).status, 400);
   assert.equal((await call('/workspace/role', new URLSearchParams({ site: 'Majri OC', role: bowser }))).status, 303);
+});
+
+test('Upendra does the office’s part of fuel issues at Dhoptala alone; his other modules keep every site', async t => {
+  const fuel = 'All entries › Vehicle fuel issue', ticks = ['All entries', fuel, fuel + ' › Create', fuel + ' › Edit', 'All entries › Inter Unit Transfer', 'All entries › Inter Unit Transfer › Create'];
+  const profile = { login: 'UPENDRA', name: 'UPENDRA', dieselAccess: true, dieselDesktopAccess: ticks, dieselMobileAccess: ticks, pulseSites: ['Dhoptala OC (2nd)'] };
+  assert.equal(fuelOfficeSite(profile), 'Dhoptala OC (2nd)'); assert.equal(fuelOfficeSite({ login: 'bhupendrachouksey' }), undefined);
+  assert.equal(isSupervisor(profile, { designation: 'Supervisor' }), false); assert.equal(siteLock(profile, entrySites, { employee: { designation: 'Supervisor' } }), null);
+  const dir = await mkdtemp(join(tmpdir(), 'diesel-office-')), db = openHostedMasterDatabase(join(dir, 'masters.sqlite'));
+  createPulseMasterStore(db).replace({ site: entrySites.map(row => ({ name: row.name })), region: [], equipment: [], employee: [], driver: [] }, new Date().toISOString());
+  const app = createApp({ env: { WEBSITE_SITE_NAME: 'diesel', DIESEL_PUBLIC_ORIGIN: 'https://diesel.test', DIESEL_SSO_CLIENT_SECRET: 's'.repeat(43) }, sharedMasterDb: db, siteMasterDb: db, entryReviewDirectory: join(dir, 'entries'),
+    fetcher: async url => url.pathname?.endsWith('/masters') ? new Response('', { status: 503 }) : Response.json({ profile, breakdowns: [] }) });
+  const server = app.listen(0, '127.0.0.1'); await once(server, 'listening');
+  t.after(async () => { await new Promise(resolve => server.close(resolve)); db.close(); await rm(dir, { recursive: true, force: true }); });
+  const bowser = roleKey('Bowser operator'), base = 'http://127.0.0.1:' + server.address().port;
+  const call = (path, body, role = bowser) => fetch(base + path, { redirect: 'manual', method: body ? 'POST' : 'GET', body: body && JSON.stringify(body),
+    headers: { Origin: 'https://diesel.test', ...(body ? { 'Content-Type': 'application/json' } : {}), cookie: '__Host-diesel_session=' + 'a'.repeat(43) + '; __Host-diesel_stock_assignment=' + encodeURIComponent('Dhoptala OC (2nd).' + role) } });
+  const page = await (await call('/entries/new/E11')).text(), form = JSON.parse(page.match(/id="fir-data">([\s\S]*?)<\/script>/)[1]);
+  assert.deepEqual([form.locations, form.mayPost], [['Dhoptala OC (2nd)'], true]); assert.doesNotMatch(page, /id="pages" role="tablist" hidden/);
+  for (const path of ['/entries/fuel-issue/pending', '/entries/fuel-issue/cards']) assert.equal((await call(path)).status, 200, path);
+  const actor = page.match(/id="fir" data-actor="([^"]+)"/)[1];
+  const other = await call('/entries/record/' + crypto.randomUUID(), { actor, type: 'E11', action: 'Submit', rev: 0, day: form.today, data: { source: 'Manual Entry', location: 'Sasti OC', shift: 'Morning', vehicle: 'V1', storage: 'T27', litres: 10, kmr: 1, time: '06:00' } });
+  assert.equal(other.status, 422); assert.match((await other.json()).error, /Sasti OC is not one of your locations/);
+  assert.equal((await call('/entries/record/x/delete', { actor })).status !== 200, true);
+  assert.match(await (await call('/entries/new/E19', undefined, roleKey('Site Store'))).text(), /Sasti OC/);
 });
