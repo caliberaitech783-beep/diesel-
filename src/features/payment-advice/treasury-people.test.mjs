@@ -26,7 +26,7 @@ async function open(t, result = {}) {
   const act = async (as, action, body = {}, id = 'a') => { who.as = as; const response = await fetch(at + '/record/' + id, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ actor: as.id, action, rev: doc(id).rev, ...body }) }); return { code: response.status, ...await response.json().catch(() => ({})) }; };
   return { put, doc, get, act };
 }
-const paid = { utr: 'UTR12345', paymentDate: day, paymentMode: 'RTGS', paymentBank: 'SBI NAGPUR CA' };
+const paid = { utr: 'UTR12345', paymentDate: day, paymentMode: 'RTGS', paymentBank: 'SBI NAGPUR CA' }, plan = { paymentMode: 'NEFT', paymentBank: 'HDFC CA', paymentNotes: 'Pay today' };
 
 test('an approved advice needs the Treasury approval of Vinod or Himanshu, then Suraj Moon’s payment details', async t => {
   const { doc, get, act } = await open(t);
@@ -40,14 +40,20 @@ test('an approved advice needs the Treasury approval of Vinod or Himanshu, then 
   assert.equal((await get(naresh, '/payment-advice/waiting')).code, 403);
   for (const who of [{ ...naresh, login: 'prahlad', profile: roleKey('Treasury') }, suraj]) assert.match((await act(who, 'Treasury approve')).error, /gives the Treasury approval/);
   assert.match((await act(vinod, 'Confirm UTR', paid)).error, /needs its Treasury approval first/);
-  { const ok = await act(himanshu, 'Treasury approve'); assert.equal(ok.code, 200, ok.error); }
+  const ask = (await get(vinod, '/record/a')).text; assert.match(ask, /name="paymentMode" required/); assert.match(ask, /name="paymentBank"[^>]*required/); assert.doesNotMatch(ask, /name="utr"|name="paymentDate"/);
+  for (const [key, why] of [['paymentMode', /payment mode/], ['paymentBank', /paying bank/]]) assert.match((await act(vinod, 'Treasury approve', { ...plan, [key]: '' })).error, why);
+  { const ok = await act(himanshu, 'Treasury approve', plan); assert.equal(ok.code, 200, ok.error); }
   assert.deepEqual([doc().status, doc().site, doc().result.treasuryApprovedBy], ['Awaiting payment', 'Jayant', 'HIMANSHU DOMKUNDWAR']);
   assert.equal(JSON.parse((await get(vinod, '/pending.json')).text).total, 0, 'one approval is enough'); assert.match((await act(vinod, 'Treasury approve')).error, /Only Suraj Moon/);
   const form = (await get(suraj, '/record/a')).text; assert.match(form, /name="utr"/); assert.match(form, />Save payment</); assert.doesNotMatch(form, /name="amount"/);
   assert.equal(JSON.parse((await get(suraj, '/pending.json')).text).payments, 1);
+  assert.match(form, /<option selected>NEFT/); assert.match(form, /name="paymentBank"[^>]*value="HDFC CA"/); assert.match(form, />Pay today<\/textarea>/);
   assert.match((await act(suraj, 'Confirm UTR', { ...paid, utr: '' })).error, /valid unique UTR/);
   const done = await act(suraj, 'Confirm UTR', { ...paid, amount: 5, party: 'X' }); assert.equal(done.code, 200, done.error);
   assert.deepEqual([doc().status, doc().result.confirmedBy, doc().result.amount, doc().result.supplier], ['Posted', 'SURAJ MOON', 1000, review.supplier]); assert.ok(doc().result.paymentVoucher.number);
+  // The mode and bank saved with the payment stand, and the change is kept in the history.
+  assert.deepEqual([doc().result.paymentMode, doc().result.paymentBank], ['RTGS', 'SBI NAGPUR CA']);
+  assert.match((await get(suraj, '/record/a')).text, /Payment mode changed from NEFT to RTGS · Paying bank changed from HDFC CA to SBI NAGPUR CA/);
 });
 
 test('either step can send an advice back with a reason', async t => {
@@ -59,7 +65,7 @@ test('either step can send an advice back with a reason', async t => {
 
 test('an administrator may do a Treasury step, but nobody does two steps of one advice', async t => {
   const { put, act, doc } = await open(t);
-  assert.equal((await act(admin, 'Treasury approve')).code, 200); assert.match((await act(admin, 'Confirm UTR', paid)).error, /You gave its Treasury approval/);
+  assert.equal((await act(admin, 'Treasury approve', plan)).code, 200); assert.match((await act(admin, 'Confirm UTR', paid)).error, /You gave its Treasury approval/);
   put('bb', { makerLogin: 'siddharth' }); assert.match((await act(admin, 'Treasury approve', {}, 'bb')).error, /You made/);
   put('ccc', { result: { ...doc().result, treasuryApprovedLogin: undefined, paymentApprovedLogin: 'siddharth' } }); assert.match((await act(admin, 'Treasury approve', {}, 'ccc')).error, /You approved/);
   put('dddd', { result: { net: 1, paymentApprovedBy: 'Siddharth Hoonka (OTP)' } }); assert.match((await act(admin, 'Treasury approve', {}, 'dddd')).error, /You approved/);
