@@ -437,3 +437,5 @@ input.veh-down{border-color:#e5484d!important;color:#b42318!important;background
 .fi-remark small{display:block;margin-top:4px;font-size:12px;color:var(--label);text-align:right}
 .fi-remark small.bad{color:var(--red);text-align:left}
 .fi-remark-act{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+/* A breakdown on a scanned card: the words wrap inside the Status column. */
+.fir .st.bd{height:auto;margin-top:3px;padding:3px 8px;white-space:normal;line-height:1.25}
