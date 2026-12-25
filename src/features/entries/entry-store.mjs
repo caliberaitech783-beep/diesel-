@@ -763,8 +763,13 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
         check(!refusal,refusal);
         check(treasuryStep(doc)==='approve','This payment advice already has its Treasury approval.');
         checkLocks(doc);
-        doc.result={...doc.result,treasuryApprovedBy:personOf(actor)??actor.login,treasuryApprovedLogin:String(actor.login).trim().toLowerCase(),treasuryApprovedAt:now.toISOString()};
-        doc.status='Awaiting payment';log='Treasury approved';
+        // Treasury chooses how it is paid; the person who pays may still change the mode and the bank.
+        const plan={mode:String(body.paymentMode??'').trim(),bank:String(body.paymentBank??'').trim(),notes:String(body.paymentNotes??'').trim()};
+        check(['RTGS','NEFT','IMPS','Cheque'].includes(plan.mode),'Choose the payment mode: RTGS, NEFT, IMPS or Cheque.');
+        check(plan.bank,'Enter the paying bank: the bank ledger the payment voucher credits.');
+        check(plan.bank.length<=160 && plan.notes.length<=2000,'Payment bank or notes are too long.');
+        doc.result={...doc.result,treasuryPlan:plan,treasuryApprovedBy:personOf(actor)??actor.login,treasuryApprovedLogin:String(actor.login).trim().toLowerCase(),treasuryApprovedAt:now.toISOString()};
+        doc.status='Awaiting payment';log='Treasury approved · '+plan.mode+' from '+plan.bank;
       } else if (action==='Confirm UTR') {
         if (treasuryPeople) { const refusal=treasuryRefusal(doc,actor); check(!refusal,refusal); check(treasuryStep(doc)==='pay','This payment advice needs its Treasury approval first.'); }
         else check(doc.status==='Awaiting Treasury' && role==='Treasury' && doc.site===actor.site && actor.id!==doc.maker,'Treasury confirmation is unavailable.');
@@ -782,6 +787,9 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
         check(['RTGS','NEFT','IMPS','Cheque'].includes(paymentMode),'Choose the payment mode: RTGS, NEFT, IMPS or Cheque.');
         check(paymentBank,'Enter the paying bank: the bank ledger the payment voucher credits. Without it the payment cannot be booked.');
         check(paymentBank.length<=160 && paymentNotes.length<=2000,'Payment bank or notes are too long.');
+        // What was changed after the Treasury approval stays in the history.
+        if (doc.result.treasuryPlan) for (const [name,was,is] of [['Payment mode',doc.result.treasuryPlan.mode,paymentMode],['Paying bank',doc.result.treasuryPlan.bank,paymentBank]])
+          if (was!==is) log+=' · '+name+' changed from '+was+' to '+is;
         const bankCharges=body.bankCharges===undefined||body.bankCharges===''?0:Number(body.bankCharges);
         check(Number.isFinite(bankCharges)&&bankCharges>=0&&bankCharges<=100000,'Enter bank charges between ₹ 0 and ₹ 1,00,000, or leave the box empty.');
         if (body.utrEvidence?.length) doc.data.utrEvidence=files(doc,'utrEvidence',body.utrEvidence);
