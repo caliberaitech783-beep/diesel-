@@ -32,6 +32,9 @@ import { statementStorages } from './stock-statement.mjs';
 import { inventoryOpeningPage } from './inventory-opening-page.mjs';
 import { stockMovementDumpPage, dumpRows } from './stock-movement-dump.mjs';
 import { reportsPage } from './reports-page.mjs';
+import { reportById } from '../diesel-reports/report-catalog.mjs';
+import { reportSource } from '../diesel-reports/report-sources.mjs';
+import { dieselReportPage } from '../diesel-reports/report-page.mjs';
 import { accountLedgerPage } from './account-ledger.mjs';
 import { setRecordTypeLookup, partForUrl, partAllowed, actionAllowed, actionRefusal } from '../application-access/menu-policy.mjs';
 import { paymentAdviceReportPage, adviceRows } from './payment-advice-report.mjs';
@@ -309,6 +312,17 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
   router.get('/inventory-opening',(req,res)=>res.send(inventoryOpeningPage(req.dieselActor,store.openings.list())));
   // Report Stock Movement Dump: every stock movement, filtered by company, item, date and doctype.
   router.get('/reports',(req,res)=>res.send(reportsPage(req.dieselActor)));
+  // The reports of diesel-reports/: one page for all, filled from the saved entries of the sites this person may open.
+  router.get('/report/:id',async (req,res,next)=>{
+    const report=reportById(req.params.id), a=req.dieselActor;
+    if (!report) return next();
+    try {
+      const fleet=report.area==='vehicle-fuel'?await fleetOf(req,true):null, engines={E1:indentApproval,E2:orderApproval,E3:paymentApproval,E7:grnApproval,E19:transferOtp};
+      const source=reportSource({docs:store.everyEntry(),movements:store.stockMovements(),sites:a.admin===true?null:[...new Set([a.site,...openSites(a).map(([site])=>site)])],today:a.businessDay??store.dayFor(a.site),
+        rates:a.dieselRates??[],vehicles:fleet?fleetVehicles(fleet.equipment,fleet.drivers):[],approvalOf:doc=>engines[doc.type]?.waiting?.(doc.id)??null});
+      res.send(dieselReportPage(a,report,source,req.query));
+    } catch (error) { next(error); }
+  });
   router.get('/payment-advice-report',(req,res)=>res.send(paymentAdviceReportPage(req.dieselActor,adviceRows(store.everyEntry()),req.query)));
   router.get('/stock-movement-dump',(req,res)=>res.send(stockMovementDumpPage(req.dieselActor,dumpRows(store.stockMovements(),store.everyEntry()),req.query)));
   router.post('/inventory-opening',express.json({limit:'2mb'}),(req,res,next)=>{

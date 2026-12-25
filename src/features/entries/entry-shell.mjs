@@ -12,12 +12,12 @@ export const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({
 export const option = (value, label, selected) =>
   `<option value="${esc(value)}"${selected ? ' selected' : ''}>${esc(label)}</option>`;
 const groups = ['Buy', 'Receive', 'Store and issue', 'Money', 'Control'];
-const sections = { workspace: 'Workspace', dashboard: 'Dashboard', 'stock-statement': 'Stock Statement', 'inventory-opening': 'Inventory opening', 'stock-movement-dump': 'Stock Movement Dump', reports: 'Reports', 'payment-advice-report': 'Payment Advice Report', 'account-ledger': 'Account Ledger', ledger: 'Ledger', approvals: 'My approvals', alerts: 'My alerts', home: 'My work',
+const sections = { workspace: 'Workspace', dashboard: 'Dashboard', 'stock-statement': 'Stock Statement', 'inventory-opening': 'Inventory opening', 'stock-movement-dump': 'Stock Movement Dump', reports: 'Reports', 'diesel-report': 'Report', 'payment-advice-report': 'Payment Advice Report', 'account-ledger': 'Account Ledger', ledger: 'Ledger', approvals: 'My approvals', alerts: 'My alerts', home: 'My work',
   'opening-stock': 'Opening stock' };
 
 // The page path, as the Diesel Department prototype shows it: Home › Diesel Workspace › BUY › Purchase Order.
 // Each step but the last links to its page; Back falls back to the step before this page when there is no earlier page.
-export function crumbs(active, back) {
+export function crumbs(active, back, title = '') {
   const path = String(back ?? ''), steps = [['Home', '/entries/dashboard']];
   const workspace = ['Diesel Workspace', '/entries/workspace'];
   if (active === 'dashboard') steps.push(['Dashboard']);
@@ -33,6 +33,7 @@ export function crumbs(active, back) {
   else if (active === 'stock-movement-dump') steps.push(['Reports', '/entries/reports'], ['Stock Movement Dump']);
   else if (active === 'reports') steps.push(['Reports']);
   else if (active === 'payment-advice-report') steps.push(['Reports', '/entries/reports'], ['Payment Advice Report']);
+  else if (active === 'diesel-report') steps.push(['Reports', '/entries/reports'], [title || 'Report']);
   else if (active === 'account-ledger') steps.push(['Reports', '/entries/reports'], ['Account Ledger']);
   else if (active === 'ledger') steps.push(workspace, ['Ledger']);
   else if (active) steps.push([sections[active] ?? active]);
@@ -65,7 +66,7 @@ function navigation(active, actor) {
     <a class="nav-main" href="/entries/inventory-opening" ${active === 'inventory-opening' ? 'aria-current="page"' : ''}>${icons.stock}Inventory opening</a>
     ${masters ? `<a class="nav-main" href="/master-data">${icons.masters}Master Data</a>` : ''}
     ${masters && hosted ? `<a class="nav-main" href="/master-insights">${icons.control}Data overview</a>` : ''}
-    <a class="nav-main" href="/entries/reports" ${['reports', 'stock-movement-dump', 'payment-advice-report', 'account-ledger'].includes(active) ? 'aria-current="page"' : ''}>${icons.stock}Reports</a>
+    <a class="nav-main" href="/entries/reports" ${['reports', 'diesel-report', 'stock-movement-dump', 'payment-advice-report', 'account-ledger'].includes(active) ? 'aria-current="page"' : ''}>${icons.stock}Reports</a>
     ${masters && hosted ? `
     <p class="rail-label">Approvers &amp; Telegram</p><a class="nav-home" href="/indent-approvers">Indent approvers</a><a class="nav-home" href="/po-approvers">PO approvers</a><a class="nav-home" href="/payment-approvers">Payment approvers</a><a class="nav-home" href="/grn-approvers">GRN approvers</a><a class="nav-home" href="/iut-approvers">IUT approvers</a><a class="nav-home" href="/summary-recipients">Summary recipients</a><a class="nav-home" href="/payment-groups">Payment groups</a>` : ''}`;
   const fullMenu = `${masters ? `<a class="nav-main" href="/master-data">${icons.masters}Master Data</a>` : ''}
@@ -172,7 +173,8 @@ function pageHtml(title, actor, active, back, body, heading, remoteApproval = fa
     ${active==='stock-statement' ? '<link rel="stylesheet" href="/entries/assets/stock-statement.css"><script type="module" src="/entries/assets/stock-statement.js"></script>' : ''}
     ${active==='inventory-opening' ? '<link rel="stylesheet" href="/entries/assets/inventory-opening.css"><script type="module" src="/entries/assets/inventory-opening.js"></script>' : ''}
     ${active==='account-ledger' ? '<link rel="stylesheet" href="/entries/assets/stock-movement-dump.css"><link rel="stylesheet" href="/entries/assets/account-ledger.css"><script type="module" src="/entries/assets/account-ledger.js"></script>' : ''}
-    ${active==='reports' ? '<link rel="stylesheet" href="/entries/assets/stock-movement-dump.css"><link rel="stylesheet" href="/entries/assets/reports.css">' : ''}
+    ${active==='diesel-report' ? '<link rel="stylesheet" href="/entries/assets/stock-movement-dump.css"><link rel="stylesheet" href="/entries/assets/diesel-report.css"><script type="module" src="/entries/assets/diesel-report.js"></script>' : ''}
+    ${active==='reports' ? '<script type="module" src="/entries/assets/reports-search.js"></script><link rel="stylesheet" href="/entries/assets/stock-movement-dump.css"><link rel="stylesheet" href="/entries/assets/reports.css">' : ''}
     ${active==='payment-advice-report' ? '<link rel="stylesheet" href="/entries/assets/stock-movement-dump.css"><link rel="stylesheet" href="/entries/assets/payment-advice-report.css"><script type="module" src="/entries/assets/payment-advice-report.js"></script>' : ''}
     ${active==='stock-movement-dump' ? '<link rel="stylesheet" href="/entries/assets/stock-movement-dump.css"><script type="module" src="/entries/assets/stock-movement-dump.js"></script>' : ''}
     ${active==='E11' && !actor.siteEntryTypes ? '<link rel="stylesheet" href="/entries/assets/fuel-issue.css"><script type="module" src="/entries/assets/fuel-issue-register.js"></script>' : ''}
@@ -182,7 +184,7 @@ function pageHtml(title, actor, active, back, body, heading, remoteApproval = fa
     <header class="masthead"><a class="brand" href="/"><img src="/masters/assets/pulse.png" alt="" width="34" height="34"><span>Caliber <b>Pulse</b></span><em>Diesel</em></a>
     <div class="tools"><button type="button" class="top-search" data-open-search title="Search documents, vehicles, suppliers and pages (Ctrl + K)">${icons.search}<span>Search number, vehicle, supplier…</span><kbd>Ctrl K</kbd></button><a class="pending-bell" id="pending-bell" href="/entries/approvals" title="Waiting for you" hidden>${icons.bell}<b id="pending-count"></b><span class="sr-only">items waiting for you</span></a><span class="today-clock" id="today-clock" hidden>${icons.calendar}<time id="today-date"></time>${icons.clock}<time id="today-time"></time></span><span class="environment" hidden>${actor.siteEntryTypes ? (actor.hosted?'Site stock workspace':'Local site stock workspace') : actor.assignments ? 'Role-based pilot · sample data' : actor.trial ? 'Trial workspace · sample data · not live records' : actor.hosted?'Personal review · sample data':'Local review · sample data'}</span>${themeToggle}${profileMenu(actor)}</div></header>
     <div class="shell">${navigation(active,actor)}<main id="workspace" tabindex="-1">
-    <div class="context-bar"><div class="crumb"><button type="button" id="rail-show" title="Show the menu" hidden>☰ Show menu</button><button type="button" id="go-back" title="Back to the screen you came from" data-fallback="${esc(crumbs(active, back).filter(([, href]) => href).at(-1)?.[1] ?? '/entries/dashboard')}">← Back</button><nav class="crumb-path" aria-label="You are here">${crumbs(active, back).map(([name, href], index, all) => (index ? '<i aria-hidden="true">›</i>' : '') + (href && index < all.length - 1 ? `<a href="${esc(href)}">${esc(name)}</a>` : `<span aria-current="page">${esc(name)}</span>`)).join('')}</nav></div><div class="page-tools">${printable ? '<button type="button" id="print-page" class="page-tool" title="Print this record" hidden>Print</button>' : ''}<button type="button" id="help-open" class="page-tool" title="How to use this page" hidden>? Help</button></div></div>${active==='E1'&&indentSiteInForm?indentSiteForm(actor,true):''}
+    <div class="context-bar"><div class="crumb"><button type="button" id="rail-show" title="Show the menu" hidden>☰ Show menu</button><button type="button" id="go-back" title="Back to the screen you came from" data-fallback="${esc(crumbs(active, back, title).filter(([, href]) => href).at(-1)?.[1] ?? '/entries/dashboard')}">← Back</button><nav class="crumb-path" aria-label="You are here">${crumbs(active, back, title).map(([name, href], index, all) => (index ? '<i aria-hidden="true">›</i>' : '') + (href && index < all.length - 1 ? `<a href="${esc(href)}">${esc(name)}</a>` : `<span aria-current="page">${esc(name)}</span>`)).join('')}</nav></div><div class="page-tools">${printable ? '<button type="button" id="print-page" class="page-tool" title="Print this record" hidden>Print</button>' : ''}<button type="button" id="help-open" class="page-tool" title="How to use this page" hidden>? Help</button></div></div>${active==='E1'&&indentSiteInForm?indentSiteForm(actor,true):''}
     ${heading ?? `<h1>${esc(title)}</h1>`}${body}<output id="sync-status" aria-live="polite"></output>
     <section id="offline-entries" hidden><h2>Entries waiting to sync</h2><ul></ul></section></main></div>${searchDialog(actor, active)}${helpDialog(active)}</body></html>`;
 }

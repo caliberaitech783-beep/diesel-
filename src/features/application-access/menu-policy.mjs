@@ -1,4 +1,5 @@
 import { fullAccessLogins } from '../sign-in/full-access.mjs';
+import { reportAccess } from '../diesel-reports/report-access.mjs';
 export const dieselMenus = ['Dashboard', 'Workspace', 'All entries', 'Master', 'Master Data', 'My approvals', 'My alerts', 'Reports', 'Administration'];
 // Each main menu can be narrowed to some of its parts: a module, a report, a master or an approver page.
 // A part is kept as "Menu › Part". A menu ticked with none of its parts keeps all of them, so older accounts lose nothing.
@@ -42,6 +43,8 @@ export function partForUrl(value) {
   if (/^\/entries\/stock-statement([/.]|$)/.test(path)) return partKey('Reports', 'Stock Statement');
   if (/^\/entries\/(ledger|account-ledger|party-ledger)([/.]|$)/.test(path)) return partKey('Reports', 'Ledger');
   if (/^\/entries\/stock-movement-dump([/.]|$)/.test(path)) return partKey('Reports', 'Stock Movement Dump');
+  // The other reports open with the tick of the report nearest to them, until Pulse has a tick for each.
+  if ((match = path.match(/^\/entries\/report\/([a-z-]+)$/))) return Object.hasOwn(reportAccess, match[1]) ? partKey('Reports', reportAccess[match[1]]) : null;
   if (/^\/entries\/payment-advice-report([/.]|$)/.test(path)) return partKey('Reports', 'Payment Advice Report');
   if ((match = path.match(/^\/(indent|po|payment|grn|rate|iut)-approvers([/.]|$)/))) return partKey('Administration', { indent: 'Indent approvers', po: 'PO approvers', payment: 'Payment approvers', grn: 'GRN approvers', rate: 'Rate approvers', iut: 'IUT approvers' }[match[1]]);
   if (/^\/summary-recipients([/.]|$)/.test(path)) return partKey('Administration', 'Summary recipients');
@@ -109,7 +112,7 @@ export function menuForUrl(value) {
   if (path === '/entries/shell-parts.html') return null;
   if (path === '/entries/dashboard' || path.startsWith('/entries/dashboard/')) return 'Dashboard';
   if (path === '/entries/workspace') return 'Workspace';
-  if (/^\/entries\/(stock-statement|ledger|account-ledger|reports|stock-movement-dump|payment-advice-report)([/.]|$)/.test(path)) return 'Reports';
+  if (/^\/entries\/(stock-statement|ledger|account-ledger|reports?|stock-movement-dump|payment-advice-report)([/.]|$)/.test(path)) return 'Reports';
   if (/^\/entries\/approvals([/.]|$)/.test(path) || /^\/(indent|po|payment|grn)-approvals([/.]|$)/.test(path)) return 'My approvals';
   if (/^\/entries\/alerts([/.]|$)/.test(path)) return 'My alerts';
   if (/^\/(indent|po|payment|grn|rate|iut)-approvers([/.]|$)/.test(path) || /^\/(summary-recipients|payment-groups)([/.]|$)/.test(path)) return 'Administration';
