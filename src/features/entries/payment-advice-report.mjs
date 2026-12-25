@@ -9,7 +9,7 @@ export const paymentAdviceReportPath = '/entries/payment-advice-report';
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const json = value => JSON.stringify(value).replace(/</g, '\\u003c');
 // The statuses the report counts, in the order the work goes, and how each is shown.
-export const adviceStatuses = [['Draft', 'Draft (open)'], ['Awaiting approval', 'Awaiting approval'], ['Awaiting Treasury', 'Awaiting Treasury'], ['Posted', 'Released (paid)'], ['Returned', 'Returned']];
+export const adviceStatuses = [['Draft', 'Draft (open)'], ['Awaiting approval', 'Awaiting approval'], ['Awaiting Treasury', 'Awaiting Treasury'], ['Posted', 'Released (paid)'], ['Returned', 'Returned'], ['Awaiting payment', 'Awaiting payment']];
 const statusLabel = Object.fromEntries(adviceStatuses);
 const money = value => Math.round((Number(value) + Number.EPSILON) * 100) / 100;
 const number = value => Number.isFinite(Number(value)) ? Number(value) : 0;
@@ -30,7 +30,7 @@ export function adviceRows(docs, today = todayIso()) {
       amount, tdsRate: number(r.tdsRate ?? d.tdsPercent), tds, net, mode: r.paymentMode ?? d.mode ?? '', bank: r.paymentBank ?? d.bank ?? '',
       utr: r.utr ?? '', paidOn: r.paymentDate ?? '', voucher: r.paymentVoucher?.number ? formatIndentNumber(r.paymentVoucher.number) : '', voucherId: r.paymentVoucher?.id ?? '',
       status: doc.status, statusLabel: statusLabel[doc.status], days: paid || doc.status === 'Draft' ? null : daysBetween(doc.day, today),
-      maker: doc.createdBy ?? doc.maker ?? '', approver: r.paymentApprovedBy ?? '', payer: r.confirmedBy ?? '', narration: d.narration ?? '',
+      maker: doc.createdBy ?? doc.maker ?? '', approver: [r.paymentApprovedBy, r.treasuryApprovedBy && 'Treasury: ' + r.treasuryApprovedBy].filter(Boolean).join(' · '), payer: r.confirmedBy ?? '', narration: d.narration ?? '',
       missing: paid && (!r.utr || !r.paymentVoucher?.number) };
   }).sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.no).localeCompare(String(a.no)));
 }

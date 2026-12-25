@@ -1,3 +1,4 @@
+import { treasuryStep, waitsFor } from './treasury-people.mjs';
 import { rupeesInWords } from '../entries/assets/purchase-order-totals.js';
 import { statusTone } from '../entries/status-tone.mjs';
 import { paymentAllocations, paymentReferences } from './payment-references.mjs';
@@ -23,7 +24,7 @@ export function paymentHeading() {
   return '<div class="advice-heading"><span class="advice-mark" aria-hidden="true">PA</span><div><p>Finance &amp; Accounts</p><h1>Payment advice</h1></div></div>';
 }
 
-export function paymentAdviceFields(actor,doc,meta,rows,{editable=false,treasury=false}={}) {
+export function paymentAdviceFields(actor,doc,meta,rows,{editable=false,treasury=false,approving=false}={}) {
   const listed=meta.paymentAccounts??Object.fromEntries(accountVendors.map(row=>[row.name,{name:row.name,tdsNature:row.tdsNature,tdsPayee:row.tdsPayee}]));
   // Each party carries its TDS rate from the Tax Master (TDS), found by its TDS nature and payee category.
   // The Tax Master (TDS) records offered under TDS nature, each once by its label.
@@ -108,7 +109,11 @@ export function paymentAdviceFields(actor,doc,meta,rows,{editable=false,treasury
     // The UTR is Treasury's: it is typed below, after the payment is made, not shown here.
     :(r.utr?'':`<div class="advice-grid advice-grid-4">${read('Mode',doc.data.mode)}${read('Cash / Bank',doc.data.bank)}</div>`)
       +`<div class="advice-two">${read('Narration',doc.data.narration)}${read('Remarks',doc.data.remarks)}</div>`+files(doc.data.evidence);
-  const utrForm=treasury?`<p class="advice-helper">Record the bank reference after making the approved payment of ₹ ${money(r.net)}. Confirming records the payment in Diesel.</p>
+  // Where the advice stands after its approval: who approved, who gave the Treasury approval, whom it waits for.
+  const step=actor.treasuryPeople?treasuryStep(doc):null;
+  const trail=r.treasuryApprovedBy||step?`<p class="advice-helper">${esc([r.paymentApprovedBy&&'Approved by '+r.paymentApprovedBy,r.treasuryApprovedBy&&'Treasury approved by '+r.treasuryApprovedBy,step==='approve'&&'Waiting for the Treasury approval of '+waitsFor(step),step==='pay'&&'Waiting for '+waitsFor(step)+' to enter the payment details'].filter(Boolean).join(' · '))}</p>`:'';
+  const back='<label class="advice-remarks">Reason for sending back<input name="reason" maxlength="2000" placeholder="Required only when sending the advice back"></label>';
+  const utrForm=approving?`<p class="advice-helper">Check the advice and approve the payment of ₹ ${money(r.net)}. ${esc(waitsFor('pay'))} then enters the payment details.</p>${back}`:treasury?`<p class="advice-helper">Record the bank reference after making the approved payment of ₹ ${money(r.net)}. Confirming records the payment in Diesel.</p>
     <div class="advice-grid"><label>Payment mode <b class="advice-required">*</b><select name="paymentMode" required><option value="">Select bank payment mode</option>${['RTGS','NEFT','IMPS','Cheque'].map(mode=>`<option${mode===doc.data.mode?' selected':''}>${mode}</option>`).join('')}</select></label>
     <label class="advice-wide">Paying bank (ledger the payment voucher credits) <b class="advice-required">*</b><span class="advice-clearable"><input name="paymentBank" data-smart required maxlength="160" list="pa-company-banks" value="${esc(doc.data.bank??'')}" placeholder="Select the bank account paid from (Bank Master)"></span></label>
     <label>Ch/Ref No. (bank UTR) <b class="advice-required">*</b><input name="utr" required minlength="5" maxlength="40" pattern="[A-Za-z0-9-]{5,40}" autocomplete="off" value="${esc(doc.data.utrNo??'')}" placeholder="Enter bank reference"></label>
@@ -116,9 +121,9 @@ export function paymentAdviceFields(actor,doc,meta,rows,{editable=false,treasury
     <p class="advice-helper" data-utr-hint role="status"></p>
     <label class="advice-remarks">Payment evidence <small>(optional)</small><input name="utrEvidence" type="file" multiple accept="application/pdf,image/png,image/jpeg"><small>PDF, PNG or JPEG · up to 5 MB each</small></label>
     <label class="advice-remarks">Treasury notes <small>(optional)</small><textarea name="paymentNotes" maxlength="2000" rows="2"></textarea></label>
-    <label class="advice-remarks">Reason to return to Accounts<input name="reason" maxlength="2000" placeholder="Required only when returning an unpaid advice"></label>`
+    ${actor.treasuryPeople?back:'<label class="advice-remarks">Reason to return to Accounts<input name="reason" maxlength="2000" placeholder="Required only when returning an unpaid advice"></label>'}`
     :r.utr?`<div class="advice-grid">${read('Bank UTR / reference',r.utr)}${read('Payment date',date(r.paymentDate))}${read('Payment mode',r.paymentMode)}${read('Paying bank / account reference',r.paymentBank)}${read('Confirmed by',r.confirmedBy)}${read('Confirmed at',r.confirmedAt?istDateTime(r.confirmedAt)+' IST':'')}${r.bankCharges?read('Bank charges (₹)',money(r.bankCharges)):''}${read('Payment voucher',r.paymentVoucher?.number??r.paymentVoucherMissing)}${r.tdsVoucher?read('TDS voucher',r.tdsVoucher.number):''}</div>${files(doc.data.utrEvidence)}${read('Treasury notes',r.paymentNotes)}`
-    :`<p class="advice-helper">${doc.status==='Awaiting Treasury'?'Approved and awaiting Treasury confirmation.':'Treasury confirms the UTR after the advice is approved.'}</p>`;
+    :step?'':`<p class="advice-helper">${doc.status==='Awaiting Treasury'?'Approved and awaiting Treasury confirmation.':'Treasury confirms the UTR after the advice is approved.'}</p>`;
   const summary=`<div class="advice-summary" aria-live="polite"><div><span>Amount to debit</span><strong data-payment-gross>₹ ${money(amount)}</strong></div><div><span>TDS</span><strong data-payment-summary-tds>₹ ${money(deducted)}</strong></div><div class="advice-net"><span>Net amount</span><strong data-payment-net>₹ ${money(r.net)}</strong></div></div>`;
   const dialog=editable?`<dialog class="advice-reference-dialog" data-payment-dialog aria-labelledby="payment-reference-title"><header><h2 id="payment-reference-title">Reference selection</h2><button type="button" data-payment-close aria-label="Close reference selection">×</button></header>
     <div class="advice-dialog-toolbar"><div class="advice-segmented" aria-label="Reference module"><button type="button" data-payment-kind="Bill" aria-pressed="false">Bill</button><button type="button" data-payment-kind="Order" aria-pressed="true">Purchase order</button></div><label>Search references<input type="search" data-payment-search placeholder="Reference number or module"></label></div>
@@ -126,6 +131,6 @@ export function paymentAdviceFields(actor,doc,meta,rows,{editable=false,treasury
     <p class="advice-helper" data-payment-empty role="status"></p><footer><span data-payment-dialog-total aria-live="polite"></span><div><button type="button" data-payment-close>Cancel</button><button type="button" class="primary" data-payment-apply>Add selected</button></div></footer></dialog>`:'';
   return `<div class="advice-sheet" data-payment-advice data-editable="${editable}"${editable?` data-payment-records="${esc(JSON.stringify(available))}" data-payment-accounts="${esc(JSON.stringify(accounts))}" data-payment-initial="${esc(JSON.stringify(initial))}"`:''}>
     <header class="advice-hero"><div><p>Finance &amp; Accounts</p><h2>Payment advice</h2><span class="advice-status status-pill ${statusTone(doc.status)}">${esc(state)}</span>${doc.result?.onAccount?' <span class="advice-status advice-on-account">On account</span>':''}</div></header>
-    <div class="advice-content">${section('01','Payment advice details',info)}${section('02','Reference details',references)}${section('03','Amount and TDS',deduction)}${editable?`<div hidden>${payDetails}</div>`:section('04','Payment, UTR and attachments',payDetails+utrForm)}</div>
+    <div class="advice-content">${section('01','Payment advice details',info)}${section('02','Reference details',references)}${section('03','Amount and TDS',deduction)}${editable?`<div hidden>${payDetails}</div>`:section('04','Payment, UTR and attachments',payDetails+trail+utrForm)}</div>
     ${dialog}</div>`;
 }

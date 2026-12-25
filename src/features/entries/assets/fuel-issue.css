@@ -215,6 +215,7 @@
 .fir .sum b{color:var(--navy);font-variant-numeric:tabular-nums}
 @media(max-width:1250px){.fir .layout{grid-template-columns:1fr}.fir .scan{position:static}.fir .checks{grid-template-columns:1fr 1fr}}
 .fir .pages{display:inline-flex;background:var(--card);border:1px solid var(--line);border-radius:9px;padding:3px;gap:3px;margin-bottom:12px}
+.fir .pages[hidden]{display:none}
 .fir .pages button{height:34px;padding:0 18px;border:0;border-radius:7px;background:none;font-weight:600;font-size:13px;color:var(--label);cursor:pointer}
 .fir .pages button.on{background:var(--navybg);color:#fff}
 .fir.manual #scanPage, .fir.manual #scanFoot, .fir.manual #resumeBtn{display:none!important}

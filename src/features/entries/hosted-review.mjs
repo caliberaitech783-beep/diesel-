@@ -171,6 +171,7 @@ export function registerHostedReview(app, { directory, publicOrigin, getProfile,
       // A Diesel administrator may delete any Delivery / Diversion Schedule, not only their own.
       req.dieselActor.admin=isAdmin?.(profile)===true;
       // A supervisor's vehicle fuel issue waits for the office to post it.
+      req.dieselActor.treasuryPeople=true;
       req.dieselActor.supervisor=!req.dieselActor.admin&&isSupervisor(profile,employeeOf(profile));
       // The Vehicle fuel issue form offers the Equipment and Driver Masters from Pulse. They are read only when a page asks.
       if (readFleet) req.readFleet = recent => readFleet(req, recent);
@@ -258,7 +259,7 @@ export function registerHostedReview(app, { directory, publicOrigin, getProfile,
       // A workspace starts empty: no sample entry is ever added, so an emptied one stays empty after a restart.
       if (trial) { createEntryStore(db); gatherPrivateTrials(db,directory); }
       const stock = siteStock && !trial ? siteEntryWorkspace(db,siteMasterDb) : {};
-      router = createEntriesRouter(db,trial ? {hosted:true,indentApproval,orderApproval,transferApprovers,otpApprovals} : {hosted:true,assigned,...stock,approvalOptions,indentApproval,orderApproval,transferApprovers,otpApprovals});
+      router = createEntriesRouter(db,trial ? {hosted:true,indentApproval,orderApproval,transferApprovers,otpApprovals,treasuryPeople:true} : {hosted:true,assigned,...stock,approvalOptions,indentApproval,orderApproval,transferApprovers,otpApprovals,treasuryPeople:true});
       // A clean-up that fails leaves every page working; the reason goes to the server log and it is tried at the next start.
       if (owner==='site-stock' || owner==='assigned-pilot') {
         try { app.locals.fuelIssueCleanup=clearFuelIssuesOnce(db,router.store); }

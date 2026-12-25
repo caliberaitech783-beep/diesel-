@@ -136,7 +136,7 @@ export function decorateDieselMenus(html, profile, pagePart = null) {
   const desktop = permittedMenus(profile, 'desktop'), mobile = permittedMenus(profile, 'mobile');
   // Where a link is taken off: on every screen, only on the wide one, or only on the narrow one ('' = shown on both).
   const offOn = (wide, narrow) => wide ? (narrow ? '' : 'mobile') : narrow ? 'desktop' : 'all';
-  const tagged = html.replace(/<a\b([^>]*\bhref="([^\"]*)"[^>]*)>/gi, (tag, attributes, href) => {
+  let tagged = html.replace(/<a\b([^>]*\bhref="([^\"]*)"[^>]*)>/gi, (tag, attributes, href) => {
     if (!href.startsWith('/') || href.startsWith('//')) return tag;
     const index = dieselMenus.indexOf(menuForUrl(href)), part = partForUrl(href);
     // A module, report, master or approver page this account may not open is taken off the page, with its card;
@@ -149,6 +149,9 @@ export function decorateDieselMenus(html, profile, pagePart = null) {
     const partOff = part || kept ? offOn(may(desktop) && (!kept || menuAt(desktop)), may(mobile) && (!kept || menuAt(mobile))) : '';
     return `<a${index < 0 ? '' : ` data-diesel-menu="${index}"`}${menuOff ? ` data-diesel-menu-off="${menuOff}"` : ''}${partOff ? ` data-diesel-${kept ? 'locked' : 'off'}="${partOff}"` : ''}${attributes}>`;
   });
+  // The heading over the approver pages goes with them.
+  const headingOff = offOn(desktop.includes('Administration'), mobile.includes('Administration'));
+  if (headingOff) tagged = tagged.replace('<p class="rail-label">Approvers &amp; Telegram</p>', `<p class="rail-label" data-diesel-off="${headingOff}">Approvers &amp; Telegram</p>`);
   const page = pagePart && pagePart.startsWith('All entries › ') ? ['Edit', 'Delete'].filter(action => !actionAllowed([...new Set([...desktop, ...mobile])], pagePart, action)) : [];
   // The hiding itself is in theme/assets/theme.css: the security policy refuses a <style> written into the page.
   return page.length ? tagged.replace(/<html\b/i, tag => `${tag} data-diesel-no="${page.join(' ').toLowerCase()}"`) : tagged;

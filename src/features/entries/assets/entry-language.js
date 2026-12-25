@@ -4,7 +4,7 @@ const labels={
   'Entry register':'प्रविष्टि रजिस्टर','Diesel entries':'डीज़ल प्रविष्टियाँ','Local review · sample data':'स्थानीय समीक्षा · नमूना डेटा',
   'Buy':'खरीद','Receive':'प्राप्ति','Store and issue':'भंडारण और निर्गम','Money':'लेखा','Control':'नियंत्रण','← Masters':'← मास्टर्स',
   'Site':'साइट','Review role':'समीक्षा की भूमिका','Switch':'बदलें','Search':'खोजें','Status':'स्थिति','Filter':'फ़िल्टर','Export CSV':'CSV निर्यात करें',
-  'Draft':'मसौदा','Drafts':'मसौदे','Posted':'दर्ज','Awaiting approval':'अनुमोदन लंबित','Awaiting Treasury':'कोषागार की प्रतीक्षा','In transit':'रास्ते में','Receipt review':'प्राप्ति समीक्षा','Returned':'वापस भेजा गया','Superseded':'संशोधित','All statuses':'सभी स्थितियाँ',
+  'Draft':'मसौदा','Drafts':'मसौदे','Posted':'दर्ज','Awaiting approval':'अनुमोदन लंबित','Awaiting Treasury':'कोषागार की प्रतीक्षा','Awaiting payment':'भुगतान की प्रतीक्षा','In transit':'रास्ते में','Receipt review':'प्राप्ति समीक्षा','Returned':'वापस भेजा गया','Superseded':'संशोधित','All statuses':'सभी स्थितियाँ',
   'Entry':'प्रविष्टि','Document':'दस्तावेज़','Business day':'कार्य दिवस','New entry':'नई प्रविष्टि','New draft':'नया मसौदा','Open diesel indent':'डीज़ल मांग खोलें','No entries match this view.':'इस सूची में कोई प्रविष्टि नहीं है।',
   'Entry details':'प्रविष्टि विवरण','History':'इतिहास','Calculated and carried forward':'गणना और पिछली प्रविष्टि से विवरण','Site stock':'साइट का स्टॉक',
   'Review via Telegram':'Telegram पर समीक्षा करें','Send SMS code':'SMS कोड भेजें','Six-digit code':'छह अंकों का कोड',

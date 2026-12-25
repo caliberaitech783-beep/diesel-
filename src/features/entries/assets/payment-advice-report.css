@@ -9,7 +9,7 @@
 .par-table td,.par-table th{white-space:nowrap}
 .par-narr{max-width:260px;overflow:hidden;text-overflow:ellipsis}
 .par-pill{display:inline-block;padding:2px 8px;border-radius:6px;font-size:12px;font-weight:600}
-.par-s0{background:#efeff3;color:#5f5d70}.par-s1{background:#eaf1ff;color:#1d4ed8}.par-s2{background:#fdf3dc;color:#a16207}.par-s3{background:#e3f5ee;color:#047857}.par-s4{background:#fdecec;color:#b91c1c}
+.par-s0{background:#efeff3;color:#5f5d70}.par-s1{background:#eaf1ff;color:#1d4ed8}.par-s2{background:#fdf3dc;color:#a16207}.par-s3{background:#e3f5ee;color:#047857}.par-s4{background:#fdecec;color:#b91c1c}.par-s5{background:#fdf3dc;color:#a16207}
 .par-warn{color:#a16207;font-weight:600}.par-bad{color:#b91c1c;font-weight:600}.par-flag{color:#b91c1c}
 .par-note{font-size:12px;opacity:.75;margin:8px 0 0}
 .par-ages{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}

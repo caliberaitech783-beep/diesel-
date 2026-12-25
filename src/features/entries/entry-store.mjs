@@ -1,3 +1,4 @@
+import { treasuryRefusal, treasuryStep } from '../payment-advice/treasury-people.mjs';
 import { fillsAround, runFigures, runKeys } from './fuel-issue-rules.mjs';
 import { closeRefusal, indentBalance } from './indent-close.mjs';
 import { homeSite, homedTypes } from './entry-home.mjs';
@@ -43,7 +44,7 @@ const unpack = row => row && JSON.parse(row.document);
 const finalStates = ['Posted','Superseded'];
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 const visible = (doc,site) => doc.site===site || (doc.type==='E12' && doc.result.destination===site && !['Draft','Returned'].includes(doc.status)) || transferSeenAt(doc,site);
-export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undefined, undefined, day), siteFor, calendarFor, approverLogins, holdPayment = () => false, holdGrn = () => false } = {}) {
+export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undefined, undefined, day), siteFor, calendarFor, approverLogins, holdPayment = () => false, treasuryPeople = false, holdGrn = () => false } = {}) {
   db.exec(`CREATE TABLE IF NOT EXISTS entry_review_docs(id TEXT PRIMARY KEY,document TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS entry_review_requests(token TEXT PRIMARY KEY,doc TEXT,actor TEXT);
     CREATE TABLE IF NOT EXISTS entry_review_history(seq INTEGER PRIMARY KEY,doc TEXT,actor TEXT,action TEXT,stamp TEXT,snapshot TEXT);
@@ -751,12 +752,22 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
           if (doc.stage===doc.result.approvals.length) finish(doc);
         }
       } else if (action==='Return to Accounts') {
-        check(doc.type==='E3' && doc.status==='Awaiting Treasury' && role==='Treasury' && doc.site===actor.site && actor.id!==doc.maker,
+        if (treasuryPeople) { const refusal=treasuryRefusal(doc,actor); check(!refusal,refusal); }
+        else check(doc.type==='E3' && doc.status==='Awaiting Treasury' && role==='Treasury' && doc.site===actor.site && actor.id!==doc.maker,
           'Only Treasury can return an unpaid advice to Accounts.');
         check(typeof body.reason==='string' && body.reason.trim() && body.reason.length<=2000,'Give a reason to return this advice to Accounts.');
         doc.status='Returned';doc.stage=0;log+=' · '+body.reason.trim();
+      } else if (action==='Treasury approve') {
+        // The Treasury approval: one of its approvers passes the advice on to the person who pays it.
+        const refusal=treasuryPeople?treasuryRefusal(doc,actor):'Treasury confirmation is unavailable.';
+        check(!refusal,refusal);
+        check(treasuryStep(doc)==='approve','This payment advice already has its Treasury approval.');
+        checkLocks(doc);
+        doc.result={...doc.result,treasuryApprovedBy:personOf(actor)??actor.login,treasuryApprovedLogin:String(actor.login).trim().toLowerCase(),treasuryApprovedAt:now.toISOString()};
+        doc.status='Awaiting payment';log='Treasury approved';
       } else if (action==='Confirm UTR') {
-        check(doc.status==='Awaiting Treasury' && role==='Treasury' && doc.site===actor.site && actor.id!==doc.maker,'Treasury confirmation is unavailable.');
+        if (treasuryPeople) { const refusal=treasuryRefusal(doc,actor); check(!refusal,refusal); check(treasuryStep(doc)==='pay','This payment advice needs its Treasury approval first.'); }
+        else check(doc.status==='Awaiting Treasury' && role==='Treasury' && doc.site===actor.site && actor.id!==doc.maker,'Treasury confirmation is unavailable.');
         checkLocks(doc);
         if(doc.result.allocations) {
           const current=calculate(doc);
@@ -1056,11 +1067,11 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     return doc;
   }
   // A Payment Advice decided by its approvers (OTPs or in Diesel): approval sends it to Treasury; a rejection returns it.
-  function decidePayment(id,{status,by,reason}) {
+  function decidePayment(id,{status,by,login,reason}) {
     const doc=get(id);
     if (!doc || doc.type!=='E3' || doc.status!=='Awaiting approval') return false;
     const name=by||'Approver';
-    if (status==='approved') { doc.result={...doc.result,paymentApprovedBy:name}; finish(doc); persist(doc,name,'Approved'); }
+    if (status==='approved') { doc.result={...doc.result,paymentApprovedBy:name,...(login?{paymentApprovedLogin:String(login).trim().toLowerCase()}:{})}; finish(doc); persist(doc,name,'Approved'); }
     else if (status==='declined') { doc.status='Returned'; doc.result={...doc.result,declinedBy:name}; persist(doc,name,'Rejected'+(reason?' · '+reason:'')); }
     else return false;
     return true;

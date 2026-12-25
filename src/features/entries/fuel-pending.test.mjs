@@ -32,8 +32,10 @@ test('a supervisor’s entry waits with its litres and reading held; the office 
   assert.equal(vouchers(), 0); assert.equal(saved(second.id).result.runKm, 100, 'the next entry reads on from the waiting one');
   const page = await form(); assert.deepEqual([page.storages['Jayant OC'].find(row => row.code === 'B13').stock, page.waiting, page.mayPost], [850, 2, false]);
   assert.equal((await save({ kmr: 1200, litres: 900 })).code, 422, 'held litres are not issued twice');
-  // The supervisor sees the line but cannot post.
-  const own = await get('/fuel-issue/pending'); assert.match(own, /Your entries wait here/); assert.doesNotMatch(own, /data-fp-post|data-fp-pick/);
+  // The supervisor works in Manual Entry alone: the other tabs are hidden and their pages refused.
+  assert.match(await get('/new/E11'), /id="pages" role="tablist" hidden/);
+  for (const path of ['/fuel-issue/pending', '/fuel-issue/cards', '/fuel-issue/card/x', '/fuel-issue/card/x.pdf', '/fuel-issue/card/x/scan/0']) assert.match(await get(path), /Manual Entry only/, path);
+  assert.equal((await post('/fuel-issue/read-card', {})).code, 403);
   assert.equal((await post('/fuel-issue/post', { items: [{ id: first.id, rev: 1 }] })).code, 403); assert.equal(vouchers(), 0);
   who.as = office;
   const list = await get('/fuel-issue/pending'); assert.match(list, /Pending for Posting <b>2<\/b>/); assert.match(list, /data-fp-post/); assert.doesNotMatch(list, /Return/); assert.match(list, /Ravi Supervisor/);
@@ -67,7 +69,7 @@ test('without the Edit right an office login’s entries wait too; what the offi
   who.rights = ['All entries', part, part + ' › Create']; assert.equal((await save({ kmr: 1100, shift: 'Evening' })).status, 'Pending posting');
 });
 
-test('a scanned card posts the entry already waiting for the same filling, and a supervisor’s card waits', async t => {
+test('a scanned card posts the entry already waiting for the same filling; a supervisor cannot post a card', async t => {
   const { who, saved, post, get, save, store, vouchers } = await open(t);
   const waiting = await save({}); const row = extra => ({ location: 'Jayant OC', shift: 'Morning', vehicle: 'V-335', kmr: 1000, storage: 'B13', litres: 100, time: '06:10', group: 'Dumpers', reviewedBy: 'Asha', ...extra });
   who.as = office;
@@ -75,8 +77,7 @@ test('a scanned card posts the entry already waiting for the same filling, and a
   assert.deepEqual([card.code, card.matched, card.held], [200, 1, false], card.error); assert.equal(saved(waiting.id).status, 'Posted'); assert.equal(store.fuelIssues().length, 2); assert.equal(vouchers(), 2);
   who.as = supervisor;
   const own = await post('/fuel-issue/register', { day, sheet: { bowser: 'B13', supervisor: 'M' }, rows: [row({ shift: 'Evening', kmr: 1100, litres: 40 })] });
-  assert.deepEqual([own.code, own.held, store.pendingFuel().length], [200, true, 1], own.error);
-  assert.doesNotMatch(await get('/fuel-issue/cards'), new RegExp(own.ref)); assert.match(await get('/fuel-issue/pending'), new RegExp('/entries/fuel-issue/card/' + own.ref)); assert.match(await get('/fuel-issue/card/' + own.ref), /V-335/);
+  assert.equal(own.code, 403); assert.match(own.error, /Manual Entry only/); assert.equal(store.pendingFuel().length, 0);
 });
 
 test('the office posts and starts a correction in whatever role it is working in', async t => {

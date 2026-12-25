@@ -38,12 +38,12 @@ export function siteFigures({ site, from, to, moves, docs, limits = {} }) {
     .map(doc => litres(doc.result.shortage) + ' on ' + formatIndentNumber(doc.number) + (doc.result.vehicle ? ' (' + doc.result.vehicle + ')' : ''));
   const sum = (rows, value) => rows.reduce((total, doc) => total + (Number(value(doc)) || 0), 0);
   const bills = ofSite.filter(doc => doc.type === 'E8' && doc.status === 'Posted' && within(doc.data?.passDate ?? doc.day));
-  const payments = ofSite.filter(doc => doc.type === 'E3' && ['Awaiting Treasury', 'Posted'].includes(doc.status) && within(doc.day));
+  const payments = ofSite.filter(doc => doc.type === 'E3' && ['Awaiting Treasury', 'Awaiting payment', 'Posted'].includes(doc.status) && within(doc.day));
   const freight = ofSite.filter(doc => doc.type === 'E9' && doc.status === 'Posted' && within(doc.day));
   const count = test => ofSite.filter(test).length;
   const pending = [['Indents to approve', count(doc => doc.type === 'E1' && doc.status === 'Saved')], ['POs to approve', count(doc => doc.type === 'E2' && doc.status === 'Awaiting approval')],
     ['Bills to pass', count(doc => doc.type === 'E8' && doc.status === 'Draft' && doc.rev > 0)], ['Payment advices to approve', count(doc => doc.type === 'E3' && doc.status === 'Awaiting approval')],
-    ['Payments with Treasury', count(doc => doc.type === 'E3' && doc.status === 'Awaiting Treasury')], ['IUT requests', count(doc => doc.type === 'E19' && doc.status === 'Requested')],
+    ['Payments with Treasury', count(doc => doc.type === 'E3' && ['Awaiting Treasury', 'Awaiting payment'].includes(doc.status))], ['IUT requests', count(doc => doc.type === 'E19' && doc.status === 'Requested')],
     ['Returned to makers', count(doc => doc.status === 'Returned')]].filter(([, n]) => n);
   return { name: site.name, opening, inward, issued, closing, days, fills: issues.length, vehicleCount: vehicles.size, top, shortages,
     bills: sum(bills, doc => doc.result?.pbAmount), billCount: bills.length, paid: sum(payments, doc => doc.result?.amount), paymentCount: payments.length,
