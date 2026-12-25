@@ -192,7 +192,7 @@ export function registerHostedReview(app, { directory, publicOrigin, getProfile,
         catch { req.dieselActor.locationGst={}; }
       }
       // A purchase order takes its rates from the Rate Master.
-      if (readDieselRates && (req.path==='/new/E2' || req.path.startsWith('/record/'))) {
+      if (readDieselRates && (['/new/E2','/report/rate-trend'].includes(req.path) || req.path.startsWith('/record/'))) {
         try { req.dieselActor.dieselRates=dieselRateRows(await readDieselRates(profile)); } catch { req.dieselActor.dieselRates=[]; }
         // Its lifting locations are the vendor's depots in the Depot Master.
         try { req.dieselActor.supplierDepots=readSupplierDepots ? supplierDepotRows(await readSupplierDepots(profile)) : []; } catch { req.dieselActor.supplierDepots=[]; }
@@ -200,7 +200,7 @@ export function registerHostedReview(app, { directory, publicOrigin, getProfile,
         try { req.dieselActor.tdsRates=readTaxRules ? tdsRateRows(await readTaxRules(profile)) : []; } catch { req.dieselActor.tdsRates=[]; }
       }
       // Every form and every save works with the masters as they are saved now: a new account or storage location is offered at once.
-      if (readSavedMaster && (req.method==='POST' || /^\/(new|record|material-in|payment)\b/.test(req.path))) {
+      if (readSavedMaster && (req.method==='POST' || /^\/(new|record|material-in|payment|report)\b/.test(req.path))) {
         try { await refreshLiveMasters(slug=>readSavedMaster(profile,slug)); } catch { /* The masters last read stay in use. */ }
       }
       // A payment advice takes its TDS rate from the Tax Master (TDS) as well.
