@@ -1,3 +1,4 @@
+import { fillsAround, runFigures, runKeys } from './fuel-issue-rules.mjs';
 import { closeRefusal, indentBalance } from './indent-close.mjs';
 import { homeSite, homedTypes } from './entry-home.mjs';
 import { freightAdviceVouchers, isFreightAdvice } from './freight-advice.mjs';
@@ -36,7 +37,7 @@ import { storageRoom } from './grn-fields.mjs';
 import { masterRows } from './live-masters.mjs';
 // A storage location code the Storage Location Master lists (under whichever site).
 const otherSiteStorage = code => masterRows('storage-location-master').some(row => String(row['Storage Loc Code'] ?? '') === code && row.Status !== 'Inactive');
-import { fuelIssueDefinition, isFuelIssueData, isFuelIssue } from './fuel-issue-masters.mjs';
+import { fuelIssueDefinition, isFuelIssueData, isFuelIssue, plate } from './fuel-issue-masters.mjs';
 
 const unpack = row => row && JSON.parse(row.document);
 const finalStates = ['Posted','Superseded'];
@@ -626,7 +627,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
       check(Number.isInteger(body.rev) && body.rev===doc.rev,'This entry has changed. Reopen it before continuing.');
       const action=body.action,role=entryRole(actor);
       const now = new Date();
-      let log=action;
+      let log=action, placeWas=null;
       // An approved indent changed after Edit: only now is it reopened, and saving sends it for approval again. Leaving the
       // form without saving leaves it approved as it was.
       if (action==='Save indent' && doc.type==='E1' && doc.status==='Posted' && body.reopen===true) {
@@ -648,6 +649,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
         const refusal=changeRefusal(doc,actor,{verb:'edited'});
         check(!refusal,refusal);
         checkLocks(doc);
+        placeWas=placeOf(doc);
         releaseFuelIssue(doc,actor,'Edited');
         doc.maker=actor.id; doc.status='Draft'; doc.stage=0; log='Edited and saved';
       }
@@ -841,6 +843,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
         if (Number.isFinite(body.position.accuracy) && body.position.accuracy>=0) doc.lastAction.position.accuracy=Math.round(body.position.accuracy);
       }
       persist(doc,actor.id,log,personOf(actor));
+      if (doc.type==='E11' && doc.status==='Posted' && isFuelIssue(doc)) refreshNextFills([placeWas,placeOf(doc)],doc,actor);
       if (body.token) db.prepare('INSERT INTO entry_review_requests VALUES(?,?,?)').run(body.token,id,actor.id);
       commit();return doc;
     } catch(e) { db.exec(nested ? 'ROLLBACK TO entry_write; RELEASE entry_write' : 'ROLLBACK');throw e; }
@@ -862,6 +865,24 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     const voucher=all().find(row=>ownVoucher(doc,row)&&row.status==='Posted');
     if (voucher) { const v=get(voucher.id); v.status='Superseded'; v.result={...v.result,supersededBy:why}; persist(v,actor.requestedBy??actor.id,why+' · '+formatIndentNumber(doc.number)); }
     if (doc.result) delete doc.result.voucher;
+  }
+  // A reading saved, corrected or deleted changes the running and average of the vehicle's next fill, so that fill is
+  // worked out again. When the entry moved to another date or vehicle, the fill after its old place is too.
+  const placeOf = doc => ({id:doc.id,key:plate(doc.data.vehicle),day:doc.day,created:doc.created});
+  function refreshNextFills(places,doc,actor) {
+    const rows=all(), next=new Map();
+    for (const place of places.filter(Boolean)) {
+      const {later}=fillsAround(rows,place);
+      for (const meter of ['kmr','hmr']) { const row=later.find(fill=>fill.data[meter]!==undefined); if (row) next.set(row.id,row); }
+    }
+    for (const row of next.values()) {
+      if (closed(row.site,row.day)) continue;
+      const figures=runFigures(row.data,fillsAround(rows,placeOf(row)).earlier);
+      if (runKeys.every(key=>figures[key]===row.result?.[key])) continue;
+      const fill=get(row.id); for (const key of runKeys) delete fill.result[key];
+      Object.assign(fill.result,figures);
+      persist(fill,actor.id,'Running and average worked out again · '+formatIndentNumber(doc.number)+' changed',personOf(actor));
+    }
   }
   // Entries that move stock. A posted one is changed only while it is the last stock entry of its site, so the stock
   // that later entries took is never undone under them.
@@ -916,6 +937,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
       }
       for (const table of ['entry_review_history','entry_review_requests','entry_review_files']) db.prepare('DELETE FROM '+table+' WHERE doc=?').run(id);
       db.prepare('DELETE FROM entry_review_docs WHERE id=?').run(id);
+      if (doc.status==='Posted' && isFuelIssue(doc)) refreshNextFills([placeOf(doc)],doc,actor);
       db.exec('COMMIT');
       return doc;
     } catch(e) { db.exec('ROLLBACK');throw e; }
