@@ -41,6 +41,7 @@ test('a Majri supervisor sees and saves Majri only, whatever site was chosen bef
   const page = await (await call('/entries/new/E11')).text(), form = JSON.parse(page.match(/id="fir-data">([\s\S]*?)<\/script>/)[1]);
   assert.deepEqual([form.locations, form.held], [['Majri OC'], true]);
   assert.deepEqual(Object.keys(form.storages), ['Majri OC']);
+  assert.equal(form.mayPost, false, 'a supervisor’s entry waits for the office'); assert.match(page, /id="mSave">Send for Posting/);
   const actor = page.match(/id="fir" data-actor="([^"]+)"/)[1];
   const refused = await call('/entries/record/' + crypto.randomUUID(), JSON.stringify({ actor, type: 'E11', action: 'Submit', rev: 0, day: form.today, data: { source: 'Manual Entry', location: 'Sasti OC', shift: 'Morning', vehicle: 'V1', storage: 'T27', litres: 10 } }));
   assert.equal(refused.status, 422); assert.match((await refused.json()).error, /Sasti OC is not one of your locations/);
