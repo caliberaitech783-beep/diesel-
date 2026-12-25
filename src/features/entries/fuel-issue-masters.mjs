@@ -126,6 +126,18 @@ export function lastReadings(issues) {
   }
   return last;
 }
+// The first KMR and HMR recorded for each vehicle in these fills: what an older entry must stay below. `Ov` marks one
+// that was accepted with a reason.
+export function nextReadings(issues) {
+  const next = {};
+  for (const doc of [...issues].sort((a, b) => latestFirst(b, a))) {
+    const seen = (next[plate(doc.data.vehicle)] ??= {});
+    for (const meter of ['kmr', 'hmr']) if (doc.data[meter] !== undefined && seen[meter] === undefined) {
+      seen[meter] = doc.data[meter]; seen[meter + 'At'] = doc.day; if (doc.data.override) seen[meter + 'Ov'] = true;
+    }
+  }
+  return next;
+}
 
 // An entry as the Entries This Shift list shows it.
 export function shiftRow(doc) {
@@ -135,7 +147,7 @@ export function shiftRow(doc) {
   return { id: doc.id, no: formatIndentNumber(doc.number), at: doc.created, time: d.time ?? '', loc: d.location, date: doc.day, shift: d.shift,
     veh: d.vehicle, drv: d.driver, kmr: d.kmr ?? null, hmr: d.hmr ?? null, run: run.join(' · '), avg: avg.join(' · '), qty: d.litres,
     rate: r.rate ?? null, amount: r.value ?? null, store: d.storage,
-    rm: d.remarks ?? '', source: d.source, voucher: r.voucher ? { id: r.voucher.id, no: r.voucher.number } : null };
+    ov: d.override ? true : undefined, rm: d.remarks ?? '', source: d.source, voucher: r.voucher ? { id: r.voucher.id, no: r.voucher.number } : null };
 }
 
 // What is checked against the masters before an entry is saved, and the vehicle number as the Equipment Master writes it.

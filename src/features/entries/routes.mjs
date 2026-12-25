@@ -68,7 +68,7 @@ import { dayBefore } from './entry-rules.mjs';
 import { siteKey } from './transfer-stock.mjs';
 import { ledgerPage } from './ledger-page.mjs';
 import { personById } from './assets/driver-ids.js';
-import { peopleById, fuelIssueDefinition, isFuelIssueData, isFuelIssue, fleetVehicles, driverNames, fuelLocations, fuelStorages, lastReadings, shiftRow, checkFuelIssue, tankCapacities, plate } from './fuel-issue-masters.mjs';
+import { peopleById, fuelIssueDefinition, isFuelIssueData, isFuelIssue, fleetVehicles, driverNames, fuelLocations, fuelStorages, lastReadings, nextReadings, shiftRow, checkFuelIssue, tankCapacities, plate } from './fuel-issue-masters.mjs';
 import { masterRows } from './live-masters.mjs';
 import { accountBankRows } from './diesel-rates.mjs';
 import { createRemoteApproval } from './remote-approval.mjs';
@@ -447,14 +447,17 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     const fleet=await fleetOf(req,true), stock=store.transferStock(edit?.id), today=a.businessDay??store.dayFor(a.site);
     const issues=store.fuelIssues().filter(doc=>doc.id!==edit?.id);
     const before=edit?issues.filter(doc=>doc.day<edit.day||(doc.day===edit.day&&String(doc.created??'')<=String(edit.created??''))):issues;
+    // A new entry takes the last reading before its own date from the last week's entries, and from `older` for anything before it.
+    const week=dayBefore(today,7);
     const locations=fuelLocations(a);
     // A vehicle under breakdown in BDMS for more than 24 hours carries the reason: saving it needs the OTP. A newer breakdown is only named.
     const open=await currentBreakdowns(), down=breakdownsNeedingOtp(open);
     const vehicles=fleetVehicles(fleet.equipment,fleet.drivers,tankCapacities(masterRows('cost-centre-vehicle-master'))).map(vehicle=>{
       const row=breakdownOf(vehicle.no,down,vehicle.reg); return row?{...vehicle,down:breakdownMessage(vehicle.no,row)}:breakdownOf(vehicle.no,open,vehicle.reg)?{...vehicle,downNew:true}:vehicle; });
     return { vehicles, drivers:driverNames(fleet.drivers), people:peopleById(fleet.drivers), locations, held:Boolean(a.siteLock),
-      storages:Object.fromEntries(locations.map(location=>[location,fuelStorages(location,stock)])), last:lastReadings(before),
-      entries:issues.filter(doc=>doc.day>=dayBefore(today,7)).map(shiftRow), reading:stockCardAi.enabled, today,
+      storages:Object.fromEntries(locations.map(location=>[location,fuelStorages(location,stock)])), older:lastReadings(issues.filter(doc=>doc.day<week)),
+      ...(edit?{last:lastReadings(before),next:nextReadings((kept=>issues.filter(doc=>!kept.has(doc)))(new Set(before)))}:{}),
+      entries:issues.filter(doc=>doc.day>=week).map(shiftRow), reading:stockCardAi.enabled, today,
       ...(edit?{edit:{id:edit.id,rev:edit.rev,day:edit.day,no:formatIndentNumber(edit.number),at:edit.created,by:edit.createdBy??'',data:edit.data}}:{}) };
   }
   // The form of a saved fuel issue opens only for someone who may save it: the Bowser operator role of its site, with the

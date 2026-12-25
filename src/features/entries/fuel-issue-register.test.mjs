@@ -107,7 +107,7 @@ test('Vehicle fuel issue opens the Diesel Issue Register and saves against the m
   assert.equal(again.code,409); assert.match(again.error,/3 of 3 entries on this card are already posted/);
   const after=JSON.parse((await (await fetch(origin+'/entries/new/E11')).text()).match(/id="fir-data">([\s\S]*?)<\/script>/)[1]);
   assert.equal(after.storages['Jayant OC'].find(s=>s.code==='B13').stock,1000-100-40-120,'every issue takes its litres out of the bowser');
-  assert.equal(after.last.V335.hmr,1060); assert.equal(after.entries.length,5);
+  assert.equal(after.entries.find(e=>e.veh==='V-335').hmr,1060); assert.equal(after.entries.length,5);
   // A saved entry opens in the form's layout.
   assert.match(first.url,/^\/entries\/record\//);
   const view=await (await fetch(origin+'/entries/record/'+db.prepare("SELECT id FROM entry_review_docs WHERE document LIKE '%Manual Entry%' LIMIT 1").get().id)).text();

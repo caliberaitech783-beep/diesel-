@@ -60,8 +60,22 @@ const atLoc = (v, loc) => Boolean(loc && v.loc && siteKey(v.loc) === siteKey(loc
 // Which vehicle each driver is linked to in the Driver Master.
 const driverVehicle = new Map(D.vehicles.flatMap(v => (v.drvs ?? []).map(name => [name, v.no])));
 const findVeh = value => { const key = plate(value); return key ? VEH.find(v => plate(v.no) === key || (v.full && plate(v.full) === key) || (v.reg && plate(v.reg) === key)) : undefined; };
-const LAST = D.last;
-const lastOf = no => LAST[plate(no)] ?? {};
+// The vehicle's last reading up to a date, and its next one after it. An entry being edited keeps its own place (D.last and
+// D.next); otherwise they come from the last week's entries, and from D.older for anything before.
+let fills = null, fillsOf = -1;
+function around(no, day) {
+  const key = plate(no);
+  if (D.edit && day === D.edit.day) return { last: D.last?.[key] ?? {}, next: D.next?.[key] ?? {} };
+  if (fillsOf !== ENTRIES.length) { fills = new Map(); fillsOf = ENTRIES.length;
+    for (const e of [...ENTRIES].sort((a, b) => a.date.localeCompare(b.date) || String(a.at).localeCompare(String(b.at)))) { const k = plate(e.veh); if (!fills.has(k)) fills.set(k, []); fills.get(k).push(e); } }
+  const last = { ...(D.older?.[key] ?? {}) }, next = {};
+  for (const e of fills.get(key) ?? []) for (const m of ['kmr', 'hmr']) { if (e[m] == null) continue;
+    if (!day || e.date <= day) { last[m] = e[m]; last[m + 'At'] = e.date; } else if (next[m] == null) { next[m] = e[m]; next[m + 'At'] = e.date; if (e.ov) next[m + 'Ov'] = true; } }
+  return { last, next };
+}
+const lastOf = (no, day) => around(no, day).last;
+// The next reading this one must stay below, or null.
+const over = (next, m, value) => next[m] != null && !next[m + 'Ov'] && value >= next[m];
 const LOCS = D.locations;
 const STORE = LOCS.flatMap(at => (D.storages[at] ?? []).map(s => ({ ...s, at })));
 const storesAt = loc => STORE.filter(s => s.at === loc);
@@ -298,7 +312,7 @@ function loadCard(card, imgs) {
 
 /* ---------- row rules ---------- */
 function check(r) {
-  const p = [], w = [], h = num(r.hmr), m = num(r.kmr), q = num(r.qty), L = lastOf(r.eq);
+  const p = [], w = [], h = num(r.hmr), m = num(r.kmr), q = num(r.qty), { last: L, next: N } = around(r.eq, $('h_date').value);
   if (!r.eq) p.push('Equipment missing');
   else if (!findVeh(r.eq)) p.push('Not in Equipment Master');
   else if ($('h_loc').value && !atLoc(findVeh(r.eq), $('h_loc').value)) p.push(findVeh(r.eq).loc ? 'At ' + findVeh(r.eq).loc + ', not ' + $('h_loc').value : 'No location in Equipment Master');
@@ -308,6 +322,8 @@ function check(r) {
   if (isNaN(h) && isNaN(m)) p.push('No HMR or KMR');
   if (!isNaN(h) && L.hmr != null && h <= L.hmr) p.push(`HMR below last (${fmt(L.hmr, 1)})`);
   if (!isNaN(m) && L.kmr != null && m <= L.kmr) p.push(`KMR below last (${fmt(L.kmr, 1)})`);
+  if (!isNaN(h) && over(N, 'hmr', h)) p.push(`HMR above next (${fmt(N.hmr, 1)} on ${dmy(N.hmrAt)})`);
+  if (!isNaN(m) && over(N, 'kmr', m)) p.push(`KMR above next (${fmt(N.kmr, 1)} on ${dmy(N.kmrAt)})`);
   if (r.eq && R.filter(x => plate(x.eq) === plate(r.eq)).length > 1) p.push('Entered twice on this sheet');
   // The same breakdown status as Manual Entry: over 24 hours needs the OTP, a newer one is only named.
   const veh = r.eq ? findVeh(r.eq) : null; r.down = veh?.down ? 'Breakdown · OTP needed' : ''; r.downNote = veh?.downNew ? 'Breakdown under 24 hrs · no OTP' : '';
@@ -469,7 +485,7 @@ async function postCard({ quiet = false } = {}) {
       done = await post();
     }
     posted = { no: done.first === done.last ? done.first : done.first + ' – ' + done.last, at: stamp(done.at), by };
-    for (const e of done.entries) { ENTRIES.unshift(e); const L = (LAST[plate(e.veh)] ??= {}); if (e.kmr != null) L.kmr = e.kmr; if (e.hmr != null) L.hmr = e.hmr; }
+    for (const e of done.entries) ENTRIES.unshift(e);
     const s = STORE.find(x => x.at === $('h_loc').value && x.code === $('h_bowser').value); if (s) { s.stock = +(s.stock - done.litres).toFixed(2); takeFifo(s, done.litres); }
     document.querySelectorAll('#scanPage input,#scanPage select,#scanPage button').forEach(e => { if (!e.closest('#filters') && !e.closest('#batchBar') && e.id !== 'bReset') e.disabled = true; });
     $('t2').classList.add('done'); $('t2').classList.remove('on', 'ready'); $('t3').classList.add('done', 'on'); $('t3s').textContent = 'Posted · ' + posted.at;
@@ -489,7 +505,7 @@ var manualView = false;
 function renderManual() {
   const box = $('mview'); if (!manualView) { box.hidden = true; return; }
   box.hidden = false;
-  box.innerHTML = R.map((r, i) => { const v = findVeh(r.eq), L = lastOf(r.eq), tone = { err: 'err', warn: 'warn', ok: 'ok', done: 'done' }[r.state] ?? 'ok';
+  box.innerHTML = R.map((r, i) => { const v = findVeh(r.eq), L = lastOf(r.eq, $('h_date').value), tone = { err: 'err', warn: 'warn', ok: 'ok', done: 'done' }[r.state] ?? 'ok';
     return `<article class="mv-card ${tone}" data-i="${r.id}"><header><b>${i + 1}</b><span>Card S.No. ${esc(r.sn || '—')}</span><span class="st ${tone === 'done' ? 'done' : tone}">${{ err: 'Fix', warn: 'Check', ok: 'OK', done: 'Reviewed' }[tone]}</span>${r.down ? `<span class="st err">${r.down}</span>` : ''}
       <small>${esc([...(r.problems ?? []), ...(r.verified ? [] : (r.warns ?? []).filter(x => x !== r.down)), ...(r.downNote ? [r.downNote] : [])].join(' · '))}</small></header>
       <div class="mv-grid"><label>Vehicle No.<input data-k="eq"${r.down ? ' class="veh-down"' : ''} value="${esc(r.eq)}" list="eqList"></label><label>Time<input data-k="time" value="${esc(r.time)}" placeholder="hh:mm"></label>
@@ -611,8 +627,14 @@ $('m_shift').addEventListener('keydown', e => { const k = e.key.toLowerCase();
   else if (k === 'enter') nextOnEnter(e); });
 
 /* ----- vehicle & reading ----- */
+// The last readings before the chosen date, under the two reading boxes.
+function readingHints() {
+  const v = V(), L = v ? lastOf(v.no, $('m_date').value) : {}; clr($('m_kmr')); clr($('m_hmr'));
+  $('m_kmrH').innerHTML = L.kmr != null ? `Last <b>${fmt(L.kmr, 1)}</b> · ${esc(dmy(L.kmrAt))}` : '&nbsp;';
+  $('m_hmrH').innerHTML = L.hmr != null ? `Last <b>${fmt(L.hmr, 1)}</b> · ${esc(dmy(L.hmrAt))}` : '&nbsp;';
+}
 function onVehicle() {
-  const v = V(), L = v ? lastOf(v.no) : {}; clr($('m_veh')); twice();
+  const v = V(); clr($('m_veh')); twice();
   if (v?.down) toast(v.no + ' is under breakdown in BDMS for more than 24 hours. Saving it sends an OTP on Telegram to the Indent approvers.', true);
   $('m_veh').classList.toggle('veh-down', Boolean(v?.down));
   if (v && v.drv && (!$('m_drv').value || $('m_drv').dataset.auto)) { $('m_drv').value = v.drv; $('m_drv').dataset.auto = '1'; }
@@ -621,8 +643,7 @@ function onVehicle() {
   $('m_drv').placeholder = v && !(v.drvs ?? []).length ? 'Type the employee ID or name' : 'Fills from vehicle, or type the ID';
   driverNote();
   $('m_vehH').innerHTML = v ? `<b>${esc(v.type || v.name || 'Equipment Master')}</b>${v.loc ? ' · ' + esc(v.loc) : ''}` : '&nbsp;';
-  $('m_kmrH').innerHTML = L.kmr != null ? `Last <b>${fmt(L.kmr, 1)}</b> · ${esc(dmy(L.kmrAt))}` : '&nbsp;';
-  $('m_hmrH').innerHTML = L.hmr != null ? `Last <b>${fmt(L.hmr, 1)}</b> · ${esc(dmy(L.hmrAt))}` : '&nbsp;';
+  readingHints();
   calc();
 }
 ['m_kmr', 'm_hmr'].forEach(k => $(k).addEventListener('input', () => { clr($('m_kmr')); clr($('m_hmr')); calc(); }));
@@ -645,7 +666,7 @@ $('m_loc').addEventListener('change', () => { const v = V(); if (v && !atLoc(v, 
 function setInfo(id, txt) { const b = $(id); b.innerHTML = txt || '—'; b.classList.toggle('dim', !txt); b.title = b.textContent; }
 function calc() {
   const v = V(), q = num($('m_qty').value); let last = '', run = '', avg = '';
-  if (v) { const r = RD(), L = lastOf(v.no), parts = [], av = [];
+  if (v) { const r = RD(), L = lastOf(v.no, $('m_date').value), parts = [], av = [];
     last = [L.kmr != null ? fmt(L.kmr, 1) + ' km' : '', L.hmr != null ? fmt(L.hmr, 1) + ' hr' : ''].filter(Boolean).join(' · ');
     if (!isNaN(r.kmr) && L.kmr != null && r.kmr > L.kmr) { const d = r.kmr - L.kmr; parts.push(fmt(d, 1) + ' km'); if (q > 0) av.push(fmt(d / q, 2) + ' km/L'); }
     if (!isNaN(r.hmr) && L.hmr != null && r.hmr > L.hmr) { const d = r.hmr - L.hmr; parts.push(fmt(d, 1) + ' hr'); if (q > 0) av.push(fmt(q / d, 2) + ' L/hr'); }
@@ -737,9 +758,10 @@ function validate() { const er = [], v = V(), q = num($('m_qty').value);
   if (!$('m_doc').value) er.push([$('m_doc'), 'Select document type']);
   if (!$('m_veh').value.trim()) er.push([$('m_veh'), 'Enter vehicle']); else if (accepted()) { /* accepted before */ } else if (!v) er.push([$('m_veh'), 'Not in Equipment Master']); 
   else if ($('m_loc').value && !atLoc(v, $('m_loc').value)) er.push([$('m_veh'), v.loc ? 'At ' + v.loc + ', not ' + $('m_loc').value : 'No Current location in Equipment Master']);
-  { const r = RD(), L = v ? lastOf(v.no) : {};
+  { const r = RD(), { last: L, next: N } = v ? around(v.no, $('m_date').value) : { last: {}, next: {} };
     if (!accepted() && isNaN(r.kmr) && isNaN(r.hmr)) er.push([$('m_kmr'), 'Enter KMR or HMR']);
-    ['kmr', 'hmr'].forEach(k => { if (!isNaN(r[k]) && r[k] < 0) er.push([$('m_' + k), 'Cannot be negative']); else if (!accepted() && !isNaN(r[k]) && L[k] != null && r[k] <= L[k]) er.push([$('m_' + k), `Must be above last (${fmt(L[k], 1)})`]); }); }
+    ['kmr', 'hmr'].forEach(k => { if (!isNaN(r[k]) && r[k] < 0) er.push([$('m_' + k), 'Cannot be negative']); else if (!accepted() && !isNaN(r[k]) && L[k] != null && r[k] <= L[k]) er.push([$('m_' + k), `Must be above last (${fmt(L[k], 1)})`]);
+      else if (!accepted() && !isNaN(r[k]) && over(N, k, r[k])) er.push([$('m_' + k), `Must be below next (${fmt(N[k], 1)} on ${dmy(N[k + 'At'])})`]); }); }
   if (!mStore) er.push([$('m_sto'), 'Select bowser / tank']);
   else if ($('m_loc').value && mStore.at !== $('m_loc').value) er.push([$('m_sto'), `Not at ${$('m_loc').value}`]);
   if (!$('m_twiceF').hidden && !$('m_twice').value) er.push([$('m_twice'), 'Choose the reason for a second filling']);
@@ -767,7 +789,6 @@ async function mSave(andNew) {
     if (EDIT) { location.assign(done.url); return; }
     const e = done.entry;
     sto.stock = +(sto.stock - q).toFixed(2); takeFifo(sto, q);
-    const L = (LAST[plate(v.no)] ??= {}); if (data.kmr != null) { L.kmr = data.kmr; L.kmrAt = $('m_date').value; } if (data.hmr != null) { L.hmr = data.hmr; L.hmrAt = $('m_date').value; }
     ENTRIES.unshift(e); mLastNo = { no: e.no, at: stamp(e.at), voucher: e.voucher }; renderList(e.no); mDocs();
     // Saved quietly: the entry appears at the top of Entries This Shift, with no pop-up.
     if (andNew) { mClear(true); mLastNo = null; mDocs(); $('m_veh').focus(); } else showSto();
@@ -795,7 +816,9 @@ function renderList(newNo) { twice(); const L = ENTRIES.filter(inShift);
      <td class="t n">${[e.kmr != null ? fmt(e.kmr, 1) + ' km' : '', e.hmr != null ? fmt(e.hmr, 1) + ' hr' : ''].filter(Boolean).join(' · ')}</td><td class="t n">${esc(e.run || '—')}</td><td class="t n">${esc(e.avg || '—')}</td><td class="t n"><b>${fmt(e.qty, 0)}</b></td><td class="t n">${e.rate == null ? '—' : fmt(e.rate)}</td><td class="t n">${e.amount == null ? '—' : fmt(e.amount)}</td><td class="t">${esc(e.rm || '—')}</td><td class="t">${esc(e.store)}</td></tr>`).join('')
     : '<tr class="empty"><td colspan="12">No entries saved for this shift yet</td></tr>';
   $('m_foot').innerHTML = `This shift: <b>${L.length}</b> entries · <b>${fmt(L.reduce((a, e) => a + e.qty, 0), 0)} L</b> issued · <b>₹ ${fmt(L.reduce((a, e) => a + (e.amount || 0), 0))}</b>`; }
-$('m_date').addEventListener('change', () => { clr($('m_date')); renderList(); });
+$('m_date').addEventListener('change', () => { clr($('m_date')); renderList(); readingHints(); calc(); });
+// Another date on the card: every row is checked against the readings around that date.
+$('h_date').addEventListener('change', () => { if (R.length && !posted) build(); });
 $('m_twice').addEventListener('change', () => clr($('m_twice')));
 // The document type stays chosen from one entry to the next, like the location and the shift.
 $('m_doc').addEventListener('change', () => { clr($('m_doc')); if ($('m_doc').value && document.activeElement?.closest?.('.smart-pick')) $('m_veh').focus(); });
