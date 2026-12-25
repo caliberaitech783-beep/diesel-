@@ -3,7 +3,7 @@
 import { requireValue as check, round } from './entry-rules.mjs';
 import { transferStock, lotsAt, takeLots, available } from './transfer-stock.mjs';
 import { formatIndentNumber } from './indent-details.mjs';
-import { isFuelIssue, plate } from './fuel-issue-masters.mjs';
+import { inBooks, isFuelIssue, plate } from './fuel-issue-masters.mjs';
 
 const litres = value => Number(value).toLocaleString('en-IN', { maximumFractionDigits: 2 }) + ' L';
 const reading = value => Number(value).toLocaleString('en-IN', { maximumFractionDigits: 2 });
@@ -13,7 +13,7 @@ const two = value => Math.round(value * 100) / 100;
 // The other fills of a vehicle before and after a place in time (a date, then the order they were made that day), oldest first.
 export const inOrder = (a, b) => String(a.day).localeCompare(String(b.day)) || String(a.created ?? '').localeCompare(String(b.created ?? ''));
 export function fillsAround(rows, { id, key, day, created }) {
-  const fills = rows.filter(row => row.id !== id && row.status === 'Posted' && isFuelIssue(row) && plate(row.data.vehicle) === key).sort(inOrder);
+  const fills = rows.filter(row => row.id !== id && inBooks(row) && isFuelIssue(row) && plate(row.data.vehicle) === key).sort(inOrder);
   const isBefore = row => row.day < day || (row.day === day && String(row.created ?? '') <= String(created ?? ''));
   return { earlier: fills.filter(isBefore), later: fills.filter(row => !isBefore(row)) };
 }
@@ -58,7 +58,7 @@ export function fuelIssueRules(d, c) {
   const shift = shiftOf({ data: d });
   let secondFill;
   if (shift) {
-    const before = c.all.filter(row => row.id !== doc.id && row.status === 'Posted' && isFuelIssue(row) && plate(row.data.vehicle) === key && row.day === doc.day && shiftOf(row) === shift)
+    const before = c.all.filter(row => row.id !== doc.id && inBooks(row) && isFuelIssue(row) && plate(row.data.vehicle) === key && row.day === doc.day && shiftOf(row) === shift)
       .sort((a, b) => String(a.created ?? '').localeCompare(String(b.created ?? '')));
     if (before.length) {
       // A second filling in the same shift is saved without asking for a reason; the earlier filling is kept on it for review.

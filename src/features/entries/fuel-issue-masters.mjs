@@ -35,6 +35,9 @@ export const isFuelIssueData = (type, data) => type === 'E11' && Boolean(data) &
 export const isFuelIssue = doc => isFuelIssueData(doc?.type, doc?.data);
 
 // Vehicle numbers are matched without spaces, dashes or case: "v 335", "V-335" and "V335" are one vehicle.
+// A supervisor's fuel issue waits in this status until the office posts it. It already holds its litres and readings.
+export const pendingPosting = 'Pending posting';
+export const inBooks = doc => doc.status === 'Posted' || doc.status === pendingPosting;
 export const plate = value => String(value ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 const clean = value => String(value ?? '').trim();
 
@@ -147,7 +150,7 @@ export function shiftRow(doc) {
   return { id: doc.id, no: formatIndentNumber(doc.number), at: doc.created, time: d.time ?? '', loc: d.location, date: doc.day, shift: d.shift,
     veh: d.vehicle, drv: d.driver, kmr: d.kmr ?? null, hmr: d.hmr ?? null, run: run.join(' · '), avg: avg.join(' · '), qty: d.litres,
     rate: r.rate ?? null, amount: r.value ?? null, store: d.storage,
-    ov: d.override ? true : undefined, rm: d.remarks ?? '', source: d.source, voucher: r.voucher ? { id: r.voucher.id, no: r.voucher.number } : null };
+    pending: doc.status === pendingPosting ? true : undefined, ov: d.override ? true : undefined, rm: d.remarks ?? '', source: d.source, scanned: d.source === 'Scan & Review' ? true : undefined, voucher: r.voucher ? { id: r.voucher.id, no: r.voucher.number } : null };
 }
 
 // What is checked against the masters before an entry is saved, and the vehicle number as the Equipment Master writes it.

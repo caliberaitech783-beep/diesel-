@@ -407,7 +407,8 @@ dialog.dup-card::backdrop{background:#0b1f3a66}
 .fir #grid thead th{white-space:nowrap}.fir #grid th.csn{text-align:center}
 
 /* Posted cards link beside the two ways in, and the manual view of a read card. */
-.fir .pages .pages-link{margin-left:auto;align-self:center;padding:0 12px;color:var(--blue);font-weight:600;font-size:13px;text-decoration:none}
+.fir .fi-posted{color:var(--label)}
+.fir .pages .pages-link{align-self:center;padding:0 12px;color:var(--blue);font-weight:600;font-size:13px;text-decoration:none}
 .fir #bView{margin-left:8px}.fir #bView[aria-pressed=true]{background:var(--navybg);color:#fff;border-color:var(--navybg)}
 .fir .mview{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:12px;padding:12px 16px}
 .fir .mv-card{border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--card)}

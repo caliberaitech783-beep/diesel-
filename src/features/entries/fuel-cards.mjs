@@ -18,10 +18,11 @@ const average = r => [r.kmPerLitre !== undefined ? fmt(r.kmPerLitre, 2) + ' km/L
 const SHEET_CHECKS = ['Opening + Received = Balance + Issued', 'Pump meter (Closing − Opening) = Issued', 'Total of entries = Issued', 'Entries total = Pump meter'];
 
 // Every posted card, newest first.
-export function postedCards(rows) {
+// A card a supervisor scanned is not among them until it is posted; `waiting` finds it as well.
+export function postedCards(rows, { waiting = false } = {}) {
   const cards = new Map();
   for (const doc of rows ?? []) {
-    if (doc.type !== 'E11' || !doc.data?.register || ['Draft', 'Superseded', 'Rejected'].includes(doc.status)) continue;
+    if (doc.type !== 'E11' || !doc.data?.register || ['Draft', 'Superseded', 'Rejected', ...(waiting ? [] : ['Pending posting'])].includes(doc.status)) continue;
     const sheet = sheetOf(doc), ref = sheet.ref;
     if (!ref) continue;
     const card = cards.get(ref) ?? { ref, sheet, day: doc.day, shift: doc.data.shift, location: doc.data.location, bowser: sheet.bowser || doc.data.storage,

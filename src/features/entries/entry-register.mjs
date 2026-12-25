@@ -42,7 +42,7 @@ export function indentStage(row, sources) {
 
 // "Waiting" gathers everything that waits on someone: an indent saved for sanction, an entry awaiting approval, a
 // payment awaiting Treasury.
-export const waiting = 'Waiting', waitingStates = ['Awaiting approval', 'Saved', 'Awaiting Treasury', 'Requested'];
+export const waiting = 'Waiting', waitingStates = ['Awaiting approval', 'Saved', 'Awaiting Treasury', 'Requested', 'Pending posting'];
 
 // A register may be narrowed to one location: the regional office its site sits under, or the location an entry names.
 export const locationFilter = value => locations.some(location => location.name === value) ? value : '';

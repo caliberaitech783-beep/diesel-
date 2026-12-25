@@ -329,6 +329,10 @@ function check(r) {
   const veh = r.eq ? findVeh(r.eq) : null; r.down = veh?.down ? 'Breakdown · OTP needed' : ''; r.downNote = veh?.downNew ? 'Breakdown under 24 hrs · no OTP' : '';
   if (r.down) w.push(r.down);
   if (r.low.size) w.push('Hard to read');
+  // The same filling may already be entered by hand. One still waiting with the same litres is posted from this card.
+  { const same = r.eq ? ENTRIES.filter(e => !e.scanned && plate(e.veh) === plate(r.eq) && e.date === $('h_date').value && e.shift === $('h_shift').value) : [], twin = same.find(e => e.pending && D.mayPost !== false && Math.abs(e.qty - q) <= 0.01 && e.store === $('h_bowser').value);
+    r.twin = twin ? 'Matches the waiting entry ' + twin.no : '';
+    if (!twin && same.length) w.push('Already entered this shift: ' + same.map(e => fmt(e.qty, 0) + ' L (' + e.no + ')').join(', ')); }
   if (!r.time) w.push('Time missing');
   r.run = !isNaN(m) && L.kmr != null && m > L.kmr ? { v: m - L.kmr, u: 'km' } : (!isNaN(h) && L.hmr != null && h > L.hmr ? { v: h - L.hmr, u: 'hr' } : null);
   r.avg = r.run && q > 0 ? (r.run.u === 'km' ? { v: r.run.v / q, u: 'km/L' } : { v: q / r.run.v, u: 'L/hr' }) : null;
@@ -368,7 +372,7 @@ function writeRemark(title, why, before = '') {
 function rowHtml(r, i) {
   const c = k => r.low.has(k) ? ' low' : '';
   const st = { err: '<span class="st err">Fix</span>', warn: '<span class="st warn">Check</span>', ok: '<span class="st ok">OK</span>', done: '<span class="st done">Reviewed</span>' }[r.state];
-  const why = r.override ? 'Accepted: ' + r.override + ' (' + r.problems.join(', ') + ')' : [...r.problems, ...(r.verified ? [] : r.warns.filter(x => x !== r.down)), ...(r.downNote ? [r.downNote] : [])].join(' · ');
+  const why = r.override ? 'Accepted: ' + r.override + ' (' + r.problems.join(', ') + ')' : [...r.problems, ...(r.verified ? [] : r.warns.filter(x => x !== r.down)), ...(r.downNote ? [r.downNote] : []), ...(r.twin ? [r.twin] : [])].join(' · ');
   return `<tr data-i="${r.id}" class="${r.state === 'err' ? 'r-err' : ''}">
    <td class="idx">${i}</td>
    <td class="csn${c('sn')}"><input data-k="sn" value="${esc(r.sn ?? '')}" placeholder="—" aria-label="Card serial number"></td>
@@ -491,7 +495,9 @@ async function postCard({ quiet = false } = {}) {
     $('t2').classList.add('done'); $('t2').classList.remove('on', 'ready'); $('t3').classList.add('done', 'on'); $('t3s').textContent = 'Posted · ' + posted.at;
     try { localStorage.removeItem(DKEY); } catch { /* nothing kept */ }
     summary(); toast(`Posted ${done.count} entries · ${fmt(done.litres, 0)} L issued from bowser ${$('h_bowser').value}`);
-    if (done.ref) { $('t3s').innerHTML = esc('Posted · ' + posted.at) + ` · <a href="/entries/fuel-issue/card/${esc(done.ref)}" target="_blank" rel="noopener">View card</a> · <a href="/entries/fuel-issue/card/${esc(done.ref)}.pdf">PDF</a>`; }
+    if (done.held) toast(`Sent ${done.count} entries for posting · ${fmt(done.litres, 0)} L. The office posts them from Pending for Posting.`, true);
+    else if (done.matched) toast(`Posted ${done.count} entries. ${done.matched} of them were already waiting and were not added twice.`, true);
+    if (done.ref) { $('t3s').innerHTML = esc((done.held ? 'Sent for posting · ' : 'Posted · ') + posted.at) + ` · <a href="/entries/fuel-issue/card/${esc(done.ref)}" target="_blank" rel="noopener">View card</a> · <a href="/entries/fuel-issue/card/${esc(done.ref)}.pdf">PDF</a>`; }
     if (current) {
       current.status = 'posted'; current.posted = posted; current.snap = null; renderBatch();
       const next = batch.find(item => ['ready', 'duplicate', 'open', 'reviewed'].includes(item.status));
@@ -507,7 +513,7 @@ function renderManual() {
   box.hidden = false;
   box.innerHTML = R.map((r, i) => { const v = findVeh(r.eq), L = lastOf(r.eq, $('h_date').value), tone = { err: 'err', warn: 'warn', ok: 'ok', done: 'done' }[r.state] ?? 'ok';
     return `<article class="mv-card ${tone}" data-i="${r.id}"><header><b>${i + 1}</b><span>Card S.No. ${esc(r.sn || '—')}</span><span class="st ${tone === 'done' ? 'done' : tone}">${{ err: 'Fix', warn: 'Check', ok: 'OK', done: 'Reviewed' }[tone]}</span>${r.down ? `<span class="st err">${r.down}</span>` : ''}
-      <small>${esc([...(r.problems ?? []), ...(r.verified ? [] : (r.warns ?? []).filter(x => x !== r.down)), ...(r.downNote ? [r.downNote] : [])].join(' · '))}</small></header>
+      <small>${esc([...(r.problems ?? []), ...(r.verified ? [] : (r.warns ?? []).filter(x => x !== r.down)), ...(r.downNote ? [r.downNote] : []), ...(r.twin ? [r.twin] : [])].join(' · '))}</small></header>
       <div class="mv-grid"><label>Vehicle No.<input data-k="eq"${r.down ? ' class="veh-down"' : ''} value="${esc(r.eq)}" list="eqList"></label><label>Time<input data-k="time" value="${esc(r.time)}" placeholder="hh:mm"></label>
       <label>Operator / Driver<input data-k="op" value="${esc(r.op)}"${drvList}></label><label>HMR (Closing)<input data-k="hmr" type="number" step="any" min="0" value="${esc(r.hmr)}"></label>
       <label>KMR (Closing)<input data-k="kmr" type="number" step="any" min="0" value="${esc(r.kmr)}"></label><label>Diesel Quantity (L)<input data-k="qty" type="number" step="any" min="0" value="${esc(r.qty)}"></label></div>
@@ -781,14 +787,15 @@ async function mSave(andNew) {
   if (!isNaN(r.kmr)) data.kmr = r.kmr; if (!isNaN(r.hmr)) data.hmr = r.hmr; if ($('m_rm').value.trim()) data.remarks = $('m_rm').value.trim();
   { const cmr = num($('m_cmr').value); if (!isNaN(cmr)) data.closingMeter = cmr; }
   if (!$('m_twiceF').hidden && $('m_twice').value) data.secondFillReason = $('m_twice').value;
-  if (globalThis.confirmSave && !(await globalThis.confirmSave(`Save ${fmt(q, 0)} L to ${v.no}?`))) return;
+  if (globalThis.confirmSave && !(await globalThis.confirmSave(`${EDIT?.pending && D.mayPost ? 'Post' : D.mayPost === false ? 'Send for posting' : 'Save'} ${fmt(q, 0)} L to ${v.no}?`))) return;
   saving = true; ['mSave', 'mSaveNew'].forEach(id => $(id).disabled = true);
   try {
     const id = EDIT?.id ?? uuid(), body = { actor, type: 'E11', action: 'Submit', rev: EDIT?.rev ?? 0, day: $('m_date').value, data, ...(EDIT ? { reopen: true } : {}) };
     const done = await withBreakdownOtp(otp => send('/entries/record/' + id, { ...body, ...otp }), v.no);
-    if (EDIT) { location.assign(done.url); return; }
+    if (EDIT) { location.assign(EDIT.pending ? '/entries/fuel-issue/pending' : done.url); return; }
     const e = done.entry;
     sto.stock = +(sto.stock - q).toFixed(2); takeFifo(sto, q);
+    if (e.pending) $('fpCount').textContent = Number($('fpCount').textContent) + 1;
     ENTRIES.unshift(e); mLastNo = { no: e.no, at: stamp(e.at), voucher: e.voucher }; renderList(e.no); mDocs();
     // Saved quietly: the entry appears at the top of Entries This Shift, with no pop-up.
     if (andNew) { mClear(true); mLastNo = null; mDocs(); $('m_veh').focus(); } else showSto();
@@ -812,7 +819,7 @@ function twice() {
 }
 function renderList(newNo) { twice(); const L = ENTRIES.filter(inShift);
   $('m_listSub').textContent = $('m_loc').value ? `${$('m_loc').value} · ${dmy($('m_date').value)} · ${mShift}` : '';
-  $('mRows').innerHTML = L.length ? L.map(e => `<tr class="${e.no === newNo ? 'newrow' : ''}"><td class="t"><b class="no">${esc(e.no)}</b></td><td class="t">${esc(e.time || (e.at ? stamp(e.at).split(' ').slice(1).join(' ') : ''))}</td><td class="t">${esc(e.veh)}</td><td class="t">${esc(e.drv || '—')}</td>
+  $('mRows').innerHTML = L.length ? L.map(e => `<tr class="${e.no === newNo ? 'newrow' : ''}"><td class="t"><b class="no">${esc(e.no)}</b>${e.pending ? '<br><span class="st warn">Pending</span>' : ''}</td><td class="t">${esc(e.time || (e.at ? stamp(e.at).split(' ').slice(1).join(' ') : ''))}</td><td class="t">${esc(e.veh)}</td><td class="t">${esc(e.drv || '—')}</td>
      <td class="t n">${[e.kmr != null ? fmt(e.kmr, 1) + ' km' : '', e.hmr != null ? fmt(e.hmr, 1) + ' hr' : ''].filter(Boolean).join(' · ')}</td><td class="t n">${esc(e.run || '—')}</td><td class="t n">${esc(e.avg || '—')}</td><td class="t n"><b>${fmt(e.qty, 0)}</b></td><td class="t n">${e.rate == null ? '—' : fmt(e.rate)}</td><td class="t n">${e.amount == null ? '—' : fmt(e.amount)}</td><td class="t">${esc(e.rm || '—')}</td><td class="t">${esc(e.store)}</td></tr>`).join('')
     : '<tr class="empty"><td colspan="12">No entries saved for this shift yet</td></tr>';
   $('m_foot').innerHTML = `This shift: <b>${L.length}</b> entries · <b>${fmt(L.reduce((a, e) => a + e.qty, 0), 0)} L</b> issued · <b>₹ ${fmt(L.reduce((a, e) => a + (e.amount || 0), 0))}</b>`; }
@@ -834,14 +841,14 @@ document.addEventListener('keydown', e => { if (root.classList.contains('manual'
 if (!VEH.length) toast('Diesel has no copy of the Equipment Master from Pulse yet. Open Master Data, then Equipment Master, once, then reopen this page.', true);
 showSto(); calc(); renderList();
 // The page opens on Manual Entry; Scan & Review is the other tab.
-setPage('manual');
+setPage(!EDIT && location.hash === '#scan' ? 'scan' : 'manual');
 if (EDIT) {
   const d = EDIT.data, set = (id, value) => { $(id).value = value ?? ''; };
   root.classList.add('editing');
   $('m_loc').value = d.location ?? ''; $('m_date').value = EDIT.day; if (d.shift) setShift(d.shift);
   set('m_veh', d.vehicle); set('m_drv', d.driver); set('m_kmr', d.kmr); set('m_hmr', d.hmr); set('m_qty', d.litres); set('m_cmr', d.closingMeter); set('m_rm', d.remarks);
   pickSto(storesAt(d.location).find(s => s.code === d.storage) ?? null); onVehicle(); set('m_drv', d.driver); driverNote(); calc(); renderList(); mDocs();
-  $('mSave').textContent = 'Save changes'; $('mSave').classList.add('primary');
+  $('mSave').textContent = EDIT.pending && D.mayPost ? 'Save & Post' : 'Save changes'; $('mSave').classList.add('primary');
   $('mClear').textContent = 'Cancel'; $('mClear').onclick = () => location.assign('/entries/record/' + EDIT.id);
 }
 }

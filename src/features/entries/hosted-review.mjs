@@ -25,7 +25,7 @@ import { createPulseMasterStore } from '../pulse-masters/pulse-master-store.mjs'
 import { readEntrySiteDirectory } from './entry-site-directory.mjs';
 import { indentRequester } from './indent-requester.mjs';
 import { siteContextChoice } from './site-selection.mjs';
-import { siteLock } from './site-lock.mjs';
+import { isSupervisor, siteLock } from './site-lock.mjs';
 
 const profiles = new Set([...roles.map(roleKey), 'entry-deputy']);
 // Until a site is picked, a person works in their own Pulse site: the Employee Master's, else the first one ticked for them.
@@ -170,6 +170,8 @@ export function registerHostedReview(app, { directory, publicOrigin, getProfile,
         site:String(profile.employeeSite??'').trim(),sites:Array.isArray(profile.pulseSites)?profile.pulseSites.map(String):[]};
       // A Diesel administrator may delete any Delivery / Diversion Schedule, not only their own.
       req.dieselActor.admin=isAdmin?.(profile)===true;
+      // A supervisor's vehicle fuel issue waits for the office to post it.
+      req.dieselActor.supervisor=!req.dieselActor.admin&&isSupervisor(profile,employeeOf(profile));
       // The Vehicle fuel issue form offers the Equipment and Driver Masters from Pulse. They are read only when a page asks.
       if (readFleet) req.readFleet = recent => readFleet(req, recent);
       if (['/new/E1','/new/E2','/new/E3','/new/E11'].includes(req.path) || req.path.startsWith('/record/')) {

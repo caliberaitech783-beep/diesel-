@@ -146,7 +146,8 @@ function setupBell(bell) {
     bell.hidden = false;
     bell.querySelector('#pending-count').textContent = waiting.total ? String(waiting.total) : '';
     bell.title = waiting.total ? waiting.approvals + ' approvals to give · ' + waiting.returned + ' returned to you' + (waiting.transfers ? ' · ' + waiting.transfers + ' Inter Unit Transfer' + (waiting.transfers === 1 ? '' : 's') + ' waiting for you' : '') : 'Nothing is waiting for you';
-    if (!waiting.approvals && !waiting.transfers && waiting.returned) bell.href = '/entries?status=Returned';
+    if (waiting.fuel) { bell.title += ' · ' + waiting.fuel + ' fuel issue' + (waiting.fuel === 1 ? '' : 's') + ' to post'; if (!waiting.approvals && !waiting.transfers) bell.href = '/entries/fuel-issue/pending'; }
+    else if (!waiting.approvals && !waiting.transfers && waiting.returned) bell.href = '/entries?status=Returned';
   }).catch(() => {});
   check(); setInterval(() => { if (!document.hidden) check(); }, 60000);
 }

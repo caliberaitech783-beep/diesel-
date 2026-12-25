@@ -19,7 +19,7 @@ const dayGap = (a, b) => Math.abs(Date.parse(a) - Date.parse(b)) / 864e5;
 export function postedCards(rows) {
   const cards = new Map();
   for (const doc of rows) {
-    if (doc.type !== 'E11' || doc.status !== 'Posted' || doc.data?.source !== 'Scan & Review') continue;
+    if (doc.type !== 'E11' || !['Posted', 'Pending posting'].includes(doc.status) || doc.data?.source !== 'Scan & Review') continue;
     const sheet = sheetOf(doc); if (!sheet.ref) continue;
     const card = cards.get(sheet.ref) ?? { ref: sheet.ref, fingerprint: sheet.cardHash ?? '', day: doc.day, shift: doc.data.shift ?? '', bowser: plate(doc.data.storage ?? sheet.bowser),
       by: doc.data.reviewedBy ?? doc.createdBy ?? '', at: doc.created ?? '', docs: [], lines: [] };

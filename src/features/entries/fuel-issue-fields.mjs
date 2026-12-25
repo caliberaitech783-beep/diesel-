@@ -33,7 +33,7 @@ export function fuelIssuePage(actor, data) {
   // Two ways in: Scan & Review of a shift's stock card, and Manual Entry. The page opens on Manual Entry.
   return `<div class="fir manual" id="fir" data-actor="${esc(actor.actionContext ?? actor.id)}">
 <script type="application/json" id="fir-data">${json(page)}</script>
-<div class="pages" id="pages" role="tablist" aria-label="Entry method"><button type="button" role="tab" data-p="scan" aria-selected="false" title="Scan or photograph the shift's stock card">📷 Scan &amp; Review</button><button type="button" role="tab" class="on" data-p="manual">✎ Manual Entry</button><a class="pages-link" href="/entries/fuel-issue/cards">▤ Posted cards &amp; vehicle search</a></div>
+<div class="pages" id="pages" role="tablist" aria-label="Entry method"><button type="button" role="tab" data-p="scan" aria-selected="false" title="Scan or photograph the shift's stock card">📷 Scan &amp; Review</button><button type="button" role="tab" class="on" data-p="manual">✎ Manual Entry</button><a class="pages-link" href="/entries/fuel-issue/pending">⏳ Pending for Posting <b id="fpCount">${Number(data.waiting) || 0}</b></a><a class="pages-link" href="/entries/fuel-issue/cards">▤ Posted cards &amp; vehicle search</a></div>
 
 <div id="scanPage">
 <nav class="track" aria-label="Steps">
@@ -169,8 +169,8 @@ export function fuelIssuePage(actor, data) {
   <div class="panel-foot" id="manFoot">
    <span class="foot-note" id="m_foot"></span><span class="grow"></span>
    <button class="btn" type="button" id="mClear">Clear</button>
-   <button class="btn" type="button" id="mSave">Save</button>
-   <button class="btn primary" type="button" id="mSaveNew">Save &amp; New</button>
+   <button class="btn" type="button" id="mSave">${data.mayPost === false ? 'Send for Posting' : 'Save'}</button>
+   <button class="btn primary" type="button" id="mSaveNew">${data.mayPost === false ? 'Send &amp; New' : 'Save &amp; New'}</button>
   </div>
  </div>
 
@@ -198,7 +198,8 @@ export function fuelIssueView(doc) {
   const last = [r.lastKmr !== undefined ? fmt(r.lastKmr, 1) + ' km' : '', r.lastHmr !== undefined ? fmt(r.lastHmr, 1) + ' hr' : ''].filter(Boolean).join(' · ') || '—';
   // A draft has taken no stock and has no voucher, whatever was worked out for it before.
   const draft = doc.status === 'Draft', lots = draft ? [] : r.lots ?? [];
-  return `<div class="fir fir-view">${draft ? '<p class="fi-draft" role="status"><b>Draft · not posted.</b> No stock is taken and there is no voucher. Press Edit / Delete, then Edit, and save it to post it.</p>' : ''}
+  const waiting = doc.status === 'Pending posting';
+  return `<div class="fir fir-view">${waiting ? '<p class="fi-draft" role="status"><b>Pending for posting.</b> The litres are held in the bowser’s stock. The voucher is made when the office posts it from <a href="/entries/fuel-issue/pending">Pending for Posting</a>.</p>' : ''}${doc.postedBy ? `<p class="fi-draft fi-posted">Made by ${esc(doc.createdBy ?? '—')} · Posted by ${esc(doc.postedBy.by || '—')} · ${esc(when(doc.postedBy.at))}</p>` : ''}${draft ? '<p class="fi-draft" role="status"><b>Draft · not posted.</b> No stock is taken and there is no voucher. Press Edit / Delete, then Edit, and save it to post it.</p>' : ''}
   <div class="panel mform"><div class="panel-head"><h2>Diesel Issue Entry</h2><span class="sub">${esc(d.source ?? '')}${d.reviewedBy ? ' · Reviewed by ' + esc(d.reviewedBy) : ''}</span></div><div class="panel-body">
    <div class="msec"><div class="mh"><i>1</i>Entry Details</div><div class="fgrid">${box('Location', d.location)}${d.documentType ? box('Document Type', d.documentType) : ''}${box('Posting Date', dmy(doc.day))}${box('Shift', d.shift)}${box('Time', d.time)}</div></div>
    <div class="msec"><div class="mh"><i>2</i>Vehicle Details</div><div class="fgrid">${box('Vehicle No.', d.vehicle)}${box('Driver Name', d.driver)}${box('KMR (Closing)', figure(d.kmr))}${box('HMR (Closing)', figure(d.hmr))}

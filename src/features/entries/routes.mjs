@@ -6,6 +6,7 @@ import { debitNoteChoices } from './debit-note.mjs';
 import { transferOpenTo } from './site-transfer.mjs';
 import { partyLedger } from '../payment-advice/party-ledger.mjs';
 import { paymentAdvicePdf } from '../payment-advice/payment-advice-pdf.mjs';
+import { pendingPage, pendingRows } from './fuel-pending.mjs';
 import { recordActionTools } from './record-actions.mjs';
 import { indentCloseTools } from './indent-close.mjs';
 import { documentReferences } from './document-references.mjs';
@@ -71,7 +72,7 @@ import { dayBefore } from './entry-rules.mjs';
 import { siteKey } from './transfer-stock.mjs';
 import { ledgerPage } from './ledger-page.mjs';
 import { personById } from './assets/driver-ids.js';
-import { peopleById, fuelIssueDefinition, isFuelIssueData, isFuelIssue, fleetVehicles, driverNames, fuelLocations, fuelStorages, lastReadings, nextReadings, shiftRow, checkFuelIssue, tankCapacities, plate } from './fuel-issue-masters.mjs';
+import { peopleById, fuelIssueDefinition, isFuelIssueData, isFuelIssue, fleetVehicles, driverNames, fuelLocations, fuelStorages, lastReadings, nextReadings, pendingPosting, shiftRow, checkFuelIssue, tankCapacities, plate } from './fuel-issue-masters.mjs';
 import { masterRows } from './live-masters.mjs';
 import { accountBankRows } from './diesel-rates.mjs';
 import { createRemoteApproval } from './remote-approval.mjs';
@@ -284,7 +285,10 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
   };
   router.get('/shell-parts.html',(req,res)=>res.set('Cache-Control','no-store').type('html').send(shellParts(req.dieselActor)));
   // `who` names the person signed in, so what they have seen is remembered for them whatever page or site they open.
-  router.get('/pending.json',(req,res)=>res.set('Cache-Control','no-store').json({...waitingFor(req.dieselActor),who:String(req.dieselActor.login??req.dieselActor.id??'')}));
+  router.get('/pending.json',(req,res)=>{
+    const work=waitingFor(req.dieselActor), fuel=fuelForm(req.dieselActor)&&mayPostFuel(req,req.dieselActor)?waitingFuel(req.dieselActor).length:0;
+    res.set('Cache-Control','no-store').json({...work,fuel,total:work.total+fuel,who:String(req.dieselActor.login??req.dieselActor.id??'')});
+  });
   // Search box: saved entries by number, supplier, vehicle or entry name, across the sites this person may open.
   // A module not ticked for this person in Pulse is left out of the search, the records lists, their counts and exports.
   const mayOpenType=(req,type)=>!req.dieselRights || partAllowed(req.dieselRights,partForUrl('/entries/type/'+type));
@@ -448,6 +452,12 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
   // The live site stock workspace keeps its earlier form.
   // A stock card is filed under the location on it, so cards are looked for at every site this person may open.
   const everySite=actor=>recordsOf(actor,[...new Set([actor.site,...openSites(actor).map(([site])=>site)])]);
+  // Who posts vehicle fuel issues: the office, with the Edit right for them in Pulse. What a supervisor makes, or anyone
+  // without that right, waits in Pending for Posting.
+  const mayEditFuel = req => !req.dieselRights||actionAllowed(req.dieselRights,partForUrl('/entries/type/E11'),'Edit');
+  const mayPostFuel = (req,actor) => actor.admin===true||(actor.supervisor!==true&&mayEditFuel(req));
+  const fuelSites = actor => [...new Set([actor.site,...openSites(actor).map(([site])=>site)])];
+  const waitingFuel = actor => { const sites=fuelSites(actor); return store.pendingFuel().filter(doc=>sites.includes(doc.site)); };
   const fuelForm = actor => !actor.siteEntryTypes && allowedType('E11') && mayStartEntry(actor,byId.E11);
   const fleetOf = async (req,recent) => {
     try { return (await (req.readFleet ? req.readFleet(recent) : readFleet?.(recent))) ?? {equipment:[],drivers:[]}; }
@@ -472,11 +482,12 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
       storages:Object.fromEntries(locations.map(location=>[location,fuelStorages(location,stock)])), older:lastReadings(issues.filter(doc=>doc.day<week)),
       ...(edit?{last:lastReadings(before),next:nextReadings((kept=>issues.filter(doc=>!kept.has(doc)))(new Set(before)))}:{}),
       entries:issues.filter(doc=>doc.day>=week).map(shiftRow), reading:stockCardAi.enabled, today,
-      ...(edit?{edit:{id:edit.id,rev:edit.rev,day:edit.day,no:formatIndentNumber(edit.number),at:edit.created,by:edit.createdBy??'',data:edit.data}}:{}) };
+      ...(edit?{edit:{id:edit.id,rev:edit.rev,day:edit.day,no:formatIndentNumber(edit.number),at:edit.created,by:edit.createdBy??'',data:edit.data,pending:edit.status===pendingPosting}}:{}),
+      mayPost:mayPostFuel(req,a), waiting:waitingFuel(a).length };
   }
   // The form of a saved fuel issue opens only for someone who may save it: the Bowser operator role of its site, with the
   // right to edit, and an entry nothing else holds.
-  const mayEditFuelIssue=(req,doc,a)=>isFuelIssue(doc)&&['Posted','Draft'].includes(doc.status)&&a.site===doc.site&&fuelForm(a)
+  const mayEditFuelIssue=(req,doc,a)=>isFuelIssue(doc)&&['Posted','Draft',pendingPosting].includes(doc.status)&&a.site===doc.site&&fuelForm(a)
     &&(!req.dieselRights||actionAllowed(req.dieselRights,partForUrl('/entries/type/E11'),'Edit'))&&!store.editRefusal(doc.id,a,{admin:a.admin===true});
   router.get('/new/E11',async (req,res,next)=>{
     const a=req.dieselActor;
@@ -562,11 +573,16 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
           return res.status(409).json({otpRequired:true,error:are+' under breakdown in BDMS for more than 24 hours. An OTP was sent on Telegram to '+approvers.map(person=>person.name).join(', ')+'. Enter it to post this card.'});
         }
       }
-      const saved=[];
+      const saved=[], matched=new Set(), hold=!mayPostFuel(req,a);
       db.exec('BEGIN IMMEDIATE');
       try {
         for (const [index,data] of prepared.entries()) {
-          try { saved.push(store.write(randomUUID(),a,{type:'E11',action:'Submit',rev:0,day:req.body.day,data})); }
+          try {
+            // A line a supervisor already entered by hand, still waiting, is posted from the card instead of being added twice.
+            const twin=hold?null:store.pendingFuel().find(doc=>!matched.has(doc.id)&&doc.site===a.site&&doc.day===req.body.day&&doc.data?.source!=='Scan & Review'&&doc.data?.shift===data.shift&&doc.data?.storage===data.storage&&plate(doc.data?.vehicle)===plate(data.vehicle)&&Math.abs(Number(doc.data?.litres)-Number(data.litres))<=0.01);
+            if (twin) matched.add(twin.id);
+            saved.push(store.write(twin?.id??randomUUID(),a,{type:'E11',action:'Submit',rev:twin?.rev??0,day:req.body.day,hold,...(twin?{reopen:true}:{}),data:twin?{...twin.data,...data}:data}));
+          }
           catch (error) { throw Error(named(index,data)+error.message+' Nothing on this card was posted.'); }
         }
         // The scan of the card is kept with it (up to four pages), so the posted card can be viewed and exported with it.
@@ -580,7 +596,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
         breakdownOtps.delete(otpKey);
       } catch (error) { db.exec('ROLLBACK'); throw error; }
       res.json({ref,count:saved.length,litres:saved.reduce((sum,doc)=>sum+doc.data.litres,0),first:formatIndentNumber(saved[0].number),
-        last:formatIndentNumber(saved.at(-1).number),at:saved.at(-1).created,entries:saved.map(shiftRow)});
+        last:formatIndentNumber(saved.at(-1).number),at:saved.at(-1).created,entries:saved.map(shiftRow),held:hold,matched:matched.size});
     } catch (error) { res.status(422).json({error:error.message}); }
   });
   // The name behind an employee ID that the page's own Driver Master list does not have.
@@ -591,7 +607,32 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
   });
   // Posted stock cards: the list with a vehicle search, one card with its scan and review, the card as a PDF, a scan page.
   const cardScans=ref=>db.prepare("SELECT name,mime,bytes FROM entry_review_files WHERE doc=? ORDER BY rowid").all('card:'+ref);
-  const cardOf=(a,ref)=>postedCards(everySite(a)).find(card=>card.ref===ref);
+  const cardOf=(a,ref)=>postedCards(everySite(a),{waiting:true}).find(card=>card.ref===ref);
+  // Pending for Posting: what the supervisors made, for the office to check, correct and post.
+  router.get('/fuel-issue/pending',async (req,res,next)=>{
+    const a=req.dieselActor;
+    if (!allowedType('E11')) return res.sendStatus(404);
+    try {
+      const fleet=await fleetOf(req,true), vehicles=fleetVehicles(fleet.equipment,fleet.drivers,tankCapacities(masterRows('cost-centre-vehicle-master')));
+      const waiting=waitingFuel(a).length, rows=waiting?pendingRows(store.everyEntry(),{sites:fuelSites(a),vehicles,today:a.businessDay??store.dayFor(a.site)}):[];
+      res.set('Cache-Control','no-store').send(shellPage('Pending for Posting',a,'E11','/entries/type/E11',pendingPage(a,rows,{mayPost:fuelForm(a)&&mayPostFuel(req,a),mayEdit:fuelForm(a)&&mayEditFuel(req)})));
+    } catch (error) { next(error); }
+  });
+  router.post('/fuel-issue/post',express.json({limit:'100kb'}),(req,res)=>{
+    const a=req.dieselActor, items=req.body?.items;
+    if (req.body?.actor!==(a.actionContext ?? a.id)) return res.status(403).json({error:'This page was opened under another site or role. Refresh the page and try again.'});
+    if (!fuelForm(a)||!mayPostFuel(req,a)) return res.status(403).json({error:'Your login cannot post vehicle fuel issues. The office posts them: it needs the Edit right for Vehicle fuel issue in Pulse, and a supervisor’s login cannot have it.'});
+    if (!Array.isArray(items)||!items.length||items.length>300) return res.status(422).json({error:'Select 1 to 300 entries to post.'});
+    // Oldest first, so each reading is checked after the one before it is posted. One that is refused stays waiting.
+    const sites=fuelSites(a), wanted=items.map(item=>({...item,doc:store.pendingFuel().find(doc=>doc.id===item?.id)})).sort((x,y)=>String(x.doc?.day).localeCompare(String(y.doc?.day))||String(x.doc?.created).localeCompare(String(y.doc?.created)));
+    const posted=[], kept=[];
+    for (const {id,rev,doc} of wanted) {
+      const number=doc?formatIndentNumber(doc.number):'';
+      if (!doc||!sites.includes(doc.site)) { kept.push({id,number,reason:'It is no longer waiting to be posted. Refresh the page.'}); continue; }
+      try { store.postFuelIssue(id,{...a,site:doc.site},rev); posted.push(id); } catch (error) { kept.push({id,number,reason:error.message}); }
+    }
+    res.json({posted,kept});
+  });
   router.get('/fuel-issue/cards',(req,res)=>{
     const a=req.dieselActor;
     if (!allowedType('E11')) return res.sendStatus(404);
@@ -1104,6 +1145,9 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
       return res.status(422).json({error:'This purchase order is approved or declined by the people on the purchase order approver list.'});
     }
     try {
+      // Whether a fuel issue is posted or waits is decided here, never by the page.
+      delete req.body.hold;
+      if (req.body.type==='E11' && req.body.action==='Submit') req.body.hold=!mayPostFuel(req,actor);
       let writer=actor;
       // A Vehicle fuel issue on the Diesel Issue Register form is checked against the masters first.
       if(req.body.type==='E11' && isFuelIssueData('E11',req.body.data) && ['Submit','Save draft'].includes(req.body.action)) {
@@ -1112,6 +1156,9 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
         let down=breakdownsNeedingOtp(await currentBreakdowns());
         // A vehicle under breakdown in BDMS for more than 24 hours can still be given diesel, but only with an OTP the Indent approvers get on Telegram.
         const listed=vehicles.find(v=>String(v.no).toUpperCase()===String(req.body.data?.vehicle??'').toUpperCase());
+        // The OTP was asked when the supervisor made a waiting entry; posting it for the same vehicle does not ask again.
+        const waitingOne=store.pendingFuel().find(doc=>doc.id===req.params.id);
+        if (waitingOne&&plate(waitingOne.data.vehicle)===plate(req.body.data?.vehicle)) down=[];
         const broken=req.body.action==='Submit'?breakdownOf(req.body.data?.vehicle,down,listed?.reg??''):null;
         if (broken) {
           const otpKey=actor.id+'|'+String(req.body.data.vehicle).toUpperCase(), held=breakdownOtps.get(otpKey), typed=String(req.body.breakdownOtp??'').trim();

@@ -1,5 +1,5 @@
 // Reports on diesel issued to vehicles: the average by shift and by day, consumption over a period, and the issue register.
-import { fuelFills } from './fuel-fills.mjs';
+import { postedFills } from './fuel-fills.mjs';
 import { group, r2, sum, within } from './report-sources.mjs';
 
 const avgText = (unit, run, litres) => !(run > 0) || !(litres > 0) ? null : unit === 'km' ? r2(run / litres) : r2(litres / run);
@@ -27,7 +27,7 @@ export const vehicleReports = [
     note: 'Running is this reading less the vehicle’s previous reading. Full day is the running of both shifts with the litres of both shifts. “Check reading” means a reading is missing, went back, or ran more than is possible, so no average is worked out from it. When several dates are chosen, each vehicle also has a Period total line at the end.',
     cards: rows => { const lines = rows.filter(row => !row.total); return [['Vehicles', new Set(lines.map(row => row.vehicle)).size], ['Litres issued', sum(lines, 'dLitres'), 'L'], ['Lines to check', lines.filter(row => row.note).length]]; },
     build(source, f) {
-      const fills = fuelFills(source).filter(fill => within(fill.date, f)), out = [], totals = [];
+      const fills = postedFills(source).filter(fill => within(fill.date, f)), out = [], totals = [];
       for (const list of group(fills, fill => fill.site + '\u0000' + fill.key).values()) {
         const unit = meterOf(list[0].type, list), first = list[0];
         const line = (some, extra) => { const m = figures(some.filter(fill => fill.shift === 'Morning'), unit), e = figures(some.filter(fill => fill.shift === 'Evening'), unit), d = figures(some, unit);
@@ -49,7 +49,7 @@ export const vehicleReports = [
     totals: ['issues', 'litres', 'value'], note: 'km/L and L/hr use only the fillings with a usable reading; the Note says how many have none.',
     cards: rows => [['Litres issued', sum(rows, 'litres'), 'L'], ['Vehicles', rows.length], ['Issues', sum(rows, 'issues')], ['With readings to check', rows.filter(row => row.note).length]],
     build(source, f) {
-      const fills = fuelFills(source).filter(fill => within(fill.date, f));
+      const fills = postedFills(source).filter(fill => within(fill.date, f));
       return [...group(fills, fill => fill.site + '\u0000' + fill.key).values()].map(list => {
         const km = list.filter(fill => fill.km !== null), hr = list.filter(fill => fill.hr !== null), blank = list.filter(fill => fill.km === null && fill.hr === null).length;
         const kmRun = km.length ? r2(sum(km, 'km')) : null, hrRun = hr.length ? r2(sum(hr, 'hr')) : null;
@@ -62,5 +62,5 @@ export const vehicleReports = [
     filters: ['site', 'shift', 'storage', 'vehicle', 'driver'], columns: [{ key: 'date', label: 'Date', type: 'date' }, { key: 'time', label: 'Time' }, { key: 'number', label: 'Entry No', type: 'doc', id: 'id' }, { key: 'site', label: 'Site' }, { key: 'shift', label: 'Shift' }, { key: 'storage', label: 'Bowser / tank' },
       { key: 'vehicle', label: 'Vehicle' }, { key: 'driver', label: 'Driver' }, { key: 'kmr', label: 'KMR', type: 'n' }, { key: 'hmr', label: 'HMR', type: 'n' }, { key: 'litres', label: 'Litres', type: 'n' }, { key: 'rate', label: 'Rate (₹/L)', type: 'n2' }, { key: 'value', label: 'Value (₹)', type: 'n2' }, { key: 'by', label: 'Made by' }, { key: 'remarks', label: 'Remarks' }],
     totals: ['litres', 'value'], cards: rows => [['Issues', rows.length], ['Litres issued', sum(rows, 'litres'), 'L'], ['Value', sum(rows, 'value'), '₹'], ['Bowsers / tanks used', new Set(rows.map(row => row.site + row.storage)).size]],
-    build: (source, f) => fuelFills(source).filter(fill => within(fill.date, f)).sort((a, b) => a.date.localeCompare(b.date) || a.site.localeCompare(b.site) || b.shift.localeCompare(a.shift) || String(a.time).localeCompare(String(b.time))) },
+    build: (source, f) => postedFills(source).filter(fill => within(fill.date, f)).sort((a, b) => a.date.localeCompare(b.date) || a.site.localeCompare(b.site) || b.shift.localeCompare(a.shift) || String(a.time).localeCompare(String(b.time))) },
 ];

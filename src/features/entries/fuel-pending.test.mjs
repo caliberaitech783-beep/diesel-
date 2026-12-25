@@ -1,0 +1,80 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { once } from 'node:events';
+import test from 'node:test';
+import express from 'express';
+import { openDieselDatabase } from '../../data/database.mjs';
+import { createEntryStore } from './entry-store.mjs';
+import { createEntriesRouter } from './routes.mjs';
+import { businessDay } from './entry-rules.mjs';
+import { roleKey } from './review-masters.mjs';
+
+const day = businessDay(), profile = roleKey('Bowser operator'), at = 'Jayant-' + profile;
+const supervisor = { site: 'Jayant', profile, id: at, requestedBy: 'Ravi Supervisor', supervisor: true }, office = { site: 'Jayant', profile, id: at, requestedBy: 'Asha Office' };
+async function open(t, options = {}) {
+  const db = openDieselDatabase(':memory:'), store = createEntryStore(db);
+  db.prepare('INSERT INTO entry_review_docs VALUES(?,?)').run('grn', JSON.stringify({ id: 'grn', type: 'E7', site: 'Jayant', status: 'Posted', number: 'CMLL/GRN/JOC/26-27/00001', day, created: new Date(Date.parse(day) - 3600e3).toISOString(), rev: 1,
+    data: { receivingSite: 'Jayant OC', storage: [{ storage: 'B13', litres: 1000 }] }, result: { landedRate: 95 } }));
+  const who = { as: supervisor }, app = express(); app.use((req, res, next) => { req.dieselActor = { ...who.as, businessDay: day }; if (who.rights) req.dieselRights = who.rights; next(); });
+  app.use('/entries', createEntriesRouter(db, { readFleet: async () => ({ equipment: [{ door: 'V-335', category: 'Dumper', currentLocation: 'Jayant OC' }, { door: 'T-10', category: 'Excavator', currentLocation: 'Jayant OC' }], drivers: [] }), ...options }));
+  const server = app.listen(0, '127.0.0.1'); await once(server, 'listening'); t.after(async () => { await new Promise(resolve => server.close(resolve)); db.close(); });
+  const origin = 'http://127.0.0.1:' + server.address().port, saved = id => JSON.parse(db.prepare('SELECT document FROM entry_review_docs WHERE id=?').get(id).document);
+  const post = async (path, body) => { const response = await fetch(origin + '/entries' + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ actor: at, ...body }) }); return { ...await response.json(), code: response.status }; };
+  const get = async path => (await fetch(origin + '/entries' + path)).text();
+  const save = (data, id = randomUUID(), extra = {}) => post('/record/' + id, { type: 'E11', action: 'Submit', rev: 0, day, data: { source: 'Manual Entry', location: 'Jayant OC', shift: 'Morning', vehicle: 'V-335', storage: 'B13', litres: 100, kmr: 1000, time: '06:00', ...data }, ...extra }).then(answer => ({ ...answer, id }));
+  return { db, store, who, saved, post, get, save, vouchers: () => store.everyEntry().filter(row => row.type === 'E21' && row.status === 'Posted').length, form: async () => JSON.parse((await get('/new/E11')).match(/id="fir-data">([\s\S]*?)<\/script>/)[1]) };
+}
+
+test('a supervisor’s entry waits with its litres and reading held; the office posts it and the voucher is made', async t => {
+  const { who, saved, post, get, save, vouchers, form } = await open(t);
+  const first = await save({}, undefined, { hold: false }), second = await save({ kmr: 1100, litres: 50, shift: 'Evening' });
+  assert.deepEqual([first.code, first.status, saved(first.id).status, first.entry.pending], [200, 'Pending posting', 'Pending posting', true], 'the page cannot ask for posting');
+  assert.equal(vouchers(), 0); assert.equal(saved(second.id).result.runKm, 100, 'the next entry reads on from the waiting one');
+  const page = await form(); assert.deepEqual([page.storages['Jayant OC'].find(row => row.code === 'B13').stock, page.waiting, page.mayPost], [850, 2, false]);
+  assert.equal((await save({ kmr: 1200, litres: 900 })).code, 422, 'held litres are not issued twice');
+  // The supervisor sees the line but cannot post.
+  const own = await get('/fuel-issue/pending'); assert.match(own, /Your entries wait here/); assert.doesNotMatch(own, /data-fp-post|data-fp-pick/);
+  assert.equal((await post('/fuel-issue/post', { items: [{ id: first.id, rev: 1 }] })).code, 403); assert.equal(vouchers(), 0);
+  who.as = office;
+  const list = await get('/fuel-issue/pending'); assert.match(list, /Pending for Posting <b>2<\/b>/); assert.match(list, /data-fp-post/); assert.doesNotMatch(list, /Return/); assert.match(list, /Ravi Supervisor/);
+  assert.equal(JSON.parse(await get('/pending.json')).fuel, 2);
+  const done = await post('/fuel-issue/post', { items: [{ id: second.id, rev: saved(second.id).rev }, { id: first.id, rev: 99 }] });
+  assert.deepEqual([done.posted, done.kept.length], [[second.id], 1]); assert.match(done.kept[0].reason, /changed after this page was opened/);
+  assert.deepEqual([saved(second.id).status, saved(second.id).postedBy.by, saved(second.id).createdBy, vouchers()], ['Posted', 'Asha Office', 'Ravi Supervisor', 1]);
+  assert.match((await post('/fuel-issue/post', { items: [{ id: second.id, rev: 1 }] })).kept[0].reason, /no longer waiting/); assert.equal(vouchers(), 1);
+  assert.match(await get('/record/' + first.id), /Pending for posting/); assert.match(await get('/record/' + second.id), /Made by Ravi Supervisor · Posted by Asha Office/);
+});
+
+test('the office corrects a wrong entry and it is posted, with the correction in its history', async t => {
+  const { who, saved, post, get, save, vouchers, store } = await open(t);
+  const made = await save({ litres: 100 }); who.as = office;
+  const edit = await post('/record/' + made.id + '/edit', {}); assert.equal(edit.code, 200, edit.error);
+  const form = JSON.parse((await get('/record/' + made.id + '?edit=1')).match(/id="fir-data">([\s\S]*?)<\/script>/)[1]); assert.deepEqual([form.edit.pending, form.mayPost], [true, true]);
+  const fixed = await save({ litres: 90 }, made.id, { rev: saved(made.id).rev, reopen: true });
+  assert.equal(fixed.code, 200, fixed.error); const doc = saved(made.id);
+  assert.deepEqual([doc.status, doc.data.litres, doc.createdBy, doc.postedBy.by, vouchers()], ['Posted', 90, 'Ravi Supervisor', 'Asha Office', 1]);
+  assert.match(store.history(made.id).at(-1).action, /^Posted · Corrected: litres 100 → 90$/);
+  // A posted entry a supervisor changes goes back to wait, and its voucher is taken out.
+  who.as = supervisor; const again = await save({ litres: 80 }, made.id, { rev: doc.rev, reopen: true });
+  assert.deepEqual([again.status, vouchers(), saved(made.id).postedBy], ['Pending posting', 0, undefined]);
+  // A waiting entry can be deleted, and gives its litres back.
+  const removed = await post('/record/' + made.id + '/delete', {}); assert.equal(removed.code, 200, removed.error);
+});
+
+test('without the Edit right an office login’s entries wait too; what the office makes is posted at once', async t => {
+  const { who, save } = await open(t); const part = 'All entries › Vehicle fuel issue';
+  who.as = office; assert.equal((await save({})).status, 'Posted');
+  who.rights = ['All entries', part, part + ' › Create']; assert.equal((await save({ kmr: 1100, shift: 'Evening' })).status, 'Pending posting');
+});
+
+test('a scanned card posts the entry already waiting for the same filling, and a supervisor’s card waits', async t => {
+  const { who, saved, post, get, save, store, vouchers } = await open(t);
+  const waiting = await save({}); const row = extra => ({ location: 'Jayant OC', shift: 'Morning', vehicle: 'V-335', kmr: 1000, storage: 'B13', litres: 100, time: '06:10', group: 'Dumpers', reviewedBy: 'Asha', ...extra });
+  who.as = office;
+  const card = await post('/fuel-issue/register', { day, sheet: { bowser: 'B13', supervisor: 'M' }, rows: [row(), row({ vehicle: 'T-10', kmr: undefined, hmr: 5, litres: 60 })] });
+  assert.deepEqual([card.code, card.matched, card.held], [200, 1, false], card.error); assert.equal(saved(waiting.id).status, 'Posted'); assert.equal(store.fuelIssues().length, 2); assert.equal(vouchers(), 2);
+  who.as = supervisor;
+  const own = await post('/fuel-issue/register', { day, sheet: { bowser: 'B13', supervisor: 'M' }, rows: [row({ shift: 'Evening', kmr: 1100, litres: 40 })] });
+  assert.deepEqual([own.code, own.held, store.pendingFuel().length], [200, true, 1], own.error);
+  assert.doesNotMatch(await get('/fuel-issue/cards'), new RegExp(own.ref)); assert.match(await get('/fuel-issue/pending'), new RegExp('/entries/fuel-issue/card/' + own.ref)); assert.match(await get('/fuel-issue/card/' + own.ref), /V-335/);
+});
