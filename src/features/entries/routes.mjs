@@ -286,7 +286,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
   router.get('/shell-parts.html',(req,res)=>res.set('Cache-Control','no-store').type('html').send(shellParts(req.dieselActor)));
   // `who` names the person signed in, so what they have seen is remembered for them whatever page or site they open.
   router.get('/pending.json',(req,res)=>{
-    const work=waitingFor(req.dieselActor), fuel=fuelForm(req.dieselActor)&&mayPostFuel(req,req.dieselActor)?waitingFuel(req.dieselActor).length:0;
+    const work=waitingFor(req.dieselActor), fuel=fuelOffice(req.dieselActor)&&mayPostFuel(req,req.dieselActor)?waitingFuel(req.dieselActor).length:0;
     res.set('Cache-Control','no-store').json({...work,fuel,total:work.total+fuel,who:String(req.dieselActor.login??req.dieselActor.id??'')});
   });
   // Search box: saved entries by number, supplier, vehicle or entry name, across the sites this person may open.
@@ -456,6 +456,8 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
   // without that right, waits in Pending for Posting.
   const mayEditFuel = req => !req.dieselRights||actionAllowed(req.dieselRights,partForUrl('/entries/type/E11'),'Edit');
   const mayPostFuel = (req,actor) => actor.admin===true||(actor.supervisor!==true&&mayEditFuel(req));
+  // Posting needs no Bowser operator role: the office works in whichever role it has chosen. Edit changes to that role itself.
+  const fuelOffice = actor => !actor.siteEntryTypes && allowedType('E11');
   const fuelSites = actor => [...new Set([actor.site,...openSites(actor).map(([site])=>site)])];
   const waitingFuel = actor => { const sites=fuelSites(actor); return store.pendingFuel().filter(doc=>sites.includes(doc.site)); };
   const fuelForm = actor => !actor.siteEntryTypes && allowedType('E11') && mayStartEntry(actor,byId.E11);
@@ -615,13 +617,13 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     try {
       const fleet=await fleetOf(req,true), vehicles=fleetVehicles(fleet.equipment,fleet.drivers,tankCapacities(masterRows('cost-centre-vehicle-master')));
       const waiting=waitingFuel(a).length, rows=waiting?pendingRows(store.everyEntry(),{sites:fuelSites(a),vehicles,today:a.businessDay??store.dayFor(a.site)}):[];
-      res.set('Cache-Control','no-store').send(shellPage('Pending for Posting',a,'E11','/entries/type/E11',pendingPage(a,rows,{mayPost:fuelForm(a)&&mayPostFuel(req,a),mayEdit:fuelForm(a)&&mayEditFuel(req)})));
+      res.set('Cache-Control','no-store').send(shellPage('Pending for Posting',a,'E11','/entries/type/E11',pendingPage(a,rows,{mayPost:fuelOffice(a)&&mayPostFuel(req,a),mayEdit:fuelOffice(a)&&mayEditFuel(req),opensForm:fuelForm(a)})));
     } catch (error) { next(error); }
   });
   router.post('/fuel-issue/post',express.json({limit:'100kb'}),(req,res)=>{
     const a=req.dieselActor, items=req.body?.items;
     if (req.body?.actor!==(a.actionContext ?? a.id)) return res.status(403).json({error:'This page was opened under another site or role. Refresh the page and try again.'});
-    if (!fuelForm(a)||!mayPostFuel(req,a)) return res.status(403).json({error:'Your login cannot post vehicle fuel issues. The office posts them: it needs the Edit right for Vehicle fuel issue in Pulse, and a supervisor’s login cannot have it.'});
+    if (!fuelOffice(a)||!mayPostFuel(req,a)) return res.status(403).json({error:'Your login cannot post vehicle fuel issues. The office posts them: it needs the Edit right for Vehicle fuel issue in Pulse, and a supervisor’s login cannot have it.'});
     if (!Array.isArray(items)||!items.length||items.length>300) return res.status(422).json({error:'Select 1 to 300 entries to post.'});
     // Oldest first, so each reading is checked after the one before it is posted. One that is refused stays waiting.
     const sites=fuelSites(a), wanted=items.map(item=>({...item,doc:store.pendingFuel().find(doc=>doc.id===item?.id)})).sort((x,y)=>String(x.doc?.day).localeCompare(String(y.doc?.day))||String(x.doc?.created).localeCompare(String(y.doc?.created)));
