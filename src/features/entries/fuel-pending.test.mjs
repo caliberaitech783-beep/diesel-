@@ -78,3 +78,12 @@ test('a scanned card posts the entry already waiting for the same filling, and a
   assert.deepEqual([own.code, own.held, store.pendingFuel().length], [200, true, 1], own.error);
   assert.doesNotMatch(await get('/fuel-issue/cards'), new RegExp(own.ref)); assert.match(await get('/fuel-issue/pending'), new RegExp('/entries/fuel-issue/card/' + own.ref)); assert.match(await get('/fuel-issue/card/' + own.ref), /V-335/);
 });
+
+test('the office posts and starts a correction in whatever role it is working in', async t => {
+  const { who, saved, post, get, save } = await open(t), made = await save({});
+  const role = roleKey('Site In-charge'); who.as = { ...office, profile: role, id: 'Jayant-' + role };
+  const page = await get('/fuel-issue/pending'); assert.match(page, /data-fp-post/); assert.match(page, /data-fp-edit/); assert.match(page, /action="\/entries\/start\/E11"/);
+  assert.equal(JSON.parse(await get('/pending.json')).fuel, 1);
+  const done = await post('/fuel-issue/post', { actor: who.as.id, items: [{ id: made.id, rev: saved(made.id).rev }] });
+  assert.deepEqual([done.code, done.posted], [200, [made.id]], done.error); assert.equal(saved(made.id).status, 'Posted');
+});

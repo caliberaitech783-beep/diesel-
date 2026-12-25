@@ -31,9 +31,11 @@ export function pendingRows(docs, { sites, vehicles = [], today }) {
 }
 
 // The tabs of the Diesel Issue Register, as links, for the pages beside its form.
-export const registerTabs = (active, waiting) => `<nav class="fp-tabs" aria-label="Diesel Issue Register"><a href="/entries/new/E11#scan">📷 Scan &amp; Review</a><a href="/entries/new/E11">✎ Manual Entry</a><a href="${pendingPath}"${active === 'pending' ? ' aria-current="page"' : ''}>⏳ Pending for Posting <b>${waiting}</b></a><a href="/entries/fuel-issue/cards"${active === 'cards' ? ' aria-current="page"' : ''}>▤ Posted cards &amp; vehicle search</a></nav>`;
+// The form opens in the Bowser operator role: someone working in another role is changed to it first, as New entry does.
+export const registerTabs = (waiting, opensForm) => { const form = (label, hash = '') => opensForm ? `<a href="/entries/new/E11${hash}">${label}</a>` : `<form method="post" action="/entries/start/E11"><button>${label}</button></form>`;
+  return `<nav class="fp-tabs" aria-label="Diesel Issue Register">${opensForm ? form('📷 Scan &amp; Review', '#scan') + form('✎ Manual Entry') : form('✎ Manual Entry / Scan')}<a href="${pendingPath}" aria-current="page">⏳ Pending for Posting <b>${waiting}</b></a><a href="/entries/fuel-issue/cards">▤ Posted cards &amp; vehicle search</a></nav>`; };
 
-export function pendingPage(actor, rows, { mayPost, mayEdit }) {
+export function pendingPage(actor, rows, { mayPost, mayEdit, opensForm = true }) {
   const choices = key => [...new Set(rows.map(row => row[key]))].filter(Boolean).sort();
   const select = (key, label, all, show = value => value) => `<label><span>${label}</span><select data-fp-filter="${key}"><option value="">${all}</option>${choices(key).map(value => `<option value="${esc(value)}">${esc(show(value))}</option>`).join('')}</select></label>`;
   const line = row => `<tr data-id="${esc(row.id)}" data-rev="${row.rev}" data-site="${esc(row.site)}" data-day="${esc(row.day)}" data-shift="${esc(row.shift)}" data-storage="${esc(row.storage)}" data-by="${esc(row.by)}" data-litres="${row.litres}"${row.checks.length ? ' data-check' : ''}>
@@ -41,7 +43,7 @@ export function pendingPage(actor, rows, { mayPost, mayEdit }) {
     <td class="n">${[row.kmr !== undefined ? fmt(row.kmr) + ' km' : '', row.hmr !== undefined ? fmt(row.hmr) + ' hr' : ''].filter(Boolean).join('<br>') || '—'}</td><td class="n">${esc(row.run)}</td><td class="n">${esc(row.average)}</td><td>${esc(row.storage)}</td><td class="n"><b>${fmt(row.litres, 2)}</b></td><td>${esc(row.site)}</td><td>${esc(row.by || '—')}</td>
     <td>${row.checks.length ? `<span class="fp-warn">${row.checks.map(esc).join('<br>')}</span>` : '<span class="fp-ok">OK</span>'}${row.remarks ? `<br><span class="fp-small">${esc(row.remarks)}</span>` : ''}</td>${mayEdit ? '<td><button type="button" class="fc-btn" data-fp-edit>Edit</button></td>' : ''}</tr>`;
   const litres = rows.reduce((sum, row) => sum + row.litres, 0);
-  return `<div class="fuel-card" id="fp" data-may-post="${mayPost}">${registerTabs('pending', rows.length)}
+  return `<div class="fuel-card" id="fp" data-may-post="${mayPost}">${registerTabs(rows.length, opensForm)}
   <div class="fc-head"><div><p class="fc-sub">${mayPost ? 'Entries made by supervisors. Check each one, correct it with Edit where needed, then post it. The voucher is made on posting.' : 'Your entries wait here until the office checks and posts them.'}</p></div></div>
   <section class="fc-panel">${rows.length ? `<div class="fp-bar">${select('site', 'Site', 'All sites')}${select('day', 'Date', 'All dates', dmy)}${select('shift', 'Shift', 'Both shifts')}${select('storage', 'Bowser / tank', 'All')}${select('by', 'Made by', 'Everyone')}<label><span>Search</span><input type="search" data-fp-search placeholder="Vehicle, driver, entry no."></label></div>
     <div class="fp-act"><span data-fp-sum aria-live="polite">${rows.length} waiting · ${fmt(litres, 2)} L</span>${mayPost ? '<button type="button" class="fc-btn" data-fp-ok>Select all OK</button><button type="button" class="fc-btn primary" data-fp-post disabled>Post selected</button>' : ''}</div><p class="fp-message" data-fp-message role="status"></p>

@@ -737,7 +737,8 @@ button.bulk-delete:hover { background: #8f1c13; }
 @media (max-width: 720px) { .bulk-bar { margin: 0 12px 10px; } .register-table.has-bulk .pick { display: table-cell; } }
 /* Pending for Posting (vehicle fuel issue). */
 .fp-tabs { display: flex; flex-wrap: wrap; gap: 4px; width: fit-content; max-width: 100%; margin-bottom: 14px; padding: 4px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
-.fp-tabs a { padding: 7px 14px; border-radius: 7px; color: var(--muted); font-size: 13px; font-weight: 600; text-decoration: none; } .fp-tabs a:hover { color: var(--blue); }
+.fp-tabs form { display: contents; } .fp-tabs button { border: 0; background: none; cursor: pointer; }
+.fp-tabs :is(a, button) { padding: 7px 14px; border-radius: 7px; color: var(--muted); font-size: 13px; font-weight: 600; text-decoration: none; } .fp-tabs :is(a, button):hover { color: var(--blue); }
 .fp-tabs a[aria-current] { background: var(--blue); color: #fff; }
 .fp-bar { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; } .fp-bar label { display: grid; gap: 4px; color: var(--muted); font-size: 12px; font-weight: 600; } .fp-bar :is(select, input) { width: 100%; height: 36px; }
 .fp-act { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 4px; } .fp-act > span { flex: 1; font-weight: 600; } .fp-act button { cursor: pointer; } .fp-act button:disabled { opacity: .5; cursor: not-allowed; }
