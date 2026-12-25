@@ -38,6 +38,20 @@ async function send(url, body) {
   return data;
 }
 
+// A vehicle under breakdown: the OTP the Indent approvers got on Telegram lets this save go through. The same for one
+// entry and for a scanned card. `attempt` sends the save, with the OTP once it is typed.
+async function withBreakdownOtp(attempt, what) {
+  let message;
+  try { return await attempt({}); } catch (error) { if (!error.otpRequired) throw error; message = error.message; }
+  for (let tries = 0; tries < 3; tries++) {
+    const typed = window.prompt(message + '\n\nOTP:');
+    if (!typed) throw Error('Not saved: ' + what + ' is under breakdown and needs the OTP.');
+    try { return await attempt({ breakdownOtp: typed.trim() }); }
+    catch (again) { if (!again.otpRequired) throw again; message = again.message; }
+  }
+  throw Error('Not saved: the OTP was not accepted.');
+}
+
 /* ----- masters ----- */
 const VEH = D.vehicles;
 // A vehicle belongs to the location chosen when its Current location in the Equipment Master is that location.
@@ -295,6 +309,9 @@ function check(r) {
   if (!isNaN(h) && L.hmr != null && h <= L.hmr) p.push(`HMR below last (${fmt(L.hmr, 1)})`);
   if (!isNaN(m) && L.kmr != null && m <= L.kmr) p.push(`KMR below last (${fmt(L.kmr, 1)})`);
   if (r.eq && R.filter(x => plate(x.eq) === plate(r.eq)).length > 1) p.push('Entered twice on this sheet');
+  // The same breakdown status as Manual Entry: over 24 hours needs the OTP, a newer one is only named.
+  const veh = r.eq ? findVeh(r.eq) : null; r.down = veh?.down ? 'Breakdown · OTP needed' : ''; r.downNote = veh?.downNew ? 'Breakdown under 24 hrs · no OTP' : '';
+  if (r.down) w.push(r.down);
   if (r.low.size) w.push('Hard to read');
   if (!r.time) w.push('Time missing');
   r.run = !isNaN(m) && L.kmr != null && m > L.kmr ? { v: m - L.kmr, u: 'km' } : (!isNaN(h) && L.hmr != null && h > L.hmr ? { v: h - L.hmr, u: 'hr' } : null);
@@ -335,19 +352,19 @@ function writeRemark(title, why, before = '') {
 function rowHtml(r, i) {
   const c = k => r.low.has(k) ? ' low' : '';
   const st = { err: '<span class="st err">Fix</span>', warn: '<span class="st warn">Check</span>', ok: '<span class="st ok">OK</span>', done: '<span class="st done">Reviewed</span>' }[r.state];
-  const why = r.override ? 'Accepted: ' + r.override + ' (' + r.problems.join(', ') + ')' : [...r.problems, ...(r.verified ? [] : r.warns)].join(' · ');
+  const why = r.override ? 'Accepted: ' + r.override + ' (' + r.problems.join(', ') + ')' : [...r.problems, ...(r.verified ? [] : r.warns.filter(x => x !== r.down)), ...(r.downNote ? [r.downNote] : [])].join(' · ');
   return `<tr data-i="${r.id}" class="${r.state === 'err' ? 'r-err' : ''}">
    <td class="idx">${i}</td>
    <td class="csn${c('sn')}"><input data-k="sn" value="${esc(r.sn ?? '')}" placeholder="—" aria-label="Card serial number"></td>
    <td class="${c('time')}"><input data-k="time" value="${esc(r.time)}" placeholder="hh:mm" aria-label="Time"></td>
-   <td class="${c('eq')}"><input data-k="eq" value="${esc(r.eq)}" list="eqList" placeholder="Door no." aria-label="Equipment"></td>
+   <td class="${c('eq')}"><input data-k="eq"${r.down ? ' class="veh-down"' : ''} value="${esc(r.eq)}" list="eqList" placeholder="Door no." aria-label="Equipment"></td>
    <td class="${c('hmr')}"><input data-k="hmr" type="number" step="any" min="0" value="${esc(r.hmr)}" aria-label="HMR"></td>
    <td class="${c('kmr')}"><input data-k="kmr" type="number" step="any" min="0" value="${esc(r.kmr)}" aria-label="KMR"></td>
    <td class="${c('qty')}"><input data-k="qty" type="number" step="any" min="0" value="${esc(r.qty)}" aria-label="Quantity"></td>
    <td class="${c('op')}"><input data-k="op" value="${esc(r.op)}" placeholder="Name" aria-label="Operator or driver"${drvList}></td>
    <td class="t n">${r.run ? fmt(r.run.v, 1) + ' ' + r.run.u : '—'}</td>
    <td class="t n">${r.avg ? fmt(r.avg.v, 2) + ' ' + r.avg.u : '—'}</td>
-   <td class="t">${st}<span class="why">${esc(why)}</span></td>
+   <td class="t">${st}${r.down ? `<span class="st err bd">${r.down}</span>` : ''}<span class="why">${esc(why)}</span></td>
    <td class="t">${r.problems.length ? (r.canOverride ? `<select class="ovr" data-o title="Accept with reason">${reasonOptions('Accept…', OVR, r.override)}</select>` : '<span class="why">Fill or delete</span>')
      : (r.state === 'warn' || r.state === 'done' ? `<button type="button" class="vbtn ${r.verified ? 'on' : ''}" data-v>${r.verified ? '✓ Done' : 'Confirm'}</button>` : '')}</td>
    <td class="del"><button type="button" data-x aria-label="Delete">×</button></td></tr>`;
@@ -443,12 +460,13 @@ async function postCard({ quiet = false } = {}) {
     // The scan pages go with the card, so the posted card can be viewed and exported with its scan.
     const files = current ? current.files : cardFiles, scans = [];
     for (const f of files.slice(0, 4)) { try { scans.push({ name: f.name, mime: f.type, data: await base64(f) }); } catch { /* the page is left out */ } }
-    try { done = await send('/entries/fuel-issue/register', { actor, day: $('h_date').value, sheet: { ...sheet, cardHash: fingerprint || undefined }, rows, notDuplicate, scans }); }
+    const post = () => withBreakdownOtp(otp => send('/entries/fuel-issue/register', { actor, day: $('h_date').value, sheet: { ...sheet, cardHash: fingerprint || undefined }, rows, notDuplicate, scans, ...otp }), R.filter(r => r.down).map(r => r.eq).join(', ') || 'a vehicle on this card');
+    try { done = await post(); }
     catch (error) {
       if (!error.duplicate) throw error;
       if (quiet || !(await sameCardNotice(error.duplicate))) { $('bPost').disabled = false; toast('Not posted: this card is already posted.', true); return false; }
       notDuplicate = true;
-      done = await send('/entries/fuel-issue/register', { actor, day: $('h_date').value, sheet: { ...sheet, cardHash: fingerprint || undefined }, rows, notDuplicate, scans });
+      done = await post();
     }
     posted = { no: done.first === done.last ? done.first : done.first + ' – ' + done.last, at: stamp(done.at), by };
     for (const e of done.entries) { ENTRIES.unshift(e); const L = (LAST[plate(e.veh)] ??= {}); if (e.kmr != null) L.kmr = e.kmr; if (e.hmr != null) L.hmr = e.hmr; }
@@ -472,9 +490,9 @@ function renderManual() {
   const box = $('mview'); if (!manualView) { box.hidden = true; return; }
   box.hidden = false;
   box.innerHTML = R.map((r, i) => { const v = findVeh(r.eq), L = lastOf(r.eq), tone = { err: 'err', warn: 'warn', ok: 'ok', done: 'done' }[r.state] ?? 'ok';
-    return `<article class="mv-card ${tone}" data-i="${r.id}"><header><b>${i + 1}</b><span>Card S.No. ${esc(r.sn || '—')}</span><span class="st ${tone === 'done' ? 'done' : tone}">${{ err: 'Fix', warn: 'Check', ok: 'OK', done: 'Reviewed' }[tone]}</span>
-      <small>${esc([...(r.problems ?? []), ...(r.verified ? [] : r.warns ?? [])].join(' · '))}</small></header>
-      <div class="mv-grid"><label>Vehicle No.<input data-k="eq" value="${esc(r.eq)}" list="eqList"></label><label>Time<input data-k="time" value="${esc(r.time)}" placeholder="hh:mm"></label>
+    return `<article class="mv-card ${tone}" data-i="${r.id}"><header><b>${i + 1}</b><span>Card S.No. ${esc(r.sn || '—')}</span><span class="st ${tone === 'done' ? 'done' : tone}">${{ err: 'Fix', warn: 'Check', ok: 'OK', done: 'Reviewed' }[tone]}</span>${r.down ? `<span class="st err">${r.down}</span>` : ''}
+      <small>${esc([...(r.problems ?? []), ...(r.verified ? [] : (r.warns ?? []).filter(x => x !== r.down)), ...(r.downNote ? [r.downNote] : [])].join(' · '))}</small></header>
+      <div class="mv-grid"><label>Vehicle No.<input data-k="eq"${r.down ? ' class="veh-down"' : ''} value="${esc(r.eq)}" list="eqList"></label><label>Time<input data-k="time" value="${esc(r.time)}" placeholder="hh:mm"></label>
       <label>Operator / Driver<input data-k="op" value="${esc(r.op)}"${drvList}></label><label>HMR (Closing)<input data-k="hmr" type="number" step="any" min="0" value="${esc(r.hmr)}"></label>
       <label>KMR (Closing)<input data-k="kmr" type="number" step="any" min="0" value="${esc(r.kmr)}"></label><label>Diesel Quantity (L)<input data-k="qty" type="number" step="any" min="0" value="${esc(r.qty)}"></label></div>
       <p class="mv-info">${v ? esc([v.type, v.name, v.loc ? 'at ' + v.loc : '', v.cap ? 'tank ' + fmt(v.cap, 0) + ' L' : ''].filter(Boolean).join(' · ')) : 'Not found in the Equipment Master'}${L.hmr != null || L.kmr != null ? ' · last ' + [L.hmr != null ? 'HMR ' + fmt(L.hmr, 1) : '', L.kmr != null ? 'KMR ' + fmt(L.kmr, 1) : ''].filter(Boolean).join(', ') : ''}${r.run ? ' · run ' + fmt(r.run.v, 1) + ' ' + r.run.u : ''}${r.avg ? ' · ' + fmt(r.avg.v, 2) + ' ' + r.avg.u : ''}</p></article>`; }).join('');
@@ -745,20 +763,7 @@ async function mSave(andNew) {
   saving = true; ['mSave', 'mSaveNew'].forEach(id => $(id).disabled = true);
   try {
     const id = EDIT?.id ?? uuid(), body = { actor, type: 'E11', action: 'Submit', rev: EDIT?.rev ?? 0, day: $('m_date').value, data, ...(EDIT ? { reopen: true } : {}) };
-    let done;
-    try { done = await send('/entries/record/' + id, body); }
-    catch (error) {
-      if (!error.otpRequired) throw error;
-      // A vehicle under breakdown: the OTP the Indent approvers got on Telegram lets this one issue be saved.
-      let message = error.message, typed;
-      for (let tries = 0; tries < 3 && !done; tries++) {
-        typed = window.prompt(message + '\n\nOTP:');
-        if (!typed) throw Error('Not saved: ' + v.no + ' is under breakdown and needs the OTP.');
-        try { done = await send('/entries/record/' + id, { ...body, breakdownOtp: typed.trim() }); }
-        catch (again) { if (!again.otpRequired) throw again; message = again.message; }
-      }
-      if (!done) throw Error('Not saved: the OTP was not accepted.');
-    }
+    const done = await withBreakdownOtp(otp => send('/entries/record/' + id, { ...body, ...otp }), v.no);
     if (EDIT) { location.assign(done.url); return; }
     const e = done.entry;
     sto.stock = +(sto.stock - q).toFixed(2); takeFifo(sto, q);

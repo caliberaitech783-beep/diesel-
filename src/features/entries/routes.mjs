@@ -524,6 +524,27 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
         try { return checkFuelIssue(a,{...(row&&typeof row==='object'?row:{}),source:'Scan & Review',register:JSON.stringify({...sheet,ref})},vehicles,[],people); }
         catch (error) { throw Error(named(index,row)+error.message+' Nothing on this card was posted.'); }
       });
+      // As in Manual Entry, a vehicle under breakdown in BDMS for more than 24 hours needs the OTP; one OTP covers the card.
+      const stopped=breakdownsNeedingOtp(await currentBreakdowns()), broken=new Map();
+      for (const data of prepared) {
+        const row=breakdownOf(data.vehicle,stopped,vehicles.find(v=>v.no===data.vehicle)?.reg??''); if (row) broken.set(data,row);
+      }
+      const names=[...new Set([...broken.keys()].map(data=>data.vehicle))].sort(), otpKey=a.id+'|card|'+names.join('|').toUpperCase();
+      if (broken.size) {
+        const typed=String(req.body.breakdownOtp??'').trim(), held=breakdownOtps.get(otpKey), are=names.join(', ')+(names.length>1?' are':' is');
+        if (!(held && held.expires>Date.now() && typed && typed===held.code)) {
+          if (typed) return res.status(409).json({otpRequired:true,error:'That OTP is wrong or has expired. Enter the OTP sent on Telegram, or ask for a new one.'});
+          const approvers=(indentApproval?.people?.()??[]).filter(person=>person.chat), bot=indentApproval?.telegram;
+          if (!approvers.length||!bot) return res.status(422).json({error:are+' under breakdown in BDMS for more than 24 hours, and no Indent approver has Telegram linked to receive the OTP. Nothing on this card was posted.'});
+          const code=String(randomInt(100000,1000000));
+          breakdownOtps.set(otpKey,{code,expires:Date.now()+10*60_000,to:approvers.map(person=>person.name)});
+          const text='🔧 OTP '+code+' to issue diesel from a scanned stock card to vehicles under breakdown in BDMS for more than 24 hours:\n'
+            +[...broken].map(([data,row])=>data.vehicle+' · '+Number(data.litres||0).toLocaleString('en-IN')+' L'+(row.reference?' ('+row.reference+(row.status?', '+row.status:'')+')':'')).join('\n').slice(0,3000)
+            +'\nAsked by '+(a.employee?.name??a.requestedBy??'a Diesel user')+' at '+(prepared[0].location??a.site)+'.\nValid 10 minutes. Share it only if this issue is allowed.';
+          await Promise.all(approvers.map(person=>bot.send('sendMessage',{chat_id:person.chat,text}).catch(()=>null)));
+          return res.status(409).json({otpRequired:true,error:are+' under breakdown in BDMS for more than 24 hours. An OTP was sent on Telegram to '+approvers.map(person=>person.name).join(', ')+'. Enter it to post this card.'});
+        }
+      }
       const saved=[];
       db.exec('BEGIN IMMEDIATE');
       try {
@@ -539,6 +560,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
           db.prepare('INSERT INTO entry_review_files VALUES(?,?,?,?,?)').run(randomUUID(),'card:'+ref,String(scan.name||'Page '+(index+1)).slice(0,120),mime,Buffer.from(scan.data,'base64'));
         });
         db.exec('COMMIT');
+        breakdownOtps.delete(otpKey);
       } catch (error) { db.exec('ROLLBACK'); throw error; }
       res.json({ref,count:saved.length,litres:saved.reduce((sum,doc)=>sum+doc.data.litres,0),first:formatIndentNumber(saved[0].number),
         last:formatIndentNumber(saved.at(-1).number),at:saved.at(-1).created,entries:saved.map(shiftRow)});

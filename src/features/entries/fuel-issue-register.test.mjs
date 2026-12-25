@@ -254,6 +254,34 @@ test('diesel to a vehicle under breakdown is saved only with the OTP the Indent 
   assert.equal(done.code,200,done.error);
 });
 
+test('a scanned card treats a vehicle under breakdown as Manual Entry does: the same OTP, one for the card', async t => {
+  const { _setBreakdowns } = await import('./vehicle-breakdowns.mjs');
+  const db=openDieselDatabase(':memory:'); createEntryStore(db); t.after(()=>db.close());
+  db.prepare('INSERT INTO entry_review_docs VALUES(?,?)').run('grn',JSON.stringify({id:'grn',type:'E7',site:'Jayant',status:'Posted',number:'CMLL/GRN/JOC/26-27/00001',day,created:new Date(Date.parse(day)-3600e3).toISOString(),rev:1,
+    data:{receivingSite:'Jayant OC',storage:[{storage:'B13',litres:1000}]},result:{landedRate:95}}));
+  const sent=[], indentApproval={ people:()=>[{name:'Project Manager',chat:'42'}], telegram:{ send:async(method,body)=>{ sent.push(body); return {}; } } };
+  t.after(()=>_setBreakdowns([]));
+  const app=express(); app.use((req,res,next)=>{req.dieselActor={...operator,businessDay:day};next();});
+  app.use('/entries',createEntriesRouter(db,{readFleet:async()=>({equipment,drivers}),indentApproval}));
+  const server=app.listen(0,'127.0.0.1'); await once(server,'listening'); t.after(()=>new Promise(resolve=>server.close(resolve)));
+  const row=extra=>({location:'Jayant OC',shift:'Morning',vehicle:'V-335',hmr:1000,storage:'B13',litres:50,time:'06:10',group:'Dumpers',reviewedBy:'Manish',...extra});
+  const post=async(rows,extra)=>{ const response=await fetch('http://127.0.0.1:'+server.address().port+'/entries/fuel-issue/register',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({actor:operator.id,day,sheet:{bowser:'B13',supervisor:'Manish'},rows,...extra})}); return {...await response.json(),code:response.status}; };
+  const count=()=>db.prepare("SELECT COUNT(*) n FROM entry_review_docs WHERE document LIKE '%Scan & Review%'").get().n;
+  const card=[row(),row({vehicle:'T-10',hmr:510,litres:60})];
+  _setBreakdowns([{ reference:'BD-9', door:'V-335', status:'In progress', since:'2026-12-14T03:00:00.000Z' }]);
+  const asked=await post(card);
+  assert.deepEqual([asked.code,asked.otpRequired,count()],[409,true,0]);
+  assert.match(asked.error,/V-335 is under breakdown in BDMS for more than 24 hours\. An OTP was sent on Telegram to Project Manager/);
+  assert.match(sent[0].text,/V-335 · 50 L \(BD-9, In progress\)/); assert.doesNotMatch(sent[0].text,/T-10/);
+  const code=/OTP (\d{6})/.exec(sent[0].text)[1];
+  assert.equal((await post(card,{breakdownOtp:'000000'===code?'111111':'000000'})).code,409); assert.equal(count(),0);
+  const done=await post(card,{breakdownOtp:code}); assert.equal(done.code,200,done.error); assert.equal(count(),2);
+  // A breakdown under 24 hours needs no OTP here either.
+  _setBreakdowns([{ reference:'BD-12', door:'V-335', status:'Open', since:new Date(Date.now()-3600e3).toISOString() }]);
+  const fresh=await post([row({hmr:1010,litres:20,shift:'Evening'})]); assert.equal(fresh.code,200,fresh.error); assert.equal(sent.length,1);
+});
+
 test('a vehicle under breakdown for 24 hours or less is saved without an OTP', async t => {
   const { _setBreakdowns } = await import('./vehicle-breakdowns.mjs');
   const db=openDieselDatabase(':memory:'); createEntryStore(db); t.after(()=>db.close());
