@@ -18,8 +18,13 @@ export const isSupervisor = (profile, employee) => !fuelOfficeSite(profile) && (
 
 // The directory rows this person is held to, or null when they are not held: not a supervisor, an administrator, or no
 // assigned site that Diesel knows.
+// People the owner holds to one site (26 December 2026), whatever their rights or designation.
+const heldSites = { gottapuravikumar: 'Sasti OC', rameshyadav: 'Sasti OC', rahuldubey: 'Sasti OC', akhileshsingh: 'Majri OC', rajukumarsingh: 'Majri OC' };
 export function siteLock(profile, directory, { admin = false, employee } = {}) {
-  if (admin || !isSupervisor(profile, employee)) return null;
+  if (admin) return null;
+  const fixed = Object.hasOwn(heldSites, loginOf(profile)) ? heldSites[loginOf(profile)] : '';
+  if (fixed) { const rows = directory.filter(row => canonicalSite(row.name) === canonicalSite(fixed)); if (rows.length) return rows; }
+  if (!isSupervisor(profile, employee)) return null;
   const ticked = (Array.isArray(profile?.pulseSites) ? profile.pulseSites : []).map(canonicalSite).filter(Boolean);
   for (const keys of [ticked, [canonicalSite(profile?.employeeSite ?? '')].filter(Boolean)]) {
     const rows = directory.filter(row => keys.includes(canonicalSite(row.name)));
