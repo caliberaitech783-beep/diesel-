@@ -12,7 +12,7 @@ import { recordActionTools } from './record-actions.mjs';
 import { indentCloseTools } from './indent-close.mjs';
 import { documentReferences } from './document-references.mjs';
 import { quickView } from './quick-view.mjs';
-import { breakdownMessage, breakdownOf, breakdownsNeedingOtp, currentBreakdowns } from './vehicle-breakdowns.mjs';
+import { breakdownMessage, breakdownOf, breakdownsNeedingOtp, currentBreakdowns, recentBreakdowns } from './vehicle-breakdowns.mjs';
 import { formatIndentNumber } from './indent-details.mjs';
 import { locationName } from './site-locations.mjs';
 import { entrySiteDirectory } from './entry-sites.mjs';
@@ -499,7 +499,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     const week=dayBefore(today,7);
     const locations=fuelLocations(a);
     // A vehicle under breakdown in BDMS for more than 24 hours carries the reason: saving it needs the OTP. A newer breakdown is only named.
-    const open=await currentBreakdowns(), down=breakdownsNeedingOtp(open);
+    const open=await recentBreakdowns(), down=breakdownsNeedingOtp(open);
     const vehicles=fleetVehicles(fleet.equipment,fleet.drivers,tankCapacities(masterRows('cost-centre-vehicle-master'))).map(vehicle=>{
       const row=breakdownOf(vehicle.no,down,vehicle.reg); return row?{...vehicle,down:breakdownMessage(vehicle.no,row)}:breakdownOf(vehicle.no,open,vehicle.reg)?{...vehicle,downNew:true}:vehicle; });
     return { vehicles, drivers:driverNames(fleet.drivers), people:peopleById(fleet.drivers), locations, held:Boolean(a.siteLock||a.fuelSite),

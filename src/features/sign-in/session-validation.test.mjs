@@ -3,6 +3,8 @@ import test from 'node:test';
 import { createSessionValidation } from './session-validation.mjs';
 
 const grant = 'g'.repeat(43);
+// Every page waits for Pulse, as with DIESEL_PAGE_CHECKS=every.
+const strict = { fresh: 0, recent: 0 };
 const verified = { profile: { login: 'maker', dieselMasterAccess: [{ site: 'Jayant', role: 'maker' }] } };
 
 test('managed Diesel menu permissions never fall back to an older grant during a Pulse outage',async()=>{
@@ -15,7 +17,7 @@ test('managed Diesel menu permissions never fall back to an older grant during a
 
 test('handlers in one request share one in-flight Pulse validation; later requests recheck', async () => {
   let calls = 0, finish;
-  const sessions = createSessionValidation({ validate() {
+  const sessions = createSessionValidation({ ...strict, validate() {
     calls++;
     return new Promise(resolve => { finish = resolve; });
   } });
@@ -37,7 +39,7 @@ test('handlers in one request share one in-flight Pulse validation; later reques
 
 test('callback verification is reused only for the immediate page and expires after five seconds', async () => {
   let calls = 0, now = 0;
-  const sessions = createSessionValidation({ now: () => now, validate: async () => { calls++; return null; } });
+  const sessions = createSessionValidation({ ...strict, now: () => now, validate: async () => { calls++; return null; } });
   sessions.remember(grant, verified);
   assert.equal(await sessions.verify({ method: 'GET' }, 'o'.repeat(43)), null, 'another grant cannot use the handoff');
   assert.equal(await sessions.verify({ method: 'GET' }, grant), verified);
@@ -85,7 +87,7 @@ test('one failed Pulse call is shared by a request without caching failure for a
 
 test('a Pulse check that gets no answer is tried again, then a person confirmed minutes ago carries on', async () => {
   let now = 0, calls = 0, mode = 'ok';
-  const sessions = createSessionValidation({ now: () => now, pause: 0, validate: async () => {
+  const sessions = createSessionValidation({ ...strict, now: () => now, pause: 0, validate: async () => {
     calls++;
     if (mode === 'down' || (mode === 'blip' && calls % 2 === 1)) throw new Error('Pulse sign-in service unavailable.');
     return mode === 'revoked' ? null : verified;
@@ -124,4 +126,24 @@ test('a person Pulse confirmed just before Diesel restarted keeps working while 
   // Past the grace, a check Pulse does not answer is still refused.
   now += 11 * 60_000;
   await assert.rejects(() => after.verify({ method: 'POST' }, grant));
+});
+
+test('pages reuse a recent Pulse confirmation; saves always ask, and a refusal or sign-out ends it', async () => {
+  let now = 1_000_000, calls = 0, answer = verified, hold;
+  const sessions = createSessionValidation({ now: () => now, pause: 0, validate: async () => { calls++; if (hold) await hold; if (answer instanceof Error) throw answer; return answer; } });
+  const page = () => sessions.verify({ method: 'GET' }, grant), save = () => sessions.verify({ method: 'POST' }, grant), settle = () => new Promise(resolve => setTimeout(resolve, 5));
+  await page(); for (let i = 0; i < 5; i++) assert.equal(await page(), verified);
+  assert.equal(calls, 1, 'five more pages within a minute ask nothing');
+  await save(); assert.equal(calls, 2, 'a save asks');
+  // After a minute the page opens at once and Pulse is asked once behind it, however slow Pulse is.
+  let release; hold = new Promise(resolve => { release = resolve; }); now += 90_000;
+  assert.equal(await page(), verified); assert.equal(await page(), verified); assert.equal(calls, 3);
+  answer = null; release(); hold = undefined; await settle();
+  assert.equal(await page(), null, 'access removed in Pulse: the next page is refused');
+  answer = verified; await page(); const before = calls; now += 6 * 60_000; answer = null;
+  assert.equal(await page(), null, 'after a longer break the page waits for Pulse'); assert.equal(calls, before + 1);
+  // Signed out while a check is still on its way: it does not come back.
+  answer = verified; await page(); now += 90_000; hold = new Promise(resolve => { release = resolve; });
+  await page(); sessions.forget(grant); release(); hold = undefined; await settle(); answer = null;
+  assert.equal(await page(), null);
 });

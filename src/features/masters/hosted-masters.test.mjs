@@ -54,7 +54,7 @@ test('shared Master Data uses verified Pulse roles and feeds approved Item, Loca
     l:{login:'legacy'}, x:{login:'excluded'},
   };
   const app = createApp({env:{WEBSITE_SITE_NAME:'diesel',DIESEL_PUBLIC_ORIGIN:origin,
-    DIESEL_SSO_CLIENT_SECRET:'s'.repeat(43),DIESEL_ALLOWED_PULSE_LOGINS:'maker,legacy'},itemSubmissions,
+    DIESEL_SSO_CLIENT_SECRET:'s'.repeat(43),DIESEL_PAGE_CHECKS:'every',DIESEL_ALLOWED_PULSE_LOGINS:'maker,legacy'},itemSubmissions,
     sharedMasterDb:db,entryReviewDirectory:join(dir,'ledger'),fetcher:async(url,options)=>{
       if (url.pathname.endsWith('/exchange')) return Response.json({grant:'c'.repeat(43)});
       return Response.json({profile:profiles[JSON.parse(options.body).grant[0]]});
