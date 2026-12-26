@@ -57,6 +57,8 @@ test('Upendra does the office’s part of fuel issues at Dhoptala alone; his oth
   const fuel = 'All entries › Vehicle fuel issue', ticks = ['All entries', fuel, fuel + ' › Create', fuel + ' › Edit', 'All entries › Inter Unit Transfer', 'All entries › Inter Unit Transfer › Create'];
   const profile = { login: 'UPENDRA', name: 'UPENDRA', dieselAccess: true, dieselDesktopAccess: ticks, dieselMobileAccess: ticks, pulseSites: ['Dhoptala OC (2nd)'] };
   assert.equal(fuelOfficeSite(profile), 'Dhoptala OC (2nd)');
+  for (const login of ['DINESHSAMPATSAHARE', 'ATULSHRIVASTAV', 'PRAMODANILRAOBOKDE', 'PARAGVIJAYTPOARE']) { assert.equal(fuelOfficeSite({ login }), 'Gauri Pauni OC (2nd)'); assert.equal(isSupervisor({ login, dieselAccess: true, dieselDesktopAccess: only }, { designation: 'Supervisor' }), false); }
+  assert.ok(entrySites.some(row => row.name === 'Gauri Pauni OC (2nd)'));
   for (const login of ['AKHILESHSINGH', 'RajuKumarSingh']) { assert.equal(fuelOfficeSite({ login }), 'Majri OC'); assert.equal(isSupervisor({ login, dieselAccess: true, dieselDesktopAccess: only }, { designation: 'Supervisor' }), false); assert.deepEqual(names(siteLock({ login }, entrySites)), ['Majri OC']); } assert.equal(fuelOfficeSite({ login: 'bhupendrachouksey' }), undefined);
   assert.equal(isSupervisor(profile, { designation: 'Supervisor' }), false); assert.equal(siteLock(profile, entrySites, { employee: { designation: 'Supervisor' } }), null);
   const dir = await mkdtemp(join(tmpdir(), 'diesel-office-')), db = openHostedMasterDatabase(join(dir, 'masters.sqlite'));

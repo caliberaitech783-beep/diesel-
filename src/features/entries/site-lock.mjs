@@ -11,7 +11,8 @@ const fuelIssueOnly = profile => {
 };
 // Site people the owner lets do the office's part of Vehicle fuel issue (scan, correct and post), each for one site only.
 // The Edit right in Pulse still decides; their other modules are not changed by this.
-const siteOffice = { upendra: 'Dhoptala OC (2nd)', akhileshsingh: 'Majri OC', rajukumarsingh: 'Majri OC' };
+const siteOffice = { upendra: 'Dhoptala OC (2nd)', akhileshsingh: 'Majri OC', rajukumarsingh: 'Majri OC',
+  dineshsampatsahare: 'Gauri Pauni OC (2nd)', atulshrivastav: 'Gauri Pauni OC (2nd)', pramodanilraobokde: 'Gauri Pauni OC (2nd)', paragvijaytpoare: 'Gauri Pauni OC (2nd)' };
 const loginOf = profile => String(profile?.login ?? '').trim().toLowerCase();
 export const fuelOfficeSite = profile => Object.hasOwn(siteOffice, loginOf(profile)) ? siteOffice[loginOf(profile)] : undefined;
 export const isSupervisor = (profile, employee) => !fuelOfficeSite(profile) && (fuelIssueOnly(profile) || /\bsupervisor\b/i.test(String(employee?.designation ?? '').replace(/_/g, ' ')));
