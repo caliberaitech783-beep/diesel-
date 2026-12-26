@@ -167,5 +167,8 @@ test('a passed freight bill page offers the Debit Note PDF and shows its drafted
   const passed = { id: 'fa1', type: 'E9', site: 'Jayant', day, rev: 1, number: 'FA1', status: 'Posted', data: advice([]), result: { ...result, voucher: { number: 'CMLL/VCH/JOC/26-27/00009' } } };
   const html = detailPage({ site: 'Jayant', businessDay: day }, passed, rows, [], null, byId.E9);
   assert.match(html, /href="\/entries\/record\/fa1\/debit-note\.pdf"[^>]*>⬇ Debit Note PDF/);
-  assert.match(html, /class="fdn-mail"[\s\S]*Debit Note CMLL\/VCH\/JOC\/26-27\/00009[\s\S]*Drafted/);
+  assert.match(html, /class="fdn-mail"[\s\S]*Debit Note CMLL\/VCH\/JOC\/26-27\/00009[\s\S]*Drafted/);  // The Debit Note No. box shows the debit note's number and opens its PDF; with nothing deducted it stays empty.
+  assert.match(html, /Debit Note No\. \(shortage recovery\)<\/label><div class="pb-ro"><a href="\/entries\/record\/fa1\/debit-note\.pdf"[^>]*>CMLL\/VCH\/JOC\/26-27\/00009<\/a><\/div><span class="pb-help">₹ [\d,.]+ · opens the debit note PDF/);
+  const clean = { ...passed, result: { ...passed.result, trips: passed.result.trips.map(trip => ({ ...trip, shortageDed: 0, freightDed: 0 })), billed: passed.result.freight } };
+  assert.match(detailPage({ site: 'Jayant', businessDay: day }, clean, rows, [], null, byId.E9), /Debit Note No\. \(shortage recovery\)<\/label><div class="pb-ro">—<\/div><span class="pb-help">Nothing was deducted/);
 });

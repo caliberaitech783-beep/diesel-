@@ -4,6 +4,7 @@ import { entryDayMin } from './entry-rules.mjs';
 import { locationName, locations } from './site-locations.mjs';
 import { accountVendors } from './account-vendors.mjs';
 import { freightTrips, grnTrip } from './freight-advice.mjs';
+import { freightDebitNote } from './freight-debit-note.mjs';
 import { gstModes, tdsRates, passOnChoices, rateRules, tdsBases, transTypes, freightTypes, supplyNatures, footerNatures } from './assets/freight-advice-figures.js';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
@@ -48,7 +49,11 @@ export function freightAdviceFields(actor, doc, meta, rows) {
     <input type="hidden" name="${key}" value="${esc(d[key] ?? (on ? 'Yes' : 'No'))}"><span class="pb-help">&nbsp;</span></div>`;
   const panel = (number, title, note, body) => `<section class="pb-panel"><div class="pb-panel-head"><h2><i>${number}</i>${title}</h2>${note}</div>${body}</section>`;
   const vouchers = [['Voucher No.', r.voucher?.number, r.voucher?.id], ['Debit Note No. (shortage recovery)', r.debitNote?.number, r.debitNote?.id]];
-  const numberBox = ([label, number, id]) => field(label, `<div class="pb-ro">${id ? `<a href="/entries/record/${esc(id)}">${esc(number)}</a>` : esc(posted ? '—' : 'Made on pass')}</div>`);
+  // The transporter's debit note of a passed bill with a shortage: a PDF numbered as the freight voucher. Its box opens the PDF.
+  const note = posted && !r.debitNote?.id ? freightDebitNote(doc) : null;
+  const numberBox = ([label, number, id]) => note && label.startsWith('Debit Note')
+    ? field(label, `<div class="pb-ro"><a href="/entries/record/${esc(doc.id)}/debit-note.pdf" title="Open the debit note PDF">${esc(note.number)}</a></div>`, '₹ ' + note.amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' · opens the debit note PDF')
+    : field(label, `<div class="pb-ro">${id ? `<a href="/entries/record/${esc(id)}">${esc(number)}</a>` : esc(posted ? '—' : 'Made on pass')}</div>`, posted && !id && label.startsWith('Debit Note') ? 'Nothing was deducted' : '');
 
   return `<div class="pb-sheet fa-sheet" data-fa-sheet>
     <script type="application/json" data-fa-pending>${json(pending)}</script>
