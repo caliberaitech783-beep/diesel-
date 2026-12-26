@@ -1,8 +1,9 @@
 import { appInstallHead } from '../app-install/app-install.mjs';
+import { idleMinutes } from '../sign-in/idle-sign-out.mjs';
 import { updateNoticeHead } from '../update-notice/update-notice.mjs';
 
 // The one head snippet every page carries, so the update notice rides on it.
-export const themeHead = `<script src="/theme/assets/theme.js"></script>${appInstallHead}<script src="/theme/assets/smart-search.js"></script><script defer src="/theme/assets/dates.js"></script><script defer src="/theme/assets/attachment-preview.js"></script><script defer src="/theme/assets/site-ticks.js"></script><script defer src="/theme/assets/enter-next.js"></script><script type="module" src="/entries/assets/smart-pick.js"></script><script defer src="/theme/assets/number-align.js"></script><script defer src="/theme/assets/register-search.js"></script>
+export const themeHead = `<script src="/theme/assets/tab-guard.js" data-idle="${idleMinutes}"></script><script src="/theme/assets/theme.js"></script>${appInstallHead}<script src="/theme/assets/smart-search.js"></script><script defer src="/theme/assets/dates.js"></script><script defer src="/theme/assets/attachment-preview.js"></script><script defer src="/theme/assets/site-ticks.js"></script><script defer src="/theme/assets/enter-next.js"></script><script type="module" src="/entries/assets/smart-pick.js"></script><script defer src="/theme/assets/number-align.js"></script><script defer src="/theme/assets/register-search.js"></script>
   <link rel="preload" href="/theme/assets/fonts/dm-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/theme/assets/fonts.css"><link rel="stylesheet" href="/theme/assets/theme.css">${updateNoticeHead()}`;
 

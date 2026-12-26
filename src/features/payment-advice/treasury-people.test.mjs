@@ -77,9 +77,22 @@ test('the approver heading leaves the menu with its pages', () => {
   assert.match(decorateDieselMenus(html, ticks(['Administration'])), /<p class="rail-label">/);
 });
 
-test('the Treasury people open Payment advice alone and cannot make, edit or delete one, whatever is ticked', () => {
+test('the Treasury people open Payment advice and vouchers alone and cannot make, edit or delete one, whatever is ticked', () => {
   const rights = apiMenus({ login: 'SURAJMOON', dieselAccess: true, dieselDesktopAccess: ['Dashboard', 'Reports', 'All entries', 'All entries › Payment advice', 'All entries › Purchase order'], dieselMobileAccess: [] }), part = 'All entries › Payment advice';
   assert.deepEqual([partAllowed(rights, part), partAllowed(rights, 'All entries › Purchase order'), rights.includes('Dashboard'), rights.includes('Reports')], [true, false, false, false]);
   for (const action of ['Create', 'Edit', 'Delete']) assert.equal(actionAllowed(rights, part, action), false, action);
+  assert.equal(partAllowed(rights, 'All entries › Voucher'), true); for (const action of ['Create', 'Edit', 'Delete']) assert.equal(actionAllowed(rights, 'All entries › Voucher', action), false, action);
   assert.deepEqual(apiMenus({ login: 'vinodjaiswal', dieselAccess: false }), []);
+});
+
+test('the Treasury people see the paid advice’s voucher, its PDF and its documents at any site, and change none of them', async t => {
+  const { get, act, doc } = await open(t);
+  await act(vinod, 'Treasury approve', plan); assert.equal((await act(suraj, 'Confirm UTR', paid)).code, 200);
+  const voucher = doc().result.paymentVoucher; assert.ok(voucher?.id);
+  for (const who of [vinod, himanshu, suraj]) {
+    assert.match((await get(who, '/type/E21')).text, new RegExp(voucher.id), 'the Voucher list holds every site');
+    assert.equal((await get(who, '/record/' + voucher.id)).code, 200);
+    const pdf = await get(who, '/record/a/payment-advice.pdf'); assert.equal(pdf.code, 200); assert.match(pdf.text, /^%PDF/);
+    assert.match((await act(who, 'Submit', {}, voucher.id)).error, /does not change other records/);
+  }
 });

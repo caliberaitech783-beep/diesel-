@@ -109,7 +109,10 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
   const router=express.Router();
   registerPaymentAdvice(router,{store,enabled:allowedType('E3')});
   const enforceVisibility = Boolean(assigned && opening);
-  const canRead = (doc, actor) => !enforceVisibility || mayViewEntry(doc,actor) || (treasuryPeople && doc.type==='E3' && doc.status!=='Draft' && treasuryPerson(actor));
+  const treasuryDocs = ['E3','E21','E24'];
+  const canRead = (doc, actor) => !enforceVisibility || mayViewEntry(doc,actor) || (treasuryPeople && treasuryDocs.includes(doc.type) && doc.status!=='Draft' && treasuryPerson(actor));
+  // The Treasury people open a payment advice, a voucher and their documents at the site each is filed under, whichever site they work in.
+  const treasuryHome = (actor,id) => { const where=treasuryPeople&&treasuryPerson(actor)?store.whereIs(id):undefined; return where&&treasuryDocs.includes(where.type)?where.site:undefined; };
   // Each indent carries its Telegram approval outcome to the screens, and whether this person may edit it.
   const withApproval = (docs, actor) => {
     // A purchase order sent to the listed approvers carries its outcome too, and the controls for a person on that list.
@@ -327,7 +330,13 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     const named=String(query.sites??'').split(',').filter(value=>places.includes(value));
     const fromPicks=places.filter(site=>picks.some(pick=>{ const one=siteFilter(pick), under=locationFilter(pick); return one ? sameSite(site,one) : under ? locationName(site)===under : false; }));
     const chosen=picks.length ? fromPicks : named.length ? named : [...new Set([actor.site,...places])];
-    return withApproval(recordsOf(actor,chosen),actor);
+    const found=recordsOf(actor,chosen);
+    // The Treasury people's lists of payment advices and vouchers hold every site, not only the sites they work in.
+    if (treasuryPeople&&treasuryOnly(actor)&&!picks.length&&!named.length) {
+      const have=new Set(found.map(doc=>doc.id));
+      for (const doc of store.everyEntry()) if (treasuryDocs.includes(doc.type)&&doc.status!=='Draft'&&!have.has(doc.id)) found.push(doc);
+    }
+    return withApproval(found,actor);
   };
   // The dashboard reads the saved entries of one site, or of every site this person may open.
   // Stock Statement (Stock Storage Management): a storage location's stock over a period, from every saved movement.
@@ -784,7 +793,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
   router.get('/record/:id/payment-advice.pdf',async (req,res,next)=>{
     const a=req.dieselActor;
     let doc;
-    try { doc=store.read(req.params.id,a.site); } catch { return res.sendStatus(404); }
+    try { doc=store.read(req.params.id,treasuryHome(a,req.params.id)??a.site); } catch { return res.sendStatus(404); }
     if (doc.type!=='E3' || !canRead(doc,a)) return res.sendStatus(404);
     if (doc.status!=='Posted' || !doc.result?.utr) return res.status(409).type('text').send('The Payment Advice PDF is ready once the payment is released.');
     try {
@@ -843,7 +852,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     const where=store.whereIs(id), a={...req.dieselActor};
     if (where && where.site!==a.site) {
       const places=new Set([...openSites(a).map(([site])=>site),...materialInSites(a),...deliveryScheduleSites(a)]);
-      if (places.has(where.site)) a.site=where.site;
+      if (places.has(where.site)||treasuryHome(a,id)) a.site=where.site;
     }
     let doc;
     try { doc=store.read(id,a.site,a); }
@@ -861,7 +870,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     // opens as that site, as the lists that show it do.
     if (where.site!==a.site) {
       const places=new Set([...openSites(a).map(([site])=>site),...materialInSites(a),...deliveryScheduleSites(a)]);
-      if (places.has(where.site)) a.site=where.site;
+      if (places.has(where.site)||treasuryHome(a,req.params.id)) a.site=where.site;
     }
     let doc;
     try { doc=store.read(req.params.id,a.site,a); if (doc.type==='E1'&&doc.status==='Posted'&&req.query.edit==='1'&&!store.editRefusal(doc.id,a,{admin:a.admin===true})) doc={...doc,editing:true}; }
@@ -919,7 +928,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     try {
       const actor = req.dieselActor;
       // A file opens wherever its record does: at the site worked in, or at another site this person may open.
-      const home=store.whereIs(store.fileOf(req.params.id))?.site, site=home&&placesOf(actor).has(home)?home:actor.site;
+      const home=store.whereIs(store.fileOf(req.params.id))?.site, site=home&&(placesOf(actor).has(home)||treasuryHome(actor,store.fileOf(req.params.id)))?home:actor.site;
       const f=store.file(req.params.id,site);
       if (!canRead(store.read(f.doc,site),{...actor,site})) return res.sendStatus(404);
       res.attachment(f.name).type(f.mime).send(Buffer.from(f.bytes));
@@ -1157,6 +1166,8 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
       return res.status(403).json({error:'Sign in with the Pulse account that prepared this action.'});
     }
     if (req.body.type!==undefined && !allowedType(req.body.type)) return res.sendStatus(404);
+    // The Treasury people only look at vouchers and other records: their three steps on a payment advice are all they save.
+    if (treasuryPeople && treasuryOnly(actor) && !['Treasury approve','Return to Accounts','Confirm UTR'].includes(req.body.action)) return res.status(403).json({error:'Your login views payment advices and vouchers, and does the Treasury steps of a payment advice. It does not change other records.'});
     // A new document needs the Create right for its module in Pulse Users & employees → Diesel.
     if (req.dieselRights && req.body.type!==undefined && !store.typeOf(req.params.id)) {
       const part=partForUrl('/entries/type/'+req.body.type);
