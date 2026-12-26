@@ -9,6 +9,8 @@ const D = JSON.parse(document.querySelector('#fir-data').textContent);
 const $ = id => document.getElementById(id);
 const num = v => v === '' || v == null ? NaN : Number(v);
 const fmt = (v, d = 2) => isNaN(v) ? '—' : Number(v).toLocaleString('en-IN', { minimumFractionDigits: d, maximumFractionDigits: d });
+// Litres as the card and the pump meter give them, with two decimals; a difference of nothing never shows as -0.00.
+const lit = v => fmt(isNaN(v) ? v : Math.round(v * 100) / 100 + 0);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const plate = v => String(v ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 const dmy = v => String(v ?? '').split('-').reverse().join('-');
@@ -21,7 +23,7 @@ function savedCard(no, vehicle, litres, shift) {
   let card = document.querySelector('#fi-saved');
   if (!card) { card = document.createElement('div'); card.id = 'fi-saved'; card.setAttribute('role', 'status'); document.body.append(card); }
   card.replaceChildren();
-  const big = document.createElement('b'); big.textContent = 'Saved · ' + fmt(litres, 0) + ' L';
+  const big = document.createElement('b'); big.textContent = 'Saved · ' + lit(litres) + ' L';
   const line = document.createElement('span'); line.textContent = [vehicle, shift && shift + ' shift'].filter(Boolean).join(' · ');
   const small = document.createElement('small'); small.textContent = no;
   card.append(big, line, small); card.hidden = false; card.classList.remove('show'); void card.offsetWidth; card.classList.add('show');
@@ -115,7 +117,7 @@ function bowsers(selected) {
   $('h_bowser').innerHTML = '<option value="">Select</option>' + list.map(s => `<option value="${esc(s.code)}"${s.code === selected ? ' selected' : ''}>${esc(sLabel(s))}</option>`).join('');
   bowserHint();
 }
-function bowserHint() { const s = storesAt($('h_loc').value).find(x => x.code === $('h_bowser').value); $('h_bowserH').textContent = s ? 'In stock ' + fmt(s.stock, 1) + ' L' : ''; }
+function bowserHint() { const s = storesAt($('h_loc').value).find(x => x.code === $('h_bowser').value); $('h_bowserH').textContent = s ? 'In stock ' + lit(s.stock) + ' L' : ''; }
 $('h_loc').addEventListener('change', () => { bowsers(''); summary(); });
 $('h_bowser').addEventListener('change', () => { bowserHint(); summary(); });
 const eqOptions = () => { $('eqList').innerHTML = VEH.filter(v => atLoc(v, $('h_loc').value)).map(v => `<option value="${esc(v.no)}">`).join(''); };
@@ -332,7 +334,7 @@ function check(r) {
   // The same filling may already be entered by hand. One still waiting with the same litres is posted from this card.
   { const same = r.eq ? ENTRIES.filter(e => !e.scanned && plate(e.veh) === plate(r.eq) && e.date === $('h_date').value && e.shift === $('h_shift').value) : [], twin = same.find(e => e.pending && D.mayPost !== false && Math.abs(e.qty - q) <= 0.01 && e.store === $('h_bowser').value);
     r.twin = twin ? 'Matches the waiting entry ' + twin.no : '';
-    if (!twin && same.length) w.push('Already entered this shift: ' + same.map(e => fmt(e.qty, 0) + ' L (' + e.no + ')').join(', ')); }
+    if (!twin && same.length) w.push('Already entered this shift: ' + same.map(e => lit(e.qty) + ' L (' + e.no + ')').join(', ')); }
   if (!r.time) w.push('Time missing');
   r.run = !isNaN(m) && L.kmr != null && m > L.kmr ? { v: m - L.kmr, u: 'km' } : (!isNaN(h) && L.hmr != null && h > L.hmr ? { v: h - L.hmr, u: 'hr' } : null);
   r.avg = r.run && q > 0 ? (r.run.u === 'km' ? { v: r.run.v / q, u: 'km/L' } : { v: q / r.run.v, u: 'L/hr' }) : null;
@@ -394,7 +396,7 @@ function build() {
   eqOptions(); R.forEach(check);
   let html = '', n = 0; const groups = [...new Set(R.map(r => r.g))];
   groups.forEach(g => { const list = R.filter(r => r.g === g); const s = list.reduce((a, r) => a + (num(r.qty) || 0), 0);
-    html += `<tr class="grp"><td colspan="13">${esc(g)}<span>${list.length} entries · ${fmt(s, 0)} L</span></td></tr>`;
+    html += `<tr class="grp"><td colspan="13">${esc(g)}<span>${list.length} entries · ${lit(s)} L</span></td></tr>`;
     list.forEach(r => html += rowHtml(r, ++n)); });
   $('rows').innerHTML = html;
   applyFilter(); summary(); if (typeof renderManual === 'function') renderManual();
@@ -434,18 +436,18 @@ $('checks').addEventListener('change', async e => { const k = e.target.dataset.a
 ['mo', 'mc', 'op', 'rc', 'is', 'bal', 'driver', 'sup', 'date', 'shift'].forEach(k => $('h_' + k).addEventListener('input', () => { $('h_' + k).closest('.field').classList.remove('low'); summary(); }));
 function summary() {
   const v = k => num($('h_' + k).value), tot = R.reduce((a, r) => a + (num(r.qty) || 0), 0);
-  $('totQty').textContent = fmt(tot, 0);
+  $('totQty').textContent = lit(tot);
   const meter = v('mc') - v('mo'), C = [];
   let ci = 0; const mk = (t, val, ok, msg) => { const k = 'c' + (ci++); if (ok) delete ACC[k]; const a = !ok && ACC[k];
     C.push(`<div class="chk ${ok ? 'ok' : a ? 'acc' : 'bad'}"><span>${t}</span><b>${val}</b><small>${ok ? '✓ Matches' : msg}</small>${ok ? '' : `<select data-acc="${k}" aria-label="Accept difference">${reasonOptions('Accept difference…', SHEET_OVR, a)}</select>`}</div>`); };
   mk('Opening + Received', fmt(v('op') + (v('rc') || 0)), Math.abs(v('op') + (v('rc') || 0) - (v('bal') + v('is'))) < 0.01, `≠ Balance + Issued (${fmt(v('bal') + v('is'))})`);
-  mk('Pump meter (Closing − Opening)', fmt(meter, 0) + ' L', Math.abs(meter - v('is')) < 0.5, `≠ Issued as written (${fmt(v('is'), 0)} L)`);
-  mk('Total of entries', fmt(tot, 0) + ' L', Math.abs(tot - v('is')) < 0.5, `≠ Issued as written (${fmt(v('is'), 0)} L) · diff ${fmt(tot - v('is'), 0)}`);
-  mk('Entries total vs pump meter', fmt(tot - meter, 0) + ' L', Math.abs(tot - meter) < 0.5, 'Difference — find missing or wrong entry');
+  mk('Pump meter (Closing − Opening)', lit(meter) + ' L', Math.abs(meter - v('is')) < 0.5, `≠ Issued as written (${lit(v('is'))} L)`);
+  mk('Total of entries', lit(tot) + ' L', Math.abs(tot - v('is')) < 0.5, `≠ Issued as written (${lit(v('is'))} L) · diff ${lit(tot - v('is'))}`);
+  mk('Entries total vs pump meter', lit(tot - meter) + ' L', Math.abs(tot - meter) < 0.5, 'Difference — find missing or wrong entry');
   $('checks').innerHTML = C.join('');
   const need = R.filter(r => r.state === 'err' || r.state === 'warn').length, err = R.filter(r => r.state === 'err').length, sheetBad = $('checks').querySelectorAll('.chk.bad').length;
   $('cAll').textContent = R.length; $('cNeed').textContent = need; $('cOk').textContent = R.length - need;
-  $('footSum').innerHTML = `<span>Entries <b>${R.length}</b></span><span>Issued <b>${fmt(tot, 0)} L</b></span><span>To fix <b class="${err ? 'red' : ''}">${err}</b></span><span>To check <b class="${need - err ? 'amber' : ''}">${need - err}</b></span><span>Sheet checks <b class="${sheetBad ? 'red' : 'green'}">${sheetBad ? sheetBad + ' not matching' : 'OK'}</b></span>`;
+  $('footSum').innerHTML = `<span>Entries <b>${R.length}</b></span><span>Issued <b>${lit(tot)} L</b></span><span>To fix <b class="${err ? 'red' : ''}">${err}</b></span><span>To check <b class="${need - err ? 'amber' : ''}">${need - err}</b></span><span>Sheet checks <b class="${sheetBad ? 'red' : 'green'}">${sheetBad ? sheetBad + ' not matching' : 'OK'}</b></span>`;
   $('t2s').textContent = need || sheetBad ? `${need} entries · ${sheetBad} sheet checks pending` : 'All entries reviewed';
   $('bPost').disabled = !!posted || !R.length; LEFT = { need, err, sheetBad };
   renderDocs();
@@ -494,8 +496,8 @@ async function postCard({ quiet = false } = {}) {
     document.querySelectorAll('#scanPage input,#scanPage select,#scanPage button').forEach(e => { if (!e.closest('#filters') && !e.closest('#batchBar') && e.id !== 'bReset') e.disabled = true; });
     $('t2').classList.add('done'); $('t2').classList.remove('on', 'ready'); $('t3').classList.add('done', 'on'); $('t3s').textContent = 'Posted · ' + posted.at;
     try { localStorage.removeItem(DKEY); } catch { /* nothing kept */ }
-    summary(); toast(`Posted ${done.count} entries · ${fmt(done.litres, 0)} L issued from bowser ${$('h_bowser').value}`);
-    if (done.held) toast(`Sent ${done.count} entries for posting · ${fmt(done.litres, 0)} L. The office posts them from Pending for Posting.`, true);
+    summary(); toast(`Posted ${done.count} entries · ${lit(done.litres)} L issued from bowser ${$('h_bowser').value}`);
+    if (done.held) toast(`Sent ${done.count} entries for posting · ${lit(done.litres)} L. The office posts them from Pending for Posting.`, true);
     else if (done.matched) toast(`Posted ${done.count} entries. ${done.matched} of them were already waiting and were not added twice.`, true);
     if (done.ref) { $('t3s').innerHTML = esc((done.held ? 'Sent for posting · ' : 'Posted · ') + posted.at) + ` · <a href="/entries/fuel-issue/card/${esc(done.ref)}" target="_blank" rel="noopener">View card</a> · <a href="/entries/fuel-issue/card/${esc(done.ref)}.pdf">PDF</a>`; }
     if (current) {
@@ -696,7 +698,7 @@ function price() {
 function stockInfo() { const s = mStore, q = num($('m_qty').value) || 0; price();
   if (!s) { ['m_stk', 'm_aft', 'm_shi'].forEach(k => setInfo(k, '')); return; }
   const sh = ENTRIES.filter(e => inShift(e) && e.store === s.code).reduce((a, e) => a + e.qty, 0), af = s.stock - q;
-  setInfo('m_stk', fmt(s.stock, 1) + ' L'); setInfo('m_aft', fmt(af, 1) + ' L'); $('m_aft').classList.toggle('neg', af < 0); setInfo('m_shi', fmt(sh, 0) + ' L'); }
+  setInfo('m_stk', fmt(s.stock, 1) + ' L'); setInfo('m_aft', fmt(af, 1) + ' L'); $('m_aft').classList.toggle('neg', af < 0); setInfo('m_shi', lit(sh) + ' L'); }
 $('m_qty').addEventListener('input', () => { clr($('m_qty')); calc(); });
 
 /* ----- storage location: type bowser door no. (B12) → picks "B12 - MH34BZ4428" ----- */
@@ -787,7 +789,7 @@ async function mSave(andNew) {
   if (!isNaN(r.kmr)) data.kmr = r.kmr; if (!isNaN(r.hmr)) data.hmr = r.hmr; if ($('m_rm').value.trim()) data.remarks = $('m_rm').value.trim();
   { const cmr = num($('m_cmr').value); if (!isNaN(cmr)) data.closingMeter = cmr; }
   if (!$('m_twiceF').hidden && $('m_twice').value) data.secondFillReason = $('m_twice').value;
-  if (globalThis.confirmSave && !(await globalThis.confirmSave(`${EDIT?.pending && D.mayPost ? 'Post' : D.mayPost === false ? 'Send for posting' : 'Save'} ${fmt(q, 0)} L to ${v.no}?`))) return;
+  if (globalThis.confirmSave && !(await globalThis.confirmSave(`${EDIT?.pending && D.mayPost ? 'Post' : D.mayPost === false ? 'Send for posting' : 'Save'} ${lit(q)} L to ${v.no}?`))) return;
   saving = true; ['mSave', 'mSaveNew'].forEach(id => $(id).disabled = true);
   try {
     const id = EDIT?.id ?? uuid(), body = { actor, type: 'E11', action: 'Submit', rev: EDIT?.rev ?? 0, day: $('m_date').value, data, ...(EDIT ? { reopen: true } : {}) };
@@ -814,15 +816,15 @@ function twice() {
   const v = V(), prior = v && ENTRIES.filter(inShift).find(e => plate(e.veh) === plate(v.no)), box = $('m_twiceF');
   // No reason is asked for a second filling in the shift; the earlier filling is kept on the entry for review.
   box.hidden = true;
-  if (prior) $('m_twiceH').textContent = `${v.no} was already filled ${fmt(prior.qty, 0)} L this shift${prior.time ? ' at ' + prior.time : ''} (${prior.no})${prior.store ? ' from ' + prior.store : ''}. Choose why it is filled again.`;
+  if (prior) $('m_twiceH').textContent = `${v.no} was already filled ${lit(prior.qty)} L this shift${prior.time ? ' at ' + prior.time : ''} (${prior.no})${prior.store ? ' from ' + prior.store : ''}. Choose why it is filled again.`;
   else $('m_twice').value = '';
 }
 function renderList(newNo) { twice(); const L = ENTRIES.filter(inShift);
   $('m_listSub').textContent = $('m_loc').value ? `${$('m_loc').value} · ${dmy($('m_date').value)} · ${mShift}` : '';
   $('mRows').innerHTML = L.length ? L.map(e => `<tr class="${e.no === newNo ? 'newrow' : ''}"><td class="t"><b class="no">${esc(e.no)}</b>${e.pending ? '<br><span class="st warn">Pending</span>' : ''}</td><td class="t">${esc(e.time || (e.at ? stamp(e.at).split(' ').slice(1).join(' ') : ''))}</td><td class="t">${esc(e.veh)}</td><td class="t">${esc(e.drv || '—')}</td>
-     <td class="t n">${[e.kmr != null ? fmt(e.kmr, 1) + ' km' : '', e.hmr != null ? fmt(e.hmr, 1) + ' hr' : ''].filter(Boolean).join(' · ')}</td><td class="t n">${esc(e.run || '—')}</td><td class="t n">${esc(e.avg || '—')}</td><td class="t n"><b>${fmt(e.qty, 0)}</b></td><td class="t n">${e.rate == null ? '—' : fmt(e.rate)}</td><td class="t n">${e.amount == null ? '—' : fmt(e.amount)}</td><td class="t">${esc(e.rm || '—')}</td><td class="t">${esc(e.store)}</td></tr>`).join('')
+     <td class="t n">${[e.kmr != null ? fmt(e.kmr, 1) + ' km' : '', e.hmr != null ? fmt(e.hmr, 1) + ' hr' : ''].filter(Boolean).join(' · ')}</td><td class="t n">${esc(e.run || '—')}</td><td class="t n">${esc(e.avg || '—')}</td><td class="t n"><b>${lit(e.qty)}</b></td><td class="t n">${e.rate == null ? '—' : fmt(e.rate)}</td><td class="t n">${e.amount == null ? '—' : fmt(e.amount)}</td><td class="t">${esc(e.rm || '—')}</td><td class="t">${esc(e.store)}</td></tr>`).join('')
     : '<tr class="empty"><td colspan="12">No entries saved for this shift yet</td></tr>';
-  $('m_foot').innerHTML = `This shift: <b>${L.length}</b> entries · <b>${fmt(L.reduce((a, e) => a + e.qty, 0), 0)} L</b> issued · <b>₹ ${fmt(L.reduce((a, e) => a + (e.amount || 0), 0))}</b>`; }
+  $('m_foot').innerHTML = `This shift: <b>${L.length}</b> entries · <b>${lit(L.reduce((a, e) => a + e.qty, 0))} L</b> issued · <b>₹ ${fmt(L.reduce((a, e) => a + (e.amount || 0), 0))}</b>`; }
 $('m_date').addEventListener('change', () => { clr($('m_date')); renderList(); readingHints(); calc(); });
 // Another date on the card: every row is checked against the readings around that date.
 $('h_date').addEventListener('change', () => { if (R.length && !posted) build(); });
@@ -867,7 +869,7 @@ function sameCardNotice(dup) {
       <p>${file ? 'The same file was uploaded and posted before, so it is not read or posted again.' : `${dup.matched} of ${dup.total} entries on this card — same vehicle and litres — are already posted from one card.`}</p>
       <dl><div><dt>Posted as</dt><dd><a href="/entries/record/${esc(dup.firstId)}" target="_blank" rel="noopener">${esc(numbers)}</a></dd></div>
         <div><dt>Card date</dt><dd>${esc(day)}${dup.shift ? ' · ' + esc(dup.shift) : ''}${dup.bowser ? ' · Bowser ' + esc(dup.bowser) : ''}</dd></div>
-        <div><dt>Entries</dt><dd>${dup.entries} · ${fmt(dup.litres, 0)} L</dd></div>
+        <div><dt>Entries</dt><dd>${dup.entries} · ${lit(dup.litres)} L</dd></div>
         <div><dt>Posted</dt><dd>${esc(when)}${dup.by ? ' by ' + esc(dup.by) : ''}</dd></div></dl>
       <div class="dup-actions">${file ? '<button type="button" class="btn primary" data-dup="no">OK</button>'
         : '<button type="button" class="btn" data-dup="yes">It is a different card — continue</button><button type="button" class="btn primary" data-dup="no">Do not load it</button>'}</div>`;

@@ -62,7 +62,7 @@ export function cardView(card, scans = []) {
   const rows = card.entries.map((doc, i) => {
     const d = doc.data, r = doc.result ?? {}, flag = [d.flags, d.override ? 'Accepted: ' + d.override : ''].filter(Boolean).join(' · ');
     return `<tr class="${flag ? 'flagged' : ''}"><td class="c">${i + 1}</td><td class="c">${esc(d.cardSerial ?? '')}</td><td>${esc(d.time ?? '')}</td><td><b>${esc(d.vehicle)}</b></td>
-      <td class="n">${fmt(d.hmr, 1)}</td><td class="n">${fmt(d.kmr, 1)}</td><td class="n">${fmt(d.litres, 0)}</td><td>${esc(d.driver ?? '')}</td><td class="n">${esc(run(r) || '—')}</td><td class="n">${esc(average(r) || '—')}</td>
+      <td class="n">${fmt(d.hmr, 1)}</td><td class="n">${fmt(d.kmr, 1)}</td><td class="n">${fmt(d.litres, 2)}</td><td>${esc(d.driver ?? '')}</td><td class="n">${esc(run(r) || '—')}</td><td class="n">${esc(average(r) || '—')}</td>
       <td>${flag ? `<span class="fc-flag">${esc(flag)}</span>` : '<span class="fc-ok">OK</span>'}</td><td><a href="/entries/record/${esc(doc.id)}">${esc(formatIndentNumber(doc.number))}</a></td></tr>`;
   }).join('');
   const scanHtml = scans.length ? scans.map((scan, i) => /pdf/i.test(scan.mime)
@@ -71,14 +71,14 @@ export function cardView(card, scans = []) {
     : '<p class="fc-none">The scan was not kept for this card (cards posted before 18-12-2026 have no scan).</p>';
   return `<div class="fuel-card">
   <div class="fc-head"><div><p class="fc-eyebrow">Diesel Issue Register · posted card</p><h1>${esc(card.location)} · ${esc(dmy(card.day))} · ${esc(card.shift)} shift</h1>
-    <p class="fc-sub">Bowser ${esc(card.bowser)} · ${card.entries.length} entries · ${fmt(card.litres, 0)} L · ${esc(card.first === card.last ? card.first : card.first + ' – ' + card.last)}</p></div>
+    <p class="fc-sub">Bowser ${esc(card.bowser)} · ${card.entries.length} entries · ${fmt(card.litres, 2)} L · ${esc(card.first === card.last ? card.first : card.first + ' – ' + card.last)}</p></div>
     <div class="fc-actions"><a class="fc-btn" href="/entries/fuel-issue/cards">← All cards</a><a class="fc-btn primary" href="/entries/fuel-issue/card/${esc(card.ref)}.pdf">⬇ Export PDF</a></div></div>
   <div class="fc-layout"><div>
   <section class="fc-panel"><h2>Sheet details</h2><dl class="fc-sheet">${sheetRows(card).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v || '—')}</dd></div>`).join('')}</dl>
     ${notes.length ? `<h3>Sheet checks accepted</h3><ul class="fc-notes">${notes.map(([check, reason]) => `<li><b>${esc(check)}</b> · ${esc(reason)}</li>`).join('')}</ul>` : '<p class="fc-okline">✓ All four sheet checks matched.</p>'}
     <p class="fc-by">Reviewed by <b>${esc(card.reviewedBy || '—')}</b> · posted by ${esc(card.createdBy || '—')} on ${esc(when(card.at))}${card.flagged ? ` · <b>${card.flagged}</b> entr${card.flagged === 1 ? 'y' : 'ies'} flagged on review` : ''}</p></section>
   <section class="fc-panel"><h2>Issue entries</h2><div class="fc-table"><table><thead><tr><th>S.No.</th><th>Card S.No.</th><th>Time</th><th>Vehicle</th><th class="n">HMR</th><th class="n">KMR</th><th class="n">Qty (L)</th><th>Operator / Driver</th><th class="n">Run</th><th class="n">Average</th><th>On review</th><th>Entry No.</th></tr></thead>
-    <tbody>${rows}</tbody><tfoot><tr><td colspan="6">Total issued</td><td class="n">${fmt(card.litres, 0)}</td><td colspan="5"></td></tr></tfoot></table></div></section>
+    <tbody>${rows}</tbody><tfoot><tr><td colspan="6">Total issued</td><td class="n">${fmt(card.litres, 2)}</td><td colspan="5"></td></tr></tfoot></table></div></section>
   </div><aside class="fc-panel fc-scan"><h2>Scanned card</h2>${scanHtml}</aside></div></div>`;
 }
 
@@ -87,14 +87,14 @@ export function cardsList(cards, { q = '', issues = [] } = {}) {
   const search = `<form class="fc-search" method="get"><input type="search" name="q" value="${esc(q)}" placeholder="Search a vehicle, e.g. V333" aria-label="Search a vehicle"><button>Search</button>${q ? '<a href="/entries/fuel-issue/cards">Clear</a>' : ''}</form>`;
   const history = q ? (() => {
     const total = issues.reduce((sum, doc) => sum + (Number(doc.data.litres) || 0), 0);
-    return `<section class="fc-panel"><h2>${esc(q.toUpperCase())} · ${issues.length} fuel issue${issues.length === 1 ? '' : 's'} · ${fmt(total, 0)} L</h2>${issues.length ? `<div class="fc-table"><table><thead><tr><th>Date</th><th>Shift</th><th>Vehicle</th><th class="n">HMR</th><th class="n">KMR</th><th class="n">Qty (L)</th><th class="n">Run</th><th class="n">Average</th><th>Operator / Driver</th><th>Bowser</th><th>Card</th><th>Entry No.</th></tr></thead><tbody>${issues.map(doc => {
+    return `<section class="fc-panel"><h2>${esc(q.toUpperCase())} · ${issues.length} fuel issue${issues.length === 1 ? '' : 's'} · ${fmt(total, 2)} L</h2>${issues.length ? `<div class="fc-table"><table><thead><tr><th>Date</th><th>Shift</th><th>Vehicle</th><th class="n">HMR</th><th class="n">KMR</th><th class="n">Qty (L)</th><th class="n">Run</th><th class="n">Average</th><th>Operator / Driver</th><th>Bowser</th><th>Card</th><th>Entry No.</th></tr></thead><tbody>${issues.map(doc => {
       const d = doc.data, r = doc.result ?? {}, ref = sheetOf(doc).ref;
-      return `<tr><td>${esc(dmy(doc.day))}</td><td>${esc(d.shift ?? '')}</td><td><b>${esc(d.vehicle)}</b></td><td class="n">${fmt(d.hmr, 1)}</td><td class="n">${fmt(d.kmr, 1)}</td><td class="n">${fmt(d.litres, 0)}</td><td class="n">${esc(run(r) || '—')}</td><td class="n">${esc(average(r) || '—')}</td><td>${esc(d.driver ?? '')}</td><td>${esc(d.storage ?? '')}</td>
+      return `<tr><td>${esc(dmy(doc.day))}</td><td>${esc(d.shift ?? '')}</td><td><b>${esc(d.vehicle)}</b></td><td class="n">${fmt(d.hmr, 1)}</td><td class="n">${fmt(d.kmr, 1)}</td><td class="n">${fmt(d.litres, 2)}</td><td class="n">${esc(run(r) || '—')}</td><td class="n">${esc(average(r) || '—')}</td><td>${esc(d.driver ?? '')}</td><td>${esc(d.storage ?? '')}</td>
         <td>${ref ? `<a href="/entries/fuel-issue/card/${esc(ref)}">View card</a>` : esc(d.source ?? '')}</td><td><a href="/entries/record/${esc(doc.id)}">${esc(formatIndentNumber(doc.number))}</a></td></tr>`;
     }).join('')}</tbody></table></div>` : '<p class="fc-none">No posted fuel issue for this vehicle.</p>'}</section>`;
   })() : '';
   const list = cards.length ? `<div class="fc-table"><table><thead><tr><th>Date</th><th>Shift</th><th>Location</th><th>Bowser</th><th class="n">Entries</th><th class="n">Litres</th><th class="n">Flagged</th><th>Reviewed by</th><th>Entry Nos.</th><th></th></tr></thead><tbody>${cards.map(card =>
-    `<tr><td>${esc(dmy(card.day))}</td><td>${esc(card.shift)}</td><td>${esc(card.location)}</td><td>${esc(card.bowser)}</td><td class="n">${card.entries.length}</td><td class="n">${fmt(card.litres, 0)}</td><td class="n">${card.flagged || '—'}</td>
+    `<tr><td>${esc(dmy(card.day))}</td><td>${esc(card.shift)}</td><td>${esc(card.location)}</td><td>${esc(card.bowser)}</td><td class="n">${card.entries.length}</td><td class="n">${fmt(card.litres, 2)}</td><td class="n">${card.flagged || '—'}</td>
       <td>${esc(card.reviewedBy || '')}</td><td>${esc(card.first === card.last ? card.first : card.first + ' – ' + card.last)}</td><td class="fc-row-actions"><a href="/entries/fuel-issue/card/${esc(card.ref)}">View</a><a href="/entries/fuel-issue/card/${esc(card.ref)}.pdf">PDF</a></td></tr>`).join('')}</tbody></table></div>`
     : '<p class="fc-none">No stock card has been posted yet.</p>';
   return `<div class="fuel-card"><div class="fc-head"><div><p class="fc-eyebrow">Diesel Issue Register</p><h1>Posted stock cards</h1><p class="fc-sub">View any posted card with its scan and review, export it as a PDF, or search a vehicle's fuel history.</p></div>
@@ -114,7 +114,7 @@ export async function cardPdf(card, scans = []) {
   const fit = (value, width, size = 8, font = regular) => { let v = latin(value); while (v && font.widthOfTextAtSize(v, size) > width) v = v.slice(0, -1); return v; };
   fresh();
   text('DIESEL ISSUE REGISTER - STOCK CARD', left, y, 12, bold); y -= 16;
-  text(`${card.location} - ${dmy(card.day)} - ${card.shift} shift - Bowser ${card.bowser} - ${card.entries.length} entries - ${fmt(card.litres, 0)} L`, left, y, 9); y -= 16;
+  text(`${card.location} - ${dmy(card.day)} - ${card.shift} shift - Bowser ${card.bowser} - ${card.entries.length} entries - ${fmt(card.litres, 2)} L`, left, y, 9); y -= 16;
   const pairs = sheetRows(card), colW = (right - left) / 4;
   pairs.forEach(([k, v], i) => { const x = left + (i % 4) * colW, yy = y - Math.floor(i / 4) * 22; text(k, x, yy, 7, regular, line); text(v || '-', x, yy - 10, 9, bold); });
   y -= Math.ceil(pairs.length / 4) * 22 + 6;
@@ -129,13 +129,13 @@ export async function cardPdf(card, scans = []) {
   card.entries.forEach((doc, i) => {
     if (y < 40) { fresh(); header(); }
     const d = doc.data, r = doc.result ?? {}, flag = [d.flags, d.override ? 'Accepted: ' + d.override : ''].filter(Boolean).join(' - ');
-    const values = [i + 1, d.cardSerial ?? '', d.time ?? '', d.vehicle, fmt(d.hmr, 1), fmt(d.kmr, 1), fmt(d.litres, 0), d.driver ?? '', run(r) || '-', average(r) || '-', flag || 'OK'];
+    const values = [i + 1, d.cardSerial ?? '', d.time ?? '', d.vehicle, fmt(d.hmr, 1), fmt(d.kmr, 1), fmt(d.litres, 2), d.driver ?? '', run(r) || '-', average(r) || '-', flag || 'OK'];
     let x = left;
     cols.forEach(([, w, num], c) => { const v = fit(values[c], w - 6, 7.5); text(v, num ? x + w - 4 - regular.widthOfTextAtSize(v, 7.5) : x + 3, y, 7.5, regular, c === 10 && flag ? red : ink); x += w; });
     page.drawLine({ start: { x: left, y: y - 4 }, end: { x: right, y: y - 4 }, thickness: 0.4, color: line });
     y -= 13;
   });
-  text('Total issued: ' + fmt(card.litres, 0) + ' L', left, y - 4, 9, bold);
+  text('Total issued: ' + fmt(card.litres, 2) + ' L', left, y - 4, 9, bold);
   for (const scan of scans) {
     try {
       const image = /png/i.test(scan.mime) ? await pdf.embedPng(scan.bytes) : /jpe?g/i.test(scan.mime) ? await pdf.embedJpg(scan.bytes) : null;

@@ -16,6 +16,7 @@ const schema = { type: 'object', properties: {
 const ask = `These are photos or scans of a handwritten diesel stock card from an opencast coal mine in India: one bowser's diesel issue sheet for one shift, possibly over two pages. Read it and return JSON. Use null for anything not written; never guess a number.
 header: location (mine or site name), date as YYYY-MM-DD, shift (Morning, Evening or Night), bowser (the bowser number), driver (the bowser driver), supervisor (issuing authority),
 pumpOpening and pumpClosing (the pump meter readings), openingHsd, receivedHsd, issuedHsd and balanceHsd (litres of HSD as written on the card).
+The decimal point is often written as a colon or a raised dot: 508:61 means 508.61 and 6932:5 means 6932.5. Keep every decimal digit of the figures, above all in qty and the pump meter readings; never round or drop them. A time stays HH:MM.
 rows: one object per issue line, in the order written. serial: the serial number written for that line on the card (its S.No. column), as written. group: the section heading the line is under (for example Dumpers, Tippers, Drill Machine, Grader, Dozer, Excavator). time as HH:MM. equipment: the door or registration number exactly as written (for example V-335, E-45, T-10, MH34BZ5822). hmr and kmr: the hour and kilometre meter readings. qty: litres issued. operator: the operator or driver name.
 In each unclear list, name the keys of that header or row that are hard to read (for example ["qty"] or ["pumpOpening"]).`;
 
