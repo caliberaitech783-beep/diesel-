@@ -24,6 +24,10 @@ test('who is held to a site: supervisors with an assigned site, never an adminis
   assert.equal(siteLock(supervisor(['Majri OC']), entrySites, { admin: true }), null);
   const buyer = { dieselAccess: true, dieselDesktopAccess: ['All entries', 'All entries › Purchase order', 'All entries › Vehicle fuel issue'], pulseSites: ['Majri OC'] };
   assert.equal(siteLock(buyer, entrySites), null);
+  // The people the owner named are held to their site whatever is ticked for them.
+  for (const [login, site] of [['GOTTAPURAVIKUMAR', 'Sasti OC'], ['rameshyadav', 'Sasti OC'], ['RahulDubey', 'Sasti OC'], ['AKHILESHSINGH', 'Majri OC'], ['RAJUKUMARSINGH', 'Majri OC']])
+    assert.deepEqual(names(siteLock({ ...buyer, login, pulseSites: ['Jayant OC', 'Majri OC', 'Sasti OC'] }, entrySites)), [site], login);
+  assert.equal(siteLock({ ...buyer, login: 'rahuldubey' }, entrySites, { admin: true }), null);
   assert.deepEqual(names(siteLock(buyer, entrySites, { employee: { designation: 'SUPERVISOR _ SITE' } })), ['Majri OC']);
 });
 

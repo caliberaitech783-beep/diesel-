@@ -93,6 +93,11 @@ span.doc-open:hover { color: var(--accent, #286494); }
 .doc-ref-table td{padding:6px 9px;border-bottom:1px solid var(--line,#eef2f6)}
 .doc-ref-table tr.self td{background:var(--blues,#eaf2fa);font-weight:600}
 .doc-ref-table small,.doc-ref-table .muted{color:var(--muted,#64748b);font-weight:400}
+[data-theme="dark"] .doc-references{border-color:#38475b}
+[data-theme="dark"] .doc-ref-table th{background:#1c2940;color:#c9d6e8;border-bottom-color:#38475b}
+[data-theme="dark"] .doc-ref-table td{border-bottom-color:#2b3a50}
+[data-theme="dark"] .doc-ref-table tr.self td{background:#1d3352;color:#e6eef9}
+[data-theme="dark"] .doc-ref-table small,[data-theme="dark"] .doc-ref-table .muted{color:#a4b4c6}
 @media print{.doc-references .doc-ref-hint{display:none}}
 /* Compact forms: panels that draw their own head and body do not take the page's section padding as well, and
    cards, grids and gaps are tightened so a form reads on as few screens as possible. */
