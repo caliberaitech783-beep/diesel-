@@ -15,6 +15,13 @@ async function refresh() {
   return pending;
 }
 
+// For the form: a copy of the last ten minutes answers at once and is read again behind the page. Saving uses the list below.
+export async function recentBreakdowns() {
+  if (!reader || Date.now() - readAt > 10 * ttl) return currentBreakdowns();
+  if (Date.now() - readAt > ttl) void refresh();
+  return copy;
+}
+
 // The list as it stands now, fetched first when it is more than a minute old (waiting at most 4 seconds).
 export async function currentBreakdowns() {
   if (reader && Date.now() - readAt > ttl) await Promise.race([refresh(), new Promise(resolve => setTimeout(resolve, 4000).unref?.())]);

@@ -103,7 +103,9 @@ export function registerSignIn(app, { env, fetcher, itemSubmissions, entryReview
   });
   // Vehicles under breakdown in BDMS, read with the shared secret for the Vehicle Fuel Issue.
   setBreakdownReader(async () => (await pulse.request('breakdowns', {}, 8000))?.breakdowns ?? null);
-  const sessions = createSessionValidation({ validate: grant => pulse.request('validate', { grant }), memory: createSessionMemory(sharedMasterDb ?? siteMasterDb) });
+  const sessions = createSessionValidation({ validate: grant => pulse.request('validate', { grant }), memory: createSessionMemory(sharedMasterDb ?? siteMasterDb),
+    // DIESEL_PAGE_CHECKS=every makes every page wait for Pulse again.
+    ...(env.DIESEL_PAGE_CHECKS === 'every' ? { fresh: 0, recent: 0 } : {}) });
   const page = (response, status, data = {}) => response.status(status).type('html').send(signInPage(data));
   const route = handler => async (request, response) => {
     try {
@@ -237,13 +239,13 @@ export function registerSignIn(app, { env, fetcher, itemSubmissions, entryReview
       readSavedMaster:itemSubmissions?(profile,slug)=>itemSubmissions.list({id:profile.login.trim().toLowerCase()},slug,{search:'',offset:0,includeDeleted:true}):undefined,
       readAccounts:itemSubmissions?profile=>itemSubmissions.list({id:profile.login.trim().toLowerCase()},'account-master',{search:'',offset:0}):undefined,
       readTaxRules:itemSubmissions?async profile=>taxMasterRecords(await itemSubmissions.list({id:profile.login.trim().toLowerCase()},'tax-master-tds',{search:'',offset:0}),companyRecords('tax-master-tds')):undefined,
-      readEmployees:pulseMasterCopies?async request=>(await pulseMasterCopies.read('employee',{
+      readEmployees:pulseMasterCopies?async request=>(await pulseMasterCopies.held('employee',{
         grant:readCookie(request,sessionCookie),sites:[],
       })).records:undefined,
       // The Equipment and Driver Masters for the Vehicle fuel issue. A page reads a recent copy; a save reads the copy Diesel holds.
       readFleet:pulseMasterCopies?async (request,recent)=>{
         const copy=async slug=>{
-          if (recent) { try { return (await pulseMasterCopies.readRecent(slug,{grant:readCookie(request,sessionCookie),sites:[]})).records; } catch { /* The copy held below. */ } }
+          if (recent) { try { return (await pulseMasterCopies.held(slug,{grant:readCookie(request,sessionCookie),sites:[]})).records; } catch { /* The copy held below. */ } }
           try { return pulseMasterCopies.stored(slug); } catch { return []; }
         };
         const [equipment,drivers]=await Promise.all([copy('equipment'),copy('driver')]);

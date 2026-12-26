@@ -10,6 +10,7 @@ import { filterAndSort } from '../master-insights/insights.mjs';
 const pageSize = 50;
 const staleAfter = 30_000;
 const recentEnough = 15 * 60_000;
+const heldFor = 5 * 60_000;
 const unavailable = 'Pulse could not be reached just now. Showing the last fetched copy.';
 // When a copy was fetched, as India shows the time: "at 10:28 AM on 15-12-2026".
 export const fetchedAt = iso => { if (!iso) return 'earlier'; const date = new Date(iso);
@@ -191,6 +192,15 @@ export function registerPulseMasters(app, { db, getAccess, fetchMasters, startSi
     }
     const fresh = await refresh(access.grant);
     return { ...visible(master, access), fresh };
+  },
+  // For the entry forms and saved records: the copy Diesel holds answers at once, whatever its age, and is read again
+  // behind the page once it is five minutes old. Only a Diesel with no copy at all waits for Pulse.
+  async held(slug, access) {
+    if (slug === 'driver') void hr?.ensure();
+    const master = pulseMaster(slug), { syncedAt } = store.read(master.slug);
+    if (!syncedAt) await refresh(access.grant);
+    else if (now() - Date.parse(syncedAt) >= heldFor) void refresh(access.grant);
+    return visible(master, access);
   },
   // The copy as last stored, with the records added in Diesel, without asking Pulse again.
   stored: slug => read(slug).records,

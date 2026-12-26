@@ -51,7 +51,7 @@ test('Pulse authorization creates a Diesel session, rejects cross-browser callba
       DIESEL_ALLOWED_PULSE_LOGINS: ' Test , another ',
       DIESEL_PUBLIC_ORIGIN: origin,
       PULSE_ORIGIN: 'https://pulse.test',
-      DIESEL_SSO_CLIENT_SECRET: secret,
+      DIESEL_SSO_CLIENT_SECRET: secret, DIESEL_PAGE_CHECKS: 'every',
     },
     async fetcher(url, options) {
       assert.equal(url.origin, 'https://pulse.test');
@@ -168,7 +168,7 @@ test('the Pulse usernames given full access are let in even when Diesel is limit
 test('every signed-in Pulse user can open Diesel, and nobody can without a Pulse sign-in', async t => {
   let profile = { login: 'anyone', name: 'Any Pulse User' };
   const app = createApp({
-    env: { WEBSITE_SITE_NAME: 'diesel', DIESEL_ALLOWED_PULSE_LOGINS: '', DIESEL_SSO_CLIENT_SECRET: 's'.repeat(43) },
+    env: { WEBSITE_SITE_NAME: 'diesel', DIESEL_ALLOWED_PULSE_LOGINS: '', DIESEL_SSO_CLIENT_SECRET: 's'.repeat(43), DIESEL_PAGE_CHECKS: 'every' },
     fetcher: async () => profile ? Response.json({ profile }) : new Response('', { status: 401 }),
   });
   const server = app.listen(0, '127.0.0.1');
