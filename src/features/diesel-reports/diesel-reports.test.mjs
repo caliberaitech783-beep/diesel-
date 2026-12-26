@@ -77,6 +77,8 @@ test('every report opens blank, then with its lines; only known ticks open them;
   assert.deepEqual(Object.keys(reportAccess).sort(), reports.map(report => report.id).sort());
   for (const report of reports) {
     const before = dieselReportPage(actor, report, source(), {}), after = dieselReportPage(actor, report, source(), { show: '1', from: '2026-04-01' });
+    // No quick date buttons (Today, Yesterday, Last 7 days, This month, This FY): the dates are typed in the two date boxes.
+    assert.doesNotMatch(before + after, /dr-quick|>Yesterday<|>Last 7 days<|>This FY</, report.id);
     assert.match(before, /press Show report/); assert.doesNotMatch(before, /dr-table/, report.id);
     assert.match(after, /<tr data-at="0"/, report.id); assert.doesNotMatch(after, />(NaN|undefined|null|\[object Object\])</, report.id);
     for (const key of [...report.filters, ...report.totals]) assert.ok(report.columns.some(column => column.key === key), report.id + ' ' + key);

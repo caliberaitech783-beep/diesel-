@@ -1,9 +1,8 @@
-// Any report of diesel-reports/: quick dates, search, sort, print, and the Excel file with its filters at the top.
+// Any report of diesel-reports/: search, sort, print, and the Excel file with its filters at the top.
 const root = document.getElementById('diesel-report');
 const data = JSON.parse(document.getElementById('dr-data').textContent), { rows, columns } = data;
 const numeric = column => /^n\d?$/.test(column.type ?? ''), form = root.querySelector('form');
 const dmy = value => /^\d{4}-\d{2}-\d{2}$/.test(value ?? '') ? value.split('-').reverse().join('-') : value ?? '';
-for (const button of root.querySelectorAll('.dr-quick button')) button.addEventListener('click', () => { form.elements.from.value = button.dataset.from; form.elements.to.value = button.dataset.to; form.requestSubmit(form.querySelector('[name=show]')); });
 const body = root.querySelector('.dr-table tbody'), lines = body ? [...body.querySelectorAll('tr[data-at]')] : [];
 document.getElementById('dr-search')?.addEventListener('input', event => { const words = event.target.value.toLowerCase().split(/\s+/).filter(Boolean);
   for (const line of lines) { const text = line.textContent.toLowerCase(); line.hidden = !words.every(word => text.includes(word)); } });

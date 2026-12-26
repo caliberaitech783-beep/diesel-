@@ -1,7 +1,7 @@
 // The page of any report: filters, summary cards, one table with its totals, Excel and print. Blank until Show report.
 import { esc, page } from '../entries/entry-shell.mjs';
 import { reportAreas, reportPath } from './report-catalog.mjs';
-import { shiftDay, sum } from './report-sources.mjs';
+import { sum } from './report-sources.mjs';
 
 const json = value => JSON.stringify(value).replace(/</g, '\\u003c');
 const isDay = value => /^\d{4}-\d{2}-\d{2}$/.test(value ?? '') && !Number.isNaN(Date.parse(value));
@@ -53,7 +53,6 @@ export function dieselReportPage(actor, report, source, query = {}) {
   const foot = counted.length && firstTotal > 0 ? `<tfoot><tr><th colspan="${firstTotal}" class="r">Total</th>${columns.slice(firstTotal).map(column => `<th class="${cls(column)}">${report.totals.includes(column.key) ? figure(sum(counted, column.key), column.type) : ''}</th>`).join('')}</tr></tfoot>` : '';
   const card = ([label, value, unit]) => `<div class="dr-card"><small>${esc(label)}</small><b>${unit === '₹' ? '₹ ' : ''}${Number(value).toLocaleString('en-IN', { maximumFractionDigits: 2 })}${unit && unit !== '₹' ? ' ' + unit : ''}</b></div>`;
   const chosen = [asOn ? 'As on ' + dmy(f.to) : dmy(f.from) + ' to ' + dmy(f.to), ...report.filters.filter(key => f[key]).map(key => labelOf(key) + ': ' + f[key]), ...(f.flagged ? ['Only lines to check'] : [])];
-  const quick = asOn ? [] : [['Today', source.today, source.today], ['Yesterday', shiftDay(source.today, -1), shiftDay(source.today, -1)], ['Last 7 days', shiftDay(source.today, -6), source.today], ['This month', firstDay('month', source.today), source.today], ['This FY', firstDay('year', source.today), source.today]];
   const area = reportAreas[report.area][0], flags = columns.some(column => column.flag);
   const heading = `<header class="smd-head"><div><p class="smd-eyebrow">Reports · ${esc(area)}</p><h1>${esc(report.name)}</h1><p class="smd-sub">${esc(report.about)}</p></div>
     <div class="dr-tools"><button type="button" class="smd-btn" data-dr-print${rows.length ? '' : ' disabled'}>Print / PDF</button><button type="button" class="smd-btn smd-primary" data-dr-excel${rows.length ? '' : ' disabled'}>Download Excel</button></div></header>`;
@@ -63,8 +62,7 @@ export function dieselReportPage(actor, report, source, query = {}) {
 <form class="smd-panel smd-filters" method="get" action="${path}"><h2>Filters</h2><div class="smd-grid dr-grid">
   ${asOn ? '' : `<label><span>From date</span><input type="date" name="from" value="${esc(f.from)}" max="${esc(source.today)}"></label>`}<label><span>${asOn ? 'As on date' : 'To date'}</span><input type="date" name="to" value="${esc(f.to)}" max="${esc(source.today)}"></label>
   ${report.filters.map(select).join('')}${flags ? `<label class="dr-check"><input type="checkbox" name="flagged" value="1"${f.flagged ? ' checked' : ''}><span>Only lines to check</span></label>` : ''}
-  <div class="smd-actions"><button type="submit" class="smd-btn smd-primary" name="show" value="1">Show report</button><a class="smd-btn" href="${path}">Clear filters</a></div></div>
-  ${quick.length ? `<p class="dr-quick">${quick.map(([label, from, to]) => `<button type="button" data-from="${from}" data-to="${to}">${label}</button>`).join('')}</p>` : ''}</form>
+  <div class="smd-actions"><button type="submit" class="smd-btn smd-primary" name="show" value="1">Show report</button><a class="smd-btn" href="${path}">Clear filters</a></div></div></form>
 ${shown ? `<p class="dr-chosen">${chosen.map(esc).join(' · ')}</p><div class="dr-cards">${report.cards(rows).map(card).join('')}</div>
 <section class="smd-panel"><div class="smd-panel-head"><h2>${counted.length.toLocaleString('en-IN')} line${counted.length === 1 ? '' : 's'}</h2><input type="search" id="dr-search" placeholder="Search in this report" aria-label="Search in this report"></div>
   <div class="smd-wrap"><table class="smd-table dr-table"><thead>${head}</thead><tbody>${rows.slice(0, lineLimit).map((row, at) => `<tr data-at="${at}"${row.total ? ' class="dr-total"' : ''}>${columns.map(column => { const name = cls(column, row); return `<td${name ? ` class="${name}"` : ''}>${cell(row, column)}</td>`; }).join('')}</tr>`).join('') || `<tr><td colspan="${columns.length}" class="smd-empty">Nothing is recorded for these filters.</td></tr>`}</tbody>${foot}</table></div>
