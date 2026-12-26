@@ -1,3 +1,4 @@
+import { createIdleWatch } from './idle-sign-out.mjs';
 import { createHrEmployees, notListed } from '../hr-employees/hr-employees.mjs';
 import { registerHrEmployeeMaster } from '../hr-employees/hr-employee-master-routes.mjs';
 import { setBreakdownReader } from '../entries/vehicle-breakdowns.mjs';
@@ -92,6 +93,11 @@ export function registerSignIn(app, { env, fetcher, itemSubmissions, entryReview
   const stateCookie = `${prefix}diesel_state`;
   const sessionCookie = `${prefix}diesel_session`;
   const configured = isProof(env.DIESEL_SSO_CLIENT_SECRET);
+  // The tab that signed in. The page's guard (theme/assets/tab-guard.js) reads these two, so they are not HttpOnly:
+  // the first names the sign-in, the second lets the tab that just signed in take it as its own, once.
+  const tabCookie = `${prefix}diesel_tab`, tabOptions = { secure, sameSite: 'lax', path: '/' };
+  const markTab = response => { const key = newProof(); response.cookie(tabCookie, key, tabOptions); response.cookie(tabCookie + '_new', key, { ...tabOptions, maxAge: 60_000 }); };
+  const clearTab = response => { response.clearCookie(tabCookie, tabOptions); response.clearCookie(tabCookie + '_new', tabOptions); };
   const pulseOrigin = new URL(env.PULSE_ORIGIN || 'https://pulse.cmll.in');
   // Pulse uses login=1 to show sign-in even with a saved session.
   const pulseLogin = new URL('/?login=1', pulseOrigin);
@@ -123,10 +129,51 @@ export function registerSignIn(app, { env, fetcher, itemSubmissions, entryReview
     response.redirect(303, pulse.authorizationUrl(state, verifier));
   }
 
+  // A sign-in not used for 15 minutes is ended, here and in Pulse, and the next page asks for sign-in again.
+  const idle = createIdleWatch({ db: sharedMasterDb ?? siteMasterDb, ...(env.DIESEL_IDLE_MINUTES !== undefined ? { limit: Number(env.DIESEL_IDLE_MINUTES) * 60_000 } : {}) });
+  const background = new Set(['/entries/pending.json']);
+  const seenRequests = new WeakMap();
+  const endedInPulse = new Set();
+  async function endSignIn(grant) {
+    idle.end(grant); sessions.forget(grant);
+    if (endedInPulse.has(grant)) return;
+    try {
+      await pulse.request('revoke', { grant, signOut: true });
+      if (endedInPulse.size >= 4096) endedInPulse.delete(endedInPulse.values().next().value);
+      endedInPulse.add(grant);
+    } catch { /* It stays ended here, and Pulse is asked again on the next request. */ }
+  }
   function verifySession(request) {
     const grant = readCookie(request, sessionCookie);
-    return configured ? sessions.verify(request, grant) : null;
+    if (!configured) return null;
+    if (!isProof(grant)) return sessions.verify(request, grant);
+    if (seenRequests.has(request)) return seenRequests.get(request);
+    const result = idle.expired(grant) ? endSignIn(grant).then(() => null) : sessions.verify(request, grant);
+    seenRequests.set(request, result);
+    if (!idle.expired(grant)) Promise.resolve(result).then(verified => {
+      if (!verified?.profile?.login) return;
+      if (!background.has(String(request.originalUrl ?? request.url ?? '').split('?')[0])) idle.touch(grant);
+      // A sign-in from before the tab mark existed gets one on its next page.
+      const response = request.res;
+      if (response && !response.headersSent && request.method === 'GET' && request.get?.('sec-fetch-dest') === 'document' && !isProof(readCookie(request, tabCookie))) markTab(response);
+    }).catch(() => { /* The caller reports it. */ });
+    return result;
   }
+  // The page tells of use about once a minute while the person types, clicks or scrolls. Pulse is not asked.
+  app.post('/api/sign-in/active', (request, response) => {
+    const grant = readCookie(request, sessionCookie);
+    if (isProof(grant) && idle.known(grant) && !idle.expired(grant)) idle.touch(grant);
+    response.sendStatus(204);
+  });
+  // The page's guard ends the sign-in: a link opened in a new tab, or no use for the idle limit. The site and role last
+  // chosen are kept, so the page asked for opens again after signing in.
+  app.post('/api/sign-in/end', async (request, response) => {
+    if (request.get('origin') !== publicUrl.origin) return response.sendStatus(403);
+    const grant = readCookie(request, sessionCookie);
+    if (configured && isProof(grant)) await endSignIn(grant);
+    response.clearCookie(sessionCookie, options); clearTab(response);
+    response.sendStatus(204);
+  });
   installDieselMenuAccess(app, {verifySession});
 
   let pulseMasterCopies, pulseMasterAccess;
@@ -319,8 +366,8 @@ export function registerSignIn(app, { env, fetcher, itemSubmissions, entryReview
       await pulse.request('revoke', { grant: result.grant });
       return page(response, 403, { message: denied });
     }
-    response.cookie(sessionCookie, result.grant, options);
-    sessions.remember(result.grant, verified);
+    response.cookie(sessionCookie, result.grant, options); markTab(response);
+    sessions.remember(result.grant, verified); idle.touch(result.grant);
     // A fresh plain sign-in starts with no remembered site. Explicit workflow
     // destinations keep their existing context so deep links still reopen.
     if(!destination)for(const cookie of siteContextCookies(secure))response.clearCookie(cookie,options);
@@ -344,7 +391,7 @@ export function registerSignIn(app, { env, fetcher, itemSubmissions, entryReview
     // signOut: the person pressed Sign out here, which signs out of Pulse, MIS and HR Pulse too
     // (owner, 28 Nov 2026). The revoke after a refused sign-in above does not carry it.
     if (configured && isProof(grant)) await pulse.request('revoke', { grant, signOut: true });
-    response.clearCookie(sessionCookie, options);
+    response.clearCookie(sessionCookie, options); clearTab(response);
     for(const cookie of siteContextCookies(secure))response.clearCookie(cookie,options);
     response.redirect(303, pulseOrigin.origin + '/');
   }));
