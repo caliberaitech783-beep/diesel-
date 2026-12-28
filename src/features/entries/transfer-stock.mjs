@@ -70,7 +70,8 @@ export function transferStock(all, { exclude, log } = {}) {
   const note = (site, storage, qty, value, move) => { if (log && qty) log.push({ site, storage, qty: round(qty), value: money(value), ...move }); };
   const add = (site, storage, lot, move) => {
     if (!(lot.qty > 0)) return;
-    note(site, storage, lot.qty, lot.qty * lot.rate, move);
+    note(site, storage, lot.qty, lot.value ?? lot.qty * lot.rate, move);
+    if ('value' in lot) { const { value, ...plain } = lot; lot = plain; }
     const place = shelf(site, storage), from = lot.ref + '\u0000' + lot.date, owed = place.owed.get(from) ?? 0;
     // Diesel of this lot already issued on an earlier date (an issue dated before the transfer that brought it, or edited
     // after it) comes off the lot as it arrives, so the lots always add up to the movements the Stock Statement shows.
@@ -111,6 +112,24 @@ export function transferStock(all, { exclude, log } = {}) {
     }
   };
   const share = (taken, part, whole) => (taken ?? []).map(lot => ({ ref: lot.ref, date: lot.date, rate: lot.rate, qty: whole ? lot.take * part / whole : 0 }));
+  // The lots of one transfer shared over its tankers. Each tanker gets exactly the litres typed and every lot is given
+  // out in full, so what comes in equals what went out, in litres and in rupees: the rounding goes into the last piece.
+  const shares = (taken, rows) => {
+    const lots = (taken ?? []).filter(lot => Number(lot.take) > 0), whole = round(lots.reduce((sum, lot) => sum + Number(lot.take), 0));
+    const wanted = rows.map(row => Number(row.litres) || 0);
+    if (!lots.length || whole !== round(wanted.reduce((sum, qty) => sum + qty, 0))) return rows.map((row, at) => share(taken, wanted[at], whole));
+    const given = lots.map(() => 0), out = [];
+    wanted.forEach((litres, at) => {
+      const last = at === wanted.length - 1, parts = lots.map((lot, i) => last ? round(lot.take - given[i]) : round(lot.take * litres / whole));
+      // The difference goes to the largest piece, which can carry it.
+      if (!last) { const big = parts.indexOf(Math.max(...parts)); parts[big] = round(parts[big] + litres - parts.reduce((sum, qty) => sum + qty, 0)); }
+      parts.forEach((qty, i) => { given[i] = round(given[i] + qty); });
+      out.push(lots.map((lot, i) => ({ ref: lot.ref, date: lot.date, rate: lot.rate, qty: parts[i], value: money(parts[i] * lot.rate) })));
+    });
+    const pieces = out.flat().filter(lot => lot.qty > 0), spare = money(money(lots.reduce((sum, lot) => sum + lot.take * lot.rate, 0)) - pieces.reduce((sum, lot) => sum + lot.value, 0));
+    if (pieces.length && spare) pieces.at(-1).value = money(pieces.at(-1).value + spare);
+    return out;
+  };
   const events = [];
   for (const row of openingLots() ?? []) events.push([row.date, '', () => add(row.site, String(row.storage),
     { ref: 'Opening', date: row.date, qty: Number(row.litres), rate: Number(row.rateLitre) },
@@ -124,9 +143,9 @@ export function transferStock(all, { exclude, log } = {}) {
       for (const row of rowsOf(doc.data?.storage)) add(siteKey(doc.data?.receivingSite ?? doc.site), String(row.storage), { ref: formatIndentNumber(doc.number), date: doc.day, qty: Number(row.litres), rate }, move);
     }]);
     if (doc.type === 'E20' && doc.status === 'Posted') events.push([doc.day, stamp, () => {
-      const site = siteKey(doc.data.place), total = doc.result.litres, no = formatIndentNumber(doc.number), rows = rowsOf(doc.data.transfers);
+      const site = siteKey(doc.data.place), no = formatIndentNumber(doc.number), rows = rowsOf(doc.data.transfers);
       remove(site, doc.data.fromStorage, doc.result.lots, { date: doc.day, type: 'Internal Transfer Out', doc: no, party: 'To ' + rows.map(row => row.to).join(', ') });
-      for (const row of rows) for (const lot of share(doc.result.lots, Number(row.litres), total)) add(site, String(row.to), lot, { date: doc.day, type: 'Internal Transfer In', doc: no, party: 'From ' + doc.data.fromStorage });
+      shares(doc.result.lots, rows).forEach((lots, at) => { for (const lot of lots) add(site, String(rows[at].to), lot, { date: doc.day, type: 'Internal Transfer In', doc: no, party: 'From ' + doc.data.fromStorage }); });
     }]);
     // A Stock Journal adds an excess to its storages at the typed rate, or takes a shortage out of them oldest lot first.
     if (doc.type === 'E22' && doc.status === 'Posted') events.push([doc.day, stamp, () => {
