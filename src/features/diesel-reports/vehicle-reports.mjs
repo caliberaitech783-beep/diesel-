@@ -17,29 +17,42 @@ export function meterOf(type, fills) {
   return fills.some(fill => fill[first] !== null) || !fills.some(fill => fill[other] !== null) ? first : other;
 }
 
-const side = (name, key) => [{ key: key + 'Run', label: 'Run', type: 'n', group: name }, { key: key + 'Litres', label: 'Litres', type: 'n', group: name }, { key: key + 'Avg', label: 'Average', type: 'n2', group: name }];
+// The reading a vehicle opened and closed some fills with, on one meter. Opening is its reading before the first of them.
+const reads = { km: ['kmr', 'kmOpen', 'KMR'], hr: ['hmr', 'hrOpen', 'HMR'] };
+function readings(fills, unit) {
+  const [now, was] = reads[unit], read = fills.filter(fill => fill[now] !== null);
+  return { open: read[0]?.[was] ?? null, close: read.length ? Number(read.at(-1)[now]) : null };
+}
+const side = (name, key) => [{ key: key + 'Open', label: 'Opening', type: 'n', group: name }, { key: key + 'Close', label: 'Closing', type: 'n', group: name }, { key: key + 'Run', label: 'Run', type: 'n', group: name },
+  { key: key + 'Litres', label: 'Litres', type: 'n', group: name }, { key: key + 'Avg', label: 'Average', type: 'n2', group: name }];
 export const vehicleReports = [
   { id: 'vehicle-average', name: 'Vehicle Average Report', area: 'vehicle-fuel', range: 'day',
-    about: 'Average of each vehicle for the Morning shift, the Evening shift and the full day, side by side.',
-    filters: ['site', 'vehicle', 'type'], columns: [{ key: 'date', label: 'Date', type: 'date' }, { key: 'site', label: 'Site' }, { key: 'vehicle', label: 'Vehicle' }, { key: 'type', label: 'Type' }, { key: 'unit', label: 'Average in' },
+    about: 'Opening and closing reading, running and average of each vehicle for the Morning shift, the Evening shift and the full day, side by side.',
+    filters: ['site', 'vehicle', 'type'], columns: [{ key: 'date', label: 'Date', type: 'date' }, { key: 'site', label: 'Site' }, { key: 'vehicle', label: 'Vehicle' }, { key: 'type', label: 'Type' }, { key: 'meter', label: 'Meter' }, { key: 'unit', label: 'Average in' },
       ...side('Morning', 'm'), ...side('Evening', 'e'), ...side('Full day', 'd'), { key: 'note', label: 'Note', flag: true }],
     totals: ['mLitres', 'eLitres', 'dLitres'],
-    note: 'Running is this reading less the vehicle’s previous reading. Full day is the running of both shifts with the litres of both shifts. “Check reading” means a reading is missing, went back, or ran more than is possible, so no average is worked out from it. When several dates are chosen, each vehicle also has a Period total line at the end.',
-    cards: rows => { const lines = rows.filter(row => !row.total); return [['Vehicles', new Set(lines.map(row => row.vehicle)).size], ['Litres issued', sum(lines, 'dLitres'), 'L'], ['Lines to check', lines.filter(row => row.note).length]]; },
+    note: 'Opening is the vehicle’s previous reading and Closing is the reading entered at the filling; Running is the difference. A vehicle with both a KMR and an HMR has one line for each, and its litres are counted once in the totals. Full day is the running of both shifts with the litres of both shifts. “Check reading” means a reading is missing, went back, or ran more than is possible, so no average is worked out from it. When several dates are chosen, each vehicle also has a Period total line at the end.',
+    cards: rows => { const lines = rows.filter(row => !row.total); return [['Vehicles', new Set(lines.map(row => row.vehicle)).size], ['Litres issued', sum(lines.filter(row => !row.second), 'dLitres'), 'L'], ['Lines to check', lines.filter(row => row.note).length]]; },
     build(source, f) {
       const fills = postedFills(source).filter(fill => within(fill.date, f)), out = [], totals = [];
       for (const list of group(fills, fill => fill.site + '\u0000' + fill.key).values()) {
-        const unit = meterOf(list[0].type, list), first = list[0];
-        const line = (some, extra) => { const m = figures(some.filter(fill => fill.shift === 'Morning'), unit), e = figures(some.filter(fill => fill.shift === 'Evening'), unit), d = figures(some, unit);
-          return { site: first.site, vehicle: first.vehicle, type: first.type, unit: perUnit(unit), mRun: m.run, mLitres: m.litres, mAvg: m.avg, eRun: e.run, eLitres: e.litres, eAvg: e.avg, dRun: d.run, dLitres: d.litres, dAvg: d.avg,
-            note: d.bad ? 'Check reading' + (m.bad && !e.bad ? ' · Morning' : e.bad && !m.bad ? ' · Evening' : '') : '', ...extra }; };
-        const byDay = group(list, fill => fill.date);
-        for (const [date, some] of byDay) out.push(line(some, { date }));
-        // A period total leaves out the fills without a usable reading, and says how many.
-        if (byDay.size > 1) { const good = list.filter(fill => fill[unit] !== null), left = list.length - good.length;
-          totals.push(line(good.length ? good : list, { date: 'Period total', total: true, ...(good.length && left ? { note: left + ' filling' + (left === 1 ? '' : 's') + ' without a usable reading left out' } : {}) })); }
+        const main = meterOf(list[0].type, list), other = main === 'km' ? 'hr' : 'km', first = list[0];
+        const entered = (some, unit) => some.filter(fill => fill[reads[unit][0]] !== null);
+        const line = (some, unit, extra) => { const part = shift => some.filter(fill => fill.shift === shift), m = figures(part('Morning'), unit), e = figures(part('Evening'), unit), d = figures(some, unit);
+          const mr = readings(part('Morning'), unit), er = readings(part('Evening'), unit), dr = readings(some, unit);
+          return { site: first.site, vehicle: first.vehicle, type: first.type, meter: reads[unit][2], unit: perUnit(unit), mOpen: mr.open, mClose: mr.close, mRun: m.run, mLitres: m.litres, mAvg: m.avg,
+            eOpen: er.open, eClose: er.close, eRun: e.run, eLitres: e.litres, eAvg: e.avg, dOpen: dr.open, dClose: dr.close, dRun: d.run, dLitres: d.litres, dAvg: d.avg,
+            note: d.bad ? 'Check reading' + (m.bad && !e.bad ? ' · Morning' : e.bad && !m.bad ? ' · Evening' : '') : '', ...(unit === main ? {} : { second: true }), ...extra }; };
+        // The vehicle's own meter takes every fill; its other meter takes the fills that reading was entered on.
+        for (const unit of entered(list, other).length ? [main, other] : [main]) {
+          const mine = unit === main ? list : entered(list, unit), byDay = group(mine, fill => fill.date);
+          for (const [date, some] of byDay) out.push(line(some, unit, { date }));
+          // A period total leaves out the fills without a usable reading, and says how many.
+          if (group(list, fill => fill.date).size > 1 && byDay.size) { const good = mine.filter(fill => fill[unit] !== null), left = mine.length - good.length;
+            totals.push(line(good.length ? good : mine, unit, { date: 'Period total', total: true, ...(good.length && left ? { note: left + ' filling' + (left === 1 ? '' : 's') + ' without a usable reading left out' } : {}) })); }
+        }
       }
-      const order = (a, b) => String(a.date).localeCompare(String(b.date)) || a.site.localeCompare(b.site) || a.vehicle.localeCompare(b.vehicle, 'en', { numeric: true });
+      const order = (a, b) => String(a.date).localeCompare(String(b.date)) || a.site.localeCompare(b.site) || a.vehicle.localeCompare(b.vehicle, 'en', { numeric: true }) || (a.second ? 1 : 0) - (b.second ? 1 : 0);
       return [...out.sort(order), ...totals.sort(order)];
     } },
   { id: 'vehicle-consumption', name: 'Vehicle Diesel Consumption', area: 'vehicle-fuel', range: 'month',

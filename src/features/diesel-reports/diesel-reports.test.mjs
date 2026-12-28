@@ -40,6 +40,18 @@ const source = (sites = null) => reportSource({ docs, movements: log, sites, tod
   approvalOf: row => row.id === 'p1' ? { status: 'approved', requested_at: '2026-12-11T04:00:00Z', decided_at: '2026-12-11T06:30:00Z', decided_by: 'Suyog' } : null });
 const build = (id, query = {}, from = source()) => reportById(id).build(from, reportFilters(reportById(id), query, today));
 
+test('vehicle average: opening and closing readings, and a line for each meter of a vehicle that has both', () => {
+  const two = (id, day, shift, litres, kmr, hmr) => ({ ...docs.find(row => row.id === 'x1'), id, day, date: day, data: { ...docs.find(row => row.id === 'x1').data, shift, vehicle: 'G-9', litres, kmr, hmr } });
+  const from = reportSource({ docs: [two('g0', '2026-12-23', 'Morning', 10, 500, 50), two('g1', '2026-12-24', 'Morning', 40, 560, 58), two('g2', '2026-12-24', 'Evening', 60, 600, 70)], movements: [], sites: null, today, storages, vehicles: [{ no: 'G-9', type: 'Grader' }], rates: [], approvalOf: () => null });
+  const rows = build('vehicle-average', { from: '2026-12-24', to: '2026-12-24' }, from), [hours, km] = rows;
+  assert.deepEqual(rows.map(row => [row.meter, row.unit, row.second === true]), [['HMR', 'L/hr', false], ['KMR', 'km/L', true]]);
+  assert.deepEqual([hours.mOpen, hours.mClose, hours.mRun, hours.eOpen, hours.eClose, hours.eRun, hours.dOpen, hours.dClose, hours.dRun, hours.dLitres, hours.dAvg], [50, 58, 8, 58, 70, 12, 50, 70, 20, 100, 5]);
+  assert.deepEqual([km.mOpen, km.mClose, km.eOpen, km.eClose, km.dOpen, km.dClose, km.dRun, km.dLitres, km.dAvg], [500, 560, 560, 600, 500, 600, 100, 100, 1]);
+  const report = reportById('vehicle-average');
+  assert.equal(report.cards(rows)[1][1], 100, 'the litres of a vehicle with two lines are counted once');
+  for (const key of ['mOpen', 'mClose', 'eOpen', 'eClose', 'dOpen', 'dClose', 'meter']) assert.ok(report.columns.some(column => column.key === key), key);
+});
+
 test('vehicle average: Morning, Evening and the full day in one line, km/L for a dumper and L/hr for a machine', () => {
   const rows = build('vehicle-average', { from: '2026-12-24', to: '2026-12-24' }, source(['Jayant'])), dumper = rows.find(row => row.vehicle === 'V-335'), machine = rows.find(row => row.vehicle === 'EX-7');
   assert.equal(rows.length, 2, 'another site is left out, and one date needs no period total');

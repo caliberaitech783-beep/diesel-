@@ -21,7 +21,7 @@ document.querySelector('[data-dr-excel]')?.addEventListener('click', async () =>
   const XLSX = await import('/masters/item-files/xlsx.mjs');
   const head = columns.map(column => (column.group ? column.group + ' ' : '') + column.label);
   const cells = rows.map(row => columns.map(column => numeric(column) ? row[column.key] ?? '' : column.type === 'date' ? dmy(row[column.key]) : row[column.key] ?? ''));
-  const count = rows.filter(row => !row.total), total = data.totals.length ? [columns.map((column, at) => data.totals.includes(column.key) ? Math.round(count.reduce((sum, row) => sum + (Number(row[column.key]) || 0), 0) * 100) / 100 : at ? '' : 'Total')] : [];
+  const count = rows.filter(row => !row.total && !row.second), total = data.totals.length ? [columns.map((column, at) => data.totals.includes(column.key) ? Math.round(count.reduce((sum, row) => sum + (Number(row[column.key]) || 0), 0) * 100) / 100 : at ? '' : 'Total')] : [];
   const sheet = XLSX.utils.aoa_to_sheet([[data.title], [data.chosen.join('   ·   ')], [], head, ...cells, ...total]);
   sheet['!cols'] = columns.map((column, at) => ({ wch: Math.min(40, Math.max(head[at].length, ...cells.slice(0, 300).map(row => String(row[at] ?? '').length)) + 2) }));
   const book = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(book, sheet, data.title.replace(/[\\/?*[\]:]/g, ' ').slice(0, 31)); XLSX.writeFile(book, data.title.replace(/[^A-Za-z0-9 _.-]+/g, ' ').replace(/\s+/g, ' ') + '.xlsx');
