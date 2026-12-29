@@ -366,3 +366,19 @@ test('the Bank Master holds the company bank accounts and a payment advice offer
   assert.equal(merged.length, 23, 'a deleted saved record hides its built-in account');
   assert.ok(merged.some(row => row.value === 'HDFC BANK') && !merged.some(row => row.value === 'HDFC BANK LTD · SADAR · 8014'), 'the saved record stands over the built-in one, by its ledger');
 });
+
+test('for now a payment advice can be dated back to 20-12-2026 by anyone who makes one; other entries keep the three-day limit',async t=>{
+  const {earliestDayFor,entryDayMin}=await import('../entries/entry-rules.mjs');
+  assert.equal(earliestDayFor('E3','2026-12-29'),'2026-12-20');assert.equal(earliestDayFor('E2','2026-12-29'),'2026-12-26');
+  assert.equal(earliestDayFor('E3','2026-12-21'),'2026-12-18','the usual limit stays when it reaches further back');
+  assert.equal(entryDayMin('2026-12-29',{type:'E3',rev:0,day:'2026-12-29'}),'2026-12-20','the calendar offers it');
+  assert.equal(entryDayMin('2026-12-29',{type:'E8',rev:0,day:'2026-12-29'}),'2026-12-26');
+  if(day<'2026-12-24')return;
+  const w=setup(t),order=w.order(1000,supplier,{day:'2026-12-20'});
+  const save=(date,who=actor(),action='Submit')=>w.store.write(randomUUID(),who,{type:'E3',action,rev:0,day:date,data:{references:[w.choose(order,100)]}});
+  const advice=save('2026-12-20');assert.equal(advice.day,'2026-12-20');assert.ok(advice.number);
+  assert.equal(w.approve(advice).status,'Awaiting Treasury');
+  assert.throws(()=>save('2026-12-19'),/Choose a Payment advice date from 20-12-2026 to today\. Older dates are not allowed\./);
+  assert.ok(w.store.paymentReferences(actor(),{day:'2026-12-20'}).some(row=>row.id===order.id||row.reference===order.id),'its references open for that date');
+  assert.throws(()=>w.store.write(randomUUID(),{id:'Jayant-site',site:'Jayant',profile:'entry-0',name:'Site'},{type:'E1',rev:0,day:'2026-12-20',action:'Save draft',data:{litres:100,requiredBy:2}}),/within the last 3 days/);
+});

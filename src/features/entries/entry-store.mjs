@@ -7,7 +7,7 @@ import { referenceTexts } from './document-references.mjs';
 import { randomUUID } from 'node:crypto';
 import { paymentData } from './purchase-order-payment.mjs';
 import { byId } from './catalog.mjs';
-import { businessDay,evaluate,validateFields,validDate,requireValue as check,round,money,earliestEntryDay,entryDateWindow } from './entry-rules.mjs';
+import { businessDay,evaluate,validateFields,validDate,requireValue as check,round,money,earliestDayFor,tooOldFor } from './entry-rules.mjs';
 import { entryRole, review, roleKey, roles } from './review-masters.mjs';
 import { mayApproveEntry } from './approval-roles.mjs';
 import { entryPolicy } from './entry-policy.mjs';
@@ -294,7 +294,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     check(doc.type==='E3' && ['Draft','Returned'].includes(doc.status),'Only a draft or returned payment advice can be changed.');
     checkMaker(doc,actor);
     check(validDate(day) && day<=dayFor(actor.site),'Choose a valid payment advice date.');
-    check((doc.rev>0&&day===doc.day)||day>=earliestEntryDay(dayFor(actor.site)),'Choose a date within the allowed entry window.');
+    check((doc.rev>0&&day===doc.day)||day>=earliestDayFor('E3',dayFor(actor.site)),tooOldFor('E3',dayFor(actor.site)));
     siteConfig('E3',actor.site,day);
     return {...doc,day};
   }
@@ -669,8 +669,9 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
         check(!(doc.status==='Posted' && doc.rev>0),'The '+byId[doc.type].name+(doc.number?' '+formatIndentNumber(doc.number):'')+' is approved and cannot be edited.');
         check((saveIndent?['Draft','Returned','Saved','Awaiting approval']:['Draft','Returned']).includes(doc.status),(doc.number?'The '+byId[doc.type].name+' '+formatIndentNumber(doc.number):'This entry')+' is already submitted and cannot be changed.');
         check(validDate(body.day) && body.day<=dayFor(doc.site,now),'Choose today’s business date or an earlier date.');
-        // A new entry, or a changed date, must fall within the last three days. A saved entry keeps the date it has.
-        check((doc.rev>0 && body.day===doc.day) || body.day>=earliestEntryDay(dayFor(doc.site,now)),'Choose a date within the last '+entryDateWindow()+' days. Older dates are not allowed.');
+        // A new entry, or a changed date, must fall within the last three days (a Payment advice: from its opened date).
+        // A saved entry keeps the date it has.
+        check((doc.rev>0 && body.day===doc.day) || body.day>=earliestDayFor(doc.type,dayFor(doc.site,now)),tooOldFor(doc.type,dayFor(doc.site,now)));
         const config=siteConfig(doc.type,doc.site,body.day);
         doc.day=body.day;checkLocks(doc);doc.data=collect(doc,body.data);
         // A Stock Journal is never saved, as a draft or posted, without its supporting document.
