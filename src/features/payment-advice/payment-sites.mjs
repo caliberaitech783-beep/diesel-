@@ -34,3 +34,11 @@ export function paymentWriter(actor, { location, references, siteOf, saved }) {
   if (!writer) throw Error('Choose references from a site you may prepare payments for.');
   return { writer, location: sites.length ? paymentLocation(site) : location, sites };
 }
+
+// Every site, for someone who only views what is to be paid (the Treasury people): each with a stand-in Accounts
+// reader, so the same rules say what is payable. Nothing can be saved through it.
+export function viewedPaymentSites(actor) {
+  const seen = new Set();
+  return entrySiteDirectory(actor).filter(row => !seen.has(row.site) && seen.add(row.site))
+    .map(row => ({ site: row.site, name: row.name, location: paymentLocation(row.site), writer: { ...actor, site: row.site, profile: accounts, id: row.site + '-' + accounts } }));
+}

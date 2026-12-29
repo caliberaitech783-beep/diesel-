@@ -1,4 +1,4 @@
-import { treasuryListed } from '../payment-advice/treasury-people.mjs';
+import { treasuryListed, waitingPath as treasuryHome } from '../payment-advice/treasury-people.mjs';
 import { fullAccessLogins } from '../sign-in/full-access.mjs';
 import { reportAccess } from '../diesel-reports/report-access.mjs';
 export const dieselMenus = ['Dashboard', 'Workspace', 'All entries', 'Master', 'Master Data', 'My approvals', 'My alerts', 'Reports', 'Administration'];
@@ -85,7 +85,9 @@ export function actionForRequest(method, value) {
 
 
 // A list with no action key at all is read as an older account with every action, so this one carries a key of no module.
-const treasuryMenus = ['All entries', partKey('All entries', 'Payment advice'), partKey('All entries', 'Voucher'), 'All entries › (view only) › Edit'];
+// The Treasury people see the whole Payment advice section, view only: the Workspace with its Payment advice card, every
+// advice and voucher, the To pay list and the Payment Advice Report.
+const treasuryMenus = ['Workspace', 'All entries', partKey('All entries', 'Payment advice'), partKey('All entries', 'Voucher'), 'All entries › (view only) › Edit', 'Reports', partKey('Reports', 'Payment Advice Report')];
 export const hasDieselPolicy = profile => Object.hasOwn(profile || {}, 'dieselAccess');
 const selection = raw => {
   const known = key => dieselMenus.includes(key) || allParts.has(key) || (actionKey.test(key) && allParts.has(key.replace(actionKey, '$1')));
@@ -173,6 +175,8 @@ export function installDieselMenuAccess(app, {verifySession}) {
       const part = partForUrl(request.originalUrl), action = actionForRequest(request.method, request.originalUrl), lookup = /^(GET|HEAD)$/.test(request.method) && part?.startsWith('Master › ') && !/^\/\?|^\/$/.test(request.path);
       // Masters stay readable as lookups for the forms; only their own page and changes to them follow the part ticks.
       if (profile.dieselAccess !== true || (menu && !apiMenus(profile).includes(menu)) || (part && !lookup && !partAllowed(apiMenus(profile), part))) {
+        // A Treasury person who lands on a page outside Payment advice is taken to what waits for them.
+        if (profile.dieselAccess === true && treasuryListed(profile) && request.method === 'GET' && request.accepts(['html', 'json']) === 'html' && request.path !== treasuryHome) return response.redirect(303, treasuryHome);
         return response.status(403).send('Your Pulse administrator has not enabled this Diesel menu for your account. Ask them to update Users & employees → Diesel.');
       }
       if (part && action && !actionAllowed(apiMenus(profile), part, action)) {

@@ -19,12 +19,12 @@ const age = (from, to) => Math.max(0, Math.round((Date.parse(to + 'T00:00:00Z') 
 
 // What is payable at each site: advance POs (payment terms not Credit) and passed bills, with their balance, and the open
 // advice an item already sits in. listFor(site) gives the site's entries; referencesFor(writer, day) the payable references.
-export function toPayRows(actor, { listFor, referencesFor, dayFor }) {
+export function toPayRows(actor, { listFor, referencesFor, dayFor, places = paymentSites(actor) }) {
   const rows = [];
   // An advice filed under one site may hold the vendor's items of another, so open advices are read across every site.
-  const openAdvices = [...new Map(paymentSites(actor).flatMap(place => listFor(place.site)).filter(open).map(doc => [doc.id, doc])).values()];
-  for (const place of paymentSites(actor)) {
-    const writer = paymentActor(actor, place.site);
+  const openAdvices = [...new Map(places.flatMap(place => listFor(place.site)).filter(open).map(doc => [doc.id, doc])).values()];
+  for (const place of places) {
+    const writer = place.writer ?? paymentActor(actor, place.site);
     if (!writer) continue;
     const day = dayFor(place.site), entries = listFor(place.site);
     let references;
@@ -56,7 +56,8 @@ export function toPayRows(actor, { listFor, referencesFor, dayFor }) {
 
 const vendorCell = row => esc(row.vendor) + (row.bankWarning ? `<small class="to-pay-bank" title="${esc(row.bankWarning)}">⚠ Bank details changed</small>` : '');
 
-export function toPayPage(rows, { tab = 'advance', advices = 0 } = {}) {
+// `view` shows the list to someone who only looks: nothing can be ticked and no advice can be started from it.
+export function toPayPage(rows, { tab = 'advance', advices = 0, view = false } = {}) {
   const shown = rows.filter(row => row.tab === tab), count = name => rows.filter(row => row.tab === name).length;
   const vendors = [...new Map(shown.map(row => [row.supplier, row.vendor])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
   const places = [...new Set(shown.map(row => row.location))].sort();
@@ -64,7 +65,7 @@ export function toPayPage(rows, { tab = 'advance', advices = 0 } = {}) {
     ? '<th>PO document</th><th>Vendor</th><th>Location · Site</th><th class="number">Qty (L)</th><th class="number">PO amount (₹)</th><th class="number">Paid (₹)</th><th class="number">Balance (₹)</th><th>Posting date</th><th class="number">Age</th>'
     : '<th>Purchase bill</th><th>PO</th><th>GRN</th><th>Vendor</th><th>Location · Site</th><th class="number">Qty recd (L)</th><th class="number">Bill amount (₹)</th><th class="number">Paid (₹)</th><th class="number">Balance (₹)</th><th>Bill date</th><th class="number">Age</th>';
   const body = shown.map(row => {
-    const tick = row.advice ? `<span class="to-pay-lock">In advice ${esc(row.advice)}</span>`
+    const tick = row.advice ? `<span class="to-pay-lock">In advice ${esc(row.advice)}</span>` : view ? '<span class="to-pay-lock">No advice yet</span>'
       : `<input type="checkbox" data-pick aria-label="Pay ${esc(row.number)}" data-ref="${esc(row.id)}" data-kind="${esc(row.kind)}" data-site="${esc(row.site)}" data-supplier="${esc(row.supplier)}" data-vendor="${esc(row.vendor)}" data-balance="${esc(row.balance)}"><span class="to-pay-lock" data-lock hidden></span>`;
     const where = `${esc(row.location)} · ${esc(row.siteName)}`;
     const cells = tab === 'advance'
@@ -86,7 +87,7 @@ export function toPayPage(rows, { tab = 'advance', advices = 0 } = {}) {
     <div class="scroll" role="region" aria-label="Items to pay" tabindex="0">${shown.length ? `<table class="register-table to-pay-table" data-own-ticks><thead><tr><th class="to-pay-tick"><span class="sr-only">Select</span></th>${head}</tr></thead><tbody>${body}</tbody></table>`
       : `<p class="empty">${tab === 'advance' ? 'No advance purchase order is waiting for payment.' : 'No passed bill is waiting for payment.'}</p>`}</div>
     <p class="to-pay-message" data-to-pay-message role="status"></p>
-    <div class="to-pay-bar" data-to-pay-bar hidden><span data-to-pay-summary></span><button type="button" class="secondary" data-to-pay-clear>Clear</button><a class="primary" data-to-pay-create href="#">Create payment advice →</a></div>
+    ${view ? '' : `<div class="to-pay-bar" data-to-pay-bar hidden><span data-to-pay-summary></span><button type="button" class="secondary" data-to-pay-clear>Clear</button><a class="primary" data-to-pay-create href="#">Create payment advice →</a></div>`}
   </section>`;
 }
 
