@@ -9,6 +9,8 @@ import { paymentKind } from '../indent-approval/approval-kinds.mjs';
 import { locations, locationName } from '../entries/site-locations.mjs';
 import { formatIndentNumber } from '../entries/indent-details.mjs';
 import { istDate, istDateTime } from '../date-format/date-format.mjs';
+import { phoneKey } from '../indent-approval/approval-store.mjs';
+import { paymentReleasers, treasuryApprovers, treasuryStep } from './treasury-people.mjs';
 
 export const paymentGroupsPath = '/payment-groups';
 export const everyLocation = 'All locations';
@@ -50,8 +52,54 @@ export function paidMessage(doc) {
     .filter(Boolean).join('\n').slice(0, 1000);
 }
 
-export function registerPaymentGroups(app, { db, getProfile, isAdmin, startSignIn, publicOrigin, telegram, now = () => new Date().toISOString() }) {
-  const store = createPaymentGroups(db);
+// Treasury notices: the people who release a payment are told on their own Telegram chat when an advice reaches their
+// step. An administrator saves each one's mobile number; the person links once by sharing that number with the PO bot.
+// A notice is only a message with a link: the approval and the payment details are still done in Diesel.
+export const treasuryNoticePeople = { ...treasuryApprovers, ...paymentReleasers };
+export function createTreasuryNotices(db) {
+  db.exec(`CREATE TABLE IF NOT EXISTS treasury_notice_people (login TEXT PRIMARY KEY, phone TEXT NOT NULL, set_by TEXT, set_at TEXT NOT NULL)`);
+  db.exec(`CREATE TABLE IF NOT EXISTS treasury_notices_sent (doc_id TEXT NOT NULL, step TEXT NOT NULL, stamp TEXT NOT NULL, login TEXT NOT NULL, sent_at TEXT NOT NULL, PRIMARY KEY (doc_id, step, stamp, login))`);
+  const phoneOf = login => db.prepare('SELECT phone FROM treasury_notice_people WHERE login=?').get(String(login))?.phone ?? '';
+  return {
+    phoneOf,
+    set(login, phone, by, at) {
+      const who = String(login ?? '').trim().toLowerCase(), mobile = phoneKey(phone);
+      if (!Object.hasOwn(treasuryNoticePeople, who)) throw Error('Choose one of the Treasury people.');
+      if (!String(phone ?? '').trim()) { db.prepare('DELETE FROM treasury_notice_people WHERE login=?').run(who); return; }
+      if (mobile.length !== 10) throw Error('Enter the 10-digit mobile number of ' + treasuryNoticePeople[who] + '.');
+      db.prepare('INSERT INTO treasury_notice_people(login,phone,set_by,set_at) VALUES(?,?,?,?) ON CONFLICT(login) DO UPDATE SET phone=excluded.phone,set_by=excluded.set_by,set_at=excluded.set_at').run(who, mobile, by ?? null, at);
+    },
+    listed: phone => Boolean(phoneKey(phone)) && Boolean(db.prepare('SELECT 1 FROM treasury_notice_people WHERE phone=?').get(phoneKey(phone))),
+    // True the first time a person is to be told of this step of this advice; an approval given again is a new step.
+    first(doc, step, stamp, login, at) { return db.prepare('INSERT OR IGNORE INTO treasury_notices_sent(doc_id,step,stamp,login,sent_at) VALUES(?,?,?,?,?)').run(String(doc), step, String(stamp), login, at).changes > 0; },
+    forget(doc, step, stamp, login) { db.prepare('DELETE FROM treasury_notices_sent WHERE doc_id=? AND step=? AND stamp=? AND login=?').run(String(doc), step, String(stamp), login); },
+  };
+}
+// The notice for the step an advice waits on.
+export function treasuryNotice(doc, link) {
+  const r = doc.result ?? {}, d = doc.data ?? {}, step = treasuryStep(doc), plan = r.treasuryPlan ?? {};
+  return [step === 'approve' ? '🔔 Payment advice waiting for your Treasury approval' : '🔔 Payment approved by Treasury: ready for you to release',
+    'Advice: ' + formatIndentNumber(doc.number || '') + (r.onAccount ? ' (on account)' : ''), 'Vendor: ' + (r.supplier ?? d.party ?? ''), 'Net to pay: ' + rupees(r.net ?? r.amount),
+    'Location: ' + (d.location ?? doc.site), r.paymentApprovedBy && 'Approved by: ' + r.paymentApprovedBy,
+    step === 'pay' && 'Treasury approval: ' + (r.treasuryApprovedBy ?? '') + (plan.mode ? ' · ' + plan.mode : '') + (plan.bank ? ' from ' + plan.bank : ''),
+    step === 'approve' ? 'Open Diesel to choose the payment mode and bank and approve:' : 'Open Diesel to save the payment:', link].filter(Boolean).join('\n').slice(0, 1000);
+}
+
+export function registerPaymentGroups(app, { db, getProfile, isAdmin, startSignIn, publicOrigin, telegram, contactChat = () => null, now = () => new Date().toISOString() }) {
+  const store = createPaymentGroups(db), notices = createTreasuryNotices(db);
+  // Tells the people of the step an advice now waits on, each once. Never throws into the approval.
+  async function waiting(doc) {
+    const step = treasuryStep(doc), telegramBot = telegram?.();
+    if (!step || !telegramBot) return 0;
+    const stamp = (step === 'approve' ? doc.result?.bankFileAt : doc.result?.treasuryApprovedAt) ?? '', text = treasuryNotice(doc, publicOrigin + '/entries/record/' + doc.id);
+    let told = 0;
+    for (const login of Object.keys(step === 'approve' ? treasuryApprovers : paymentReleasers)) {
+      const phone = notices.phoneOf(login), chat = phone && contactChat(phone);
+      if (!chat || !notices.first(doc.id, step, stamp, login, now())) continue;
+      try { await telegramBot.send('sendMessage', { chat_id: chat, text }); told += 1; } catch { notices.forget(doc.id, step, stamp, login); }
+    }
+    return told;
+  }
   const bot = () => telegram?.();
   async function pdfOf(doc) {
     const summary = paymentKind.summary(doc), r = doc.result ?? {};
@@ -107,17 +155,27 @@ export function registerPaymentGroups(app, { db, getProfile, isAdmin, startSignI
       <td>${group.last_problem ? `<span class="waiting">${esc(group.last_problem)}</span>` : group.last_sent ? '<span class="linked">Sent ' + esc(istDate(new Date(group.last_sent))) + '</span>' : '—'}</td>
       <td><form method="post" action="${paymentGroupsPath}/test"><input type="hidden" name="chat" value="${esc(group.chat_id)}"><button>Test send</button></form>
       <form method="post" action="${paymentGroupsPath}/remove"><input type="hidden" name="chat" value="${esc(group.chat_id)}"><button aria-label="Remove ${esc(group.title)}">Remove</button></form></td></tr>`).join('');
+    const people = Object.entries(treasuryNoticePeople).map(([login, person]) => { const phone = notices.phoneOf(login), linked = phone && contactChat(phone);
+      return `<tr><td><b>${esc(person)}</b><small> · ${Object.hasOwn(treasuryApprovers, login) ? 'told when an advice is approved' : 'told after the Treasury approval'}</small></td>
+      <td><form method="post" action="${paymentGroupsPath}/treasury" class="group-place"><input type="hidden" name="login" value="${esc(login)}"><input name="phone" inputmode="numeric" maxlength="14" autocomplete="off" placeholder="10-digit mobile" value="${esc(phone)}" aria-label="Mobile number of ${esc(person)}"><button>Save</button></form></td>
+      <td>${linked ? '<span class="linked">Connected ✓</span>' : phone ? '<span class="waiting">Not linked yet: he opens the PO approval bot, presses Start and shares this mobile number</span>' : '—'}</td></tr>`; }).join('');
     response.status(bad ? 422 : 200).type('html').send(approverShell(name, `<h1>Payment groups</h1>
       <p>When Treasury confirms the UTR of a payment advice, the Telegram groups chosen below for its location get the payment with the advice as a PDF. OTPs never go to a group.</p>
       ${bot() ? '' : '<p class="bot off">The PO approval bot is not connected, so no group can be told yet. Add DIESEL_PO_BOT_TOKEN in the Diesel app settings.</p>'}
       ${notice ? `<p role="${bad ? 'alert' : 'status'}">${esc(notice)}</p>` : ''}
       <h2>How to add a group</h2><ol><li>In Telegram, add the PO approval bot to the group.</li><li>In the group, send <strong>/connect</strong>. The group appears below.</li><li>Choose its location and select <strong>Save</strong>. Use <strong>Test send</strong> to check.</li></ol>
+      <h2>Treasury notices</h2><p>Vinod Jaiswal and Himanshu Domkundwar get a Telegram message when a payment advice is approved and waits for their Treasury approval. Suraj Moon gets one when the Treasury approval is given. The message carries a link; the approval and the payment are still done in Diesel.</p>
+      <table><thead><tr><th>Person</th><th>Mobile number</th><th>Telegram</th></tr></thead><tbody>${people}</tbody></table>
       <h2>Groups (${groups.length})</h2>${groups.length ? `<table><thead><tr><th>Group</th><th>Location</th><th>Last message</th><th></th></tr></thead><tbody>${rows}</tbody></table>` : '<p>No group has sent /connect yet.</p>'}`, 'Payment groups', kind));
   };
   const form = express.urlencoded({ extended: false, limit: '2kb' });
   app.get(paymentGroupsPath, admin((_request, response, name) => show(response, name)));
   app.post(paymentGroupsPath + '/place', form, admin((request, response, name) => {
     try { store.place(request.body?.chat, request.body?.location); } catch (error) { return show(response, name, error.message, true); }
+    response.redirect(303, paymentGroupsPath);
+  }));
+  app.post(paymentGroupsPath + '/treasury', form, admin((request, response, name) => {
+    try { notices.set(request.body?.login, request.body?.phone, name, now()); } catch (error) { return show(response, name, error.message, true); }
     response.redirect(303, paymentGroupsPath);
   }));
   app.post(paymentGroupsPath + '/remove', form, admin((request, response) => { store.remove(request.body?.chat); response.redirect(303, paymentGroupsPath); }));
@@ -127,5 +185,5 @@ export function registerPaymentGroups(app, { db, getProfile, isAdmin, startSignI
     try { await bot().send('sendMessage', { chat_id: group.chat_id, text: 'Test from Diesel: payment notices' + (group.location ? ' for ' + group.location : '') + ' will come to this group.' }); store.noted(group.chat_id, now(), null); show(response, name, 'Test sent to ' + group.title + '.'); }
     catch (error) { store.noted(group.chat_id, group.last_sent, String(error.message).slice(0, 160)); show(response, name, 'The test was not sent: ' + error.message + ' Check that the bot is still in the group.', true); }
   }));
-  return { update, paid: doc => paid(doc).catch(() => 0), store };
+  return { update, paid: doc => paid(doc).catch(() => 0), waiting: doc => waiting(doc).catch(() => 0), listed: phone => notices.listed(phone), store, notices };
 }

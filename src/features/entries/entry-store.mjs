@@ -1088,7 +1088,8 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     if (status==='approved') { doc.result={...doc.result,paymentApprovedBy:name,...(login?{paymentApprovedLogin:String(login).trim().toLowerCase()}:{})}; finish(doc); persist(doc,name,'Approved'); }
     else if (status==='declined') { doc.status='Returned'; doc.result={...doc.result,declinedBy:name}; persist(doc,name,'Rejected'+(reason?' · '+reason:'')); }
     else return false;
-    return true;
+    // The advice as it now stands, for the Treasury notice.
+    return doc;
   }
   // A GRN decided by its approvers: approval posts it into stock with its purchase voucher; a rejection returns it.
   function decideGrn(id,{status,by,reason}) {

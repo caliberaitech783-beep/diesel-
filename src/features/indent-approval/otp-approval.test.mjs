@@ -87,7 +87,7 @@ test('a Payment Advice waits for approval before Treasury, and an Inter Unit Tra
   const put = doc => db.prepare('INSERT INTO entry_review_docs(id,document) VALUES(?,?)').run(doc.id, JSON.stringify(doc));
   const base = { site: 'Jayant', day: '2026-12-14', rev: 1, maker: 'm', created: new Date().toISOString(), data: {}, number: 'N1' };
   put({ ...base, id: 'a', type: 'E3', status: 'Awaiting approval', result: { amount: 100 } });
-  assert.equal(store.decidePayment('a', { status: 'approved', by: 'Head Accounts (OTP)' }), true);
+  assert.ok(store.decidePayment('a', { status: 'approved', by: 'Head Accounts (OTP)' }));
   const approved = store.read('a', 'Jayant');
   assert.deepEqual([approved.status, approved.result.paymentApprovedBy, Boolean(approved.result.bankFileAt)], ['Awaiting Treasury', 'Head Accounts (OTP)', true]);
   put({ ...base, id: 'b', type: 'E3', status: 'Awaiting approval', result: { amount: 100 } });

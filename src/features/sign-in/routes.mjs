@@ -264,7 +264,7 @@ export function registerSignIn(app, { env, fetcher, itemSubmissions, entryReview
       async getProfile(request) { return (await verifySession(request))?.profile ?? null; },
       isAdmin: profile => typeof profile?.login === 'string' && allowedLogins.has(profile.login.trim().toLowerCase()) };
     const orderApproval = sharedMasterDb ? registerIndentApproval(app, { db: sharedMasterDb, ...signedIn, alsoOnBot: () => [paymentGroups, paymentApproval, grnApproval, transferOtp].filter(Boolean) }, {
-      ...orderKind, alsoListed: phone => [!paymentApproval?.ownBot && paymentApproval?.listed(phone) && 'Payment advices', !grnApproval?.ownBot && grnApproval?.listed(phone) && 'GRNs'].filter(Boolean) }) : undefined;
+      ...orderKind, alsoListed: phone => [!paymentApproval?.ownBot && paymentApproval?.listed(phone) && 'Payment advices', !grnApproval?.ownBot && grnApproval?.listed(phone) && 'GRNs', paymentGroups?.listed(phone) && 'Payment advice notices'].filter(Boolean) }) : undefined;
     paymentApproval = sharedMasterDb ? registerIndentApproval(app, { db: sharedMasterDb, ...signedIn }, paymentKind) : undefined;
     // A GRN waits for an OTP from anyone on the GRN approver list before it goes into stock.
     grnApproval = sharedMasterDb ? registerIndentApproval(app, { db: sharedMasterDb, ...signedIn }, grnKind) : undefined;
@@ -274,7 +274,7 @@ export function registerSignIn(app, { env, fetcher, itemSubmissions, entryReview
     // Inter Unit Transfer requests are no longer approved by OTP: the listed approvers use Approve & Dispatch in Diesel.
     // Telegram groups told when a payment advice is paid, on the PO bot.
     paymentGroups = sharedMasterDb ? registerPaymentGroups(app, { db: sharedMasterDb, publicOrigin: publicUrl.origin, startSignIn, getProfile: signedIn.getProfile, isAdmin: signedIn.isAdmin,
-      telegram: () => orderApproval?.telegram }) : undefined;
+      telegram: () => orderApproval?.telegram, contactChat: phone => orderApproval?.contactChat(phone) }) : undefined;
     const otpApprovals = { payment: paymentApproval, grn: grnApproval, transfer: transferOtp, paid: paymentGroups };
     const hosted = registerHostedReview(app,{directory:entryReviewDirectory,publicOrigin:publicUrl.origin,assigned,indentApproval,orderApproval,transferApprovers,otpApprovals,
       isAdmin: profile => typeof profile?.login === 'string' && allowedLogins.has(profile.login.trim().toLowerCase()),

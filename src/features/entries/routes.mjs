@@ -166,7 +166,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
       const engine=doc.type==='E3'&&doc.status==='Awaiting approval'?paymentApproval:doc.type==='E7'&&doc.status==='Awaiting approval'?grnApproval:doc.type==='E19'&&doc.status==='Requested'?transferOtp:null;
       const decision=engine?.waiting(doc.id);
       if (!decision || decision.status==='pending') continue;
-      if (doc.type==='E3') store.decidePayment(doc.id,{status:decision.status,by:decision.decided_by,login:decision.decided_login,reason:decision.reason});
+      if (doc.type==='E3') { const advice=store.decidePayment(doc.id,{status:decision.status,by:decision.decided_by,login:decision.decided_login,reason:decision.reason}); if (advice) otpApprovals.paid?.waiting?.(advice); }
       else if (doc.type==='E7') store.decideGrn(doc.id,{status:decision.status,by:decision.decided_by,reason:decision.reason});
       else store.decideTransfer(doc.id,{status:decision.status,by:decision.decided_by,reason:decision.reason});
     }
@@ -1040,7 +1040,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
       if (outcome.approved) {
         const decision=engine.waiting(doc.id);
         if (doc.type==='E2') store.decideOrder(doc.id,{status:'approved',by:decision?.decided_by});
-        else if (doc.type==='E3') store.decidePayment(doc.id,{status:'approved',by:decision?.decided_by,login:decision?.decided_login});
+        else if (doc.type==='E3') { const advice=store.decidePayment(doc.id,{status:'approved',by:decision?.decided_by,login:decision?.decided_login}); if (advice) otpApprovals.paid?.waiting?.(advice); }
         else if (doc.type==='E7') store.decideGrn(doc.id,{status:'approved',by:decision?.decided_by});
         else store.decideTransfer(doc.id,{status:'approved',by:decision?.decided_by});
         return res.json({approved:true,url:'/entries/record/'+doc.id,message:'Approved.'});
@@ -1303,6 +1303,8 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
       if (doc.type==='E7' && req.body.action==='Submit' && doc.status==='Awaiting approval') grnApproval?.requested(doc,store.list(doc.site));
       // A paid advice is told to the Telegram groups of its location, with the advice as a PDF.
       if (doc.type==='E3' && req.body.action==='Confirm UTR' && doc.status==='Posted') otpApprovals.paid?.paid(doc);
+      // An advice that now waits for a Treasury step is told to the people of that step on Telegram, once.
+      if (doc.type==='E3') otpApprovals.paid?.waiting?.(doc);
       if (doc.type==='E19' && req.body.action==='Submit' && doc.status==='Requested' && (transferApprovers?.people?.(doc.data?.toSite)?.length)) transferOtp?.requested(doc,store.list(doc.site));
       res.json({url:'/entries/record/'+doc.id,status:doc.status,number:formatIndentNumber(doc.number),
         ...(doc.type==='E11'&&isFuelIssueData('E11',doc.data)?{entry:shiftRow(doc)}:{})});
