@@ -122,7 +122,14 @@ test('Pulse authorization creates a Diesel session, rejects cross-browser callba
 
     const signOut = headers => request('/api/sign-out', { method: 'POST', headers: { Cookie, ...headers } });
     assert.equal((await signOut({ Origin: 'https://other.test' })).status, 403);
-    assert.equal((await signOut({ Origin: origin })).status, 303);
+    // The page's own rule (form-action 'self') stops a redirect to Pulse after the Log out form, so the answer is a
+    // Diesel page that goes on to Pulse by itself.
+    assert.match(profile.headers.get('content-security-policy'), /form-action 'self'/);
+    const signedOut = await signOut({ Origin: origin });
+    assert.equal(signedOut.status, 200);
+    assert.equal(signedOut.headers.get('location'), null);
+    assert.ok(signedOut.headers.getSetCookie().some(header => /^__Host-diesel_session=;/.test(header)), 'the session cookie is cleared');
+    assert.match(await signedOut.text(), /<meta http-equiv="refresh" content="0;url=https:\/\/pulse\.test\/">/);
     assert.equal((await request('/', { headers: { Cookie } })).status, 303);
     assert.equal((await request('/healthz')).status, 200);
   } finally {
