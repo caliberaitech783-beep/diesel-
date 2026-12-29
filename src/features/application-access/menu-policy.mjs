@@ -108,7 +108,9 @@ export function permittedMenus(profile, view) {
   const ticked = selection(profile[view === 'mobile' ? 'dieselMobileAccess' : 'dieselDesktopAccess']);
   // The people the owner gave full access may create, edit and delete in every module they can open, ticked or not.
   if (!fullAccessLogins.includes(String(profile.login ?? '').trim().toLowerCase())) return ticked;
-  return [...new Set([...ticked, ...dieselMenus.flatMap(menu => allowedParts(ticked, menu)).flatMap(part => ['Create', 'Edit', 'Delete'].map(action => part + ' › ' + action))])];
+  // …except deleting a Payment advice, which the owner took away from them (29-12-2026). Nothing else is held back.
+  const withheld = partKey('All entries', 'Payment advice') + ' › Delete';
+  return [...new Set([...ticked, ...dieselMenus.flatMap(menu => allowedParts(ticked, menu)).flatMap(part => ['Create', 'Edit', 'Delete'].map(action => part + ' › ' + action))])].filter(key => key !== withheld);
 }
 export const apiMenus = profile => [...new Set([...permittedMenus(profile, 'desktop'), ...permittedMenus(profile, 'mobile')])];
 

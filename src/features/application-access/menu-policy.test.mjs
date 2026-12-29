@@ -120,6 +120,13 @@ test('the full-access logins create, edit and delete in every module they open; 
   for (const login of ['suyogpatil', 'praful', 'PrafulGunde']) for (const action of ['Create', 'Edit', 'Delete']) assert.ok(actionAllowed(rights(login), part, action), login + ' ' + action);
   assert.equal(actionAllowed(rights('someone'), part, 'Edit'), false);
   assert.equal(partAllowed(rights('praful'), 'All entries › Purchase order'), false, 'a module not ticked stays closed');
+  // Deleting a Payment advice was taken away from them, ticked or not; everything else of theirs stays.
+  const advice = 'All entries › Payment advice', all = login => apiMenus({ login, dieselAccess: true, dieselDesktopAccess: [...ticks, advice, advice + ' › Delete', 'All entries › Purchase order'], dieselMobileAccess: [advice + ' › Delete'] });
+  for (const login of ['suyogpatil', 'praful', 'PrafulGunde']) {
+    assert.deepEqual(['Create', 'Edit', 'Delete'].map(action => actionAllowed(all(login), advice, action)), [true, true, false], login);
+    for (const other of [part, 'All entries › Purchase order']) assert.ok(actionAllowed(all(login), other, 'Delete'), login + ' still deletes in ' + other);
+  }
+  assert.ok(actionAllowed(apiMenus({ login: 'someone', dieselAccess: true, dieselDesktopAccess: [advice, advice + ' › Delete'], dieselMobileAccess: [] }), advice, 'Delete'), 'another login keeps its tick');
   assert.deepEqual(apiMenus({ login: 'praful', dieselAccess: false, dieselDesktopAccess: ticks }), []);
 });
 
