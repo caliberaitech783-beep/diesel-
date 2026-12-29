@@ -12,6 +12,7 @@ import { registerResponseCompression, staticAssets } from './features/page-deliv
 import { entryAssets } from './features/entries/entry-assets.mjs';
 import { registerUpdateNotice } from './features/update-notice/update-notice.mjs';
 import { registerAppInstall } from './features/app-install/app-install.mjs';
+import { registerOneTab } from './features/caliber-one/one-tab.mjs';
 
 export function createApp({ env = process.env, fetcher = fetch, itemSubmissions, entryReviewDirectory,
   siteMasterDb = undefined, sharedMasterDb, pulseMasterClock } = {}) {
@@ -53,6 +54,7 @@ export function createApp({ env = process.env, fetcher = fetch, itemSubmissions,
   app.use('/entries/assets', entryAssets());
   registerUpdateNotice(app);
   registerAppInstall(app);
+  registerOneTab(app);
   registerItemFileAssets(app);
   registerSignIn(app, { env, fetcher, itemSubmissions, entryReviewDirectory, siteMasterDb:masterSource, sharedMasterDb, pulseMasterClock });
   return app;
