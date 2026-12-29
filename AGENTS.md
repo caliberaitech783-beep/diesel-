@@ -50,6 +50,10 @@ An entry is one line in `src/features/entries/catalog.mjs` plus these, and nothi
 - Controls inside a form that are not fields of the entry (a picker's search box) need `form="<any other id>"`, or the field-order guard in `assets/field-navigation.js` blocks typing in them.
 - Tests that count entries: `all-entries-page.test.mjs`, `workspace-dashboard.test.mjs`, and the full flow in `opening-stock.test.mjs`, which must make one of every entry.
 
+## Inside Caliber One
+
+Caliber One (`pulse.cmll.in/one`) keeps Diesel loaded as a tab beside Pulse, Pulse-II and HR Pulse. A browser tells a framed page it is visible even when the window hides it, so until 29 December 2026 Diesel's refreshes ran in every open window whichever tab was on screen. Caliber One now tells each tab whether it is the open one; `src/features/caliber-one/assets/one-tab.js` (in every page head, right after the sign-in guard) makes a tab that is not open report itself hidden, as when the person switches browser tabs. A new background refresh must stop for a hidden page (`document.visibilityState` or `document.hidden`), as the existing ones do.
+
 ## Messages to the person
 
 When something is refused or does not happen, the message says what was refused, exactly why, and what to do next, in plain words.
