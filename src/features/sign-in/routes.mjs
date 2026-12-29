@@ -8,7 +8,7 @@ import { companyRecords } from '../company-records/company-records.mjs';
 import { createPulseClient, isProof, newProof, sameProof } from './pulse-client.mjs';
 import { createSessionValidation } from './session-validation.mjs';
 import { createSessionMemory } from './session-memory.mjs';
-import { loginPage, signInPage } from './page.mjs';
+import { loginPage, signInPage, signedOutPage } from './page.mjs';
 import { registerItemSubmissions } from '../masters/item-submission-routes.mjs';
 import { registerHostedReview } from '../entries/hosted-review.mjs';
 import { entryAssignments } from '../entries/entry-access.mjs';
@@ -393,6 +393,6 @@ export function registerSignIn(app, { env, fetcher, itemSubmissions, entryReview
     if (configured && isProof(grant)) await pulse.request('revoke', { grant, signOut: true });
     response.clearCookie(sessionCookie, options); clearTab(response);
     for(const cookie of siteContextCookies(secure))response.clearCookie(cookie,options);
-    response.redirect(303, pulseOrigin.origin + '/');
+    response.type('html').send(signedOutPage(pulseOrigin.origin + '/'));
   }));
 }
