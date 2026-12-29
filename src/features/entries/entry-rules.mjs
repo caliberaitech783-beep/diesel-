@@ -126,5 +126,14 @@ export function entryDateWindow(env = process.env) {
 export function earliestEntryDay(today, days = entryDateWindow()) {
   return days === null ? '' : new Date(Date.parse(today + 'T00:00:00Z') - days * 864e5).toISOString().slice(0, 10);
 }
+// For now a Payment advice (E3) can be dated back to this day, by everyone who makes one. Set it to '' to go back to
+// the usual limit; every other entry keeps that limit.
+export const PAYMENT_ADVICE_FROM = '2026-12-20';
+export function earliestDayFor(type, today) {
+  const earliest = earliestEntryDay(today);
+  return type === 'E3' && PAYMENT_ADVICE_FROM && PAYMENT_ADVICE_FROM < earliest ? PAYMENT_ADVICE_FROM : earliest;
+}
+export const tooOldFor = (type, today) => earliestDayFor(type, today) === earliestEntryDay(today) ? 'Choose a date within the last ' + entryDateWindow() + ' days. Older dates are not allowed.'
+  : 'Choose a Payment advice date from ' + PAYMENT_ADVICE_FROM.split('-').reverse().join('-') + ' to today. Older dates are not allowed.';
 // The earliest date the date box offers for this entry.
-export const entryDayMin = (today, doc) => { const earliest = earliestEntryDay(today); return earliest && doc.rev > 0 && doc.day < earliest ? doc.day : earliest; };
+export const entryDayMin = (today, doc) => { const earliest = earliestDayFor(doc.type, today); return earliest && doc.rev > 0 && doc.day < earliest ? doc.day : earliest; };
