@@ -1071,6 +1071,8 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     if (!where) return res.status(404).json({error:'This entry is no longer there. It may already have been deleted. Refresh the page.'});
     if (!placesOf(actor).has(where.site)) return res.status(403).json({error:'This entry is filed under '+where.site+', which your login is not working in. Choose '+where.site+' in the site and role picker first.'});
     if (where.type==='E11'&&!fuelSiteOpen(actor,where.site)) return res.status(403).json({error:'You work on vehicle fuel issues of '+actor.fuelSite+' only. This one is of '+where.site+'.'});
+    // A Payment advice is deleted only by one who holds its Delete right; the hidden button is not the only guard.
+    if (step==='delete'&&where.type==='E3'&&req.dieselRights&&!actionAllowed(req.dieselRights,partForUrl('/entries/type/E3'),'Delete')) return res.status(403).json({error:actionRefusal(partForUrl('/entries/type/E3'),'Delete')});
     const writer={...actor,site:where.site,...(actor.id===actor.site+'-'+actor.profile?{homeId:where.site+'-'+actor.profile}:{})};
     try {
       if (step==='delete') {
