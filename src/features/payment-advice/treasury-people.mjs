@@ -38,10 +38,14 @@ export const treasuryWaiting = (docs, actor) => treasuryPerson(actor) ? docs.fil
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const money = value => Number(value || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 // The advices waiting for this person, of every site, oldest first.
+// The whole Payment advice section, for the people who view it: every advice, what is still to be paid, the vouchers
+// and the report.
+export const treasuryLinks = `<nav class="entry-tabs" aria-label="Payment advice section"><a href="${waitingPath}" aria-current="page">Waiting for you</a><a href="/entries/type/E3">All payment advices</a>
+  <a href="/entries/payment-advice/to-pay">Advance POs &amp; bills to pay</a><a href="/entries/type/E21">Vouchers</a><a href="/entries/payment-advice-report">Payment Advice Report</a></nav>`;
 export function treasuryPage(docs) {
   const total = docs.reduce((sum, doc) => sum + (Number(doc.result?.net) || 0), 0);
-  if (!docs.length) return '<p class="empty">No payment advice is waiting for you.</p>';
-  return `<p class="inbox-count">${docs.length} waiting for you · ₹ ${money(total)}</p>
+  if (!docs.length) return treasuryLinks + '<p class="empty">No payment advice is waiting for you.</p>';
+  return `${treasuryLinks}<p class="inbox-count">${docs.length} waiting for you · ₹ ${money(total)}</p>
   <div class="scroll" role="region" aria-label="Payment advices waiting for you" tabindex="0"><table class="register-table"><thead><tr><th>Payment advice</th><th>Date</th><th>Location</th><th>Party</th><th class="number">Net amount (₹)</th><th>Made by</th><th>Approved by</th><th>Your step</th></tr></thead><tbody>${docs.map(doc => {
     const r = doc.result ?? {}, d = doc.data ?? {};
     return `<tr><td class="doc-number"><a class="record-link" href="/entries/record/${esc(doc.id)}">${esc(formatIndentNumber(doc.number || ''))}</a></td><td>${esc(String(doc.day ?? '').split('-').reverse().join('-'))}</td><td>${esc(d.location ?? doc.site)}</td><td>${esc(r.supplier ?? d.party ?? '')}</td><td class="number">${money(r.net)}</td><td>${esc(doc.createdBy ?? '—')}</td><td>${esc([r.paymentApprovedBy, r.treasuryApprovedBy].filter(Boolean).join(', ') || '—')}</td><td>${treasuryStep(doc) === 'approve' ? 'Treasury approval' : 'Enter UTR and payment date'}</td></tr>`; }).join('')}</tbody></table></div>`;

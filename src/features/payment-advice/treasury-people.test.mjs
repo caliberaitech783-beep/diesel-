@@ -4,7 +4,7 @@ import test from 'node:test';
 import express from 'express';
 import { openDieselDatabase } from '../../data/database.mjs';
 import { createEntriesRouter } from '../entries/routes.mjs';
-import { actionAllowed, apiMenus, decorateDieselMenus, partAllowed } from '../application-access/menu-policy.mjs';
+import { actionAllowed, apiMenus, decorateDieselMenus, dieselLanding, partAllowed } from '../application-access/menu-policy.mjs';
 import { businessDay } from '../entries/entry-rules.mjs';
 import { roleKey, review } from '../entries/review-masters.mjs';
 
@@ -32,8 +32,10 @@ test('an approved advice needs the Treasury approval of Vinod or Himanshu, then 
   const { doc, get, act } = await open(t);
   for (const who of [vinod, himanshu]) { const bell = JSON.parse((await get(who, '/pending.json')).text); assert.deepEqual([bell.payments, bell.total], [1, 1], 'told of an advice at another site'); }
   assert.equal(JSON.parse((await get(suraj, '/pending.json')).text).total, 0);
-  assert.deepEqual([(await get(vinod, '/')).code, (await get(vinod, '/')).to], [303, '/entries/payment-advice/waiting']);
-  const list = (await get(vinod, '/payment-advice/waiting')).text; assert.match(list, /1 waiting for you/); assert.match(list, /id="pending-bell" href="\/entries\/payment-advice\/waiting"/);
+  assert.equal((await get(vinod, '/')).code, 200, 'All entries opens: the whole section is theirs to see');
+  const list = (await get(vinod, '/payment-advice/waiting')).text; assert.match(list, /1 waiting for you/); assert.match(list, /href="\/entries\/payment-advice\/to-pay"/); assert.match(list, /href="\/entries\/payment-advice-report"/);
+  for (const who of [vinod, suraj]) { const pay = await get(who, '/payment-advice/to-pay'); assert.equal(pay.code, 200); assert.doesNotMatch(pay.text, /data-to-pay-create|data-pick/, 'To pay is view only'); }
+  assert.equal((await get(suraj, '/workspace')).code, 200); assert.equal((await get(suraj, '/payment-advice-report')).code, 200); assert.match(list, /id="pending-bell" href="\/entries\/payment-advice\/waiting"/);
   assert.match((await get(vinod, '/record/a')).text, /value="Treasury approve"/);
   // Nobody else can release it, in any role, and nobody pays before the approval.
   const other = await get(naresh, '/record/a'); assert.doesNotMatch(other.text, /Treasury approve"|Confirm UTR"|Open as Treasury/); assert.match(other.text, /Waiting for the Treasury approval of Vinod Jaiswal or Himanshu Domkundwar/);
@@ -89,7 +91,9 @@ test('the approver heading leaves the menu with its pages', () => {
 
 test('the Treasury people open Payment advice and vouchers alone and cannot make, edit or delete one, whatever is ticked', () => {
   const rights = apiMenus({ login: 'SURAJMOON', dieselAccess: true, dieselDesktopAccess: ['Dashboard', 'Reports', 'All entries', 'All entries › Payment advice', 'All entries › Purchase order'], dieselMobileAccess: [] }), part = 'All entries › Payment advice';
-  assert.deepEqual([partAllowed(rights, part), partAllowed(rights, 'All entries › Purchase order'), rights.includes('Dashboard'), rights.includes('Reports')], [true, false, false, false]);
+  assert.deepEqual([partAllowed(rights, part), partAllowed(rights, 'All entries › Purchase order'), rights.includes('Dashboard'), rights.includes('Workspace'), rights.includes('Reports')], [true, false, false, true, true]);
+  assert.deepEqual([partAllowed(rights, 'Reports › Payment Advice Report'), partAllowed(rights, 'Reports › Stock Statement'), partAllowed(rights, 'Reports › Ledger')], [true, false, false]);
+  assert.equal(dieselLanding({ login: 'SURAJMOON', dieselAccess: true }), '/entries/workspace');
   for (const action of ['Create', 'Edit', 'Delete']) assert.equal(actionAllowed(rights, part, action), false, action);
   assert.equal(partAllowed(rights, 'All entries › Voucher'), true); for (const action of ['Create', 'Edit', 'Delete']) assert.equal(actionAllowed(rights, 'All entries › Voucher', action), false, action);
   assert.deepEqual(apiMenus({ login: 'vinodjaiswal', dieselAccess: false }), []);
@@ -105,4 +109,18 @@ test('the Treasury people see the paid advice’s voucher, its PDF and its docum
     const pdf = await get(who, '/record/a/payment-advice.pdf'); assert.equal(pdf.code, 200); assert.match(pdf.text, /^%PDF/);
     assert.match((await act(who, 'Submit', {}, voucher.id)).error, /does not change other records/);
   }
+});
+
+test('a Treasury person who lands on a page outside Payment advice is taken to the waiting list, not refused', async t => {
+  const { default: express } = await import('express'), { installDieselMenuAccess } = await import('../application-access/menu-policy.mjs');
+  const app = express(); let profile = { login: 'surajmoon', dieselAccess: true };
+  installDieselMenuAccess(app, { verifySession: async () => ({ profile }) }); app.use((_request, response) => response.send('opened'));
+  const server = app.listen(0); t.after(() => server.close());
+  const get = async (path, accept = 'text/html') => { const response = await fetch('http://127.0.0.1:' + server.address().port + path, { redirect: 'manual', headers: { accept } }); return [response.status, response.headers.get('location')]; };
+  assert.deepEqual(await get('/entries/dashboard'), [303, '/entries/payment-advice/waiting']);
+  assert.deepEqual(await get('/master-data'), [303, '/entries/payment-advice/waiting']);
+  for (const path of ['/entries/workspace', '/entries/payment-advice/waiting', '/entries/payment-advice/to-pay', '/entries/payment-advice-report', '/entries/type/E3']) assert.equal((await get(path))[0], 200, path);
+  assert.equal((await get('/entries/stock-statement'))[0], 303); assert.equal((await get('/entries/dashboard/data.json', 'application/json'))[0], 403, 'data requests are still refused');
+  profile = { login: 'someoneelse', dieselAccess: true, dieselDesktopAccess: ['All entries'], dieselMobileAccess: [] };
+  assert.equal((await get('/entries/dashboard'))[0], 403, 'everyone else is refused as before');
 });

@@ -218,8 +218,6 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     res.set('Cache-Control','no-store').send(shellPage('Payment advices waiting for you',actor,'E3',waitingPath,treasuryPage(paymentsWaiting(actor))));
   });
   router.get('/',(req,res)=>{
-    // The Treasury people start on what waits for them.
-    if (treasuryPeople && treasuryOnly(req.dieselActor) && !Object.keys(req.query).length) return res.redirect(303,waitingPath);
     const actor=req.dieselActor, sources=registerSources(actor,req.query);
     res.send(registerPage(actor,sources.filter(doc=>mayOpenType(req,doc.type)&&canRead(doc,{...actor,site:doc.site??actor.site})),null,req.query,sources));
   });
@@ -334,7 +332,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     // The Treasury people's lists of payment advices and vouchers hold every site, not only the sites they work in.
     if (treasuryPeople&&treasuryOnly(actor)&&!picks.length&&!named.length) {
       const have=new Set(found.map(doc=>doc.id));
-      for (const doc of store.everyEntry()) if (treasuryDocs.includes(doc.type)&&doc.status!=='Draft'&&!have.has(doc.id)) found.push(doc);
+      for (const doc of store.everyEntry()) if (treasuryDocs.includes(doc.type)&&!have.has(doc.id)) found.push(doc);
     }
     return withApproval(found,actor);
   };
