@@ -795,7 +795,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     let doc;
     try { doc=store.read(req.params.id,treasuryHome(a,req.params.id)??a.site); } catch { return res.sendStatus(404); }
     if (doc.type!=='E3' || !canRead(doc,a)) return res.sendStatus(404);
-    if (doc.status!=='Posted' || !doc.result?.utr) return res.status(409).type('text').send('The Payment Advice PDF is ready once the payment is released.');
+    if (doc.status!=='Posted' || !(doc.result?.utr || doc.result?.confirmedAt)) return res.status(409).type('text').send('The Payment Advice PDF is ready once the payment is released.');
     try {
       const rows=store.everyEntry(), party=doc.result?.supplier??doc.data?.party;
       const references=new Map(rows.map(row=>[row.id,formatIndentNumber(row.type==='E8'?row.data?.bill||row.number:row.number)]));

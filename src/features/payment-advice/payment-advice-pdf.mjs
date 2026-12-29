@@ -98,6 +98,6 @@ export async function paymentAdvicePdf(doc, { rows = [], references = new Map(),
   }
   y -= 6;
   // Paid: the bank reference Treasury confirmed.
-  if (r.utr) { text('Paid : ' + [r.paymentMode, 'UTR ' + r.utr, dmy(r.paymentDate), r.paymentBank].filter(Boolean).join(' · '), left, y, 9, bold); }
+  if (r.utr || r.confirmedAt) { text('Paid : ' + [r.paymentMode, r.utr && 'UTR ' + r.utr, dmy(r.paymentDate), r.paymentBank].filter(Boolean).join(' · '), left, y, 9, bold); }
   return pdf.save();
 }

@@ -48,12 +48,22 @@ test('an approved advice needs the Treasury approval of Vinod or Himanshu, then 
   const form = (await get(suraj, '/record/a')).text; assert.match(form, /name="utr"/); assert.match(form, />Save payment</); assert.doesNotMatch(form, /name="amount"/);
   assert.equal(JSON.parse((await get(suraj, '/pending.json')).text).payments, 1);
   assert.match(form, /<option selected>NEFT/); assert.match(form, /name="paymentBank"[^>]*value="HDFC CA"/); assert.match(form, />Pay today<\/textarea>/);
-  assert.match((await act(suraj, 'Confirm UTR', { ...paid, utr: '' })).error, /valid unique UTR/);
+  assert.match((await act(suraj, 'Confirm UTR', { ...paid, utr: 'x' })).error, /valid unique UTR/);
+  assert.doesNotMatch(form, /name="(utr|paymentDate|paymentMode|paymentBank)"[^>]* required/, 'nothing is compulsory for the one who pays');
   const done = await act(suraj, 'Confirm UTR', { ...paid, amount: 5, party: 'X' }); assert.equal(done.code, 200, done.error);
   assert.deepEqual([doc().status, doc().result.confirmedBy, doc().result.amount, doc().result.supplier], ['Posted', 'SURAJ MOON', 1000, review.supplier]); assert.ok(doc().result.paymentVoucher.number);
   // The mode and bank saved with the payment stand, and the change is kept in the history.
   assert.deepEqual([doc().result.paymentMode, doc().result.paymentBank], ['RTGS', 'SBI NAGPUR CA']);
   assert.match((await get(suraj, '/record/a')).text, /Payment mode changed from NEFT to RTGS · Paying bank changed from HDFC CA to SBI NAGPUR CA/);
+});
+
+test('Suraj Moon can save the payment with every box left empty: the Treasury mode and bank stand, the date is today', async t => {
+  const { doc, get, act } = await open(t);
+  assert.equal((await act(vinod, 'Treasury approve', plan)).code, 200);
+  const done = await act(suraj, 'Confirm UTR', {}); assert.equal(done.code, 200, done.error);
+  const r = doc().result;
+  assert.deepEqual([doc().status, r.utr, r.paymentMode, r.paymentBank, r.paymentDate], ['Posted', undefined, 'NEFT', 'HDFC CA', day]); assert.ok(r.paymentVoucher.number);
+  const page = (await get(suraj, '/record/a')).text; assert.match(page, /Not entered/); assert.doesNotMatch(page, /value="Confirm UTR"/);
 });
 
 test('either step can send an advice back with a reason', async t => {

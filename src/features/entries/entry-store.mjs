@@ -430,7 +430,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
   // keeping its number; any extra per-site vouchers and the separate advance TDS journal are superseded.
   const paymentLayout=2;
   function rebuildPaymentVouchers() {
-    const waiting=all().filter(row=>row.type==='E3'&&row.status==='Posted'&&row.result?.utr&&row.result?.paymentVoucher?.id&&row.result?.paymentLayout!==paymentLayout).map(row=>get(row.id));
+    const waiting=all().filter(row=>row.type==='E3'&&row.status==='Posted'&&(row.result?.utr||row.result?.confirmedAt)&&row.result?.paymentVoucher?.id&&row.result?.paymentLayout!==paymentLayout).map(row=>get(row.id));
     for (const advice of waiting) {
       try {
         db.exec('BEGIN IMMEDIATE');
@@ -781,9 +781,14 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
             'Reference balances or deduction rules changed after approval. Ask Accounts to review this advice before confirming payment.');
         }
         const utr=String(body.utr??'').trim().toUpperCase();
-        check(/^[A-Z0-9-]{5,40}$/.test(utr) && !all().some(r=>r.result.utr===utr),'Enter a valid unique UTR.');
-        check(validDate(body.paymentDate) && body.paymentDate>=doc.day && body.paymentDate<=dayFor(doc.site,now),'The Ch/Ref date must be on or after the advice date and cannot be in the future.');
-        const paymentMode=String(body.paymentMode??'').trim(),paymentBank=String(body.paymentBank??'').trim(),paymentNotes=String(body.paymentNotes??'').trim();
+        // The one who releases the payment need not type anything: an empty UTR stays empty, an empty date is today, and an
+        // empty mode or bank is the one chosen at the Treasury approval. What is typed is still checked.
+        check(!utr || (/^[A-Z0-9-]{5,40}$/.test(utr) && !all().some(r=>r.result.utr===utr)),'Enter a valid unique UTR, or leave the box empty.');
+        const today=dayFor(doc.site,now), given=String(body.paymentDate??'').trim();
+        body={...body,paymentDate:given||(today>=doc.day?today:doc.day)};
+        check(validDate(body.paymentDate) && body.paymentDate>=doc.day && (!given||body.paymentDate<=today),'The Ch/Ref date must be on or after the advice date and cannot be in the future.');
+        const agreed=doc.result.treasuryPlan??{};
+        const paymentMode=String(body.paymentMode??'').trim()||String(agreed.mode??doc.data.mode??'').trim(),paymentBank=String(body.paymentBank??'').trim()||String(agreed.bank??doc.data.bank??'').trim(),paymentNotes=String(body.paymentNotes??'').trim();
         // Every box of the Treasury window but the notes and the evidence is needed (no bank charges box any more), so the payment always reaches the Ledger with its proof.
         check(['RTGS','NEFT','IMPS','Cheque'].includes(paymentMode),'Choose the payment mode: RTGS, NEFT, IMPS or Cheque.');
         check(paymentBank,'Enter the paying bank: the bank ledger the payment voucher credits. Without it the payment cannot be booked.');
@@ -794,7 +799,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
         const bankCharges=body.bankCharges===undefined||body.bankCharges===''?0:Number(body.bankCharges);
         check(Number.isFinite(bankCharges)&&bankCharges>=0&&bankCharges<=100000,'Enter bank charges between ₹ 0 and ₹ 1,00,000, or leave the box empty.');
         if (body.utrEvidence?.length) doc.data.utrEvidence=files(doc,'utrEvidence',body.utrEvidence);
-        Object.assign(doc.result,{utr,paymentDate:body.paymentDate,confirmedBy:actor.employee?.name??actor.requestedBy??actor.name??actor.id,confirmedAt:now.toISOString(),
+        Object.assign(doc.result,{...(utr?{utr}:{}),paymentDate:body.paymentDate,confirmedBy:actor.employee?.name??actor.requestedBy??actor.name??actor.id,confirmedAt:now.toISOString(),
           ...(paymentMode?{paymentMode}:{}),...(paymentBank||doc.data.bank?{paymentBank:paymentBank||String(doc.data.bank).trim()}:{}),...(paymentNotes?{paymentNotes}:{}),...(bankCharges>0?{bankCharges:money(bankCharges)}:{}),...(bankOf(body.bankDetails)?.accountNo||bankOf(body.bankDetails)?.ifsc?{bankAccount:bankOf(body.bankDetails)}:{})});doc.status='Posted';
         // The narration carries the actual payment: its mode and the payment date (dd/mm/yyyy) Treasury confirmed.
         { const said=String(doc.data.narration??'').trim(), dated=body.paymentDate.split('-').reverse().join('/');
