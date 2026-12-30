@@ -2,7 +2,6 @@ import { freightPaidByBuyer, freightTypeOf } from './freight-modes.mjs';
 import { review, litresAtDip } from './review-masters.mjs';
 import { requireValue as check, round } from './entry-rules.mjs';
 import { allocatedToOrder } from '../payment-advice/payment-references.mjs';
-import { paymentHold } from './material-in-schedules.mjs';
 
 export function gateContext(d,c) {
   const gate=c.linked('gate','E5');
@@ -23,7 +22,6 @@ export const receiving = {
     check(!d.gateTime || /^(0?[1-9]|1[0-2])[:.][0-5]\d$/.test(String(d.gateTime).trim()),'Enter the Gate Entry Time as hh:mm between 01:00 and 12:59, for example 09:45, then choose AM or PM.');
     check(!d.gateTime || ['AM','PM'].includes(d.gateAmPm),'Choose AM or PM for the Gate Entry Time.');
     const po=c.all.find(row=>row.id===schedule.data.po&&row.type==='E2');
-    const hold=paymentHold(schedule,c.all,c.doc.id); check(!hold,hold);
     // The quantity is the schedule's dispatched quantity. An earlier Material In that typed its own keeps it.
     const litres=d.litres??schedule.result.litres;
     return { litres, site:d.receivingSite, schedule:schedule.number, scheduled:schedule.result.litres, ...(d.litres===undefined?{}:{difference:round(d.litres-schedule.result.litres)}),

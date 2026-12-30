@@ -7,8 +7,6 @@ import { canonicalSite } from '../pulse-masters/site-names.mjs';
 import { roleKey } from './review-masters.mjs';
 import { mayViewEntry } from './entry-visibility.mjs';
 import { breakupOf } from './assets/purchase-order-rates.js';
-import { allocatedToOrder } from '../payment-advice/payment-references.mjs';
-import { formatIndentNumber } from './indent-details.mjs';
 
 const store = roleKey('Site Store');
 const open = row => !['Draft','Returned','Superseded'].includes(row.status);
@@ -56,17 +54,6 @@ export function orderRates(po) {
 
 const plate=value=>String(value??'').toUpperCase().replace(/[^A-Z0-9]/g,'');
 // The Delivery / Diversion Schedules a vehicle on an invoice may be received against, at any site, each with the site it delivers to.
-// Material In waits for the money: a purchase order's tanker is taken in only after a payment against that order is
-// confirmed on a Payment advice (of any site). A Material In already posted keeps its schedule.
-export const gateLock = { on: true };
-export function paymentHold(schedule, rows, recordId) {
-  if (!gateLock.on) return '';
-  const order=rows.find(row=>row.type==='E2'&&row.id===schedule.data?.po);
-  if (!order || rows.some(row=>row.id===recordId&&row.type==='E18'&&row.status==='Posted'&&row.data?.ds===schedule.id)) return '';
-  return allocatedToOrder(rows.filter(row=>row.type==='E3'&&row.status==='Posted'),order.id)>0?''
-    :'Payment for purchase order '+formatIndentNumber(order.number)+' is not made yet. Material In opens after the payment is confirmed on its Payment advice.';
-}
-
 export function materialInMatches(actor, rows, {vehicle,day,recordId,savedSite}={}) {
   if (!plate(vehicle)) return [];
   return materialInSiteNames(actor).flatMap(site=>materialInSchedules(actor,rows,{site,day,recordId,savedSite})
@@ -81,7 +68,7 @@ export function materialInSchedules(actor, rows, {site,day,recordId,savedSite}={
     const reason=schedule.status!=='Posted'?'This Delivery / Diversion Schedule is '+schedule.status.toLowerCase()+'.'
       :schedule.day>day?'This Delivery / Diversion Schedule is dated after the Material In date.'
       :savedSite&&schedule.site!==savedSite?'A saved Material In must use a Delivery / Diversion Schedule of its own site.'
-      :received?'Material In is already recorded for this Delivery / Diversion Schedule.':paymentHold(schedule,rows,recordId);
+      :received?'Material In is already recorded for this Delivery / Diversion Schedule.':'';
     return {...scheduleDetails(schedule,rows),selectable:!reason,reason};
   }).sort((a,b)=>String(b.day).localeCompare(String(a.day))||a.number.localeCompare(b.number));
 }
