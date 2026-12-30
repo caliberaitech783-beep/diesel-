@@ -281,7 +281,10 @@ test('an entry is dated within the last three days, and a quantity is more than 
   const today = businessDay(), back = days => new Date(Date.parse(today) - days * 864e5).toISOString().slice(0, 10);
   const indent = day => store.write(randomUUID(), maker, { type: 'E1', rev: 0, day, action: 'Save draft', data: { litres: 100, requiredBy: 2 } });
   assert.equal(indent(back(3)).day, back(3), 'three days back is allowed');
-  assert.throws(() => indent(back(4)), /Choose a date within the last 3 days\. Older dates are not allowed\./);
+  // For now every entry opens back to 20-12-2026 (ENTRIES_FROM); the three-day limit returns when that is cleared.
+  assert.equal(earliestEntryDay('2026-12-30'), '2026-12-20'); assert.equal(entryDayMin('2026-12-30', { type: 'E11', rev: 0, day: '2026-12-30' }), '2026-12-20');
+  assert.equal(indent('2026-12-20').day, '2026-12-20', 'the opened day is allowed');
+  assert.throws(() => indent('2026-12-19'), /Choose a date from 20-12-2026 to today\. Older dates are not allowed\./);
   assert.throws(() => indent(back(-1)), /today’s business date or an earlier date/);
   db.close();
 });
