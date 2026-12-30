@@ -662,6 +662,8 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
         checkMaker(doc,actor);
         // The person who first saves a record is kept as its creator, whoever opens it later.
         if (!doc.createdBy) { const by=actor.employee?.name??actor.requestedBy; if (by) doc.createdBy=String(by).slice(0,200); }
+        // Who saved a payment advice last: they, too, type its OTP.
+        if (doc.type==='E3'&&actor.login) doc.savedLogin=String(actor.login).trim().toLowerCase();
         if (doc.type==='E3'&&!doc.paymentPreparer) doc.paymentPreparer=actor.employee?{...actor.employee}:{name:String(actor.requestedBy??actor.name??actor.id).slice(0,200)};
         if (doc.type==='E1' && !doc.requester) {
           check(action==='Submit' || !actor.hosted || actor.employee,'Could not read your employee details from Pulse. Refresh the page and try again.');

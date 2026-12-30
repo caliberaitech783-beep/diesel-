@@ -114,6 +114,11 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
   const canRead = (doc, actor) => !enforceVisibility || mayViewEntry(doc,actor) || (treasuryPeople && treasuryDocs.includes(doc.type) && doc.status!=='Draft' && treasuryPerson(actor));
   // The Treasury people open a payment advice, a voucher and their documents at the site each is filed under, whichever site they work in.
   const treasuryHome = (actor,id) => { const where=treasuryPeople&&treasuryPerson(actor)?store.whereIs(id):undefined; return where&&treasuryDocs.includes(where.type)?where.site:undefined; };
+  // The person who made a payment advice, or last saved it, whichever site and role they are working in now.
+  const savedAdvice = (doc,actor) => ownPayment(doc,actor) || (doc.type==='E3' && Boolean(doc.savedLogin) && doc.savedLogin===String(actor?.login??'').trim().toLowerCase());
+  // Changing a payment advice is Accounts work at the site it is filed under. Its maker, and a Diesel administrator, are taken
+  // there from whichever site and role they are in, so its form opens; nobody else gains the right to change it.
+  const adviceEditor = (doc,actor) => doc.type==='E3' && (actor.admin===true||ownPayment(doc,actor)) ? paymentActor(actor,doc.site) : null;
   // Each indent carries its Telegram approval outcome to the screens, and whether this person may edit it.
   const withApproval = (docs, actor) => {
     // A purchase order sent to the listed approvers carries its outcome too, and the controls for a person on that list.
@@ -142,7 +147,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     for (const doc of docs) {
       const engine=doc.type==='E2'?orderApproval:doc.type==='E3'?paymentApproval:doc.type==='E7'?grnApproval:doc.type==='E19'?transferOtp:null;
       const waiting=(doc.type==='E2'||doc.type==='E3'||doc.type==='E7')?doc.status==='Awaiting approval':doc.type==='E19'&&doc.status==='Requested'&&!doc.result?.otpApproval;
-      if (engine?.otpView && waiting && (doc.maker===actor.id||(doc.type==='E3'&&ownPayment(doc,actor)))) { const view=engine.otpView(doc.id); if (view?.status==='pending'&&view.approvers.length) doc.otp=view; }
+      if (engine?.otpView && waiting && (doc.maker===actor.id||savedAdvice(doc,actor))) { const view=engine.otpView(doc.id); if (view?.status==='pending'&&view.approvers.length) doc.otp=view; }
     }
     if (!indentApproval) return docs;
     // Only a person on the approver list sees the sanction quantity and the Approve and Decline controls.
@@ -863,7 +868,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     res.json(quickView(doc,store.everyEntry()));
   });
   router.get('/record/:id',(req,res)=>{
-    const a=req.dieselActor;
+    const a=req.dieselActor, homeOfPage=a.site;
     const where=store.whereIs(req.params.id);
     if (!where) return recordNotice(res,404,'This record is not in Diesel. It may have been deleted, or the link is incomplete.');
     // A record filed under another site this person may open (a location's purchase order, a register across sites)
@@ -879,7 +884,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     // Every saved record ends with its Document Reference strip: the earlier and later documents of its chain.
     // A saved record also gets Edit / Delete at the top right, which opens a small window over the page.
     { const send=res.send.bind(res), refs=documentReferences(doc,store.everyEntry());
-      const why=verb=>doc.status==='Draft' ? '' : store.changeRefusal(doc.id,{...a,site:doc.site},{admin:a.admin===true,verb});
+      const why=verb=>doc.status==='Draft' ? '' : store.changeRefusal(doc.id,adviceEditor(doc,{...a,site:doc.site})??{...a,site:doc.site},{admin:a.admin===true,verb});
       // The person who made it may delete it from any site and role; Edit asks for the one it was made in.
       const change=why('changed'), tools=recordActionTools(doc, change&&why('deleted') ? change : '', Boolean(change));
       // An approved indent also gets Close indent, for the people who may close it and hold the Edit right in Pulse.
@@ -892,6 +897,11 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
         if (close&&page.includes('<div class="page-tools">')) page=page.replace('<div class="page-tools">','<div class="page-tools">'+close.button).replace('</body>',close.window+'<script type="module" src="/entries/assets/indent-close.js"></script></body>');
         return send(page);
       }; }
+    // A payment advice left as a draft opens its form for the people who may change it, not a page nobody can save from.
+    if (doc.type==='E3'&&doc.status==='Draft'&&doc.rev>0&&req.query.form!=='1') {
+      const accounts=adviceEditor(doc,a);
+      if (accounts&&doc.maker===accounts.id&&(accounts.profile!==a.profile||where.site!==homeOfPage)&&req.activateEntryContext?.({site:accounts.site,role:accounts.profile})) return res.redirect(303,'/entries/record/'+doc.id+'?form=1');
+    }
     if (!canRead(doc,a) && !transferOpenTo(doc,a,approverLogins)) return recordNotice(res,404,doc.status==='Draft'
       ? 'This is a draft, and a draft opens only for the person who saved it.'
       : 'Your role ('+(a.role??a.profile??'')+') does not open this kind of entry. Switch to a role that works on it.');
@@ -1029,7 +1039,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     const doc=openSites(actor).flatMap(([site])=>store.list(site)).find(row=>row.id===req.params.id);
     const engine=doc&&otpEngine(doc.type);
     if (!doc || !engine?.confirm) return res.status(404).json({error:'This entry is not waiting for OTP approval. Refresh the page.'});
-    if (doc.maker!==actor.id) return res.status(403).json({error:'Only the person who saved '+formatIndentNumber(doc.number)+' types its OTPs. Approvers approve it from My approvals.'});
+    if (doc.maker!==actor.id && !savedAdvice(doc,actor)) return res.status(403).json({error:'Only the person who saved '+formatIndentNumber(doc.number)+' types its OTPs. Approvers approve it from My approvals.'});
     try {
       if (step==='resend') {
         const sent=await engine.resend(doc,store.list(doc.site));
@@ -1099,10 +1109,15 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
         if (!place||place.site!==where.site||(!here&&!req.activateEntryContext?.(place))) return res.status(422).json({error:'The Vehicle fuel issue '+formatIndentNumber(doc.number)+' was not opened because it is edited in the Bowser operator role of '+where.site+', which your login does not have. Ask your Pulse administrator for that role.'});
         return res.json({url:'/entries/record/'+doc.id+'?edit=1'});
       }
-      if (doc.status!=='Draft') store.write(doc.id,writer,{action:'Edit',rev:doc.rev,admin:actor.admin===true});
+      const accounts=adviceEditor(doc,{...actor,site:where.site});
+      if (doc.type==='E3'&&actor.admin===true&&!accounts) return res.status(422).json({error:'The Payment advice '+formatIndentNumber(doc.number)+' was not opened for editing because it is edited in the Accounts Executive role of '+where.site+', which your login does not have.'});
+      if (doc.status!=='Draft') store.write(doc.id,accounts??writer,{action:'Edit',rev:doc.rev,admin:actor.admin===true});
       if (doc.type==='E1') indentApproval?.withdraw?.(doc.id);
       if (doc.type==='E2') orderApproval?.withdraw?.(doc.id);
-      if (where.site!==actor.site) req.activateEntryContext?.({site:where.site,role:actor.profile});
+      // The OTPs sent for the advice as it was stop working, and its approvers are told it is being edited.
+      if (doc.type==='E3') paymentApproval?.withdraw?.(doc.id);
+      if (accounts) { if (accounts.site!==actor.site||accounts.profile!==actor.profile) req.activateEntryContext?.({site:accounts.site,role:accounts.profile}); }
+      else if (where.site!==actor.site) req.activateEntryContext?.({site:where.site,role:actor.profile});
       res.json({url:'/entries/record/'+doc.id});
     }
     catch (e) { res.status(422).json({error:e.message}); }
