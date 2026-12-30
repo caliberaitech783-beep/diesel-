@@ -1,3 +1,4 @@
+import { reportViewer } from '../diesel-reports/report-viewers.mjs';
 import { treasuryOnly, treasuryPage, treasuryPerson, treasuryWaiting, waitingPath } from '../payment-advice/treasury-people.mjs';
 import { cardFingerprint, sameCard } from './fuel-card-duplicates.mjs';
 import { freightDebitNote } from './freight-debit-note.mjs';
@@ -349,12 +350,12 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     if (!report) return next();
     try {
       const fleet=report.area==='vehicle-fuel'?await fleetOf(req,true):null, engines={E1:indentApproval,E2:orderApproval,E3:paymentApproval,E7:grnApproval,E19:transferOtp};
-      const source=reportSource({docs:store.everyEntry(),movements:store.stockMovements(),sites:a.admin===true?null:[...new Set([a.site,...openSites(a).map(([site])=>site)])],today:a.businessDay??store.dayFor(a.site),
+      const source=reportSource({docs:store.everyEntry(),movements:store.stockMovements(),sites:a.admin===true||reportViewer(a)?null:[...new Set([a.site,...openSites(a).map(([site])=>site)])],today:a.businessDay??store.dayFor(a.site),
         rates:a.dieselRates??[],vehicles:fleet?fleetVehicles(fleet.equipment,fleet.drivers):[],approvalOf:doc=>engines[doc.type]?.waiting?.(doc.id)??null});
       res.send(dieselReportPage(a,report,source,req.query));
     } catch (error) { next(error); }
   });
-  router.get('/payment-advice-report',(req,res)=>res.send(paymentAdviceReportPage(req.dieselActor,adviceRows(store.everyEntry()),req.query)));
+  router.get('/payment-advice-report',(req,res)=>res.send(paymentAdviceReportPage(req.dieselActor,adviceRows(store.everyEntry()),req.query,{deleted:req.dieselActor.admin===true||reportViewer(req.dieselActor)?store.deletedAdvices():null})));
   router.get('/stock-movement-dump',(req,res)=>res.send(stockMovementDumpPage(req.dieselActor,dumpRows(store.stockMovements(),store.everyEntry()),req.query)));
   router.post('/inventory-opening',express.json({limit:'2mb'}),(req,res,next)=>{
     try {
@@ -394,8 +395,9 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
   });
   router.get('/account-ledger',(req,res)=>{
     const actor=req.dieselActor;
-    if (enforceVisibility && !mayViewEntryType('E21',actor)) return recordNotice(res,403,'The Account Ledger was not opened: it shows voucher balances, which your role ('+(actor.role??actor.profile??'this role')+') does not see. Ask a Diesel administrator to give you an Accounts role if you need it.');
-    const sites=openSites(actor), docs=recordsOf(actor,sites.map(([value])=>value)), vouchers=docs.filter(doc=>['E21','E24'].includes(doc.type));
+    const every=reportViewer(actor);
+    if (!every && enforceVisibility && !mayViewEntryType('E21',actor)) return recordNotice(res,403,'The Account Ledger was not opened: it shows voucher balances, which your role ('+(actor.role??actor.profile??'this role')+') does not see. Ask a Diesel administrator to give you an Accounts role if you need it.');
+    const sites=openSites(actor), docs=every?store.everyEntry():recordsOf(actor,sites.map(([value])=>value)), vouchers=docs.filter(doc=>['E21','E24'].includes(doc.type));
     const locations=[...new Set([...masterRows('storage-location-master').map(row=>String(row.Location??'').trim()),...vouchers.map(doc=>String(doc.data?.location??doc.site??'').trim())].filter(Boolean))].sort();
     res.send(accountLedgerPage(actor,vouchers,req.query,{today:actor.businessDay??store.dayFor(actor.site),docs,locations}));
   });

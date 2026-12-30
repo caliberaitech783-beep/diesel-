@@ -54,6 +54,8 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     CREATE TABLE IF NOT EXISTS entry_review_files(id TEXT PRIMARY KEY,doc TEXT,name TEXT,mime TEXT,bytes BLOB);`);
   // The person behind each account ID: learned from every record's Created By (the name saved with the ID that made it),
   // and from each signed-in visit. Steps saved before names were kept on the step itself read their name from here.
+  // Payment advices that were deleted: who, when, and the advice as it stood. Nothing removes a row from here.
+  db.exec('CREATE TABLE IF NOT EXISTS payment_advice_deletions(seq INTEGER PRIMARY KEY AUTOINCREMENT,doc TEXT NOT NULL,number TEXT,deleted_by TEXT NOT NULL,login TEXT,at TEXT NOT NULL,document TEXT NOT NULL)');
   db.exec('CREATE TABLE IF NOT EXISTS entry_review_people(actor TEXT PRIMARY KEY,name TEXT NOT NULL)');
   // Each history step keeps the name of the person who did it (added later; older steps have none).
   if (!db.prepare('PRAGMA table_info(entry_review_history)').all().some(column=>column.name==='person')) db.exec('ALTER TABLE entry_review_history ADD COLUMN person TEXT');
@@ -992,6 +994,8 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
           db.prepare('UPDATE entry_review_numbers SET n=n-1 WHERE site=? AND type=? AND year=?').run(series.scope,doc.type,series.year);
         }
       }
+      if (doc.type==='E3') db.prepare('INSERT INTO payment_advice_deletions(doc,number,deleted_by,login,at,document) VALUES(?,?,?,?,?,?)')
+        .run(id,doc.number??null,String(actor.requestedBy||actor.person?.name||actor.login||actor.id),actor.login??null,new Date().toISOString(),JSON.stringify(doc));
       for (const table of ['entry_review_history','entry_review_requests','entry_review_files']) db.prepare('DELETE FROM '+table+' WHERE doc=?').run(id);
       db.prepare('DELETE FROM entry_review_docs WHERE id=?').run(id);
       if (inBooks(doc) && isFuelIssue(doc)) refreshNextFills([placeOf(doc)],doc,actor);
@@ -1239,6 +1243,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
       return (found.find(row=>row.status!=='Superseded')??found[0])?.id;
     },
     entry:id=>{ const doc=get(id); return doc?structuredClone(doc):undefined; },
+    deletedAdvices:()=>db.prepare('SELECT number,deleted_by AS deletedBy,login,at,document FROM payment_advice_deletions ORDER BY seq DESC').all().map(({document,...row})=>({...row,doc:JSON.parse(document)})),
     whereIs:id=>{ const doc=get(id); return doc?{site:doc.site,type:doc.type,status:doc.status,maker:doc.maker}:undefined; },
     currentShift:(site,now=new Date())=>calendarFor?.(site).shift(now)?.name,list:site=>copies(all().filter(r=>visible(r,site))),history:id=>
     db.prepare('SELECT actor,action,stamp,snapshot,person FROM entry_review_history WHERE doc=? ORDER BY seq').all(id)

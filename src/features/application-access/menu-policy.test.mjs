@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
 import {once} from 'node:events';
-import {apiMenus,actionAllowed,partAllowed,partForUrl,setRecordTypeLookup,permittedMenus,menuForUrl,dieselLanding,decorateDieselMenus,installDieselMenuAccess} from './menu-policy.mjs';
+import {dieselParts,apiMenus,actionAllowed,partAllowed,partForUrl,setRecordTypeLookup,permittedMenus,menuForUrl,dieselLanding,decorateDieselMenus,installDieselMenuAccess} from './menu-policy.mjs';
 
 test('managed menus are a strict selection, API uses both views, legacy remains unchanged', () => {
   const profile={dieselAccess:true,dieselDesktopAccess:['Dashboard','unknown'],dieselMobileAccess:['Reports']};
@@ -120,14 +120,25 @@ test('the full-access logins create, edit and delete in every module they open; 
   for (const login of ['suyogpatil', 'praful', 'PrafulGunde']) for (const action of ['Create', 'Edit', 'Delete']) assert.ok(actionAllowed(rights(login), part, action), login + ' ' + action);
   assert.equal(actionAllowed(rights('someone'), part, 'Edit'), false);
   assert.equal(partAllowed(rights('praful'), 'All entries › Purchase order'), false, 'a module not ticked stays closed');
-  // Deleting a Payment advice was taken away from them, ticked or not; everything else of theirs stays.
+  // They delete a Payment advice too (given back on 30-12-2026).
   const advice = 'All entries › Payment advice', all = login => apiMenus({ login, dieselAccess: true, dieselDesktopAccess: [...ticks, advice, advice + ' › Delete', 'All entries › Purchase order'], dieselMobileAccess: [advice + ' › Delete'] });
   for (const login of ['suyogpatil', 'praful', 'PrafulGunde']) {
-    assert.deepEqual(['Create', 'Edit', 'Delete'].map(action => actionAllowed(all(login), advice, action)), [true, true, false], login);
+    assert.deepEqual(['Create', 'Edit', 'Delete'].map(action => actionAllowed(all(login), advice, action)), [true, true, true], login);
     for (const other of [part, 'All entries › Purchase order']) assert.ok(actionAllowed(all(login), other, 'Delete'), login + ' still deletes in ' + other);
   }
   assert.ok(actionAllowed(apiMenus({ login: 'someone', dieselAccess: true, dieselDesktopAccess: [advice, advice + ' › Delete'], dieselMobileAccess: [] }), advice, 'Delete'), 'another login keeps its tick');
   assert.deepEqual(apiMenus({ login: 'praful', dieselAccess: false, dieselDesktopAccess: ticks }), []);
+});
+
+test('Siddharth Hoonka and Akshay Dixit open every report, ticked or not, and get no other right', () => {
+  const rights = profile => apiMenus({ dieselAccess: true, dieselDesktopAccess: ['Workspace', 'All entries › Purchase order', 'All entries › Purchase order › Edit'], dieselMobileAccess: [], ...profile });
+  for (const profile of [{ login: 'SIDDHARTHHOONKA' }, { login: 'akshaydixit' }, { login: 'other.spelling', name: 'AKSHAY  DIXIT' }]) {
+    for (const part of dieselParts.Reports) assert.ok(partAllowed(rights(profile), 'Reports › ' + part), part);
+    assert.equal(partAllowed(rights(profile), 'All entries › GRN & Department Inspection'), false);
+    assert.equal(actionAllowed(rights(profile), 'All entries › Purchase order', 'Delete'), false);
+  }
+  assert.equal(partAllowed(rights({ login: 'someone', name: 'Someone' }), 'Reports › Ledger'), false);
+  assert.deepEqual(apiMenus({ login: 'akshaydixit', dieselAccess: false }), [], 'without Diesel access nothing opens');
 });
 
 test('a sign-in opens the Dashboard whatever was ticked first in Pulse; without it, the first menu of the menu order', () => {

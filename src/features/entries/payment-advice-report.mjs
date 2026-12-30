@@ -1,6 +1,7 @@
 // Payment Advice Report: every payment advice by status — open, waiting for approval, waiting for Treasury, released (paid)
 // and returned — with its amounts, TDS, payment details, who made, approved and paid it, and how long it has waited.
 import { page } from './entry-shell.mjs';
+import { istDateTime } from '../date-format/date-format.mjs';
 import { formatIndentNumber } from './indent-details.mjs';
 import { locationName } from './site-locations.mjs';
 import { accountVendor } from './account-vendors.mjs';
@@ -48,7 +49,12 @@ const figure = value => Number(value).toLocaleString('en-IN', { minimumFractionD
 const short = value => '₹ ' + (Math.abs(value) >= 1e7 ? (value / 1e7).toFixed(2) + ' cr' : (value / 1e5).toFixed(2) + ' L');
 const link = (id, text) => text ? (id ? `<a href="/entries/record/${esc(id)}">${esc(text)}</a>` : esc(text)) : '—';
 
-export function paymentAdviceReportPage(actor, all, query = {}) {
+// Deleted payment advices, for administrators and the people who see every report.
+const deletedList = deleted => `<section class="smd-panel" id="par-deleted"><div class="smd-panel-head"><h2>Deleted payment advices · ${deleted.length}</h2></div>
+  ${deleted.length ? `<div class="smd-wrap"><table class="smd-table"><thead><tr><th>Advice No.</th><th>Advice date</th><th>Site</th><th>Party</th><th class="r">Amount (₹)</th><th>Status when deleted</th><th>Made by</th><th>Deleted by</th><th>Deleted on</th></tr></thead><tbody>${deleted.map(({ doc, deletedBy, at }) => { const r = doc.result ?? {}, d = doc.data ?? {};
+    return `<tr><td>${esc(doc.number ? formatIndentNumber(doc.number) : 'Draft')}</td><td>${esc(dmy(doc.day))}</td><td>${esc(d.location ?? doc.site ?? '—')}</td><td>${esc(r.supplier ?? d.party ?? '—')}</td><td class="r">${figure(r.amount ?? d.amount ?? 0)}</td><td>${esc(statusLabel[doc.status] ?? doc.status)}</td><td>${esc(doc.createdBy ?? '—')}</td><td>${esc(deletedBy)}</td><td>${esc(istDateTime(at))}</td></tr>`; }).join('')}</tbody></table></div>` : '<p class="smd-sub">No payment advice has been deleted since 30-12-2026, when this record began.</p>'}</section>`;
+
+export function paymentAdviceReportPage(actor, all, query = {}, { deleted = null } = {}) {
   const keys = ['company', 'party', 'status', 'mode', 'bank', 'from', 'to', 'ref', 'min', 'max', 'user'];
   const f = Object.fromEntries(keys.map(key => [key, String(query[key] ?? '').trim()]));
   const shown = String(query.show ?? '') === '1';
@@ -103,5 +109,5 @@ ${shown ? `<section class="smd-panel"><div class="smd-panel-head"><h2>${rows.len
   <p class="par-note">Click a column heading to sort. Days waiting turn amber after 2 days and red after 5. “No UTR” or “No voucher” marks a paid advice that is missing it.</p></section>`
   : '<section class="smd-panel smd-waiting"><p class="smd-empty">Choose the filters and press Show report.</p></section>'}
 <section class="smd-panel"><h2>Unpaid advices by age</h2><div class="par-ages">${age('0–2 days', bucket(0, 2), '')}${age('3–7 days', bucket(3, 7), 'par-warn')}${age('Over 7 days', bucket(8, 1e6), 'par-bad')}</div></section>
-</div>`, heading);
+${deleted ? deletedList(deleted) : ''}</div>`, heading);
 }
