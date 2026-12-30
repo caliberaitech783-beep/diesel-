@@ -129,26 +129,33 @@ export function registerSignIn(app, { env, fetcher, itemSubmissions, entryReview
     response.redirect(303, pulse.authorizationUrl(state, verifier));
   }
 
-  // A sign-in not used for 15 minutes is ended, here and in Pulse, and the next page asks for sign-in again.
+  // Idle and new-tab locks require a fresh Diesel login. Only the explicit
+  // sign-out button should also close MIS and other Caliber One applications.
   const idle = createIdleWatch({ db: sharedMasterDb ?? siteMasterDb, ...(env.DIESEL_IDLE_MINUTES !== undefined ? { limit: Number(env.DIESEL_IDLE_MINUTES) * 60_000 } : {}) });
   const background = new Set(['/entries/pending.json']);
   const seenRequests = new WeakMap();
   const endedInPulse = new Set();
   async function endSignIn(grant) {
     idle.end(grant); sessions.forget(grant);
-    if (endedInPulse.has(grant)) return;
+    if (endedInPulse.has(grant)) return true;
     try {
-      await pulse.request('revoke', { grant, signOut: true });
+      // Older Pulse versions default to requiring a new login everywhere.
+      // The updated issuer scopes an automatic lock to Diesel.
+      if (!await pulse.request('revoke', { grant, automatic: true, signOut: true })) return false;
       if (endedInPulse.size >= 4096) endedInPulse.delete(endedInPulse.values().next().value);
       endedInPulse.add(grant);
-    } catch { /* It stays ended here, and Pulse is asked again on the next request. */ }
+      return true;
+    } catch { return false; }
   }
   function verifySession(request) {
     const grant = readCookie(request, sessionCookie);
     if (!configured) return null;
     if (!isProof(grant)) return sessions.verify(request, grant);
     if (seenRequests.has(request)) return seenRequests.get(request);
-    const result = idle.expired(grant) ? endSignIn(grant).then(() => null) : sessions.verify(request, grant);
+    const result = idle.expired(grant) ? endSignIn(grant).then(ended => {
+      if (!ended) throw new Error('Could not confirm the Diesel lock. Please retry.');
+      return null;
+    }) : sessions.verify(request, grant);
     seenRequests.set(request, result);
     if (!idle.expired(grant)) Promise.resolve(result).then(verified => {
       if (!verified?.profile?.login) return;
@@ -170,7 +177,7 @@ export function registerSignIn(app, { env, fetcher, itemSubmissions, entryReview
   app.post('/api/sign-in/end', async (request, response) => {
     if (request.get('origin') !== publicUrl.origin) return response.sendStatus(403);
     const grant = readCookie(request, sessionCookie);
-    if (configured && isProof(grant)) await endSignIn(grant);
+    if (configured && isProof(grant) && !await endSignIn(grant)) return response.sendStatus(503);
     response.clearCookie(sessionCookie, options); clearTab(response);
     response.sendStatus(204);
   });
