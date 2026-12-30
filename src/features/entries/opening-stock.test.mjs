@@ -13,9 +13,6 @@ import { roleKey, review } from './review-masters.mjs';
 import { siteEntryTypes } from './site-masters.mjs';
 import { siteEntryWorkspace } from './site-entry-workspace.mjs';
 import { transferKey } from './transfer-destination.mjs';
-import { gateLock } from './material-in-schedules.mjs';
-// This file follows stock through receipts; the payment lock on Material In has its own test.
-gateLock.on=false;
 
 // These tests date entries across months and years, so the three-day limit on entry dates is lifted for this file.
 process.env.DIESEL_ENTRY_DATE_WINDOW_DAYS='off';

@@ -7,22 +7,16 @@ import { createLocalWorkspace } from '../local-workspace/app.mjs';
 import { createEntryStore } from './entry-store.mjs';
 import { businessDay } from './entry-rules.mjs';
 import { review, roleKey } from './review-masters.mjs';
-import { gateLock, materialInNumbers, materialInSchedules, materialInSelection, orderLandedRate, paymentHold } from './material-in-schedules.mjs';
+import { materialInNumbers, materialInSchedules, materialInSelection, orderLandedRate } from './material-in-schedules.mjs';
 import { workspaceFor } from './workspace-map.mjs';
 
 const day=businessDay(), location='CMPL Madhya Pradesh', site='Jayant OC', keeper=roleKey('Site Store');
 const account=(site,role)=>({site,profile:roleKey(role),id:site+'-'+roleKey(role)});
-// The tests below are about the Material In form itself; the payment lock has its own test.
-gateLock.on=false;
-test('Material In waits until a payment against the purchase order is confirmed on a Payment advice',t=>{
-  gateLock.on=true; t.after(()=>{gateLock.on=false;});
+test('Material In does not wait for a payment: an unpaid purchase order can be chosen and saved',()=>{
   const db=openDieselDatabase(':memory:'),store=createEntryStore(db,{siteConfig:true}),{jay}=seed(store),actor=account('Jayant','Site Store');
-  assert.throws(()=>store.write(randomUUID(),actor,{type:'E18',action:'Submit',day,rev:0,data:{ds:jay.schedule.id,receivingSite:site}}),/Payment for purchase order .* is not made yet\. Material In opens after the payment is confirmed/);
-  const rows=[jay.order,jay.schedule], advice=status=>({id:'pa',type:'E3',status,site:'Sasti',data:{po:jay.order.id},result:{amount:100}});
-  assert.match(paymentHold(jay.schedule,rows),/not made yet/,'no advice at all');
-  assert.match(paymentHold(jay.schedule,[...rows,advice('Awaiting payment')]),/not made yet/,'approved but not paid');
-  assert.equal(paymentHold(jay.schedule,[...rows,advice('Posted')]),'','a paid advice of any site opens it');
-  assert.equal(paymentHold(jay.schedule,[...rows,{id:'m',type:'E18',status:'Posted',data:{ds:jay.schedule.id}}],'m'),'','a Material In already posted keeps its schedule');
+  assert.equal(materialInSchedules(actor,[jay.order,jay.schedule],{site,day}).find(row=>row.id===jay.schedule.id)?.selectable,true);
+  let error=''; try { store.write(randomUUID(),actor,{type:'E18',action:'Submit',day,rev:0,data:{ds:jay.schedule.id,receivingSite:site}}); } catch (caught) { error=caught.message; }
+  assert.doesNotMatch(error,/[Pp]ayment/);
   db.close();
 });
 
