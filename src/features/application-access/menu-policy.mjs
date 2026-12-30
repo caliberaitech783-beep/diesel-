@@ -1,5 +1,6 @@
 import { treasuryListed, waitingPath as treasuryHome } from '../payment-advice/treasury-people.mjs';
 import { fullAccessLogins } from '../sign-in/full-access.mjs';
+import { reportViewer } from '../diesel-reports/report-viewers.mjs';
 import { reportAccess } from '../diesel-reports/report-access.mjs';
 export const dieselMenus = ['Dashboard', 'Workspace', 'All entries', 'Master', 'Master Data', 'My approvals', 'My alerts', 'Reports', 'Administration'];
 // Each main menu can be narrowed to some of its parts: a module, a report, a master or an approver page.
@@ -105,12 +106,12 @@ export function permittedMenus(profile, view) {
   if (profile.dieselAccess !== true) return [];
   // The Treasury people see Payment advice and the vouchers, and never make, edit or delete one, whatever is ticked for them.
   if (treasuryListed(profile)) return [...treasuryMenus];
-  const ticked = selection(profile[view === 'mobile' ? 'dieselMobileAccess' : 'dieselDesktopAccess']);
+  const chosen = selection(profile[view === 'mobile' ? 'dieselMobileAccess' : 'dieselDesktopAccess']);
+  // The people who see every report have the Reports menu with all its parts, ticked or not.
+  const ticked = reportViewer(profile) ? [...new Set([...chosen, 'Reports', ...dieselParts.Reports.map(part => partKey('Reports', part))])] : chosen;
   // The people the owner gave full access may create, edit and delete in every module they can open, ticked or not.
   if (!fullAccessLogins.includes(String(profile.login ?? '').trim().toLowerCase())) return ticked;
-  // …except deleting a Payment advice, which the owner took away from them (29-12-2026). Nothing else is held back.
-  const withheld = partKey('All entries', 'Payment advice') + ' › Delete';
-  return [...new Set([...ticked, ...dieselMenus.flatMap(menu => allowedParts(ticked, menu)).flatMap(part => ['Create', 'Edit', 'Delete'].map(action => part + ' › ' + action))])].filter(key => key !== withheld);
+  return [...new Set([...ticked, ...dieselMenus.flatMap(menu => allowedParts(ticked, menu)).flatMap(part => ['Create', 'Edit', 'Delete'].map(action => part + ' › ' + action))])];
 }
 export const apiMenus = profile => [...new Set([...permittedMenus(profile, 'desktop'), ...permittedMenus(profile, 'mobile')])];
 
