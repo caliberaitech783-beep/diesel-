@@ -1,6 +1,7 @@
 // Account Ledger (Reports): one account — or every ledger of the same party — between two dates, optionally for one
 // location. B/F opening, then each voucher line with the account on the other side, the voucher and party bill number,
 // Dr / Cr amount, the running Dr / Cr balance and the narration; totals excluding and including the opening.
+import { multiSelect, picks, pickWords } from '../diesel-reports/report-choices.mjs';
 import { page } from './entry-shell.mjs';
 import { voucherLines, voucherAccounts } from './voucher.mjs';
 import { formatIndentNumber } from './indent-details.mjs';
@@ -26,11 +27,12 @@ export function ledgerAccounts(vouchers, master = voucherAccounts()) {
 const label = row => row ? row.name + (row.group ? ' ( ' + row.group + ' )' : '') + (row.code ? ' ( ' + row.code + ' )' : '') : '';
 
 // The ledger. accounts: the names it covers (one, or all with the party's GSTIN); docs: every record, for party bill numbers.
-export function accountLedger(vouchers, { accounts, from, to, location = '' }, { docs = [], directory = [] } = {}) {
+export function accountLedger(vouchers, { accounts, from, to, location = [] }, { docs = [], directory = [] } = {}) {
   const names = new Set(accounts.map(upper)), byNumber = new Map(docs.map(doc => [upper(formatIndentNumber(doc.number)), doc]));
   const known = new Map(directory.map(row => [upper(row.name), row]));
   const posted = vouchers.filter(doc => ['E21', 'E24'].includes(doc.type) && doc.status === 'Posted')
     .toSorted((a, b) => String(a.day).localeCompare(String(b.day)) || String(a.created ?? '').localeCompare(String(b.created ?? '')));
+  const places = new Set(picks(location).map(upper));
   let opening = 0;
   const rows = [];
   for (const doc of posted) {
@@ -38,7 +40,7 @@ export function accountLedger(vouchers, { accounts, from, to, location = '' }, {
     for (const line of lines) {
       if (!names.has(upper(line.account))) continue;
       const where = line.location || place;
-      if (location && upper(where) !== upper(location)) continue;
+      if (places.size && !places.has(upper(where))) continue;
       const dr = line.side === 'Dr' ? money(line.amount) : 0, cr = line.side === 'Cr' ? money(line.amount) : 0;
       if (doc.day < from) { opening = money(opening + dr - cr); continue; }
       if (doc.day > to) continue;
@@ -62,13 +64,15 @@ const sides = value => value > 0 ? [figure(value), ''] : value < 0 ? ['', figure
 
 export function accountLedgerPage(actor, vouchers, query, { today, docs = [], locations = [] } = {}) {
   const from = isDay(query.from) ? query.from : financialYear(today).from, to = isDay(query.to) && query.to >= from ? query.to : today;
-  const directory = ledgerAccounts(vouchers), account = String(query.account ?? '').trim();
-  const chosen = directory.find(row => upper(row.name) === upper(account) || (row.code && upper(row.code) === upper(account)));
-  const location = query.forLocation === '1' ? String(query.location ?? '').trim() : '';
+  const directory = ledgerAccounts(vouchers), asked = picks(query.account), every = asked.includes('*');
+  // One account, several, or every account (*). The code and GSTIN show for one alone.
+  const several = every ? directory : [...new Set(asked.map(account => directory.find(row => upper(row.name) === upper(account) || (row.code && upper(row.code) === upper(account)))).filter(Boolean))];
+  const chosen = several[0], single = several.length === 1 ? chosen : null, title = single ? label(single) : every ? 'All accounts' : several.length + ' accounts: ' + pickWords(several.map(row => row.name));
+  const location = query.forLocation === '1' ? picks(query.location) : [];
   const group = query.group === '1', noNarration = query.noNarration === '1', detail = query.detail === '1';
   const shown = String(query.show ?? '') === '1' && Boolean(chosen);
   // Group Of Party Ledger: every ledger of the same party, known by its GSTIN.
-  const covered = !chosen ? [] : group && chosen.gstin ? directory.filter(row => row.gstin === chosen.gstin).map(row => row.name) : [chosen.name];
+  const covered = !chosen ? [] : group ? directory.filter(row => several.includes(row) || (row.gstin && several.some(one => one.gstin === row.gstin))).map(row => row.name) : several.map(row => row.name);
   const book = shown ? accountLedger(vouchers, { accounts: covered, from, to, location }, { docs, directory }) : null;
   const check = (name, text, on) => `<label class="al-check"><input type="checkbox" name="${name}" value="1"${on ? ' checked' : ''}> ${text}</label>`;
   const heading = `<header class="smd-head"><div><p class="smd-eyebrow">Reports · Accounts</p><h1>Account Ledger</h1>
@@ -78,12 +82,10 @@ export function accountLedgerPage(actor, vouchers, query, { today, docs = [], lo
     <div class="al-grid">
       <label><span>From Date</span><input type="date" name="from" value="${esc(from)}"></label>
       <label><span>To Date</span><input type="date" name="to" value="${esc(to)}"></label>
-      <label class="al-wide"><span>Account</span><select name="account" data-smart data-smart-placeholder="Type an account name or code" required>
-        <option value="">Choose an account</option>${directory.map(row => `<option value="${esc(row.name)}"${chosen && row.name === chosen.name ? ' selected' : ''}>${esc(label(row))}</option>`).join('')}</select></label>
-      <label><span>A/C Code</span><input type="text" value="${esc(chosen?.code ?? '')}" readonly tabindex="-1"></label>
-      <label class="al-wide"><span>${check('forLocation', 'For Location', query.forLocation === '1')}</span><select name="location" data-smart data-smart-placeholder="Type a location">
-        <option value="">All locations</option>${locations.map(name => `<option value="${esc(name)}"${name === location ? ' selected' : ''}>${esc(name)}</option>`).join('')}</select></label>
-      <label><span>GSTIN No</span><input type="text" value="${esc(chosen?.gstin ?? '')}" readonly tabindex="-1"></label>
+      <label class="al-wide"><span>Account</span>${multiSelect('account', directory.map(row => [row.name, label(row)]), every ? ['*'] : several.map(row => row.name), { placeholder: 'Type an account name or code', all: '*', required: true })}</label>
+      <label><span>A/C Code</span><input type="text" value="${esc(single?.code ?? '')}" readonly tabindex="-1"></label>
+      <label class="al-wide"><span>${check('forLocation', 'For Location', query.forLocation === '1')}</span>${multiSelect('location', locations, location, { placeholder: 'All locations · type to search' })}</label>
+      <label><span>GSTIN No</span><input type="text" value="${esc(single?.gstin ?? '')}" readonly tabindex="-1"></label>
     </div>
     <div class="al-row">${check('group', 'Group Of Party Ledger', group)}${check('noNarration', 'Print Without Narration', noNarration)}${check('detail', 'Print Dr Cr Detail', detail)}
       <span class="al-push"></span><button type="submit" class="smd-btn smd-primary" name="show" value="1">Refresh</button><a class="smd-btn" href="${accountLedgerPath}">Clear</a></div></form>`;
@@ -101,7 +103,7 @@ export function accountLedgerPage(actor, vouchers, query, { today, docs = [], lo
       ${extra ? `<tr class="al-sub"><td></td><td></td><td colspan="2">${extra}</td><td></td><td></td><td></td><td></td></tr>` : ''}</tbody>`;
   };
   const [cDr, cCr] = sides(book.closing);
-  const table = `<section class="smd-panel"><div class="smd-panel-head"><h2>${esc(label(chosen))}${covered.length > 1 ? ' · ' + covered.length + ' ledgers of this party' : ''}</h2>
+  const table = `<section class="smd-panel"><div class="smd-panel-head"><h2>${esc(title)}${group && covered.length > several.length ? ' · ' + covered.length + ' ledgers of ' + (single ? 'this party' : 'these parties') : ''}</h2>
     <div class="al-pager"><button type="button" class="smd-btn" data-page="first" title="First page">|&lt;</button><button type="button" class="smd-btn" data-page="prev" title="Page Up">Page Up</button>
     <span id="al-page"></span><button type="button" class="smd-btn" data-page="next" title="Page Down">Page Down</button><button type="button" class="smd-btn" data-page="last" title="Last page">&gt;|</button></div></div>
     <div class="smd-wrap"><table class="smd-table al-table"><thead><tr><th rowspan="2">Date</th><th rowspan="2">Location</th><th rowspan="2">Account</th><th rowspan="2">Voucher No. / Party Bill No</th>
@@ -112,7 +114,7 @@ export function accountLedgerPage(actor, vouchers, query, { today, docs = [], lo
       <tr><th></th><th></th><th>Total (Including Opening)</th><th></th><th class="r">${esc(figure(Math.max(book.opening, 0) + book.debit))}</th><th class="r">${esc(figure(Math.max(-book.opening, 0) + book.credit))}</th>
       <th class="r">${esc(cDr)}</th><th class="r">${esc(cCr)}</th></tr></tfoot></table></div>
     <p class="al-note">${book.rows.length} voucher line${book.rows.length === 1 ? '' : 's'} · Double-click a line (or press Enter on it) to open the voucher with its history · Page Up / Page Down move a page.</p></section>`;
-  const data = { title: label(chosen), from, to, location, opening: book.opening, closing: book.closing, debit: book.debit, credit: book.credit,
+  const data = { title, from, to, location: location.join(', '), opening: book.opening, closing: book.closing, debit: book.debit, credit: book.credit,
     rows: book.rows.map(row => ({ day: row.day, location: row.location, account: row.account, voucher: row.voucher, bill: row.bill, dr: row.dr, cr: row.cr, balance: row.balance, narration: noNarration ? '' : row.narration })) };
   return page('Account Ledger', actor, 'account-ledger', accountLedgerPath, `<div class="smd al" id="al">${filter}${table}<script type="application/json" id="al-data">${json(data)}</script></div>`, heading);
 }

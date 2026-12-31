@@ -129,6 +129,80 @@ function smartSelect(select) {
   document.addEventListener('focusin', ui.sync);
 }
 
+// Several choices in one box (report filters): type to search, tick as many as needed, or Select all. Nothing ticked means
+// all. The list stays open while ticking; the original <select multiple> keeps the ticks and is what the form sends.
+function smartMulti(select) {
+  if (select.dataset.smartReady) return;
+  select.dataset.smartReady = '1';
+  const id = 'smart-multi-' + (++uid), wrap = document.createElement('div'), input = document.createElement('input'), clear = document.createElement('button'), list = document.createElement('ul');
+  wrap.className = 'smart-pick smart-multi';
+  Object.assign(input, { type: 'text', className: 'smart-pick-input', autocomplete: 'off', spellcheck: false, id: id + '-box', placeholder: select.dataset.smartPlaceholder || 'All · type to search' });
+  for (const [name, value] of [['role', 'combobox'], ['aria-expanded', 'false'], ['aria-controls', id], ['aria-autocomplete', 'list']]) input.setAttribute(name, value);
+  Object.assign(clear, { type: 'button', className: 'smart-pick-clear', textContent: '×', title: 'Clear the ticks' }); clear.setAttribute('aria-label', 'Clear the ticks');
+  Object.assign(list, { className: 'smart-pick-list', id, hidden: true }); list.setAttribute('role', 'listbox'); list.setAttribute('aria-multiselectable', 'true');
+  wrap.append(input, clear, list);
+  const all = () => [...select.options].filter(option => option.value && !option.disabled), ticked = () => all().filter(option => option.selected);
+  const summary = () => { const now = ticked(); return !now.length ? '' : now.length === 1 ? now[0].textContent.trim() : now.length === all().length ? 'All ' + now.length + ' selected' : now.length + ' selected'; };
+  let shown = [], active = -1, typed = false;
+  const sync = () => { if (list.hidden) { input.value = summary(); typed = false; } clear.hidden = !ticked().length; input.title = ticked().slice(0, 20).map(option => option.textContent.trim()).join(', '); input.setCustomValidity(''); };
+  const line = (text, on, index, query, extra) => {
+    const item = document.createElement('li'), box = document.createElement('input'); Object.assign(box, { type: 'checkbox', checked: on, tabIndex: -1 });
+    item.setAttribute('role', 'option'); item.setAttribute('aria-selected', String(index === active)); item.setAttribute('aria-checked', String(on));
+    item.append(box, query === null ? Object.assign(document.createElement('b'), { textContent: text }) : mark(text, query)); if (extra) item.append(Object.assign(document.createElement('small'), { textContent: extra }));
+    item.addEventListener('mousedown', event => { event.preventDefault(); active = index; toggle(index); });
+    return item;
+  };
+  const paint = () => {
+    const top = list.scrollTop, query = typed ? input.value : '';
+    const every = shown.length > 0 && shown.every(option => option.selected);
+    list.replaceChildren(...(shown.length ? [line(query.trim() ? 'Select all found' : 'Select all', every, -1, null, String(shown.length))] : []), ...shown.slice(0, 300).map((option, index) => line(option.textContent.trim(), option.selected, index, query)));
+    list.firstChild?.classList.add('smart-all');
+    if (!shown.length) { const item = document.createElement('li'); item.className = 'smart-pick-none'; item.textContent = 'No match. Check the spelling or try part of the name.'; list.append(item); }
+    if (shown.length > 300) { const item = document.createElement('li'); item.className = 'smart-pick-none'; item.textContent = 'Showing 300 of ' + shown.length + '. Type to find the others.'; list.append(item); }
+    list.scrollTop = top;
+  };
+  const tell = () => { select.dispatchEvent(new Event('input', { bubbles: true })); select.dispatchEvent(new Event('change', { bubbles: true })); };
+  const toggle = index => {
+    if (index < 0) { const every = shown.every(option => option.selected); for (const option of shown) option.selected = !every; }
+    else if (shown[index]) shown[index].selected = !shown[index].selected;
+    paint(); clear.hidden = !ticked().length; tell();
+  };
+  const open = () => {
+    const query = typed ? input.value : '';
+    // Ticked ones come first when the list opens, so they can be seen and unticked.
+    shown = all().map(option => ({ option, rank: score({ label: option.textContent.trim(), value: option.value, extra: '' }, query) + (!query && option.selected ? 1 : 0) })).filter(row => row.rank).sort((a, b) => b.rank - a.rank).map(row => row.option);
+    active = query ? 0 : -1; list.hidden = false; input.setAttribute('aria-expanded', 'true'); list.scrollTop = 0; paint(); float(list, wrap);
+  };
+  const close = () => { list.hidden = true; input.setAttribute('aria-expanded', 'false'); sync(); };
+  input.addEventListener('focus', () => { input.value = ''; typed = false; open(); });
+  input.addEventListener('click', () => { if (list.hidden) { input.value = ''; typed = false; open(); } });
+  input.addEventListener('input', () => { typed = true; open(); });
+  input.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== input) close(); }, 120));
+  input.addEventListener('keydown', event => {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); if (list.hidden) return open(); active = Math.max(-1, Math.min(Math.min(shown.length, 300) - 1, active + (event.key === 'ArrowDown' ? 1 : -1))); paint(); list.children[active + 1]?.scrollIntoView({ block: 'nearest' }); }
+    else if (event.key === 'Enter' && !list.hidden && shown.length) { event.preventDefault(); event.stopPropagation(); toggle(active); }
+    else if (event.key === 'Escape' && !list.hidden) { event.preventDefault(); close(); }
+  });
+  clear.addEventListener('mousedown', event => event.preventDefault());
+  clear.addEventListener('click', () => { for (const option of all()) option.selected = false; tell(); input.value = ''; typed = false; if (list.hidden) sync(); else open(); });
+  const follow = () => { if (!list.hidden) float(list, wrap); };
+  addEventListener('scroll', follow, true); addEventListener('resize', follow);
+  select.classList.add('smart-pick-source'); select.tabIndex = -1; select.setAttribute('aria-hidden', 'true'); select.inert = true; select.after(wrap);
+  const label = select.closest('label'); if (label) label.htmlFor = input.id;
+  for (const named of select.id ? document.querySelectorAll('label[for="' + CSS.escape(select.id) + '"]') : []) named.htmlFor = input.id;
+  select.focus = () => input.focus(); select.addEventListener('change', sync); sync();
+  // Every choice ticked is sent as "all", so the address stays short.
+  select.form?.addEventListener('submit', event => {
+    const now = ticked().length, full = now > 0 && now === all().length;
+    if (select.dataset.required === 'true' && !now) { event.preventDefault(); input.setCustomValidity('Choose at least one.'); return input.reportValidity(); }
+    if (!full && ticked().reduce((sum, option) => sum + encodeURIComponent(option.value).length + select.name.length + 2, 0) > 6000) { event.preventDefault(); input.setCustomValidity('Too many are ticked one by one. Use Select all, or tick fewer.'); return input.reportValidity(); }
+    if (!full) return;
+    const sent = select.dataset.all ? Object.assign(document.createElement('input'), { type: 'hidden', name: select.name, value: select.dataset.all }) : null, name = select.name;
+    select.removeAttribute('name'); if (sent) select.form.append(sent);
+    setTimeout(() => { select.name = name; sent?.remove(); }, 500);
+  });
+}
+
 function smartList(input) {
   if (input.dataset.smartReady) return;
   const source = document.getElementById(input.getAttribute('list') || '');
@@ -192,6 +266,7 @@ function smartList(input) {
 
 function upgrade(root = document) {
   for (const select of root.querySelectorAll('select')) {
+    if (select.matches('[data-smart-multi]')) { smartMulti(select); continue; }
     if (select.multiple || select.dataset.smartReady || select.closest('.filters, .register-panel, [data-no-smart]')) continue;
     // Parties, and any long list (banks, items, storages, depots…), become a smart search.
     if (select.matches('[data-payment-party], [data-smart]') || (PARTY.test(select.name || '') && select.options.length > 6) || select.options.length > 12) smartSelect(select);

@@ -1,6 +1,6 @@
 // Every date on every page reads dd-mm-yyyy, whatever the browser's own date style: before saving, while typing,
 // and after saving. A date box keeps its real (yyyy-mm-dd) box for the form, hidden under a text box that shows and
-// takes dd-mm-yyyy (dd-mm-yyyy hh:mm for a date and time). The calendar button still opens the browser's calendar.
+// takes dd-mm-yyyy (dd-mm-yyyy hh:mm for a date and time). A click in the box, or on its button, opens the browser's calendar.
 (() => {
   const proto = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
   const pad = n => String(n).padStart(2, '0');
@@ -102,10 +102,13 @@
     input.addEventListener('input', show);
     input.addEventListener('change', () => { text.value = toText(proto.get.call(input), timed); text.classList.remove('dmy-wrong'); });
     input.form?.addEventListener('reset', () => setTimeout(show));
-    pick.addEventListener('click', () => {
+    const calendar = () => {
       if (input.readOnly || input.disabled) return;
       try { input.showPicker(); } catch { text.focus(); }
-    });
+    };
+    pick.addEventListener('click', calendar);
+    // A click anywhere in the box opens the calendar too. Tab into it, or close the calendar, to type the date.
+    text.addEventListener('click', calendar);
     new MutationObserver(mirror).observe(input, { attributes: true, attributeFilter: ['readonly', 'disabled', 'class', 'title', 'aria-invalid'] });
     mirror();
     text.value = toText(proto.get.call(input), timed);

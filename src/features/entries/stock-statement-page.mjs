@@ -1,5 +1,6 @@
 // The Stock Statement page (Stock Storage Management), laid out as the "Stock · Storage Location Wise" template:
 // filters, a summary strip, the stock table and the movements of a row in a window.
+import { multiSelect } from '../diesel-reports/report-choices.mjs';
 import { page, esc } from './entry-shell.mjs';
 import { statementStorages } from './stock-statement.mjs';
 
@@ -17,7 +18,7 @@ export function stockStatementPage(actor, movements, storages = statementStorage
   return page('Stock Statement', actor, 'stock-statement', stockStatementPath, `<div class="ss" id="ss">
 <script type="application/json" id="ss-data">${json(data)}</script>
 <section class="ss-panel" id="ss-filters"><div class="ss-body"><div class="ss-grid">
-  <div class="ss-field"><label for="ss-loc">Location</label><select id="ss-loc"><option value="">All locations</option>${locations.map(loc => `<option>${esc(loc)}</option>`).join('')}</select><span class="ss-help">&nbsp;</span></div>
+  <div class="ss-field"><label for="ss-loc">Location</label>${multiSelect('', locations, [], { id: 'ss-loc', placeholder: 'All locations · type to search' })}<span class="ss-help">&nbsp;</span></div>
   <div class="ss-field"><label for="ss-from">From Date<b class="ss-req">*</b></label><input type="date" id="ss-from"${data.today ? ` max="${esc(data.today)}"` : ''}><span class="ss-help">&nbsp;</span></div>
   <div class="ss-field"><label for="ss-to">To Date<b class="ss-req">*</b></label><input type="date" id="ss-to"${data.today ? ` max="${esc(data.today)}"` : ''}><span class="ss-help">&nbsp;</span></div>
   <div class="ss-field ss-cb" id="ss-cb-sto"><label for="ss-sto">Storage Location<b class="ss-req">*</b></label><input id="ss-sto" placeholder="Tick one or more · type code e.g. B12" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="ss-sto-list"><button class="ss-x" type="button" tabindex="-1" aria-label="Clear">×</button><div class="ss-cbl" id="ss-sto-list" role="listbox" hidden></div><span class="ss-help">&nbsp;</span></div>

@@ -27,7 +27,7 @@ document.getElementById('par-excel')?.addEventListener('click', async () => {
   const head = ['Advice No', 'Date', 'Site', 'Party', 'GSTIN', 'PO No', 'Bill No', 'Amount', 'TDS %', 'TDS', 'Net paid', 'Mode', 'Paying bank', 'UTR No', 'Payment date', 'Voucher No', 'Status', 'Days waiting', 'Made by', 'Approved by', 'Paid by', 'Narration'];
   const lines = rows.map(r => [r.no, dmy(r.date), r.site, r.party, r.gstin, r.po, r.bill, r.amount, r.tdsRate || '', r.tds, r.net, r.mode, r.bank, r.utr, dmy(r.paidOn), r.voucher, r.statusLabel, r.days ?? '', r.maker, r.approver, r.payer, r.narration]);
   const names = { company: 'Company', party: 'Party', status: 'Status', mode: 'Mode', bank: 'Paying bank', from: 'From Date', to: 'To Date', ref: 'PO / bill', min: 'Amount from', max: 'Amount to', user: 'User' };
-  const shown = Object.entries(names).filter(([k]) => filters[k]).map(([k, n]) => n + ': ' + (k === 'from' || k === 'to' ? dmy(filters[k]) : filters[k]));
+  const shown = Object.entries(names).filter(([k]) => filters[k]?.length).map(([k, n]) => n + ': ' + (k === 'from' || k === 'to' ? dmy(filters[k]) : [filters[k]].flat().join(', ')));
   const sheet = XLSX.utils.aoa_to_sheet([['Payment Advice Report'], [shown.join('   ·   ') || 'All payment advices'], [], head, ...lines]);
   sheet['!cols'] = [26, 12, 20, 30, 18, 26, 26, 14, 8, 12, 14, 9, 20, 18, 12, 26, 18, 10, 18, 18, 18, 40].map(wch => ({ wch }));
   const book = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(book, sheet, 'Payment Advices');

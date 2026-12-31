@@ -558,6 +558,11 @@ section.dash-card { position: relative; } .chart[data-tip] { cursor: crosshair; 
 .smart-pick-list li small { display: block; font-size: 11.5px; color: var(--muted, #6f7c8f); }
 .smart-pick-list li[aria-selected="true"], .smart-pick-list li:hover { background: #eef3fd; }
 .smart-pick-list li mark { background: #fff1b8; color: inherit; border-radius: 2px; padding: 0; }
+.smart-multi .smart-pick-list li { display: flex; align-items: center; gap: 9px; }
+.smart-multi .smart-pick-list li.smart-pick-none { display: block; }
+.smart-multi .smart-pick-list input[type=checkbox] { flex: none; width: 16px; height: 16px; min-height: 0; margin: 0; accent-color: #1d4ed8; pointer-events: none; }
+.smart-multi .smart-pick-list li small { margin-left: auto; }
+.smart-multi .smart-pick-list .smart-all { position: sticky; top: -4px; z-index: 1; background: var(--surface, #fff); border-bottom: 1px solid var(--line, #e3e8ef); border-radius: 0; }
 .smart-pick-list .smart-pick-none { color: var(--muted, #6f7c8f); cursor: default; background: none !important; }
 
 /* Amount boxes: the figure with Indian commas is drawn over the box while it is not being typed in. */

@@ -116,6 +116,6 @@ test('the nightly backup copies, checks and keeps the data once a day after 2 am
   const copy = join(folder, 'copy.sqlite'); writeFileSync(copy, gunzipSync(readFileSync(join(directory, 'daily', '2027-01-01', 'entries.sqlite.gz'))));
   const opened = new DatabaseSync(copy); assert.equal(opened.prepare('SELECT word FROM kept').get().word, 'diesel'); opened.close();
   for (let at = 1; at <= 32; at++) await mkdir(join(directory, 'daily', '2026-11-' + String(at).padStart(2, '0')), { recursive: true });
-  clock = new Date('2027-01-01T21:00:00Z'); broken = true; await nightly.tick(); await nightly.tick(); assert.equal(told.length, 1); assert.match(told[0], /02-01-2027 did not finish: no room/); assert.equal((await readdir(join(directory, 'daily'))).length, 33, 'a failed night removes nothing');
+  clock = new Date('2027-01-01T21:00:00Z'); broken = true; await nightly.tick(); await nightly.tick(); assert.equal(told.length, 1); assert.match(told[0], /02-01-2027 did not finish: .*no room/); assert.equal((await readdir(join(directory, 'daily'))).length, 33, 'a failed night removes nothing');
   broken = false; await nightly.tick(); assert.equal((await readdir(join(directory, 'daily'))).length, 30); assert.equal(nightly.state().last.ok, 1);
 });

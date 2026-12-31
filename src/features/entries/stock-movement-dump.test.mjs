@@ -27,9 +27,9 @@ test('the stock movement dump stays blank until Show report, its filters are sma
   const before = stockMovementDumpPage(actor, all, {});
   assert.doesNotMatch(before, /movement<\/h2>|smd-table/);
   assert.match(before, /press Show report/);
-  assert.match(before, /<select name="company" data-smart/);
-  assert.match(before, /<select name="item" data-smart/);
-  assert.match(before, /<select name="doctype" data-smart/);
+  assert.match(before, /<select name="company" multiple size="1" data-smart-multi/);
+  assert.match(before, /<select name="item" multiple size="1" data-smart-multi/);
+  assert.match(before, /<select name="doctype" multiple size="1" data-smart-multi/);
   const after = stockMovementDumpPage(actor, all, { show: '1' });
   assert.match(after, /1 movement<\/h2>/);
   assert.match(after, /CMLL\/GRN\/JOC\/26-27\/00001/);

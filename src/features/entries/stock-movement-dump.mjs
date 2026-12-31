@@ -1,5 +1,6 @@
 // Report Stock Movement Dump: every movement in the stock book, one line each, filtered by company (location), item,
 // date and doctype, with the voucher Pulse made for its document. Downloads as Excel.
+import { multiSelect, picks, picked } from '../diesel-reports/report-choices.mjs';
 import { page } from './entry-shell.mjs';
 import { statementStorages } from './stock-statement.mjs';
 import { formatIndentNumber } from './indent-details.mjs';
@@ -33,18 +34,17 @@ export function dumpRows(movements, docs, storages = statementStorages()) {
 }
 
 export function dumpFilter(rows, { company = '', item = '', from = '', to = '', doctype = '' } = {}) {
-  return rows.filter(row => (!company || row.location === company) && (!item || row.item === item) && (!from || row.date >= from) && (!to || row.date <= to) && (!doctype || row.doctype === doctype));
+  return rows.filter(row => picked(company, row.location) && picked(item, row.item) && (!from || row.date >= from) && (!to || row.date <= to) && picked(doctype, row.doctype));
 }
 
 const dmy = iso => /^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso.split('-').reverse().join('-') : iso;
 const figure = (value, digits = 2) => Number(value).toLocaleString('en-IN', { minimumFractionDigits: digits, maximumFractionDigits: digits });
 
 export function stockMovementDumpPage(actor, all, query = {}) {
-  const filters = { company: String(query.company ?? ''), item: String(query.item ?? ''), from: String(query.from ?? ''), to: String(query.to ?? ''), doctype: String(query.doctype ?? '') };
+  const filters = { company: picks(query.company), item: picks(query.item), from: String(query.from ?? ''), to: String(query.to ?? ''), doctype: picks(query.doctype) };
   // Nothing is listed until Show report is pressed.
   const shown = String(query.show ?? '') === '1';
   const rows = shown ? dumpFilter(all, filters) : [], companies = [...new Set(all.map(row => row.location))].sort();
-  const option = (value, label, chosen) => `<option value="${esc(value)}"${value === chosen ? ' selected' : ''}>${esc(label)}</option>`;
   const totalQty = rows.reduce((sum, row) => sum + row.quantity, 0), totalAmount = rows.reduce((sum, row) => sum + row.amount, 0);
   const heading = `<header class="smd-head"><div><p class="smd-eyebrow">Reports · Stock</p><h1>Stock Movement Dump</h1>
     <p class="smd-sub">Every movement in the stock book: receipts, issues, transfers, adjustments and openings, with the voucher of each document.</p></div>
@@ -53,10 +53,10 @@ export function stockMovementDumpPage(actor, all, query = {}) {
 <script type="application/json" id="smd-data">${json({ rows, filters })}</script>
 <form class="smd-panel smd-filters" method="get" action="${stockMovementDumpPath}"><h2>Filters</h2>
   <div class="smd-grid">
-    <label><span>Company</span><select name="company" data-smart data-smart-placeholder="Type a company">${option('', 'All companies', filters.company)}${companies.map(name => option(name, name, filters.company)).join('')}</select></label>
-    <label><span>Item</span><select name="item" data-smart data-smart-placeholder="Type an item">${option('', 'All items', filters.item)}${option(dumpItem, dumpItem, filters.item)}</select></label>
+    <label><span>Company</span>${multiSelect('company', companies, filters.company)}</label>
+    <label><span>Item</span>${multiSelect('item', [dumpItem], filters.item)}</label>
     <label><span>From Date</span><input type="date" name="from" value="${esc(filters.from)}"></label>
-    <label><span>Doctype</span><select name="doctype" data-smart data-smart-placeholder="Type a doctype">${option('', 'All doctypes', filters.doctype)}${dumpDoctypes.map(name => option(name, name, filters.doctype)).join('')}</select></label>
+    <label><span>Doctype</span>${multiSelect('doctype', dumpDoctypes, filters.doctype)}</label>
     <label><span>To Date</span><input type="date" name="to" value="${esc(filters.to)}"></label>
     <div class="smd-actions"><button type="submit" class="smd-btn smd-primary" name="show" value="1">Show report</button><a class="smd-btn" href="${stockMovementDumpPath}">Clear filters</a></div>
   </div></form>

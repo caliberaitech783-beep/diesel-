@@ -1,5 +1,6 @@
 // Payment Advice Report: every payment advice by status — open, waiting for approval, waiting for Treasury, released (paid)
 // and returned — with its amounts, TDS, payment details, who made, approved and paid it, and how long it has waited.
+import { multiSelect, picks, picked } from '../diesel-reports/report-choices.mjs';
 import { page } from './entry-shell.mjs';
 import { istDateTime } from '../date-format/date-format.mjs';
 import { formatIndentNumber } from './indent-details.mjs';
@@ -39,8 +40,8 @@ export function adviceRows(docs, today = todayIso()) {
 const has = (text, part) => String(text ?? '').toLowerCase().includes(String(part).toLowerCase());
 export function adviceFilter(rows, f = {}, { ignoreStatus = false } = {}) {
   const min = f.min === '' || f.min === undefined ? -Infinity : Number(f.min), max = f.max === '' || f.max === undefined ? Infinity : Number(f.max);
-  return rows.filter(row => (!f.company || row.site === f.company) && (!f.party || row.party === f.party) && (ignoreStatus || !f.status || row.status === f.status)
-    && (!f.mode || row.mode === f.mode) && (!f.bank || row.bank === f.bank) && (!f.from || row.date >= f.from) && (!f.to || row.date <= f.to)
+  return rows.filter(row => picked(f.company, row.site) && picked(f.party, row.party) && (ignoreStatus || picked(f.status, row.status))
+    && picked(f.mode, row.mode) && picked(f.bank, row.bank) && (!f.from || row.date >= f.from) && (!f.to || row.date <= f.to)
     && (!f.ref || has(row.po + ' ' + row.bill, f.ref)) && row.amount >= min && row.amount <= max && (!f.user || has(row.maker + ' ' + row.approver + ' ' + row.payer, f.user)));
 }
 
@@ -56,15 +57,14 @@ const deletedList = deleted => `<section class="smd-panel" id="par-deleted"><div
 
 export function paymentAdviceReportPage(actor, all, query = {}, { deleted = null } = {}) {
   const keys = ['company', 'party', 'status', 'mode', 'bank', 'from', 'to', 'ref', 'min', 'max', 'user'];
-  const f = Object.fromEntries(keys.map(key => [key, String(query[key] ?? '').trim()]));
+  const f = Object.fromEntries(keys.map(key => [key, ['company', 'party', 'status', 'mode', 'bank'].includes(key) ? picks(query[key]) : String(query[key] ?? '').trim()]));
   const shown = String(query.show ?? '') === '1';
   const base = adviceFilter(all, f, { ignoreStatus: true }), rows = shown ? adviceFilter(all, f) : [];
   const distinct = key => [...new Set(all.map(row => row[key]).filter(Boolean))].sort();
-  const option = (value, label, chosen) => `<option value="${esc(value)}"${value === chosen ? ' selected' : ''}>${esc(label)}</option>`;
-  const select = (name, label, all, list, labels = {}) => `<label><span>${label}</span><select name="${name}" data-smart data-smart-placeholder="Type to search">${option('', all, f[name])}${list.map(value => option(value, labels[value] ?? value, f[name])).join('')}</select></label>`;
-  const params = status => '?' + new URLSearchParams(Object.entries({ ...f, status, show: '1' }).filter(([, v]) => v)).toString();
+  const select = (name, label, all, list, labels = {}) => `<label><span>${label}</span>${multiSelect(name, list.map(value => [value, labels[value] ?? value]), f[name], { placeholder: all + ' · type to search' })}</label>`;
+  const params = status => '?' + new URLSearchParams(Object.entries({ ...f, status, show: '1' }).flatMap(([k, v]) => [v].flat().filter(Boolean).map(one => [k, one]))).toString();
   const card = (status, label) => { const list = status ? base.filter(row => row.status === status) : base;
-    return `<a class="par-card${shown && f.status === status ? ' on' : ''}" href="${paymentAdviceReportPath}${params(status)}"><small>${esc(label)}</small><b>${list.length}</b><span>${short(list.reduce((s, row) => s + row.amount, 0))}</span></a>`; };
+    return `<a class="par-card${shown && (status ? f.status.length === 1 && f.status[0] === status : !f.status.length) ? ' on' : ''}" href="${paymentAdviceReportPath}${params(status)}"><small>${esc(label)}</small><b>${list.length}</b><span>${short(list.reduce((s, row) => s + row.amount, 0))}</span></a>`; };
   const unpaid = base.filter(row => row.days !== null), bucket = (a, b) => unpaid.filter(row => row.days >= a && row.days <= b);
   const age = (title, list, tone) => `<div class="par-age"><small>${title}</small><b class="${tone}">${list.length} advice${list.length === 1 ? '' : 's'}</b><span>${short(list.reduce((s, row) => s + row.amount, 0))}</span></div>`;
   const sum = key => rows.reduce((s, row) => s + row[key], 0);

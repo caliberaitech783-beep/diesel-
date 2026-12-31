@@ -24,13 +24,14 @@ import { stockStatement } from './stock-statement-figures.js';
     // Storage Location: tick one or more in the list (type a code to narrow it); "Select all" ticks every one shown.
     const box = $('ss-cb-sto'), inp = $('ss-sto'), list = box.querySelector('.ss-cbl'), help = box.querySelector('.ss-help');
     let shown = [], at = -1;
-    const source = () => D.storages.filter(s => !$('ss-loc').value || s.loc === $('ss-loc').value);
+    const locs = () => [...$('ss-loc').selectedOptions].map(o => o.value), atLoc = s => !locs().length || locs().includes(s.loc);
+    const source = () => D.storages.filter(atLoc);
     const isPicked = s => picked.includes(s);
     const summary = () => picked.length === 0 ? '' : picked.length === 1 ? label(picked[0]) : picked.length + ' storage locations selected';
     const render = () => {
       list.hidden = false; inp.setAttribute('aria-expanded', 'true');
       const every = shown.length > 0 && shown.every(isPicked);
-      list.innerHTML = shown.length ? `<label class="ss-cbi ss-all"><input type="checkbox" data-all${every ? ' checked' : ''}><b>Select all${$('ss-loc').value ? ' at ' + esc($('ss-loc').value) : ''}</b><em>${shown.length}</em></label>`
+      list.innerHTML = shown.length ? `<label class="ss-cbi ss-all"><input type="checkbox" data-all${every ? ' checked' : ''}><b>Select all${locs().length ? ' at ' + (locs().length === 1 ? esc(locs()[0]) : locs().length + ' locations') : ''}</b><em>${shown.length}</em></label>`
         + shown.map((s, i) => `<label class="ss-cbi${i === at ? ' on' : ''}" role="option" aria-selected="${isPicked(s)}" data-i="${i}"><input type="checkbox" data-i="${i}"${isPicked(s) ? ' checked' : ''}><b>${esc(label(s))}</b><small>${esc(line(s))}</small><em>${esc(s.kind)}</em></label>`).join('')
         : '<div class="ss-cbe">Nothing found</div>';
       list.querySelector('.on')?.scrollIntoView({ block: 'nearest' });
@@ -70,7 +71,7 @@ import { stockStatement } from './stock-statement-figures.js';
     const order = ['ss-loc', 'ss-from', 'ss-to', 'ss-sto'];
     for (const id of order.slice(0, 3)) $(id).addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $(order[order.indexOf(id) + 1]).focus(); } });
     // A new Location keeps only the ticked storages that are at it.
-    $('ss-loc').addEventListener('change', () => { if ($('ss-loc').value) picked = picked.filter(s => s.loc === $('ss-loc').value); inp.value = summary(); changed(); });
+    $('ss-loc').addEventListener('change', () => { picked = picked.filter(atLoc); inp.value = summary(); changed(); });
     for (const id of ['ss-from', 'ss-to']) $(id).addEventListener('change', draw);
     $('ss-view').addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return; view = b.dataset.v;
@@ -149,8 +150,8 @@ import { stockStatement } from './stock-statement-figures.js';
       a.download = `Stock_Statement_${name}_${to()}.xls`; a.click(); toast('Exported the stock statement of ' + (LAST.length === 1 ? LAST[0].s.code : LAST.length + ' storage locations'));
     });
     $('ss-print').addEventListener('click', () => window.print());
-    $('ss-reset').addEventListener('click', () => { $('ss-loc').value = ''; $('ss-from').value = ''; $('ss-to').value = ''; clearAll(); $('ss-loc').focus(); });
+    $('ss-reset').addEventListener('click', () => { for (const o of $('ss-loc').options) o.selected = false; $('ss-loc').dispatchEvent(new Event('change')); $('ss-from').value = ''; $('ss-to').value = ''; clearAll(); });
 
-    draw(); $('ss-loc').focus();
+    draw();
   }
 }
