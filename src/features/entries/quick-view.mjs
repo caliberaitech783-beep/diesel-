@@ -47,6 +47,7 @@ function facts(doc, all) {
         ...lines.slice(0, 8).map(line => [line.side + ' · ' + line.account, rupees(line.amount)]), ['Narration', text(d.narration)]];
     }
     case 'E11': return [['Vehicle', vehicle], ['Shift', text(d.shift)], ['Storage', text(d.storage) || text(d.bowser)], ['Quantity', litres(r.litres ?? d.litres)], ['Amount', rupees(r.amount)]];
+    case 'E25': return [['Transporter', text(d.party)], ['Vehicle', text(d.vehicle)], ['Storage', text(d.storage)], ['Quantity', litres(d.litres)], ['Amount charged', rupees(r.amount)]];
     case 'E19': return [['From', text(d.toSite)], ['To', text(d.fromSite)], ['Requested', litres(d.litres)], ['Dispatched', litres(r.dispatch?.qty)], ['Received', litres(r.receipt?.qty)]];
     default: return [['Party', supplier], ['Vehicle', vehicle], ['Quantity', litres(r.litres ?? r.accepted ?? d.litres)], ['Amount', rupees(r.amount ?? r.value)]];
   }

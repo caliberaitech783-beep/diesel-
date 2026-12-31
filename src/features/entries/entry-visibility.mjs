@@ -28,6 +28,7 @@ const roleMatrix = {
   E10B: [store, bowser, inCharge],
   E10C: [bowser, inCharge, accounts],
   E11: [bowser, inCharge, manager],
+  E25: [bowser, inCharge, manager, accounts],
   E12: [store, inCharge, manager],
   E13: [accounts, finance],
   E14: [store, inCharge, accounts],

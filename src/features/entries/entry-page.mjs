@@ -45,13 +45,14 @@ import { stockJournalFields, stockJournalHeading } from './stock-journal-fields.
 import { paymentAdviceFields, paymentHeading } from '../payment-advice/payment-fields.mjs';
 import { fuelIssueHeading, fuelIssuePage, fuelIssueView } from './fuel-issue-fields.mjs';
 import { isFuelIssue } from './fuel-issue-masters.mjs';
+import { chargeableFields, chargeableHeading } from './chargeable-issue-fields.mjs';
 import { scheduleHeading, scheduleView } from './delivery-schedule-view.mjs';
 import { dmy, isoDay, istDate, istDateTime } from '../date-format/date-format.mjs';
 
 const recordPath=d=>'/entries/record/'+d.id;
 // The link back to a module's list names the list: "All Purchase Orders", "All GRNs" …
 const allNames={E1:'All Indents',E2:'All Purchase Orders',E3:'All Payment Advices',E4:'All Delivery / Diversion Schedules',E7:'All GRNs',E8:'All Purchase Bills',
-  E9:'All Freight Bills',E23:'All Debit Notes',E11:'All Fuel Issues',E18:'All Material In Entries',E19:'All Inter Unit Transfers',E20:'All Internal Transfers',E21:'All Vouchers',E24:'All Manual Vouchers',E22:'All Stock Journals'};
+  E9:'All Freight Bills',E23:'All Debit Notes',E11:'All Fuel Issues',E25:'All Chargeable Issues',E18:'All Material In Entries',E19:'All Inter Unit Transfers',E20:'All Internal Transfers',E21:'All Vouchers',E24:'All Manual Vouchers',E22:'All Stock Journals'};
 export const allOf=meta=>allNames[meta.id]??'All '+meta.name+' entries';
 function switchTo(role,site,path,label) {
   return `<form method="post" action="/workspace/role"><input type="hidden" name="role" value="${esc(role)}"><input type="hidden" name="site" value="${esc(site)}"><input type="hidden" name="returnTo" value="${esc(path)}"><button>${esc(label)}</button></form>`;
@@ -363,7 +364,7 @@ export function detailPage(actor,d,rows,history,picture,meta=byId[d.type],remote
   if (indent) remoteApproval=false;
   const role=entryRole(actor);
   // An approved indent opened with Edit shows its form; nothing changes until Save indent, which sends it for approval again.
-  const editable=(indent&&d.editing)||(['Draft','Returned'].includes(d.status)||(indent&&['Saved','Awaiting approval'].includes(d.status)))&&d.maker===actor.id&&(meta.maker===role||d.type==='E16'||(d.type==='E15'&&role==='Site Store'));
+  const editable=((indent||d.type==='E25')&&d.editing)||(['Draft','Returned'].includes(d.status)||(indent&&['Saved','Awaiting approval'].includes(d.status)))&&d.maker===actor.id&&(meta.maker===role||d.type==='E16'||(d.type==='E15'&&role==='Site Store'));
   const back=d.rev?recordPath(d):'/entries/new/'+d.type, next=indent?undefined:d.result.approvals?.[d.stage];
   // A purchase order sent to the listed approvers is decided by them, so the review roles get no Approve or Return here.
   const listed=d.type==='E2'&&Boolean(d.approval);
@@ -392,7 +393,7 @@ export function detailPage(actor,d,rows,history,picture,meta=byId[d.type],remote
   }
   // The purchase order and the delivery / diversion schedule have their own one-page forms.
   // The two transfers draw their own page in every state, like the payment advice.
-  const transfer=['E19','E20','E22'].includes(d.type);
+  const transfer=['E19','E20','E22','E25'].includes(d.type);
   const freightAdvice=d.type==='E9'&&(!d.rev||isFreightAdvice(d));
   const order=(['E2','E4','E7','E8','E18','E21','E23','E24'].includes(d.type)||freightAdvice)&&editable;
   const orderLabels=freightAdvice?{'Save draft':'Save',Submit:'✓ Save &amp; Pass'}:{'Save draft':d.type==='E8'?'Save Bill':'Save as Draft',Submit:d.type==='E24'?'✓ Save &amp; Post':['E4','E18','E21','E23'].includes(d.type)?'Save':d.type==='E7'?'✓ Save &amp; Submit':d.type==='E8'?(d.rev>0?'✓ Pass Bill':'Save &amp; Pass'):'Save PO',Edit:'Edit PO'};
@@ -452,9 +453,9 @@ export function detailPage(actor,d,rows,history,picture,meta=byId[d.type],remote
   const approvalBanner=!indent&&approvalText?`<p class="approval-banner is-${approvalTone}" role="status"><span class="approval-mark" aria-hidden="true">${approvalTone==='approved'?'✓':approvalTone==='pending'?'⧗':'✕'}</span><span>${esc(approvalText)}</span></p>`:'';
   const previousNumbers=d.legacyNumbers?.length?`<p class="legacy-document-number">Previous document number${d.legacyNumbers.length===1?'':'s'}: ${d.legacyNumbers.map(number=>esc(formatIndentNumber(number))).join(', ')}</p>`:'';
   return page(meta.name,actor,d.type,back,`${printHead}${payment?'':recordHeading}${approvalBanner}${previousNumbers}
-    <form id="entry-form" data-id="${d.id}" data-type="${d.type}" data-rev="${d.rev}"${indent&&d.editing?' data-reopen="true"':''} data-site="${esc(actor.site)}" autocomplete="off">
+    <form id="entry-form" data-id="${d.id}" data-type="${d.type}" data-rev="${d.rev}"${(indent||d.type==='E25')&&d.editing?' data-reopen="true"':''} data-site="${esc(actor.site)}" autocomplete="off">
     ${picture&&!indent&&!order?`<section class="site-stock"><h2>Site stock</h2>${stock}</section>`:''}
-    ${payment?paymentAdviceFields(actor,d,meta,rows,{editable,treasury:actor.treasuryPeople?release==='pay':d.status==='Awaiting Treasury'&&role==='Treasury',approving:release==='approve'}):transfer?`<section class="order-form-panel"><h2 class="sr-only">Entry details</h2>${(d.type==='E19'?siteTransferFields:d.type==='E22'?stockJournalFields:internalTransferFields)(actor,d,meta,rows,{editable})}</section>`:editable?`<section${indent?' class="indent-form-panel"':order?' class="order-form-panel"':''}><h2${indent||order?' class="sr-only"':''}>Entry details</h2>${editableFields(meta,d,rows,actor)}
+    ${payment?paymentAdviceFields(actor,d,meta,rows,{editable,treasury:actor.treasuryPeople?release==='pay':d.status==='Awaiting Treasury'&&role==='Treasury',approving:release==='approve'}):transfer?`<section class="order-form-panel"><h2 class="sr-only">Entry details</h2>${(d.type==='E19'?siteTransferFields:d.type==='E22'?stockJournalFields:d.type==='E25'?chargeableFields:internalTransferFields)(actor,d,meta,rows,{editable})}</section>`:editable?`<section${indent?' class="indent-form-panel"':order?' class="order-form-panel"':''}><h2${indent||order?' class="sr-only"':''}>Entry details</h2>${editableFields(meta,d,rows,actor)}
     ${d.type==='E12'&&!actor.siteEntryTypes?`<p>Receiving site · ${otherSite(d.site)}</p>`:''}
     ${['E5','E6','E10A','E10B','E10C','E11','E12','E14','E15'].includes(d.type)?'<div class="actions gps"><output id="gps-status" aria-live="polite">GPS is stamped automatically when location is allowed.</output><button type="button" id="record-position">Refresh GPS</button></div>':''}
     ${meta.fields.some(f=>['bowser','vehicle','tank'].includes(f.key))?'<details><summary>Scan storage or vehicle tag</summary><div class="camera-scan"><button type="button" id="scan-camera" hidden>Scan with camera</button><video id="scan-video" playsinline muted hidden></video></div><label>Take a QR photo or choose an image<input id="tag-photo" type="file" accept="image/*" capture="environment"></label><label>QR / barcode scanner input<input id="tag-input" autocomplete="off"></label><button type="button" id="use-tag">Use scanned tag</button></details>':''}</section>`:d.type==='E2'&&d.rev>0?(lockedForm||purchaseOrderView(d,rows)):d.type==='E4'&&d.rev>0?dispatchView(d,d.data.po?displayValue(d.data.po):''):d.type==='E18'&&d.rev>0?materialInView(d,id=>id&&rows.some(row=>row.id===id)?displayValue(id):''):lockedForm?lockedForm:inputRows?`<section><h2>Entry details</h2>${recordDetails}</section>`:''}
@@ -478,5 +479,5 @@ export function detailPage(actor,d,rows,history,picture,meta=byId[d.type],remote
     ${reviewable&&!actor.assignments&&!actor.siteEntryTypes&&d.result.telegramAllowed!==false?`<details class="inbox"><summary>Test Telegram approval locally</summary><button type="button" id="request-otp">Request test SMS</button><output id="sms-code"></output><label>Six-digit code<input id="otp" inputmode="numeric" maxlength="6"></label><button type="button" id="confirm-otp">Confirm approval</button></details>`:''}
     ${!indent&&history.length?`<section class="record-history"><h2>History</h2><ol>${history.map(h=>`<li>${esc(h.action)} · ${esc(h.actor)} · <time datetime="${esc(h.stamp)}">${esc(istDateTime(h.stamp)||h.stamp)}</time>
       ${h.meta ? `<details><summary>Action details</summary><dl>${Object.entries(h.meta).map(([key,value])=>`<dt>${esc(key)}</dt><dd>${display(value)}</dd>`).join('')}</dl></details>` : ''}
-      </li>`).join('')}</ol></section>`:''}`, withDocStrip((payment?paymentHeading():d.type==='E19'?siteTransferHeading(d):d.type==='E20'?internalTransferHeading(d):d.type==='E22'?stockJournalHeading(d):freightAdvice?freightAdviceHeading(d):d.type==='E9'?debitNoteHeading(d,meta.name):d.type==='E21'?voucherHeading(d):d.type==='E24'?manualVoucherHeading(d):d.type==='E23'?debitNoteFormHeading(d):indent?indentHeading(d):['E2','E4','E7','E8','E18'].includes(d.type)?(d.type==='E4'?dispatchHeading(d):d.type==='E18'?materialInHeading(d):d.type==='E7'?grnHeading(d):d.type==='E8'?supplierBillHeading(d,actor):purchaseOrderHeading(d,actor)):undefined)??`<h1>${esc(meta.name)}</h1>`,d,stripOptions(d)), remoteApproval,indent&&editable);
+      </li>`).join('')}</ol></section>`:''}`, withDocStrip((payment?paymentHeading():d.type==='E19'?siteTransferHeading(d):d.type==='E20'?internalTransferHeading(d):d.type==='E22'?stockJournalHeading(d):d.type==='E25'?chargeableHeading(d):freightAdvice?freightAdviceHeading(d):d.type==='E9'?debitNoteHeading(d,meta.name):d.type==='E21'?voucherHeading(d):d.type==='E24'?manualVoucherHeading(d):d.type==='E23'?debitNoteFormHeading(d):indent?indentHeading(d):['E2','E4','E7','E8','E18'].includes(d.type)?(d.type==='E4'?dispatchHeading(d):d.type==='E18'?materialInHeading(d):d.type==='E7'?grnHeading(d):d.type==='E8'?supplierBillHeading(d,actor):purchaseOrderHeading(d,actor)):undefined)??`<h1>${esc(meta.name)}</h1>`,d,stripOptions(d)), remoteApproval,indent&&editable);
 }

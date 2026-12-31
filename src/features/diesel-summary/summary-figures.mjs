@@ -25,12 +25,12 @@ export function siteFigures({ site, from, to, moves, docs, limits = {} }) {
   const inPeriod = mine.filter(move => move.date >= from && move.date <= to);
   const opening = upTo(addDays(from, -1)), closing = upTo(to);
   const inward = inPeriod.filter(move => received.has(move.type)).reduce((sum, move) => sum + Number(move.qty), 0);
-  const issues = inPeriod.filter(move => move.type === 'Diesel Issue'), issued = -issues.reduce((sum, move) => sum + Number(move.qty), 0);
+  const issues = inPeriod.filter(move => /^(Diesel|Chargeable) Issue$/.test(move.type)), issued = -issues.reduce((sum, move) => sum + Number(move.qty), 0);
   const vehicles = new Map();
   for (const move of issues) vehicles.set(move.party || '—', (vehicles.get(move.party || '—') ?? 0) - Number(move.qty));
   const top = [...vehicles].sort((a, b) => b[1] - a[1]).slice(0, 5);
   // Days of stock: the closing stock over the average daily issue of the last 7 days.
-  const week = -mine.filter(move => move.type === 'Diesel Issue' && move.date > addDays(to, -7) && move.date <= to).reduce((sum, move) => sum + Number(move.qty), 0) / 7;
+  const week = -mine.filter(move => /^(Diesel|Chargeable) Issue$/.test(move.type) && move.date > addDays(to, -7) && move.date <= to).reduce((sum, move) => sum + Number(move.qty), 0) / 7;
   const days = week > 0 ? closing / week : null;
   const here = doc => doc.site === site.site || canonicalSite(doc.site) === key;
   const ofSite = docs.filter(here), within = day => day >= from && day <= to;

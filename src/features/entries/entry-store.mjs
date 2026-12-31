@@ -30,6 +30,8 @@ import { stockJournalVoucher } from './journal-voucher.mjs';
 import { debitNoteVoucher } from './debit-note.mjs';
 import { freightDebitNote, debitNoteMail } from './freight-debit-note.mjs';
 import { consumptionVoucher } from './consumption-voucher.mjs';
+import { isChargeable } from './chargeable-issue.mjs';
+import { chargeableVoucher } from './chargeable-voucher.mjs';
 import { scheduleFromOrder } from './delivery-schedule-auto.mjs';
 import { siteTransferStep, transferSeenAt, transferOpenTo, transferNotices } from './site-transfer.mjs';
 import { transferStock, useOpenings } from './transfer-stock.mjs';
@@ -179,7 +181,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
       check(!all().some(row=>formatIndentNumber(row.number)===doc.number),'This indent number already exists.');
       return;
     }
-    if (['E2','E4','E7','E18','E19','E20','E21','E22','E23','E24'].includes(doc.type)) {
+    if (['E2','E4','E7','E18','E19','E20','E21','E22','E23','E24','E25'].includes(doc.type)) {
       // Purchase orders, delivery / diversion schedules, Material In and GRNs use the same location and financial-year scheme.
       const series=indentSeries(doc), label=series.label;
       let number;
@@ -481,11 +483,11 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
   // The accounting entry of a posted Vehicle fuel issue: a Consumption voucher made by Pulse at the issue's site.
   function issueVoucher(issue) {
     if (issue.result?.voucher) return;
-    const made=consumptionVoucher(issue);
+    const charged=isChargeable(issue), made=charged?chargeableVoucher(issue):consumptionVoucher(issue);
     if (made.missing) { issue.result.voucherNote='Consumption voucher not made: '+made.missing+'.'; return; }
-    const doc={id:randomUUID(),type:'E21',site:made.site,maker:'Pulse',role:'System',createdBy:'Pulse',createdByRole:'Auto · Vehicle fuel issue',day:made.day,created:new Date().toISOString(),rev:0,status:'Posted',number:'',data:made.data,result:made.result,stage:0};
+    const doc={id:randomUUID(),type:'E21',site:made.site,maker:'Pulse',role:'System',createdBy:'Pulse',createdByRole:charged?'Auto · Diesel Chargeable Issue':'Auto · Vehicle fuel issue',day:made.day,created:new Date().toISOString(),rev:0,status:'Posted',number:'',data:made.data,result:made.result,stage:0};
     assignNumber(doc);
-    persist(doc,'Pulse','Consumption voucher for the Vehicle fuel issue '+formatIndentNumber(issue.number));
+    persist(doc,'Pulse','Consumption voucher for the '+byId[issue.type].name+' '+formatIndentNumber(issue.number));
     issue.result.voucher={id:doc.id,number:formatIndentNumber(doc.number)}; delete issue.result.voucherNote;
   }
   // The vouchers of a passed Freight Advice: the freight Journal voucher and, for a shortage, the debit note. Posted by
@@ -567,6 +569,8 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     persist(order,doc.createdBy??doc.maker,'Amended by '+formatIndentNumber(doc.number)+(amendment.reason?' · '+amendment.reason:''));
     doc.status='Superseded'; doc.result={...doc.result,appliedTo:{id:order.id,number:formatIndentNumber(order.number)}};
   }
+  // A Vehicle fuel issue, or diesel charged to an outside transporter: made, held for the office, edited and posted alike.
+  const issueDoc = doc => isFuelIssue(doc) || isChargeable(doc);
   function finish(doc) {
     if (doc.type==='E2'&&doc.data?.amendOf) { applyAmendment(doc); return; }
     // With people on the Payment approver list, an advice waits for their OTPs before it reaches Treasury.
@@ -584,7 +588,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     if (doc.type==='E23') noteVoucher(doc);
     if (doc.type==='E2') orderSchedule(doc);
     if (doc.type==='E4' && !doc.result.auto) retireOrderSchedule(doc);
-    if (doc.type==='E11' && isFuelIssue(doc)) issueVoucher(doc);
+    if (issueDoc(doc)) issueVoucher(doc);
     if (doc.type==='E9' && isFreightAdvice(doc)) freightVouchers(doc);
     if (doc.type==='E8' && doc.data.location!==undefined) { const note=purchaseBillVouchers(doc); if (!doc.result.voucher) doc.result.voucherNote=note; }
     if (doc.result.generateGRN) autoGrn(doc);
@@ -648,11 +652,11 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
       }
       // A Vehicle fuel issue changed after Edit: only this save takes the earlier one out of the books, so its stock and its
       // Consumption voucher stay until the changed one is posted in the same step. A refused save leaves it as it was.
-      if (action==='Submit' && body.reopen===true && doc.rev>0 && isFuelIssue(doc) && ['Posted','Draft',pendingPosting].includes(doc.status)) {
+      if (action==='Submit' && body.reopen===true && doc.rev>0 && issueDoc(doc) && ['Posted','Draft',pendingPosting].includes(doc.status)) {
         const refusal=changeRefusal(doc,actor,{verb:'edited'});
         check(!refusal,refusal);
         checkLocks(doc);
-        placeWas=placeOf(doc); fuelWas={status:doc.status,day:doc.day,data:doc.data};
+        if (isFuelIssue(doc)) placeWas=placeOf(doc); fuelWas={status:doc.status,day:doc.day,data:doc.data};
         releaseFuelIssue(doc,actor,'Edited');
         doc.maker=actor.id; doc.status='Draft'; doc.stage=0; log='Edited and saved';
       }
@@ -716,7 +720,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
             if (doc.type==='E3' && holdPayment(doc)) doc.result={...doc.result,approvals:[],otpOnly:true};
             if (doc.result.approvals.length) doc.status='Awaiting approval';
             // A supervisor's fuel issue waits for the office, which posts it (postFuelIssue): no voucher until then.
-            else if (body.hold===true && doc.type==='E11' && isFuelIssue(doc)) { doc.status=pendingPosting; delete doc.postedBy; }
+            else if (body.hold===true && issueDoc(doc)) { doc.status=pendingPosting; delete doc.postedBy; }
             else finish(doc);
           }
         }
@@ -725,7 +729,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
         // The maker takes a saved entry back to change it. It keeps its number, and saving it runs its checks and approvals
         // again. Only the last stage of a chain can be reopened: see changeRefusal.
         const name=doc.number?'The '+byId[doc.type].name+' '+formatIndentNumber(doc.number):'This '+byId[doc.type].name;
-        check(!isFuelIssue(doc),name+' was not opened for editing because this page is out of date. Refresh it and press Edit again.');
+        check(!issueDoc(doc),name+' was not opened for editing because this page is out of date. Refresh it and press Edit again.');
         check(doc.status!=='Draft',name+' is already open for editing. Change it on this page and save it.');
         const refusal=changeRefusal(doc,actor,{admin:body.admin===true,verb:'opened for editing'});
         check(!refusal,refusal);
@@ -874,7 +878,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
         doc.lastAction.position={latitude:body.position.latitude,longitude:body.position.longitude};
         if (Number.isFinite(body.position.accuracy) && body.position.accuracy>=0) doc.lastAction.position.accuracy=Math.round(body.position.accuracy);
       }
-      if (doc.type==='E11' && isFuelIssue(doc) && inBooks(doc) && action==='Submit') {
+      if (issueDoc(doc) && inBooks(doc) && action==='Submit') {
         const held=doc.status===pendingPosting, from=fuelWas?.status===pendingPosting;
         if (from && !held) doc.postedBy={by:personOf(actor)??'',at:now.toISOString()};
         log=(!fuelWas?held?'Sent for posting':'Submit':from&&!held?'Posted':held&&!from?'Edited and sent for posting':'Edited and saved')+(fuelWas?fuelChanges(fuelWas,doc):'');
@@ -888,7 +892,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
   // The entry that is made against this one, if any. A superseded entry no longer counts.
   // A later document that uses this one: it names this document's id or number anywhere in its boxes or rows.
   // A Vehicle fuel issue's own Consumption voucher is part of the issue, not a later entry made from it.
-  const ownVoucher = (doc,row) => doc.type==='E11' && row.type==='E21' && (row.id===doc.result?.voucher?.id || row.createdByRole==='Auto · Vehicle fuel issue' && row.data?.autoRef===formatIndentNumber(doc.number));
+  const ownVoucher = (doc,row) => ['E11','E25'].includes(doc.type) && row.type==='E21' && (row.id===doc.result?.voucher?.id || row.createdByRole===(doc.type==='E25'?'Auto · Diesel Chargeable Issue':'Auto · Vehicle fuel issue') && row.data?.autoRef===formatIndentNumber(doc.number));
   const usedBy = doc => {
     const keys=new Set([doc.id,...(doc.number?[formatIndentNumber(doc.number)]:[])]);
     return all().find(row=>row.id!==doc.id && row.status!=='Superseded' && !ownVoucher(doc,row)
@@ -897,7 +901,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
   // Takes a posted Vehicle fuel issue out of the books before it is edited or deleted: its stock movement is undone and
   // its Consumption voucher superseded; a new voucher is made when the edited issue is posted again.
   function releaseFuelIssue(doc,actor,why) {
-    if (doc.type!=='E11') return;
+    if (!['E11','E25'].includes(doc.type)) return;
     db.prepare('DELETE FROM entry_review_moves WHERE doc=?').run(doc.id);
     const voucher=all().find(row=>ownVoucher(doc,row)&&row.status==='Posted');
     if (voucher) { const v=get(voucher.id); v.status='Superseded'; v.result={...v.result,supersededBy:why}; persist(v,actor.requestedBy??actor.id,why+' · '+formatIndentNumber(doc.number)); }
@@ -905,7 +909,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
   }
   // What a correction changed, for the entry's history: "litres 100 → 90".
   const fuelChanges = (was,doc) => {
-    const shown=value=>value===undefined||value===''?'blank':String(value), names={vehicle:'vehicle',driver:'driver',kmr:'KMR',hmr:'HMR',storage:'bowser',litres:'litres',shift:'shift',location:'location'};
+    const shown=value=>value===undefined||value===''?'blank':String(value), names={vehicle:'vehicle',driver:'driver',kmr:'KMR',hmr:'HMR',storage:'bowser',litres:'litres',shift:'shift',location:'location',party:'transporter',rate:'market rate'};
     const changes=[...(was.day!==doc.day?['date '+was.day+' → '+doc.day]:[]),...Object.entries(names).filter(([key])=>shown(was.data[key])!==shown(doc.data[key])).map(([key,name])=>name+' '+shown(was.data[key])+' → '+shown(doc.data[key]))];
     return changes.length?' · Corrected: '+changes.join(', '):'';
   };
@@ -914,7 +918,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     db.exec('BEGIN IMMEDIATE');
     try {
       const doc=get(id);
-      check(doc && doc.type==='E11' && isFuelIssue(doc) && doc.site===actor.site,'This entry is no longer there. Refresh the page.');
+      check(doc && issueDoc(doc) && doc.site===actor.site,'This entry is no longer there. Refresh the page.');
       check(doc.status===pendingPosting,doc.status==='Posted'?'It is already posted.':'It is not waiting to be posted. Refresh the page.');
       check(Number(rev)===doc.rev,'It was changed after this page was opened. Refresh the page and check it again.');
       checkLocks(doc);
@@ -922,7 +926,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
       doc.postedBy={by:personOf(actor)??'',at:new Date().toISOString()};
       finish(doc);
       persist(doc,actor.id,'Posted',personOf(actor));
-      refreshNextFills([placeOf(doc)],doc,actor);
+      if (isFuelIssue(doc)) refreshNextFills([placeOf(doc)],doc,actor);
       db.exec('COMMIT');
       return doc;
     } catch(e) { db.exec('ROLLBACK');throw e; }
@@ -947,7 +951,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
   }
   // Entries that move stock. A posted one is changed only while it is the last stock entry of its site, so the stock
   // that later entries took is never undone under them.
-  const stockTypes=['E7','E11','E19','E20','E22'];
+  const stockTypes=['E7','E11','E19','E20','E22','E25'];
   const stockAfter = doc => stockTypes.includes(doc.type) && doc.status!=='Draft'
     ? all().find(row=>row.id!==doc.id && stockTypes.includes(row.type) && row.status!=='Draft' && row.status!=='Superseded'
       && (row.site===doc.site || [row.data?.fromSite,row.data?.toSite,row.data?.location].includes(doc.site)) && String(row.created)>String(doc.created))
@@ -961,7 +965,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     // Every Procurement Executive of the site may edit or delete its Delivery / Diversion Schedules, whoever made them.
     const anyBuyer=doc.type==='E4' && entryRole(actor)==='Procurement Executive';
     // Every Pulse user who can open a Vehicle fuel issue may edit or delete it, whoever made it.
-    const anyUser=doc.type==='E11';
+    const anyUser=['E11','E25'].includes(doc.type);
     // A site role's ID changes with the site and role chosen, so the person's own login also says who made an entry. Only for
     // deleting: an entry reopened to edit is saved from the site and role it was made in.
     const own=verb==='deleted' && madeByLogin(doc,actor);
@@ -971,7 +975,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     const user=usedBy(doc);
     if (user) return name+' was not '+verb+' because '+named(user)+' was made from it. Delete that later entry first, then come back to this one.';
     if (closed(doc.site,doc.day)) return name+' was not '+verb+' because the month of its date is closed. A closed month cannot be changed.';
-    const later=doc.type==='E11'?null:stockAfter(doc);
+    const later=['E11','E25'].includes(doc.type)?null:stockAfter(doc);
     if (later) return name+' was not '+verb+' because '+named(later)+' moved stock after it. Only the latest stock entry of a site can be changed.';
     return '';
   }
@@ -986,7 +990,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
       const name=doc.number?'The '+byId[doc.type].name+' '+formatIndentNumber(doc.number):'This draft '+byId[doc.type].name;
       const refusal=changeRefusal(doc,actor,{admin,verb:'deleted'});
       check(!refusal,refusal);
-      if (doc.type==='E11') releaseFuelIssue(doc,actor,'Vehicle fuel issue deleted');
+      if (['E11','E25'].includes(doc.type)) releaseFuelIssue(doc,actor,byId[doc.type].name+' deleted');
       check(!db.prepare('SELECT 1 FROM entry_review_moves WHERE doc=?').get(id),name+' was not deleted because stock has been booked against it.');
       if (doc.number) {
         // The last number given out is given again to the next entry of the series.
@@ -1234,7 +1238,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     // Why an entry cannot be edited or deleted by this person now; empty when it can.
     changeRefusal:(id,actor,options)=>{ const doc=get(id); return doc?changeRefusal(doc,actor,options):'This entry is no longer there.'; },
     fuelIssues:()=>all().filter(row=>inBooks(row)&&isFuelIssue(row)),
-    pendingFuel:()=>all().filter(row=>row.status===pendingPosting&&row.type==='E11'),
+    pendingFuel:()=>all().filter(row=>row.status===pendingPosting&&['E11','E25'].includes(row.type)),
     transferNotices:actor=>transferNotices(all(),actor,approverLogins),
     // Where a saved entry is filed, so a record page can say why it does not open rather than a bare Not Found.
     // The entry a document number belongs to. A transfer's challan (-TC) and receive (-RC) numbers open the transfer.

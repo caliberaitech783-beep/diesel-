@@ -19,8 +19,8 @@ export const stockReports = [
       const waiting = group(['E1', 'E2', 'E3', 'E7'].flatMap(type => source.of(type)).filter(doc => doc.status === 'Awaiting approval' || (doc.type === 'E1' && doc.status === 'Saved')), doc => siteName(doc.site));
       return [...group(source.movements.filter(move => move.date <= to), move => nameAt(source, move)).entries()].map(([site, moves]) => {
         const before = moves.filter(move => move.date < from || move.type === 'Opening'), now = moves.filter(move => move.date >= from && move.type !== 'Opening');
-        const of = test => r2(sum(now.filter(move => test.test(move.type)), 'qty')), opening = r2(sum(before, 'qty')), closing = r2(sum(moves, 'qty')), average = r2(daily(moves.filter(move => move.type === 'Diesel Issue'), to)), stockDays = left(closing, average);
-        return { site, opening, received: of(/^GRN$/), issued: Math.abs(of(/^Diesel Issue$/)), transfer: of(/Transfer/), adjusted: of(/Journal/), closing, average, stockDays, waiting: waiting.get(site)?.length ?? 0,
+        const of = test => r2(sum(now.filter(move => test.test(move.type)), 'qty')), opening = r2(sum(before, 'qty')), closing = r2(sum(moves, 'qty')), average = r2(daily(moves.filter(move => /^(Diesel|Chargeable) Issue$/.test(move.type)), to)), stockDays = left(closing, average);
+        return { site, opening, received: of(/^GRN$/), issued: Math.abs(of(/^(Diesel|Chargeable) Issue$/)), transfer: of(/Transfer/), adjusted: of(/Journal/), closing, average, stockDays, waiting: waiting.get(site)?.length ?? 0,
           note: closing < 0 ? 'Stock below zero' : stockDays !== null && stockDays < 2 ? 'Under 2 days' : '' };
       }).sort((a, b) => a.site.localeCompare(b.site));
     } },
@@ -32,7 +32,7 @@ export const stockReports = [
     build(source, f) {
       const to = f.to || source.today, moves = group(source.movements.filter(move => move.date <= to), move => move.site + '\u0000' + move.storage);
       return source.storages.map(row => {
-        const mine = moves.get(row.site + '\u0000' + row.code) ?? [], stock = r2(sum(mine, 'qty')), issued = mine.filter(move => move.type === 'Diesel Issue'), average = r2(daily(issued, to)), fill = row.capacity ? Math.round(stock / row.capacity * 1000) / 10 : null;
+        const mine = moves.get(row.site + '\u0000' + row.code) ?? [], stock = r2(sum(mine, 'qty')), issued = mine.filter(move => /^(Diesel|Chargeable) Issue$/.test(move.type)), average = r2(daily(issued, to)), fill = row.capacity ? Math.round(stock / row.capacity * 1000) / 10 : null;
         const lastOf = list => list.reduce((last, move) => move.date > last ? move.date : last, '');
         return { site: row.loc, storage: storageName(row), kind: row.kind, capacity: row.capacity || null, stock, fill, room: row.capacity ? Math.max(0, r2(row.capacity - stock)) : null, average, stockDays: left(stock, average), value: r2(sum(mine, 'value')),
           lastIn: lastOf(mine.filter(move => move.qty > 0)), lastOut: lastOf(issued),

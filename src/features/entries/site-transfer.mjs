@@ -1,4 +1,5 @@
 // Inter Unit Transfer (E19) and Internal Transfer (E20): what each step checks and records.
+import { chargeableRule } from './chargeable-issue.mjs';
 import { canonicalSite } from '../pulse-masters/site-names.mjs';
 import { entrySiteDirectory } from './entry-sites.mjs';
 import { formatIndentNumber } from './indent-details.mjs';
@@ -68,6 +69,7 @@ export function transferNotices(all, actor, approverLogins, now = new Date()) {
 
 export const transferRules = {
   E22: (d, c) => stockJournalRule(d, c),
+  E25: (d, c) => chargeableRule(d, c),
   E19(d) {
     check(canonicalSite(d.fromSite) !== canonicalSite(d.toSite), 'From Site and To Site are the same (' + d.toSite + '). Choose two different sites.');
     const gst = transferGstProblem(d.fromSite, d.toSite);
