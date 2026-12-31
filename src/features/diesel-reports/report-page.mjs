@@ -1,4 +1,5 @@
 // The page of any report: filters, summary cards, one table with its totals, Excel and print. Blank until Show report.
+import { multiSelect, picks, picked, pickWords } from './report-choices.mjs';
 import { esc, page } from '../entries/entry-shell.mjs';
 import { reportAreas, reportPath } from './report-catalog.mjs';
 import { sum } from './report-sources.mjs';
@@ -24,17 +25,17 @@ export function reportFilters(report, query, today) {
   const asOn = report.range === 'asOn', typed = key => isDay(query[key]) ? query[key] : '';
   const f = { from: asOn ? '' : typed('from') || firstDay(report.range, today), to: typed('to') || today, flagged: query.flagged === '1' };
   if (f.from && f.from > f.to) [f.from, f.to] = [f.to, f.from];
-  for (const key of report.filters) f[key] = typeof query[key] === 'string' ? query[key].trim().slice(0, 200) : '';
+  for (const key of report.filters) f[key] = picks(query[key]);
   return f;
 }
-export const pickRows = (report, rows, f) => rows.filter(row => report.filters.every(key => !f[key] || String(row[key] ?? '') === f[key]) && (!f.flagged || Boolean(row.note)));
+export const pickRows = (report, rows, f) => rows.filter(row => report.filters.every(key => picked(f[key], row[key])) && (!f.flagged || Boolean(row.note)));
 
 export function dieselReportPage(actor, report, source, query = {}) {
   const f = reportFilters(report, query, source.today), all = report.build(source, f), shown = query.show === '1', rows = shown ? pickRows(report, all, f) : [];
   const path = reportPath(report.id), columns = report.columns, asOn = report.range === 'asOn', labelOf = key => columns.find(column => column.key === key)?.label ?? key;
   const option = (value, label, chosen) => `<option value="${esc(value)}"${value === chosen ? ' selected' : ''}>${esc(label)}</option>`;
-  const select = key => { const values = [...new Set([...all.map(row => String(row[key] ?? '')), f[key]].filter(Boolean))].sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
-    return `<label><span>${esc(labelOf(key))}</span><select name="${key}" data-smart data-smart-placeholder="Type to search">${option('', 'All', f[key])}${values.map(value => option(value, value, f[key])).join('')}</select></label>`; };
+  const select = key => { const values = [...new Set(all.map(row => String(row[key] ?? '')).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
+    return `<label><span>${esc(labelOf(key))}</span>${multiSelect(key, values, f[key])}</label>`; };
   const cell = (row, column) => {
     const value = row[column.key];
     if (value === null || value === undefined || value === '') return column.flag ? '' : '—';
@@ -52,7 +53,7 @@ export function dieselReportPage(actor, report, source, query = {}) {
   const counted = rows.filter(row => !row.total), firstTotal = columns.findIndex(column => report.totals.includes(column.key));
   const foot = counted.length && firstTotal > 0 ? `<tfoot><tr><th colspan="${firstTotal}" class="r">Total</th>${columns.slice(firstTotal).map(column => `<th class="${cls(column)}">${report.totals.includes(column.key) ? figure(sum(counted.filter(row => !row.second), column.key), column.type) : ''}</th>`).join('')}</tr></tfoot>` : '';
   const card = ([label, value, unit]) => `<div class="dr-card"><small>${esc(label)}</small><b>${unit === '₹' ? '₹ ' : ''}${Number(value).toLocaleString('en-IN', { maximumFractionDigits: 2 })}${unit && unit !== '₹' ? ' ' + unit : ''}</b></div>`;
-  const chosen = [asOn ? 'As on ' + dmy(f.to) : dmy(f.from) + ' to ' + dmy(f.to), ...report.filters.filter(key => f[key]).map(key => labelOf(key) + ': ' + f[key]), ...(f.flagged ? ['Only lines to check'] : [])];
+  const chosen = [asOn ? 'As on ' + dmy(f.to) : dmy(f.from) + ' to ' + dmy(f.to), ...report.filters.filter(key => f[key].length).map(key => labelOf(key) + ': ' + pickWords(f[key])), ...(f.flagged ? ['Only lines to check'] : [])];
   const area = reportAreas[report.area][0], flags = columns.some(column => column.flag);
   const heading = `<header class="smd-head"><div><p class="smd-eyebrow">Reports · ${esc(area)}</p><h1>${esc(report.name)}</h1><p class="smd-sub">${esc(report.about)}</p></div>
     <div class="dr-tools"><button type="button" class="smd-btn" data-dr-print${rows.length ? '' : ' disabled'}>Print / PDF</button><button type="button" class="smd-btn smd-primary" data-dr-excel${rows.length ? '' : ' disabled'}>Download Excel</button></div></header>`;

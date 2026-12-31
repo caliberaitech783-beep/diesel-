@@ -62,7 +62,7 @@ test('the Stock Statement page follows the template and starts with nothing chos
   const html = stockStatementPage({ id: 'x', site: 'Majri OC', businessDay: '2026-12-09', employee: { name: 'Rahul Patil' } }, [], [bowser]);
   for (const text of ['<h1>Stock Statement</h1>', 'Stores · Stock Report', 'Storage Location', 'Quantity &amp; Value', 'Export to Excel', 'Reset Filters', '/entries/assets/stock-statement.js'])
     assert.ok(html.includes(text), text);
-  assert.match(html, /<select id="ss-loc"><option value="">All locations<\/option><option>Majri OC<\/option><\/select>/);
+  assert.match(html, /<select id="ss-loc" multiple[^>]*><option value="Majri OC">Majri OC<\/option><\/select>/);
   assert.match(html, /<input type="date" id="ss-from" max="2026-12-09">/);
 });
 

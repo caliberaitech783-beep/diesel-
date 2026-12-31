@@ -23,8 +23,8 @@ for (const entry of entries) {
 }
 // The For Location box is used only when ticked.
 const tick = root?.querySelector('input[name=forLocation]'), place = root?.querySelector('select[name=location]');
-tick?.addEventListener('change', () => { if (!tick.checked && place) place.value = ''; });
-place?.addEventListener('change', () => { if (place.value && tick) tick.checked = true; });
+tick?.addEventListener('change', () => { if (!tick.checked && place && place.selectedOptions.length) { for (const option of place.options) option.selected = false; place.dispatchEvent(new Event('change')); } });
+place?.addEventListener('change', () => { if (place.selectedOptions.length && tick) tick.checked = true; });
 document.getElementById('al-print')?.addEventListener('click', () => { entries.forEach(entry => entry.classList.remove('al-hidden')); window.print(); show(at); });
 const dmy = iso => iso ? iso.split('-').reverse().join('-') : '';
 document.getElementById('al-excel')?.addEventListener('click', async () => {

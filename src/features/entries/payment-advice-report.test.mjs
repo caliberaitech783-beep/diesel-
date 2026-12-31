@@ -25,7 +25,7 @@ test('the payment advice report stays blank until Show report, and Reports lists
   const rows = adviceRows(docs, '2026-12-21'), actor = { role: 'admin', name: 'Test', sites: ['Jayant'] };
   const before = paymentAdviceReportPage(actor, rows, {});
   assert.match(before, /press Show report/); assert.doesNotMatch(before, /par-table/);
-  assert.match(before, /<select name="party" data-smart/);
+  assert.match(before, /<select name="party" multiple size="1" data-smart-multi/);
   assert.match(before, /<small>Awaiting Treasury<\/small><b>1<\/b>/);
   const after = paymentAdviceReportPage(actor, rows, { show: '1', status: 'Posted' });
   assert.match(after, /2 payment advices<\/h2>/); assert.match(after, /No UTR/);
