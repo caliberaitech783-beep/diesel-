@@ -119,7 +119,7 @@ export const entries = [
   ['E11','Vehicle fuel issue','Store and issue','Bowser operator',[bowser,vehicle,driver,number('reading','Vehicle hour meter'),start,end,photo('evidence','Vehicle meter photo'),reason]],
   // Diesel charged to an outside transporter at the market rate: no shift and no meter reading, vehicle and driver typed.
   ['E25','Diesel Chargeable Issue','Store and issue','Bowser operator',[text('documentType','Document type'),text('location','Location'),text('storage','Storage Location'),text('party','Transporter Name'),
-    text('vehicle','Vehicle No.'),text('driver','Driver Name'),number('litres','Diesel Qty (L)'),number('rate','Market Rate (₹/L)'),remarks]],
+    text('vehicle','Vehicle No.'),text('driver','Driver Name'),number('litres','Diesel Qty (L)'),number('rate','Rate (₹/L)'),remarks]],
   ['E12','Inter-site transfer','Store and issue','Site Store',[pick('from','Sending storage',storageLabels),pick('to','Receiving storage at other site',storageLabels),bowser,driver,number('sent','Dispatched litres'),photo('evidence','Dispatch meter photo'),reason]],
   // A request for diesel from another site: the receiving site asks, the sending site approves and dispatches, and the
   // receiving site records what arrived. Dispatch and receipt are recorded on the same entry, step by step.

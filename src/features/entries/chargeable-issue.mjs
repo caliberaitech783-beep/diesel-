@@ -21,7 +21,7 @@ export function chargeableRule(d, c) {
   check(chargeableTransporters().some(vendor => vendor.name === d.party), 'Transporter ' + d.party + ' is not in the Account Master as a transporter. Add the account with Vendor Type TRANSPORTER first, then make this entry.');
   check(String(d.vehicle).replace(/[^A-Za-z0-9]/g, '').length >= 4, 'Enter the full vehicle number.');
   check(d.litres > 0, 'Enter the diesel quantity in litres.');
-  check(d.rate > 0, 'Enter the market rate per litre.');
+  check(d.rate > 0, 'Enter the rate per litre.');
   const lots = lotsAt(transferStock(c.all, { exclude: c.doc.id }), d.location, d.storage), stock = available(lots);
   check(d.litres <= stock, 'Not enough stock in ' + d.storage + ': ' + litres(d.litres) + ' is to be issued but ' + litres(stock) + ' is available. '
     + 'Stock here is what GRNs and transfers put into this storage, less what has been issued from it.');
