@@ -17,7 +17,7 @@ test('an Internal Transfer is deleted by its maker from another role, and by an 
   app.use('/entries', createEntriesRouter(db, {}));
   const server = app.listen(0); await once(server, 'listening'); t.after(() => { server.close(); db.close(); });
   const url = 'http://127.0.0.1:' + server.address().port + '/entries/record/';
-  const remove = async id => { const r = await fetch(url + id + '/delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ actor: 'Jayant-' + roleKey('Site In-charge') }) }); return { status: r.status, ...await r.json() }; };
+  const remove = async id => { const r = await fetch(url + id + '/delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ actor: 'Jayant-' + roleKey('Site In-charge'), reason: 'Made twice' }) }); return { status: r.status, ...await r.json() }; };
   const page = async id => (await fetch(url + id)).text();
   put('a'); who = { login: 'someoneelse' };
   assert.match(await page('a'), /data-record-delete disabled/);

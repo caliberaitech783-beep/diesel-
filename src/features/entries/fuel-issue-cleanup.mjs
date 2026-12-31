@@ -2,7 +2,7 @@
 // This runs once, when the live workspace first opens after the release: a backup is saved, then each record goes by the
 // same rules as a delete from its page (its stock goes back, its Consumption voucher leaves the ledger). The key is kept
 // in the database, so it never runs again; fuel issues made after the cut-off, other entries and masters stay.
-import { copyEntries } from './clear-sample-entries.mjs';
+import { copyEntries } from './entries-copy.mjs';
 import { deleteMany } from './bulk-delete.mjs';
 
 export const cleanup = { key: 'fuel-issues-2026-12-23', until: '2026-12-23T05:40:00.000Z' };

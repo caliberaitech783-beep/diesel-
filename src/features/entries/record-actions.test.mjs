@@ -35,12 +35,12 @@ test('every saved record has Edit / Delete in a small window; only the last stag
   const orderPage = await (await fetch(origin + '/entries/record/' + order.id, { headers: { Cookie: cookie } })).text();
   assert.match(orderPage, /data-record-actions-why>The Purchase order [^<]* was not changed because the Delivery \/ Diversion Schedule [^<]* was made from it/);
   assert.match(orderPage, /data-record-edit disabled>Edit/);
-  const refused = await post('/entries/record/' + order.id + '/delete', { actor: me });
+  const refused = await post('/entries/record/' + order.id + '/delete', { actor: me, reason: 'Wrong entry' });
   assert.equal(refused.status, 422);
   assert.match((await refused.json()).error, /was made from it\. Delete that later entry first/);
 
   // Delete the last stage; then the purchase order becomes the last stage and can be changed.
-  const deleted = await post('/entries/record/' + schedule + '/delete', { actor: me });
+  const deleted = await post('/entries/record/' + schedule + '/delete', { actor: me, reason: 'Wrong entry' });
   assert.equal(deleted.status, 200);
   assert.equal(store.whereIs(schedule), undefined);
   const after = await (await fetch(origin + '/entries/record/' + order.id, { headers: { Cookie: cookie } })).text();

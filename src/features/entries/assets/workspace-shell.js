@@ -177,6 +177,13 @@ if (shortcuts) {
   shortcuts.hidden = false;
 }
 
+// ---- Activity Log: an Excel file made in the browser, or a print, is told to the server.
+{
+  const tell = what => { try { navigator.sendBeacon('/api/sign-in/activity', new Blob([JSON.stringify({ what, title: document.querySelector('h1')?.textContent.trim() ?? document.title, page: location.pathname + location.search })], { type: 'application/json' })); } catch { /* the page works on */ } };
+  addEventListener('beforeprint', () => tell('Printed'));
+  document.addEventListener('click', event => { const button = event.target.closest?.('button'); if (button && !button.disabled && /^\W*(download )?excel\b|download excel/i.test(button.textContent.trim())) tell('Downloaded'); }, true);
+}
+
 // ---- Print
 const print = document.querySelector('#print-page');
 if (print) { print.hidden = false; print.addEventListener('click', () => window.print()); }

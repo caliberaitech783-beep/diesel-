@@ -86,7 +86,7 @@ test('an edit replaces the voucher and the stock taken; a delete gives the litre
   const fixed = await save({ litres: 60 }, made.id, { rev: saved(made.id).rev, reopen: true }); assert.equal(fixed.code, 200, fixed.error);
   assert.deepEqual([vouchers().length, vouchers()[0].data.lines[0].amount, out()], [1, 7500, -60]);
   assert.match(store.history(made.id).at(-1).action, /Corrected: litres 100 → 60/);
-  const removed = await post('/record/' + made.id + '/delete', {}); assert.equal(removed.code, 200, removed.error);
+  const removed = await post('/record/' + made.id + '/delete', { reason: 'Wrong entry' }); assert.equal(removed.code, 200, removed.error);
   assert.deepEqual([vouchers().length, out()], [0, 0]);
 });
 

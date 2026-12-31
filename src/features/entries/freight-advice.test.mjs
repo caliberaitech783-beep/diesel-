@@ -89,7 +89,7 @@ test('the location is chosen on the form; trips of another location, or of two s
   assert.match(html, /<option>CMPL Nagpur<\/option>/);
 });
 
-test('deleting a Freight Advice removes its freight voucher and debit note, and gives its numbers again', async () => {
+test('deleting a Freight Advice removes its freight voucher and debit note, and never gives its numbers again', async () => {
   const { DatabaseSync } = await import('node:sqlite');
   const { createEntryStore } = await import('./entry-store.mjs');
   const db = new DatabaseSync(':memory:'), store = createEntryStore(db);
@@ -103,7 +103,7 @@ test('deleting a Freight Advice removes its freight voucher and debit note, and 
   assert.throws(() => store.removeFreightAdvice('fa', { id: 'someone-else' }), /only the person who made it/);
   store.removeFreightAdvice('fa', { id: 'Jayant-accounts' });
   assert.deepEqual(db.prepare('SELECT id FROM entry_review_docs ORDER BY id').all().map(row => row.id), ['v3'], 'other vouchers stay');
-  assert.deepEqual(db.prepare("SELECT type,n FROM entry_review_numbers ORDER BY type").all().map(row => [row.type, row.n]), [['E21', 6], ['E9', 0]]);
+  assert.deepEqual(db.prepare("SELECT type,n FROM entry_review_numbers ORDER BY type").all().map(row => [row.type, row.n]), [['E21', 8], ['E9', 1]], 'deleted numbers are never given again');
 });
 
 test('an older one-GRN debit note can be deleted too, and its page shows only its own boxes', async () => {

@@ -12,6 +12,7 @@ import { registerResponseCompression, staticAssets } from './features/page-deliv
 import { entryAssets } from './features/entries/entry-assets.mjs';
 import { registerUpdateNotice } from './features/update-notice/update-notice.mjs';
 import { registerAppInstall } from './features/app-install/app-install.mjs';
+import { startNightlyBackup } from './features/activity-log/nightly-backup.mjs';
 import { registerOneTab } from './features/caliber-one/one-tab.mjs';
 
 export function createApp({ env = process.env, fetcher = fetch, itemSubmissions, entryReviewDirectory,
@@ -45,6 +46,7 @@ export function createApp({ env = process.env, fetcher = fetch, itemSubmissions,
         ...(app.locals.masterFile ? { masterFile: app.locals.masterFile } : {}),
         ...(app.locals.entriesRefiled !== undefined ? { entriesRefiled: app.locals.entriesRefiled } : {}),
         ...(app.locals.fuelIssueCleanup ? { fuelIssueCleanup: app.locals.fuelIssueCleanup } : {}),
+        ...(app.locals.backupState ? { backup: (({good,last,running})=>({ lastGood: good?.at ?? null, bytes: good?.bytes ?? 0, failed: Boolean(last && !last.ok), running }))(app.locals.backupState()) } : {}),
         ...(app.locals.entryLocationRun ? { entryLocationRun: app.locals.entryLocationRun } : {}),
       } : {}) });
   });
@@ -99,6 +101,15 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (sharedMasterDb) {
     app.locals.masterFile=repairReport(masterPath);
     if (!app.locals.masterFile) scheduleMasterRepair(masterPath,{report:outcome=>{ app.locals.masterFile=outcome; }});
+  }
+  if (sharedMasterDb && entryReviewDirectory) {
+    const items='/home/data/diesel-item-submissions';
+    const nightly=startNightlyBackup({db:sharedMasterDb,directory:'/home/data/diesel-backups',alert:text=>app.locals.tellAdministrators?.(text)??Promise.resolve(),
+      sources:async()=>({databases:[{name:'masters',db:sharedMasterDb},...app.locals.backupSources()],folders:itemSubmissions?[{name:'master-records',path:items}]:[]})});
+    app.locals.backupState=nightly.state;
+    // The changes the masters already keep join the Activity Log once, a minute after the start.
+    if (itemSubmissions) setTimeout(()=>{ app.locals.activity?.importMasters(items).then(count=>count&&console.log('Activity Log: '+count+' earlier master changes brought in.')).catch(error=>console.error('Earlier master changes could not be brought in:',error)); },60_000).unref();
+    for (const signal of ['SIGTERM','SIGINT']) process.once(signal,()=>{ app.locals.activity?.flush(); process.exit(0); });
   }
   const server=app
     .listen(port, '0.0.0.0', () => console.log(`Diesel listening on port ${port}`));

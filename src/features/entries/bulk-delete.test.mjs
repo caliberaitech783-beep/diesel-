@@ -29,7 +29,7 @@ test('Suyog and Praful delete several ticked records together; others cannot; a 
   const app = express(); app.use((req, res, next) => { req.dieselActor = { ...base, login }; if (rights) req.dieselRights = rights; next(); }); app.use('/entries', createEntriesRouter(db, {}));
   const server = app.listen(0); await once(server, 'listening'); t.after(() => { server.close(); db.close(); });
   const url = 'http://127.0.0.1:' + server.address().port + '/entries';
-  const remove = async (ids, actor = base.id) => { const r = await fetch(url + '/bulk-delete', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: new URL(url).origin }, body: JSON.stringify({ actor, ids }) }); return { status: r.status, ...await r.json() }; };
+  const remove = async (ids, actor = base.id) => { const r = await fetch(url + '/bulk-delete', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: new URL(url).origin }, body: JSON.stringify({ actor, ids, reason: 'Test entries' }) }); return { status: r.status, ...await r.json() }; };
   const count = () => db.prepare('SELECT count(*) AS n FROM entry_review_docs').get().n, before = count();
 
   assert.match((await remove(['f1'])).error, /only Suyog Patil and Praful Gunde/);

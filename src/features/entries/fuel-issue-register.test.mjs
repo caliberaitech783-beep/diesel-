@@ -146,7 +146,7 @@ test('Vehicle fuel issue opens the Diesel Issue Register and saves against the m
   assert.equal(vouchers().length,0);
   assert.equal((await post('/entries/record/'+firstId+'/edit',{actor:as.id})).code,200);
   assert.equal((await change({})).code,200); assert.equal(saved(firstId).status,'Posted'); assert.equal(vouchers().length,1);
-  const removed=await post('/entries/record/'+firstId+'/delete',{actor:as.id});
+  const removed=await post('/entries/record/'+firstId+'/delete',{actor:as.id,reason:'Wrong entry'});
   assert.equal(removed.code,200,removed.error); assert.equal(firstDoc(),undefined);
   const stockNow=JSON.parse((await (await fetch(origin+'/entries/new/E11')).text()).match(/id="fir-data">([\s\S]*?)<\/script>/)[1]);
   assert.equal(stockNow.storages['Jayant OC'].find(s=>s.code==='B13').stock,1000-40-120,'the deleted issue gives its 100 L back');

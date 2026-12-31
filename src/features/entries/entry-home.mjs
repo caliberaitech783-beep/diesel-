@@ -4,7 +4,7 @@
 import { storeSite } from './branch-vouchers.mjs';
 import { entrySites } from './entry-sites.mjs';
 import { canonicalSite } from '../pulse-masters/site-names.mjs';
-import { copyEntries } from './clear-sample-entries.mjs';
+import { copyEntries } from './entries-copy.mjs';
 
 const placeKey = { E11: 'location', E25: 'location', E20: 'place', E22: 'location', E19: 'fromSite' };
 // Every other entry takes its site from what it is made from or from the site picked on its form, in routes.mjs: a schedule,

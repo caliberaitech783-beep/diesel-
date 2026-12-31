@@ -75,7 +75,7 @@ test('a Delivery \/ Diversion Schedule clicked in its records list is edited or 
   assert.throws(()=>store.remove(second,{...account('Jayant','Site Store'),id:'another'}),/only the person who made it, or a Diesel administrator, can do that/);
   assert.throws(()=>store.remove(order.id,account('Jayant','Procurement Executive')),/was not deleted because the Delivery \/ Diversion Schedule .* was made from it/);
 
-  // Delete removes the schedule and its history, frees the purchase order quantity, and gives the number out again.
+  // Delete removes the schedule and its history, frees the purchase order quantity, and never gives the number out again.
   const gone=await post('/entries/delivery-schedule/'+second+'/delete',{actor:me});
   assert.equal(gone.status,200,await gone.clone().text());
   assert.equal((await gone.json()).url,'/entries/type/E4');
@@ -84,10 +84,10 @@ test('a Delivery \/ Diversion Schedule clicked in its records list is edited or 
   assert.equal((await post('/entries/delivery-schedule/'+second+'/delete',{actor:me})).status,404);
   const third=randomUUID();
   assert.equal((await save(third,300)).status,200,'the freed 300 L can be scheduled again');
-  assert.equal(store.read(third,'Jayant').number,changed.number,'the deleted last number is given out again');
+  assert.equal(store.read(third,'Jayant').number.slice(-5),String(Number(changed.number.slice(-5))+1).padStart(5,'0'),'the deleted number is never given out again');
   // A Diesel administrator deletes a schedule made by someone else; an earlier number is not given out again.
   store.remove(first,{...account('Jayant','Site Store'),id:'admin'},{admin:true});
   const fourth=randomUUID();
   assert.equal((await save(fourth,200)).status,200);
-  assert.match(store.read(fourth,'Jayant').number,/\/00004$/);
+  assert.match(store.read(fourth,'Jayant').number,/\/00005$/);
 });

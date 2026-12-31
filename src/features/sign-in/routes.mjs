@@ -1,3 +1,5 @@
+import { createActivityStore } from '../activity-log/activity-store.mjs';
+import { registerRequestLog } from '../activity-log/request-log.mjs';
 import { createIdleWatch } from './idle-sign-out.mjs';
 import { createHrEmployees, notListed } from '../hr-employees/hr-employees.mjs';
 import { registerHrEmployeeMaster } from '../hr-employees/hr-employee-master-routes.mjs';
@@ -176,11 +178,21 @@ export function registerSignIn(app, { env, fetcher, itemSubmissions, entryReview
   // chosen are kept, so the page asked for opens again after signing in.
   app.post('/api/sign-in/end', async (request, response) => {
     if (request.get('origin') !== publicUrl.origin) return response.sendStatus(403);
-    const grant = readCookie(request, sessionCookie);
+    const grant = readCookie(request, sessionCookie), who = await whoIs(request);
     if (configured && isProof(grant) && !await endSignIn(grant)) return response.sendStatus(503);
+    logSignIn(who, 'Signed out by Diesel (no use, or a new tab)');
     response.clearCookie(sessionCookie, options); clearTab(response);
     response.sendStatus(204);
   });
+  // What people do is written to the Activity Log: see features/activity-log.
+  const activity = sharedMasterDb ? createActivityStore(sharedMasterDb) : null;
+  if (activity) {
+    registerRequestLog(app, { db: sharedMasterDb, activity, verifySession, origin: publicUrl.origin });
+    app.locals.activity = activity;
+    if (itemSubmissions) itemSubmissions = activity.watchMasters(itemSubmissions);
+  }
+  const logSignIn = (profile, action) => { try { if (activity && profile?.login) activity.add({ person: profile.name || profile.login, login: profile.login, section: 'Sign-in', action }); } catch (error) { console.error('A sign-in was not logged:', error); } };
+  const whoIs = async request => { try { return activity ? (await verifySession(request))?.profile : null; } catch { return null; } };
   installDieselMenuAccess(app, {verifySession});
 
   let pulseMasterCopies, pulseMasterAccess;
@@ -283,7 +295,7 @@ export function registerSignIn(app, { env, fetcher, itemSubmissions, entryReview
     paymentGroups = sharedMasterDb ? registerPaymentGroups(app, { db: sharedMasterDb, publicOrigin: publicUrl.origin, startSignIn, getProfile: signedIn.getProfile, isAdmin: signedIn.isAdmin,
       telegram: () => orderApproval?.telegram, contactChat: phone => orderApproval?.contactChat(phone) }) : undefined;
     const otpApprovals = { payment: paymentApproval, grn: grnApproval, transfer: transferOtp, paid: paymentGroups };
-    const hosted = registerHostedReview(app,{directory:entryReviewDirectory,publicOrigin:publicUrl.origin,assigned,indentApproval,orderApproval,transferApprovers,otpApprovals,
+    const hosted = registerHostedReview(app,{activity,directory:entryReviewDirectory,publicOrigin:publicUrl.origin,assigned,indentApproval,orderApproval,transferApprovers,otpApprovals,
       isAdmin: profile => typeof profile?.login === 'string' && allowedLogins.has(profile.login.trim().toLowerCase()),
       siteMasterDb:siteStock ? siteMasterDb : undefined,startSignIn,
       // A saved rate is used by the purchase order at once; the Rate Master has no approval.
@@ -318,6 +330,15 @@ export function registerSignIn(app, { env, fetcher, itemSubmissions, entryReview
         return allowed(result?.profile) ? result.profile : null;
       },
     });
+    // The nightly backup, and the administrators told on the PO bot when it fails.
+    app.locals.backupSources = () => hosted?.databases?.() ?? [];
+    app.locals.tellAdministrators = async text => {
+      const phones = new Set(sharedMasterDb.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE '%approvers'").all().flatMap(({ name }) => sharedMasterDb.prepare('SELECT phone,pulse_login FROM ' + name).all())
+        .filter(row => row.phone && allowedLogins.has(String(row.pulse_login ?? '').toLowerCase())).map(row => row.phone));
+      const chats = new Set([...phones].map(phone => orderApproval?.contactChat(phone)).filter(Boolean));
+      for (const chat of chats) await orderApproval.telegram?.send('sendMessage', { chat_id: chat, text }).catch(() => {});
+      return chats.size;
+    };
     // Daily, weekly, 15-day and monthly summaries on Telegram, from the live records, for the people an administrator lists.
     if (sharedMasterDb) registerSummaryBot(app, { db: sharedMasterDb, env, fetcher, publicOrigin: publicUrl.origin, startSignIn,
       getProfile: signedIn.getProfile, isAdmin: signedIn.isAdmin, liveStore: () => hosted?.liveStore?.() ?? null });
@@ -374,7 +395,7 @@ export function registerSignIn(app, { env, fetcher, itemSubmissions, entryReview
       return page(response, 403, { message: denied });
     }
     response.cookie(sessionCookie, result.grant, options); markTab(response);
-    sessions.remember(result.grant, verified); idle.touch(result.grant);
+    sessions.remember(result.grant, verified); idle.touch(result.grant); logSignIn(verified.profile, 'Signed in');
     // A fresh plain sign-in starts with no remembered site. Explicit workflow
     // destinations keep their existing context so deep links still reopen.
     if(!destination)for(const cookie of siteContextCookies(secure))response.clearCookie(cookie,options);
@@ -394,6 +415,7 @@ export function registerSignIn(app, { env, fetcher, itemSubmissions, entryReview
   app.post('/api/sign-out', route(async (request, response) => {
     if (request.get('origin') !== publicUrl.origin) return response.sendStatus(403);
     const grant = readCookie(request, sessionCookie);
+    logSignIn(await whoIs(request), 'Signed out');
     sessions.forget(grant);
     // signOut: the person pressed Sign out here, which signs out of Pulse, MIS and HR Pulse too
     // (owner, 28 Nov 2026). The revoke after a refused sign-in above does not carry it.
