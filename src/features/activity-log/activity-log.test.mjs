@@ -119,3 +119,16 @@ test('the nightly backup copies, checks and keeps the data once a day after 2 am
   clock = new Date('2027-01-01T21:00:00Z'); broken = true; await nightly.tick(); await nightly.tick(); assert.equal(told.length, 1); assert.match(told[0], /02-01-2027 did not finish: .*no room/); assert.equal((await readdir(join(directory, 'daily'))).length, 33, 'a failed night removes nothing');
   broken = false; await nightly.tick(); assert.equal((await readdir(join(directory, 'daily'))).length, 30); assert.equal(nightly.state().last.ok, 1);
 });
+
+test('a damaged index is made again in the copy and the data kept; the live file is not changed', async t => {
+  const folder = await mkdtemp(join(tmpdir(), 'mend-')), file = join(folder, 'live.sqlite'); let db = new DatabaseSync(file); t.after(async () => { db.close(); await rm(folder, { recursive: true }); });
+  db.exec("CREATE TABLE people(login TEXT PRIMARY KEY, name TEXT); INSERT INTO people VALUES('a','Asha'),('r','Ravi'); CREATE TABLE sign_in_activity(grant_hash TEXT PRIMARY KEY, at INTEGER); INSERT INTO sign_in_activity VALUES('x',1)");
+  const pages = ['people', 'sign_in_activity'].map(name => db.prepare('SELECT rootpage AS n FROM sqlite_schema WHERE name=?').get('sqlite_autoindex_' + name + '_1').n); db.close();
+  // Both indexes are left empty while their tables are full, as a cut-off write leaves them.
+  const bytes = readFileSync(file); for (const page of pages) bytes.fill(0, (page - 1) * 4096, page * 4096), bytes.set([10, 0, 0, 0, 0, 16, 0, 0], (page - 1) * 4096); writeFileSync(file, bytes);
+  db = new DatabaseSync(file); const live = () => db.prepare('PRAGMA quick_check').all().map(row => Object.values(row)[0]).join(); assert.match(live(), /wrong # of entries in index/);
+  const nightly = startNightlyBackup({ db: new DatabaseSync(':memory:'), directory: join(folder, 'out'), now: () => new Date('2026-12-31T21:00:00Z'), sources: async () => ({ databases: [{ name: 'live', db }] }) }); t.after(nightly.stop);
+  await nightly.tick(); const { last } = nightly.state(); assert.equal(last.ok, 1, last.note); assert.match(last.note, /made again in the copy: live: wrong # of entries/); assert.match(live(), /wrong # of entries/);
+  const copy = join(folder, 'copy.sqlite'); writeFileSync(copy, gunzipSync(readFileSync(join(folder, 'out', 'daily', '2027-01-01', 'live.sqlite.gz'))));
+  const opened = new DatabaseSync(copy); assert.deepEqual([opened.prepare('PRAGMA quick_check').get().quick_check, opened.prepare("SELECT name FROM people WHERE login='r'").get().name], ['ok', 'Ravi']); opened.close();
+});
