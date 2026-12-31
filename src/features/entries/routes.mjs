@@ -1,4 +1,5 @@
 import { reportViewer } from '../diesel-reports/report-viewers.mjs';
+import { isChargeable } from './chargeable-issue.mjs';
 import { treasuryOnly, treasuryPage, treasuryPerson, treasuryWaiting, waitingPath } from '../payment-advice/treasury-people.mjs';
 import { cardFingerprint, sameCard } from './fuel-card-duplicates.mjs';
 import { freightDebitNote } from './freight-debit-note.mjs';
@@ -523,6 +524,10 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
       ...(edit?{edit:{id:edit.id,rev:edit.rev,day:edit.day,no:formatIndentNumber(edit.number),at:edit.created,by:edit.createdBy??'',data:edit.data,pending:edit.status===pendingPosting}}:{}),
       mayPost:mayPostFuel(req,a), waiting:waitingFuel(a).length };
   }
+  // The storages, with their stock lots, of every location this person issues diesel at; an entry being edited is left out.
+  const chargeableData=(a,edit)=>{ const stock=store.transferStock(edit); return {stores:Object.fromEntries(fuelLocations(a).map(location=>[location,fuelStorages(location,stock).map(({code,name,stock:held,lots})=>({code,name,stock:held,lots}))]))}; };
+  const mayEditChargeable=(req,doc,a)=>isChargeable(doc)&&fuelSiteOpen(a,doc.site)&&['Posted','Draft',pendingPosting].includes(doc.status)&&a.site===doc.site&&mayStartEntry(a,byId.E25)
+    &&(!req.dieselRights||actionAllowed(req.dieselRights,partForUrl('/entries/type/E25'),'Edit'))&&!store.editRefusal(doc.id,a,{admin:a.admin===true});
   // The form of a saved fuel issue opens only for someone who may save it: the Bowser operator role of its site, with the
   // right to edit, and an entry nothing else holds.
   const mayEditFuelIssue=(req,doc,a)=>isFuelIssue(doc)&&fuelSiteOpen(a,doc.site)&&['Posted','Draft',pendingPosting].includes(doc.status)&&a.site===doc.site&&fuelForm(a)
@@ -755,6 +760,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     }
     // The transfers show the stock lots of each storage location.
     if (['E19','E20','E22'].includes(t.id)) a.transferStock=store.transferStock();
+    if (t.id==='E25') a.chargeable=chargeableData(a);
     // A new purchase order shows a site only after the person has picked it on the form.
     if (t.id==='E2') blank.selectedSite=req.query.site===a.site?a.site:'';
     // A supplier bill offers the pending GRN bills of every site this person passes bills for.
@@ -908,6 +914,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     try {
       withApproval([doc],a);
       if (['E19','E20','E22'].includes(doc.type)) a.transferStock=store.transferStock(doc.id);
+      if (req.query.edit==='1'&&mayEditChargeable(req,doc,a)) { doc={...doc,editing:true}; a.chargeable=chargeableData(a,doc.id); }
       if (doc.type==='E8') a.supplierBills=supplierBillChoices(a,site=>store.list(site),{recordId:doc.id,savedGrn:doc.data.grn,orderOf:store.entry});a.orderOf=store.entry;
       if (doc.type==='E9'&&doc.data.location!==undefined) a.freightTrips=freightAdviceChoices(a,site=>store.list(site),{recordId:doc.id});
       if (['E21','E24'].includes(doc.type)) a.voucherChoices=voucherChoices(a,site=>store.list(site));
@@ -1082,7 +1089,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     const where=store.whereIs(req.params.id);
     if (!where) return res.status(404).json({error:'This entry is no longer there. It may already have been deleted. Refresh the page.'});
     if (!placesOf(actor).has(where.site)) return res.status(403).json({error:'This entry is filed under '+where.site+', which your login is not working in. Choose '+where.site+' in the site and role picker first.'});
-    if (where.type==='E11'&&!fuelSiteOpen(actor,where.site)) return res.status(403).json({error:'You work on vehicle fuel issues of '+actor.fuelSite+' only. This one is of '+where.site+'.'});
+    if (['E11','E25'].includes(where.type)&&!fuelSiteOpen(actor,where.site)) return res.status(403).json({error:'You work on vehicle fuel issues of '+actor.fuelSite+' only. This one is of '+where.site+'.'});
     // A Payment advice is deleted only by one who holds its Delete right; the hidden button is not the only guard.
     if (step==='delete'&&where.type==='E3'&&req.dieselRights&&!actionAllowed(req.dieselRights,partForUrl('/entries/type/E3'),'Delete')) return res.status(403).json({error:actionRefusal(partForUrl('/entries/type/E3'),'Delete')});
     const writer={...actor,site:where.site,...(actor.id===actor.site+'-'+actor.profile?{homeId:where.site+'-'+actor.profile}:{})};
@@ -1101,12 +1108,12 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
         return res.json({url:'/entries/record/'+doc.id+'?edit=1'});
       }
       // A Vehicle fuel issue opens its form and stays posted, with its stock and voucher, until it is saved again.
-      if (isFuelIssue(doc)) {
+      if (isFuelIssue(doc)||isChargeable(doc)) {
         const refusal=store.editRefusal(doc.id,writer,{admin:actor.admin===true});
         if (refusal) return res.status(422).json({error:refusal});
-        const place=entryCreationContext({...actor,site:where.site},byId.E11);
+        const place=entryCreationContext({...actor,site:where.site},byId[doc.type]);
         const here=place&&place.site===actor.site&&place.role===actor.profile;
-        if (!place||place.site!==where.site||(!here&&!req.activateEntryContext?.(place))) return res.status(422).json({error:'The Vehicle fuel issue '+formatIndentNumber(doc.number)+' was not opened because it is edited in the Bowser operator role of '+where.site+', which your login does not have. Ask your Pulse administrator for that role.'});
+        if (!place||place.site!==where.site||(!here&&!req.activateEntryContext?.(place))) return res.status(422).json({error:'The '+byId[doc.type].name+' '+formatIndentNumber(doc.number)+' was not opened because it is edited in the Bowser operator role of '+where.site+', which your login does not have. Ask your Pulse administrator for that role.'});
         return res.json({url:'/entries/record/'+doc.id+'?edit=1'});
       }
       const accounts=adviceEditor(doc,{...actor,site:where.site});
@@ -1191,7 +1198,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
       if (part && !actionAllowed(req.dieselRights,part,'Create')) return res.status(403).json({error:actionRefusal(part,'Create')});
     }
     // Saving a changed fuel issue needs the Edit right, as opening it does.
-    if (req.dieselRights && req.body.reopen===true && store.typeOf(req.params.id)==='E11') {
+    if (req.dieselRights && req.body.reopen===true && ['E11','E25'].includes(store.typeOf(req.params.id))) {
       const part=partForUrl('/entries/type/E11');
       if (part && !actionAllowed(req.dieselRights,part,'Edit')) return res.status(403).json({error:actionRefusal(part,'Edit')});
     }
@@ -1205,8 +1212,15 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     try {
       // Whether a fuel issue is posted or waits is decided here, never by the page.
       delete req.body.hold;
-      if (req.body.type==='E11' && req.body.action==='Submit') req.body.hold=!mayPostFuel(req,actor);
+      if (['E11','E25'].includes(req.body.type) && req.body.action==='Submit') req.body.hold=!mayPostFuel(req,actor);
       let writer=actor;
+      // Diesel charged to a transporter leaves a listed storage of a location this person issues diesel at.
+      if (req.body.type==='E25') {
+        if (req.body.action!=='Submit') throw Error('Diesel Chargeable Issue is saved directly. Press Save.');
+        const location=String(req.body.data?.location??'').trim(), storage=String(req.body.data?.storage??'').trim();
+        if (location&&!fuelLocations(actor).includes(location)) throw Error(location+' is not one of your locations. Select a listed location.');
+        if (location&&storage&&!fuelStorages(location).some(row=>row.code===storage)) throw Error('Storage location '+storage+' is not listed for '+location+' in the Storage Location Master. Select a listed bowser or tank.');
+      }
       // A Vehicle fuel issue on the Diesel Issue Register form is checked against the masters first.
       if(req.body.type==='E11' && isFuelIssueData('E11',req.body.data) && ['Submit','Save draft'].includes(req.body.action)) {
         if(!fuelForm(actor)) throw Error('Vehicle fuel issue is entered in the Bowser operator role. Open it from Workspace, New entry.');

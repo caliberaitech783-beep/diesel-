@@ -6,7 +6,7 @@ import { entrySites } from './entry-sites.mjs';
 import { canonicalSite } from '../pulse-masters/site-names.mjs';
 import { copyEntries } from './clear-sample-entries.mjs';
 
-const placeKey = { E11: 'location', E20: 'place', E22: 'location', E19: 'fromSite' };
+const placeKey = { E11: 'location', E25: 'location', E20: 'place', E22: 'location', E19: 'fromSite' };
 // Every other entry takes its site from what it is made from or from the site picked on its form, in routes.mjs: a schedule,
 // Material In and GRN from the purchase order, a bill from its GRN, a payment from its references, a voucher from its Location.
 export const filedByWriter = ['E1', 'E2', 'E3', 'E4', 'E7', 'E8', 'E9', 'E18', 'E21', 'E23', 'E24'];

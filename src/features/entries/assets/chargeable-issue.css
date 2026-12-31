@@ -1,0 +1,6 @@
+.ci-note{margin:6px 0 4px;font-size:13px;color:#4a5f73}
+.ci input[readonly]{background:#f3f6f9;color:#546a80}
+.ci p[data-ci-note]{color:#9a5b0b}
+html[data-theme=dark] .ci-note{color:#b9c8d8}
+html[data-theme=dark] .ci input[readonly]{background:#16243a;color:#b9c8d8}
+html[data-theme=dark] .ci p[data-ci-note]{color:#f0b85a}

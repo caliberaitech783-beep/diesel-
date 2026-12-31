@@ -59,6 +59,7 @@ export function internalTransferHeading(doc) {
 // The buttons a person may press on a transfer now, for the bar at the bottom of the page.
 export function transferButtons(actor, doc, editable) {
   const button = (value, label, kind = 'primary', extra = '') => `<button class="${kind}" type="submit" value="${value}"${extra}>${label}</button>`;
+  if (editable && doc.type === 'E25') return button('Submit', 'Save');
   if (editable) return button('Save draft', 'Save as Draft', 'secondary', ' formnovalidate') + button('Submit', doc.type === 'E19' ? 'Send Request' : doc.type === 'E22' ? 'Save Journal' : 'Post Transfer');
   if (doc.type !== 'E19') return '';
   if (doc.status === 'Requested' && mayDispatchTransfer(actor, doc) && transferGstProblem(doc.data.fromSite, doc.data.toSite)) return button('Reject request', 'Reject Request', 'secondary tr-danger');

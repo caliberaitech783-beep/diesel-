@@ -10,7 +10,7 @@ const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&a
 const json = value => JSON.stringify(value).replace(/</g, '\\u003c');
 // Each movement of the stock book: the module it comes from and the doctype it counts as.
 const kinds = {
-  Opening: ['Inventory opening', 'Opening'], GRN: ['GRN', 'Receipt'], 'Diesel Issue': ['Vehicle fuel issue', 'Issue'],
+  Opening: ['Inventory opening', 'Opening'], GRN: ['GRN', 'Receipt'], 'Diesel Issue': ['Vehicle fuel issue', 'Issue'], 'Chargeable Issue': ['Diesel Chargeable Issue', 'Issue'],
   'Internal Transfer Out': ['Internal Transfer', 'Transfer'], 'Internal Transfer In': ['Internal Transfer', 'Transfer'],
   'Inter Unit Transfer Out': ['Inter Unit Transfer', 'Transfer'], 'Inter Unit Transfer In': ['Inter Unit Transfer', 'Transfer'],
   'Stock Journal Increase': ['Stock Journal', 'Adjustment'], 'Stock Journal Decrease': ['Stock Journal', 'Adjustment'],

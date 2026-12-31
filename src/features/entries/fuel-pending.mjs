@@ -12,19 +12,21 @@ export const pendingPath = '/entries/fuel-issue/pending';
 
 // The waiting entries of these sites, oldest first, each with what the office should look at before posting it.
 export function pendingRows(docs, { sites, vehicles = [], today }) {
-  const waiting = docs.filter(doc => doc.type === 'E11' && doc.status === pendingPosting && sites.includes(doc.site));
+  const waiting = docs.filter(doc => ['E11', 'E25'].includes(doc.type) && doc.status === pendingPosting && sites.includes(doc.site));
   if (!waiting.length) return [];
   const fills = new Map(fuelFills(reportSource({ docs, sites, vehicles, today, storages: [] })).map(fill => [fill.id, fill]));
   return waiting.map(doc => {
     const d = doc.data, r = doc.result ?? {}, fill = fills.get(doc.id) ?? {}, cap = findVehicle(vehicles, d.vehicle)?.cap, had = r.lastKmr !== undefined || r.lastHmr !== undefined, checks = [];
-    if (d.kmr === undefined && d.hmr === undefined) checks.push('No reading');
+    // A chargeable issue has no meter: the office checks the transporter and the market rate.
+    if (doc.type === 'E25') checks.push('Chargeable · ' + d.party + ' @ ₹' + fmt(d.rate, 2));
+    else if (d.kmr === undefined && d.hmr === undefined) checks.push('No reading');
     else if (had && ((d.kmr !== undefined && r.lastKmr !== undefined && fill.km === null) || (d.hmr !== undefined && r.lastHmr !== undefined && fill.hr === null))) checks.push('Check reading');
     if (cap > 0 && d.litres > cap) checks.push('Above tank capacity (' + fmt(cap, 0) + ' L)');
     if (r.secondFill) checks.push('Filled earlier this shift (' + fmt(r.secondFill.earlierLitres) + ' L, ' + r.secondFill.earlier + ')');
     if (d.override) checks.push('Accepted: ' + d.override);
     let card = ''; try { card = JSON.parse(d.register ?? '{}').ref ?? ''; } catch { /* no card */ }
     return { id: doc.id, rev: doc.rev, number: formatIndentNumber(doc.number), day: doc.day, shift: d.shift ?? '', time: d.time ?? '', site: d.location ?? doc.site, vehicle: d.vehicle ?? '', driver: d.driver ?? '', kmr: d.kmr, hmr: d.hmr,
-      run: [r.runKm !== undefined ? fmt(r.runKm) + ' km' : '', r.runHr !== undefined ? fmt(r.runHr) + ' hr' : ''].filter(Boolean).join(' · ') || (had ? '—' : 'First reading'),
+      run: [r.runKm !== undefined ? fmt(r.runKm) + ' km' : '', r.runHr !== undefined ? fmt(r.runHr) + ' hr' : ''].filter(Boolean).join(' · ') || (had || doc.type === 'E25' ? '—' : 'First reading'),
       average: [r.kmPerLitre !== undefined ? fmt(r.kmPerLitre, 2) + ' km/L' : '', r.litresPerHour !== undefined ? fmt(r.litresPerHour, 2) + ' L/hr' : ''].filter(Boolean).join(' · ') || '—',
       storage: d.storage ?? '', litres: Number(d.litres) || 0, by: doc.createdBy ?? '', remarks: d.remarks ?? '', card, checks };
   }).sort((a, b) => a.day.localeCompare(b.day) || a.site.localeCompare(b.site) || b.shift.localeCompare(a.shift) || a.time.localeCompare(b.time));

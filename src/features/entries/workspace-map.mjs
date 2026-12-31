@@ -29,7 +29,7 @@ const purposes = {
   E4: 'Allocate tanker vehicle to a site', E6: 'Quality and quantity check of the tanker', E7: 'Gate entry and final receipt of diesel',
   E8: 'Book supplier bills against receipts', E9: 'Transporter freight bills', E23: 'Debit notes on a party against a freight advice, purchase bill or GRN', E13: 'Recover diesel issued to contractors', E21: 'Payment, receipt, journal and contra vouchers', E24: 'Vouchers keyed in by hand on any ledger; post when Dr equals Cr',
   E10A: 'Fill a bowser from the underground tank', E10B: 'Fill a bowser from the tank truck', E10C: 'Confirm the tank truck is empty',
-  E11: 'Diesel issued to a vehicle or machine', E12: 'Transfer diesel from one site to another', E14: 'Diesel bought at a retail pump',
+  E11: 'Diesel issued to a vehicle or machine', E25: 'Diesel charged to an outside transporter', E12: 'Transfer diesel from one site to another', E14: 'Diesel bought at a retail pump',
   E18: 'Record the tanker and invoice at the gate',
   E19: 'Request, dispatch and receive diesel between sites', E20: 'Move diesel between bowsers and tanks of a site', E22: 'Excess or shortage of diesel in storage locations',
   E15: 'Daily dip count against book stock', E16: 'Ask for a posted entry to be corrected', E17: 'Close the month for a site',
@@ -42,7 +42,7 @@ export const categories = [
   { id: 'receive', name: 'RECEIVE', icon: 'receive', about: 'Gate entry, inspection details and goods receipt', types: ['E18', 'E7'] },
   { id: 'stock', name: 'STOCK STORAGE MANAGEMENT', icon: 'stock', about: 'Movement of diesel between sites and storages', types: ['E19', 'E20', 'E22'],
     reports: [{ id: 'stock-statement', name: 'Stock Statement', href: '/entries/stock-statement', about: 'Opening, stock in, stock out and closing of a storage location' }] },
-  { id: 'vehicle-fuel', name: 'VEHICLE FUEL ENTRY', icon: 'fuel', about: 'Diesel issued to vehicles and equipment', types: ['E11'] },
+  { id: 'vehicle-fuel', name: 'VEHICLE FUEL ENTRY', icon: 'fuel', about: 'Diesel issued to vehicles and equipment', types: ['E11', 'E25'] },
   { id: 'accounts', name: 'ACCOUNTS & BILLING', icon: 'accounts', about: 'Supplier bills, freight bills, debit notes and vouchers', types: ['E8', 'E9', 'E23', 'E21', 'E24'] },
 ];
 export const categoryOf = type => categories.find(category => category.types.includes(type));
