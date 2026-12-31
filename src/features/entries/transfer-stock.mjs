@@ -1,6 +1,6 @@
 // Stock by storage location, as lots: each lot is the diesel of one GRN at that GRN's landed rate.
 // Inter Unit Transfer and Internal Transfer follow FIFO strictly: they take the oldest lot first, the lots they move keep
-// their GRN and rate, a storage's movements are booked in date order (fifoDateProblem), and what arrives on a receipt
+// their GRN and rate, a storage must have held the diesel on the date it goes out (transferDateProblem), and what arrives on a receipt
 // is the oldest of what was dispatched, so a shortage comes off the newest lot (receivedLots).
 import { canonicalSite } from '../pulse-masters/site-names.mjs';
 import { entrySites } from './entry-sites.mjs';
@@ -196,14 +196,15 @@ export function transferStock(all, { exclude, log } = {}) {
 export const lotsAt = (stock, site, storage) => stock[siteKey(site)]?.[storage] ?? [];
 export const available = lots => round(lots.reduce((sum, lot) => sum + lot.qty, 0));
 
-// FIFO is kept only if a storage's movements are booked in date order: a transfer dated before the last movement already
-// booked in or out of its storage would take lots that are not there yet, or that a later entry has already taken.
-// Undefined when the date is fine; otherwise the reason.
-export function fifoDateProblem(all, site, storage, day, exclude) {
-  const log = [];
+// A transfer may be dated before movements already booked, a GRN received later for one (owner, 31-12-2026), when its
+// storage held that much diesel at the end of that date and of every date since: the diesel was there, and no later entry
+// is left without stock. It still takes the oldest lots first. Undefined when the date is fine; otherwise the reason.
+export function transferDateProblem(all, site, storage, day, quantity, exclude) {
+  const log = [], dmy = value => value.split('-').reverse().join('-'), litres = value => value.toLocaleString('en-IN', { maximumFractionDigits: 2 }) + ' L';
   transferStock(all, { exclude, log });
-  const last = log.filter(move => move.site === siteKey(site) && move.storage === storage).reduce((latest, move) => !latest || move.date > latest.date ? move : latest, undefined);
-  if (!last || day >= last.date) return undefined;
-  const dmy = value => value.split('-').reverse().join('-');
-  return `Stock in ${storage} (${site}) last moved on ${dmy(last.date)} (${last.type} ${last.doc}). Stock is taken strictly first in, first out, so a transfer out of ${storage} cannot be dated before ${dmy(last.date)}. Date it ${dmy(last.date)} or later.`;
+  const moves = log.filter(move => move.site === siteKey(site) && move.storage === storage), heldOn = date => round(moves.reduce((sum, move) => move.date <= date ? sum + move.qty : sum, 0));
+  let least = { date: day, qty: heldOn(day) };
+  for (const date of [...new Set(moves.map(move => move.date).filter(date => date > day))].sort()) { const qty = heldOn(date); if (qty < least.qty) least = { date, qty }; }
+  if (quantity <= least.qty) return undefined;
+  return `${storage} (${site}) did not have enough diesel for a transfer dated ${dmy(day)}: ${litres(quantity)} is to go out but it held ${litres(Math.max(0, least.qty))} on ${dmy(least.date)}. Reduce the quantity or choose a later date.`;
 }

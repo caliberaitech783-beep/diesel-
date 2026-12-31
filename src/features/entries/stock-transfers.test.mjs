@@ -228,8 +228,8 @@ test('the request form offers To Sites with their GST No. so the browser can kee
   assert.match(page, /<option data-gst="27AAFCC6938B2ZP" data-office="CMPL Nagpur">Sasti OC<\/option>/);
 });
 
-test('transfers keep FIFO strictly: a storage is booked in date order and receipts take the oldest lots first', async () => {
-  const { receivedLots, allocateLots, fifoDateProblem } = await import('./transfer-stock.mjs');
+test('transfers keep FIFO strictly: a storage must have held the diesel on the date, and receipts take the oldest lots first', async () => {
+  const { receivedLots, allocateLots, transferDateProblem } = await import('./transfer-stock.mjs');
   const sent = [{ ref: 'G2', date: '2026-12-05', rate: 94, take: 2000 }, { ref: 'G1', date: '2026-12-01', rate: 92, take: 3000 }];
   assert.deepEqual(receivedLots(sent, 4000).map(lot => [lot.ref, lot.qty]), [['G1', 3000], ['G2', 1000]], 'the oldest lot arrives first');
   assert.deepEqual(receivedLots(sent, 5010).map(lot => [lot.ref, lot.qty]), [['G1', 3000], ['G2', 2010]], 'an excess goes on the newest lot');
@@ -240,14 +240,29 @@ test('transfers keep FIFO strictly: a storage is booked in date order and receip
   const yesterday = new Date(Date.parse(day) - 864e5).toISOString().slice(0, 10), before = new Date(Date.parse(day) - 2 * 864e5).toISOString().slice(0, 10);
   grn(db, 'Jayant', 'CMLL/GRN/JOC/26-27/00001', 'JCS 1', 3000, 92, before);
   grn(db, 'Jayant', 'CMLL/GRN/JOC/26-27/00002', 'JCS 1', 9000, 94, day);
-  assert.match(fifoDateProblem(entries.list('Jayant'), 'Jayant OC', 'JCS 1', yesterday), /Stock in JCS 1 \(Jayant OC\) last moved on .* \(GRN CMLL\/GRN\/JOC\/26-27\/00002\)\. Stock is taken strictly first in, first out/);
-  assert.equal(fifoDateProblem(entries.list('Jayant'), 'Jayant OC', 'JCS 1', day), undefined);
+  const problem = (when, litres) => transferDateProblem(entries.list('Jayant'), 'Jayant OC', 'JCS 1', when, litres);
+  assert.deepEqual([problem(yesterday, 3000), problem(day, 12000)], [undefined, undefined], 'a GRN received later does not stop an earlier transfer');
+  assert.match(problem(yesterday, 3000.01), /did not have enough diesel for a transfer dated .*it held 3,000 L on/);
   const id = randomUUID(), asker = store('Dudhichua OC'), sender = store('Jayant');
   let doc = entries.write(id, asker, { type: 'E19', action: 'Submit', day: before, rev: 0, data: request });
   assert.throws(() => entries.write(id, sender, { action: 'Dispatch transfer', rev: doc.rev, ...dispatch, dispatchDate: yesterday }),
-    /was not dispatched\. Stock in JCS 1 \(Jayant OC\) last moved on .*cannot be dated before/);
+    /was not dispatched\. JCS 1 \(Jayant OC\) did not have enough diesel for a transfer dated/);
   doc = entries.write(id, sender, { action: 'Dispatch transfer', rev: doc.rev, ...dispatch });
   assert.deepEqual(doc.result.dispatch.lots.map(lot => [lot.ref, lot.take]), [['CMLL/GRN/JOC/26-27/00001', 3000], ['CMLL/GRN/JOC/26-27/00002', 2000]]);
+  db.close();
+});
+
+test('an Internal Transfer dated before a later GRN is posted on its own date, and never leaves a later entry without stock', () => {
+  const db = openDieselDatabase(':memory:'), entries = createEntryStore(db), back = days => new Date(Date.parse(day) - days * 864e5).toISOString().slice(0, 10);
+  grn(db, 'Jayant', 'CMLL/GRN/JOC/26-27/00014', 'JCS 1', 10000, 117.75, back(3));
+  grn(db, 'Jayant', 'CMLL/GRN/JOC/26-27/00020', 'JCS 1', 35000, 118, back(1));
+  const move = (when, litres) => entries.write(randomUUID(), store('Jayant'), { type: 'E20', action: 'Submit', day: when, rev: 0, data: { place: 'Jayant OC', item: request.item, fromStorage: 'JCS 1', transferredBy: 'Asha', transfers: JSON.stringify([{ to: 'B13', litres }]) } });
+  const doc = move(back(2), 7000);
+  assert.deepEqual([doc.status, doc.day, doc.result.lots.map(lot => [lot.ref, lot.take, lot.rate])], ['Posted', back(2), [['CMLL/GRN/JOC/26-27/00014', 7000, 117.75]]]);
+  const log = []; transferStock(entries.list('Jayant'), { log });
+  assert.equal(log.filter(row => row.storage === 'JCS 1' && row.date <= back(2)).reduce((sum, row) => sum + row.qty, 0), 3000);
+  assert.throws(() => move(back(2), 3001), /JCS 1 \(Jayant OC\) did not have enough diesel for a transfer dated/);
+  assert.equal(move(back(1), 37000).status, 'Posted'); assert.throws(() => move(back(2), 1500), /it held 1,000 L on|Not enough stock/);
   db.close();
 });
 
