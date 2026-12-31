@@ -256,7 +256,7 @@ test('an Internal Transfer dated before a later GRN is posted on its own date, a
   const db = openDieselDatabase(':memory:'), entries = createEntryStore(db), back = days => new Date(Date.parse(day) - days * 864e5).toISOString().slice(0, 10);
   grn(db, 'Jayant', 'CMLL/GRN/JOC/26-27/00014', 'JCS 1', 10000, 117.75, back(3));
   grn(db, 'Jayant', 'CMLL/GRN/JOC/26-27/00020', 'JCS 1', 35000, 118, back(1));
-  const move = (when, litres) => entries.write(randomUUID(), store('Jayant'), { type: 'E20', action: 'Submit', day: when, rev: 0, data: { place: 'Jayant OC', item: request.item, fromStorage: 'JCS 1', employee: 'Asha', transfers: JSON.stringify([{ to: 'B13', litres }]) } });
+  const move = (when, litres) => entries.write(randomUUID(), store('Jayant'), { type: 'E20', action: 'Submit', day: when, rev: 0, data: { place: 'Jayant OC', item: request.item, fromStorage: 'JCS 1', transferredBy: 'Asha', transfers: JSON.stringify([{ to: 'B13', litres }]) } });
   const doc = move(back(2), 7000);
   assert.deepEqual([doc.status, doc.day, doc.result.lots.map(lot => [lot.ref, lot.take, lot.rate])], ['Posted', back(2), [['CMLL/GRN/JOC/26-27/00014', 7000, 117.75]]]);
   const log = []; transferStock(entries.list('Jayant'), { log });
