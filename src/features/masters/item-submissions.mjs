@@ -78,6 +78,45 @@ export async function openItemSubmissions(directory) {
     return {...record,...recordAccess(actor,slug,folder)};
   }
 
+  // Every page asks for several masters, and reading them is one trip to the file share for each saved record. The records
+  // read are kept, and read again behind the page once a minute; a save here reads them again before the next answer.
+  const shelf = new Map();
+  async function readSlug(slug) {
+    const found = [];
+    for (const folder of await slugDirectories({ id: '' }, slug)) {
+      let entries;
+      try { entries = await readdir(folder, { withFileTypes: true }); }
+      catch (error) { if (error.code === 'ENOENT' || error.code === 'ENOTDIR') continue; throw error; }
+      const names = entries.filter(entry => entry.isDirectory() && recordId.test(entry.name)).map(entry => entry.name);
+      for (let at = 0; at < names.length; at += 16) found.push(...(await Promise.all(names.slice(at, at + 16).map(async name => {
+        try { return { folder, name, text: await readFile(join(folder, name, 'record.json'), 'utf8') }; }
+        catch (error) { if (error.code === 'ENOENT') return null; throw error; }
+      }))).filter(Boolean));
+    }
+    return found;
+  }
+  function shelved(slug) {
+    let held = shelf.get(slug);
+    if (!held) { held = { at: Date.now(), rows: null }; held.rows = readSlug(slug); held.rows.catch(() => { if (shelf.get(slug) === held) shelf.delete(slug); }); shelf.set(slug, held); }
+    else if (Date.now() - held.at > 60_000) {
+      held.at = Date.now();
+      readSlug(slug).then(rows => { if (shelf.get(slug) === held) held.rows = Promise.resolve(rows); }).catch(() => { /* The records held stay in use. */ });
+    }
+    return held.rows;
+  }
+  async function shelfList(actor, slug, { search, limit, offset, includeDeleted = false }) {
+    const own = ownerDirectory(actor, slug), query = normalize(search), records = [], seen = new Set();
+    const rows = await shelved(slug);
+    for (const { folder, name, text } of [...rows.filter(row => row.folder === own), ...rows.filter(row => row.folder !== own)]) {
+      if (seen.has(name)) continue;
+      const record = current(JSON.parse(text));
+      seen.add(name);
+      if (!includeDeleted && record.status === 'deleted') continue;
+      if (normalize(record.code).includes(query) || normalize(record.name).includes(query)) records.push({...record,...recordAccess(actor,slug,folder)});
+    }
+    return records.sort((a, b) => a.code.localeCompare(b.code)).slice(offset, limit === undefined ? undefined : offset + limit);
+  }
+
   async function list(actor, slug, { search, limit, offset, includeDeleted = false }) {
     const query = normalize(search);
     const records = [], seen = new Set();
@@ -170,7 +209,7 @@ export async function openItemSubmissions(directory) {
       if (error.code === 'EEXIST') throw new MasterRecordError('Another save is in progress. Please try again.',409);
       throw error;
     }
-    try { return await operation(); } finally { await rmdir(lock); }
+    try { return await operation(); } finally { shelf.delete(slug); await rmdir(lock); }
   }
 
   async function uniqueCode(actor, slug, code, id) {
@@ -244,7 +283,7 @@ export async function openItemSubmissions(directory) {
     });
   }
 
-  return { get, list, attachment,
+  return { get, list: shelfList, attachment,
     create: (actor,slug,values,site) => locked(actor,slug,() => create(actor,slug,values,site)),
     update: (actor,slug,id,payload) => change(actor,slug,id,payload),
     delete: (actor,slug,id,payload) => change(actor,slug,id,payload,true),

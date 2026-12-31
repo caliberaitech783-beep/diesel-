@@ -29,9 +29,10 @@ export function createActivityStore(db, { every = 3000 } = {}) {
     try {
       const add = db.prepare('INSERT INTO activity_log(at,person,login,site,section,action,number,detail) VALUES(?,?,?,?,?,?,?,?)');
       // A line written while something else has the database open goes in with it.
-      const own = !db.isTransaction;
-      if (own) db.exec('BEGIN IMMEDIATE');
-      try { for (const line of lines) add.run(...line); if (own) db.exec('COMMIT'); } catch (error) { if (own) db.exec('ROLLBACK'); throw error; }
+      const own = !db.isTransaction, together = () => {
+        if (own) db.exec('BEGIN IMMEDIATE');
+        try { for (const line of lines) add.run(...line); if (own) db.exec('COMMIT'); } catch (error) { if (own) db.exec('ROLLBACK'); throw error; } };
+      if (own && db.quickReads) db.quickReads.quietly(together); else together();
     } catch (error) {
       console.error('The Activity Log could not be written just now:', error?.message ?? error);
       waiting = [...lines, ...waiting].slice(-5000);

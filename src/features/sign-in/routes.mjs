@@ -1,3 +1,4 @@
+import { laterWrites } from '../../data/quick-reads.mjs';
 import { createActivityStore } from '../activity-log/activity-store.mjs';
 import { registerRequestLog } from '../activity-log/request-log.mjs';
 import { createIdleWatch } from './idle-sign-out.mjs';
@@ -111,7 +112,9 @@ export function registerSignIn(app, { env, fetcher, itemSubmissions, entryReview
   });
   // Vehicles under breakdown in BDMS, read with the shared secret for the Vehicle Fuel Issue.
   setBreakdownReader(async () => (await pulse.request('breakdowns', {}, 8000))?.breakdowns ?? null);
-  const sessions = createSessionValidation({ validate: grant => pulse.request('validate', { grant }), memory: createSessionMemory(sharedMasterDb ?? siteMasterDb),
+  const later = production && (sharedMasterDb ?? siteMasterDb) ? laterWrites(sharedMasterDb ?? siteMasterDb) : undefined;
+  app.locals.flushLater = () => later?.flush();
+  const sessions = createSessionValidation({ validate: grant => pulse.request('validate', { grant }), memory: createSessionMemory(sharedMasterDb ?? siteMasterDb, { later }),
     // DIESEL_PAGE_CHECKS=every makes every page wait for Pulse again.
     ...(env.DIESEL_PAGE_CHECKS === 'every' ? { fresh: 0, recent: 0 } : {}) });
   const page = (response, status, data = {}) => response.status(status).type('html').send(signInPage(data));
@@ -133,7 +136,7 @@ export function registerSignIn(app, { env, fetcher, itemSubmissions, entryReview
 
   // Idle and new-tab locks require a fresh Diesel login. Only the explicit
   // sign-out button should also close MIS and other Caliber One applications.
-  const idle = createIdleWatch({ db: sharedMasterDb ?? siteMasterDb, ...(env.DIESEL_IDLE_MINUTES !== undefined ? { limit: Number(env.DIESEL_IDLE_MINUTES) * 60_000 } : {}) });
+  const idle = createIdleWatch({ db: sharedMasterDb ?? siteMasterDb, later, ...(env.DIESEL_IDLE_MINUTES !== undefined ? { limit: Number(env.DIESEL_IDLE_MINUTES) * 60_000 } : {}) });
   const background = new Set(['/entries/pending.json']);
   const seenRequests = new WeakMap();
   const endedInPulse = new Set();
@@ -185,7 +188,7 @@ export function registerSignIn(app, { env, fetcher, itemSubmissions, entryReview
     response.sendStatus(204);
   });
   // What people do is written to the Activity Log: see features/activity-log.
-  const activity = sharedMasterDb ? createActivityStore(sharedMasterDb) : null;
+  const activity = sharedMasterDb ? createActivityStore(sharedMasterDb, production ? { every: 15_000 } : {}) : null;
   if (activity) {
     registerRequestLog(app, { db: sharedMasterDb, activity, verifySession, origin: publicUrl.origin });
     app.locals.activity = activity;
