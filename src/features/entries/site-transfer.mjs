@@ -4,7 +4,7 @@ import { canonicalSite } from '../pulse-masters/site-names.mjs';
 import { entrySiteDirectory } from './entry-sites.mjs';
 import { formatIndentNumber } from './indent-details.mjs';
 import { transferGstProblem } from './transfer-gst.mjs';
-import { transferStock, lotsAt, takeLots, available, siteKey, fifoDateProblem, receivedLots, lotsValue } from './transfer-stock.mjs';
+import { transferStock, lotsAt, takeLots, available, siteKey, transferDateProblem, receivedLots, lotsValue } from './transfer-stock.mjs';
 
 const check = (test, message) => { if (!test) throw Error(message); };
 const round = value => Math.round((Number(value) + Number.EPSILON) * 10000) / 10000;
@@ -81,10 +81,10 @@ export const transferRules = {
     for (const [index, row] of rows.entries()) check(row.to !== d.fromStorage, 'Transfer To row ' + (index + 1) + ': ' + row.to + ' is also the From bowser / tanker. Choose a different one.');
     check(new Set(rows.map(row => row.to)).size === rows.length, 'The same bowser / tanker appears twice in Transfer To. Keep one row for each.');
     const total = round(rows.reduce((sum, row) => sum + row.litres, 0));
-    const order = fifoDateProblem(c.all, d.place, d.fromStorage, c.doc.day, c.doc.id);
-    check(!order, order);
     const lots = lotsAt(transferStock(c.all, { exclude: c.doc.id }), d.place, d.fromStorage), stock = available(lots);
     check(total <= stock, 'Not enough stock in ' + d.fromStorage + ': ' + litres(total) + ' is to be transferred but ' + litres(stock) + ' is available. Stock here is what GRNs and earlier transfers put into this storage.');
+    const early = transferDateProblem(c.all, d.place, d.fromStorage, c.doc.day, total, c.doc.id);
+    check(!early, early);
     const taken = takeLots(lots, total);
     return { litres: total, place: d.place, from: d.fromStorage, lots: taken.taken, value: taken.value, rate: taken.rate, approvals: [] };
   },
@@ -136,10 +136,10 @@ export function siteTransferStep({ doc, actor, body, action, all, files, today, 
     check(validDay(body.dispatchDate) && body.dispatchDate >= doc.day && body.dispatchDate <= today, 'Choose a Dispatch Date from the request date to today.');
     check(vehicleTypes.includes(body.vehicleType), 'Choose the Vehicle Type.');
     const storage = text(body.dispatchStorage, 'the Storage Location the diesel is taken from');
-    const order = fifoDateProblem(all, giver, storage, body.dispatchDate, doc.id);
-    check(!order, name + ' was not dispatched. ' + order);
     const lots = lotsAt(transferStock(all), giver, storage), stock = available(lots);
     check(qty <= stock, 'Not enough stock at ' + storage + ' (' + giver + '): ' + litres(qty) + ' is to be dispatched but ' + litres(stock) + ' is available. Stock here is what GRNs and earlier transfers put into this storage.');
+    const early = transferDateProblem(all, giver, storage, body.dispatchDate, qty, doc.id);
+    check(!early, name + ' was not dispatched. ' + early);
     const taken = takeLots(lots, qty);
     doc.result.dispatch = { decision: 'approve', qty, value: taken.value, rate: taken.rate, lots: taken.taken, storage, date: body.dispatchDate,
       employee: text(body.dispatchEmployee, 'the Employee who dispatches'), vehicleType: body.vehicleType, vehicleNo: text(body.vehicleNo, 'the Vehicle No.', 40).toUpperCase(),
