@@ -46,7 +46,7 @@ export function createApp({ env = process.env, fetcher = fetch, itemSubmissions,
         ...(app.locals.masterFile ? { masterFile: app.locals.masterFile } : {}),
         ...(app.locals.entriesRefiled !== undefined ? { entriesRefiled: app.locals.entriesRefiled } : {}),
         ...(app.locals.fuelIssueCleanup ? { fuelIssueCleanup: app.locals.fuelIssueCleanup } : {}),
-        ...(app.locals.backupState ? { backup: (({good,last,running})=>({ lastGood: good?.at ?? null, bytes: good?.bytes ?? 0, failed: Boolean(last && !last.ok), ...(last && !last.ok ? { why: last.note } : {}), running }))(app.locals.backupState()) } : {}),
+        ...(app.locals.backupState ? { backup: (({good,last,running})=>({ lastGood: good?.at ?? null, bytes: good?.bytes ?? 0, ...(good ? { note: good.note } : {}), failed: Boolean(last && !last.ok), ...(last && !last.ok ? { why: last.note } : {}), running }))(app.locals.backupState()) } : {}),
         ...(app.locals.entryLocationRun ? { entryLocationRun: app.locals.entryLocationRun } : {}),
       } : {}) });
   });
