@@ -909,7 +909,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
   }
   // What a correction changed, for the entry's history: "litres 100 → 90".
   const fuelChanges = (was,doc) => {
-    const shown=value=>value===undefined||value===''?'blank':String(value), names={vehicle:'vehicle',driver:'driver',kmr:'KMR',hmr:'HMR',storage:'bowser',litres:'litres',shift:'shift',location:'location',party:'transporter',rate:'market rate'};
+    const shown=value=>value===undefined||value===''?'blank':String(value), names={vehicle:'vehicle',driver:'driver',kmr:'KMR',hmr:'HMR',storage:'bowser',litres:'litres',shift:'shift',location:'location',party:'transporter',rate:'rate'};
     const changes=[...(was.day!==doc.day?['date '+was.day+' → '+doc.day]:[]),...Object.entries(names).filter(([key])=>shown(was.data[key])!==shown(doc.data[key])).map(([key,name])=>name+' '+shown(was.data[key])+' → '+shown(doc.data[key]))];
     return changes.length?' · Corrected: '+changes.join(', '):'';
   };

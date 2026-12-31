@@ -37,7 +37,8 @@ const lines = doc => doc.data.lines.map(line => [line.side, line.account, line.a
 test('diesel charged above our cost: the transporter is debited in full, stock credited at FIFO, the rest credited to FUEL CONSUMPTION', async t => {
   const { saved, get, save, vouchers, store } = await open(t);
   const form = await get('/new/E25');
-  for (const text of ['Diesel Chargeable Issue', 'CHARGEABLE CONSUMPTION', 'Transporter Name', 'Market Rate', 'chargeable-issue.js', party.replace(/&/g, '&amp;')]) assert.ok(form.includes(text), text);
+  for (const text of ['Diesel Chargeable Issue', 'CHARGEABLE CONSUMPTION', 'Transporter Name', 'Rate (₹/L)', 'chargeable-issue.js', party.replace(/&/g, '&amp;')]) assert.ok(form.includes(text), text);
+  assert.match(form, /name="location"[\s\S]*name="day"[\s\S]*name="documentType"[\s\S]*Diesel and Charge[\s\S]*name="storage"[\s\S]*name="litres"/); assert.doesNotMatch(form, /Market Rate/);
   assert.doesNotMatch(form, /name="(kmr|hmr|shift)"|value="Save draft"/);
   const made = await save(); assert.equal(made.code, 200, made.error);
   const doc = saved(made.id), [voucher] = vouchers();
