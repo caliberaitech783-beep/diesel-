@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 export const idleMinutes = 15;
 const hash = grant => createHash('sha256').update(String(grant)).digest('hex');
 
-export function createIdleWatch({ db, now = Date.now, limit = idleMinutes * 60_000 } = {}) {
+export function createIdleWatch({ db, now = Date.now, limit = idleMinutes * 60_000, later } = {}) {
   const seen = new Map(), cap = 4096;
   let read, write, prune;
   try {
@@ -24,7 +24,12 @@ export function createIdleWatch({ db, now = Date.now, limit = idleMinutes * 60_0
     if (row || !read) return row;
     try { const kept = read.get(hash(grant)); return kept ? keep(grant, { at: Math.abs(kept.at), ended: kept.at < 0, saved: Math.abs(kept.at) }) : undefined; } catch { return undefined; }
   };
-  const save = (grant, row) => { try { write?.run(hash(grant), row.ended ? -row.at : row.at); row.saved = row.at; prune?.run(now() - 864e5); } catch { /* The count in memory stands. */ } };
+  const save = (grant, row) => {
+    const write_ = () => { try { write?.run(hash(grant), row.ended ? -row.at : row.at); prune?.run(now() - 864e5); } catch { /* The count in memory stands. */ } };
+    row.saved = row.at;
+    // The end of a sign-in is written at once; a time of last use can wait for the others.
+    if (later && !row.ended) later.put('used:' + hash(grant), write_); else { later?.drop('used:' + hash(grant)); write_(); }
+  };
   return {
     known: grant => Boolean(get(grant)),
     expired(grant) { const row = get(grant); return Boolean(row) && (row.ended || (limit > 0 && now() - row.at > limit)); },

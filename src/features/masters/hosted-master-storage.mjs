@@ -1,3 +1,4 @@
+import { quickReads } from '../../data/quick-reads.mjs';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -10,7 +11,7 @@ export function openHostedMasterDatabase(path) {
   try {
     db.exec('PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000; PRAGMA journal_mode = DELETE');
     createMasterStore(db,recordMasters);
-    return db;
+    return quickReads(db);
   } catch (error) {
     db.close();
     throw error;

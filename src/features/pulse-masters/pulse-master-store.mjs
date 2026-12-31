@@ -2,7 +2,14 @@ import { pulseMaster, pulseMasters } from './pulse-master-catalog.mjs';
 
 const keyOf = (master, record) => String(record[master.columns[0][0]] ?? '').trim().toLowerCase();
 
+// When the copy was last confirmed, and each master's records already read, per database. The records are written again
+// only when Pulse sends something different: writing the whole copy every few minutes held every page up.
+const known = new WeakMap();
+
 export function createPulseMasterStore(db) {
+  if (!known.has(db)) known.set(db, { synced: new Map(), parsed: new Map() });
+  const { synced, parsed } = known.get(db);
+  const recordsOf = (slug, text) => { const held = parsed.get(slug); if (held?.text === text) return held.records; const records = JSON.parse(text); parsed.set(slug, { text, records }); return records; };
   db.exec(`CREATE TABLE IF NOT EXISTS pulse_master_copies (
     master TEXT PRIMARY KEY, records TEXT NOT NULL, synced_at TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS pulse_master_additions (
@@ -36,10 +43,13 @@ export function createPulseMasterStore(db) {
   }
   return {
     replace(copy, syncedAt) {
+      const changed = pulseMasters.map(({ slug }) => [slug, JSON.stringify(copy[slug] ?? [])]).filter(([slug, text]) => read.get(slug)?.records !== text);
+      if (!changed.length) { for (const { slug } of pulseMasters) synced.set(slug, syncedAt); return; }
       db.exec('BEGIN IMMEDIATE');
       try {
-        for (const { slug } of pulseMasters) save.run(slug, JSON.stringify(copy[slug] ?? []), syncedAt);
+        for (const [slug, text] of changed) save.run(slug, text, syncedAt);
         db.exec('COMMIT');
+        for (const { slug } of pulseMasters) synced.set(slug, syncedAt);
       } catch (error) {
         db.exec('ROLLBACK');
         throw error;
@@ -47,10 +57,10 @@ export function createPulseMasterStore(db) {
     },
     read(slug) {
       const row = read.get(slug), master = pulseMaster(slug);
-      const records = row ? JSON.parse(row.records) : [];
+      const records = row ? recordsOf(slug, row.records) : [];
       const fromPulse = new Set(master ? records.map(record => keyOf(master, record)) : []);
       const extra = master ? added(slug).filter(record => !fromPulse.has(keyOf(master, record))) : [];
-      return { records: [...records, ...extra], syncedAt: row?.synced_at ?? null };
+      return { records: [...records, ...extra], syncedAt: row ? synced.get(slug) ?? row.synced_at : null };
     },
     add,
     remove: (slug, id) => db.prepare('DELETE FROM pulse_master_additions WHERE master=? AND id=?').run(slug, id).changes > 0,

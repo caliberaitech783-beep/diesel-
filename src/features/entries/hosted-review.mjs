@@ -1,3 +1,4 @@
+import { quickReads } from '../../data/quick-reads.mjs';
 import { companyBanks } from '../payment-advice/company-banks.mjs';
 import { refreshLiveMasters } from './live-masters.mjs';
 import { createHash } from 'node:crypto';
@@ -259,6 +260,7 @@ export function registerHostedReview(app, { directory, activity, publicOrigin, g
     const db = new DatabaseSync(join(directory,owner+'.sqlite'));
     try {
       db.exec('PRAGMA busy_timeout=5000');
+      quickReads(db);
       // A workspace starts empty: no sample entry is ever added, so an emptied one stays empty after a restart.
       if (trial) { createEntryStore(db); gatherPrivateTrials(db,directory); }
       const stock = siteStock && !trial ? siteEntryWorkspace(db,siteMasterDb) : {};

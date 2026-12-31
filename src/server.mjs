@@ -109,7 +109,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     app.locals.backupState=nightly.state;
     // The changes the masters already keep join the Activity Log once, a minute after the start.
     if (itemSubmissions) setTimeout(()=>{ app.locals.activity?.importMasters(items).then(count=>count&&console.log('Activity Log: '+count+' earlier master changes brought in.')).catch(error=>console.error('Earlier master changes could not be brought in:',error)); },60_000).unref();
-    for (const signal of ['SIGTERM','SIGINT']) process.once(signal,()=>{ app.locals.activity?.flush(); process.exit(0); });
+    for (const signal of ['SIGTERM','SIGINT']) process.once(signal,()=>{ app.locals.activity?.flush(); app.locals.flushLater?.(); process.exit(0); });
   }
   const server=app
     .listen(port, '0.0.0.0', () => console.log(`Diesel listening on port ${port}`));

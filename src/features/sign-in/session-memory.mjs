@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 
 const key = grant => createHash('sha256').update(String(grant)).digest('hex');
 
-export function createSessionMemory(db, { now = Date.now } = {}) {
+export function createSessionMemory(db, { now = Date.now, later } = {}) {
   if (!db) return undefined;
   db.exec('CREATE TABLE IF NOT EXISTS sign_in_confirmations(grant_hash TEXT PRIMARY KEY, at INTEGER NOT NULL, result TEXT NOT NULL)');
   const read = db.prepare('SELECT at, result FROM sign_in_confirmations WHERE grant_hash=?');
@@ -13,7 +13,10 @@ export function createSessionMemory(db, { now = Date.now } = {}) {
   const prune = db.prepare('DELETE FROM sign_in_confirmations WHERE at < ?');
   return {
     get(grant) { const row = read.get(key(grant)); return row ? { at: row.at, result: JSON.parse(row.result) } : undefined; },
-    set(grant, { result, at }) { write.run(key(grant), at, JSON.stringify(result)); prune.run(now() - 864e5); },
-    delete(grant) { drop.run(key(grant)); },
+    set(grant, { result, at }) {
+      const save = () => { write.run(key(grant), at, JSON.stringify(result)); prune.run(now() - 864e5); };
+      if (later) later.put('seen:' + key(grant), save); else save();
+    },
+    delete(grant) { later?.drop('seen:' + key(grant)); drop.run(key(grant)); },
   };
 }
