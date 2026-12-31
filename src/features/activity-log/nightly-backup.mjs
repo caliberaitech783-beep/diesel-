@@ -28,14 +28,17 @@ const checkCopy = path => new Promise((resolve, reject) => {
 // sources: { databases: [{ name, db }], folders: [{ name, path }] }
 export async function makeBackup({ directory, databases = [], folders = [], now = new Date() }) {
   const { day, month } = india(now), work = await mkdtemp(join(tmpdir(), 'diesel-backup-')), part = join(directory, 'daily', '.making-' + day);
+  // Named in the reason when a step fails.
+  let step = 'folder';
   try {
     await rm(part, { recursive: true, force: true }); await mkdir(part, { recursive: true, mode: 0o700 });
     let bytes = 0;
     const room = await statfs(directory).then(disk => disk.bavail * disk.bsize).catch(() => Infinity);
     for (const { name, db } of databases) {
       const copy = join(work, name + '.sqlite'), packed = copy + '.gz';
+      step = name + ' copy';
       await backup(db, copy, { rate: 256 });
-      await checkCopy(copy);
+      step = name + ' check'; await checkCopy(copy); step = name + ' saving';
       await pipeline(createReadStream(copy), createGzip({ level: 6 }), createWriteStream(packed));
       const size = (await stat(packed)).size;
       if (room < (bytes + size) * 3) throw Error('the server’s disk is nearly full');
@@ -44,13 +47,16 @@ export async function makeBackup({ directory, databases = [], folders = [], now 
     }
     for (const { name, path } of folders) {
       const packed = join(work, name + '.tar.gz');
-      await run('tar', ['-czf', packed, '-C', dirname(path), basename(path)], { maxBuffer: 1e7 });
+      step = name + ' copy';
+      // tar ends with 1 when a file changed while it was read: the copy is still whole, so that is no failure.
+      await run('tar', ['-czf', packed, '-C', dirname(path), basename(path)], { maxBuffer: 1e7 }).catch(error => { if (error.code !== 1) throw error; });
+      step = name + ' saving';
       const size = (await stat(packed)).size;
       if (room < (bytes + size) * 3) throw Error('the server’s disk is nearly full');
       await copyFile(packed, join(part, basename(packed))); bytes += size;
     }
     const daily = join(directory, 'daily', day), monthly = join(directory, 'monthly', month);
-    await rm(daily, { recursive: true, force: true }); await rename(part, daily);
+    step = 'finishing'; await rm(daily, { recursive: true, force: true }); await rename(part, daily);
     if (!await stat(monthly).catch(() => null)) {
       await mkdir(monthly + '.part', { recursive: true, mode: 0o700 });
       for (const file of await readdir(daily)) await link(join(daily, file), join(monthly + '.part', file)).catch(() => copyFile(join(daily, file), join(monthly + '.part', file)));
@@ -61,11 +67,11 @@ export async function makeBackup({ directory, databases = [], folders = [], now 
       for (const old of names.slice(most)) await rm(join(directory, kind, old), { recursive: true, force: true });
     }
     return { day, bytes, files: databases.length + folders.length };
-  } catch (error) { await rm(part, { recursive: true, force: true }).catch(() => {}); throw error; }
+  } catch (error) { error.message = step + ': ' + error.message; await rm(part, { recursive: true, force: true }).catch(() => {}); throw error; }
   finally { await rm(work, { recursive: true, force: true }).catch(() => {}); }
 }
 
-export function startNightlyBackup({ db, directory, sources, alert = async () => {}, now = () => new Date(), first = 180_000, every = 1_800_000 }) {
+export function startNightlyBackup({ db, directory, sources, alert = async () => {}, now = () => new Date(), first = 90_000, every = 1_800_000 }) {
   db.exec('CREATE TABLE IF NOT EXISTS backup_runs(seq INTEGER PRIMARY KEY AUTOINCREMENT, day TEXT NOT NULL, at TEXT NOT NULL, ok INTEGER NOT NULL, bytes INTEGER NOT NULL, note TEXT NOT NULL)');
   let running = false;
   const last = ok => db.prepare('SELECT day,at,ok,bytes,note FROM backup_runs ' + (ok ? 'WHERE ok=1 ' : '') + 'ORDER BY seq DESC LIMIT 1').get() ?? null;
