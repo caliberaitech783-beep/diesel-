@@ -79,8 +79,10 @@ function gatherPrivateTrials(db, directory) {
   }
 }
 
-export function registerHostedReview(app, { directory, publicOrigin, getProfile, startSignIn, assigned = false, siteMasterDb, approvalOptions, readEmployees, readDieselRates, readSupplierDepots, readTaxRules, readSavedMaster, readAccounts, readFleet, indentApproval, orderApproval, otpApprovals, transferApprovers, isAdmin }) {
-  const routers = new Map();
+export function registerHostedReview(app, { directory, activity, publicOrigin, getProfile, startSignIn, assigned = false, siteMasterDb, approvalOptions, readEmployees, readDieselRates, readSupplierDepots, readTaxRules, readSavedMaster, readAccounts, readFleet, indentApproval, orderApproval, otpApprovals, transferApprovers, isAdmin }) {
+  const routers = new Map(), opened = new Map();
+  // The number of an entry, for the Activity Log.
+  app.locals.entryNumber = id => { for (const router of routers.values()) { const doc = router.store.entry(id); if (doc) return doc.number ?? ''; } return ''; };
   const secure = new URL(publicOrigin).protocol === 'https:';
   const siteStock = Boolean(siteMasterDb);
   const cookie = (secure ? '__Host-' : '') + (siteStock ? 'diesel_stock_assignment' : assigned ? 'diesel_entry_assignment' : 'diesel_review_context');
@@ -260,15 +262,15 @@ export function registerHostedReview(app, { directory, publicOrigin, getProfile,
       // A workspace starts empty: no sample entry is ever added, so an emptied one stays empty after a restart.
       if (trial) { createEntryStore(db); gatherPrivateTrials(db,directory); }
       const stock = siteStock && !trial ? siteEntryWorkspace(db,siteMasterDb) : {};
-      router = createEntriesRouter(db,trial ? {hosted:true,indentApproval,orderApproval,transferApprovers,otpApprovals,treasuryPeople:true} : {hosted:true,assigned,...stock,approvalOptions,indentApproval,orderApproval,transferApprovers,otpApprovals,treasuryPeople:true});
+      router = createEntriesRouter(db,trial ? {hosted:true,indentApproval,orderApproval,transferApprovers,otpApprovals,treasuryPeople:true,activity,backupState:()=>app.locals.backupState?.()??null} : {hosted:true,assigned,...stock,activity,backupState:()=>app.locals.backupState?.()??null,approvalOptions,indentApproval,orderApproval,transferApprovers,otpApprovals,treasuryPeople:true});
       // A clean-up that fails leaves every page working; the reason goes to the server log and it is tried at the next start.
       if (owner==='site-stock' || owner==='assigned-pilot') {
         try { app.locals.fuelIssueCleanup=clearFuelIssuesOnce(db,router.store); }
         catch (error) { app.locals.fuelIssueCleanup={failed:true}; console.error('Vehicle fuel issue clean-up did not finish:',error); }
       }
       if (trial) try { const moved=refileOnce(db); if (moved!==null) app.locals.entriesRefiled=moved; } catch (error) { console.error('Entries could not be moved to the site on their form:',error); }
-      routers.set(owner,router);
-      server?.once('close',()=>{routers.delete(owner);db.close();});
+      routers.set(owner,router); opened.set(owner,db);
+      server?.once('close',()=>{routers.delete(owner);opened.delete(owner);db.close();});
     } catch (error) { db.close();throw error; }
     return router;
   }
@@ -279,5 +281,6 @@ export function registerHostedReview(app, { directory, publicOrigin, getProfile,
   // The health check after a release opens the live workspace, so the clean-up is done and counted there and then.
   if (siteStock) app.locals.openLiveEntries=server=>{ routerFor(sharedTrial,true,server); routerFor('site-stock',false,server); };
   // The live records (the site stock workspace, or the assigned pilot), for the Telegram summaries. None in a personal review.
-  return { liveStore: () => { const owner = siteStock ? 'site-stock' : assigned ? 'assigned-pilot' : null; return owner ? routerFor(owner, false).store : null; } };
+  return { databases: () => { for (const [owner, trial] of siteStock ? [[sharedTrial, true], ['site-stock', false]] : []) routerFor(owner, trial); return [...opened].map(([name, db]) => ({ name, db })); },
+    liveStore: () => { const owner = siteStock ? 'site-stock' : assigned ? 'assigned-pilot' : null; return owner ? routerFor(owner, false).store : null; } };
 }

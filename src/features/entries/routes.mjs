@@ -46,9 +46,9 @@ import { OpeningError } from './inventory-opening.mjs';
 import { fileURLToPath } from 'node:url';
 import { entryAssets } from './entry-assets.mjs';
 import { byId } from './catalog.mjs';
-import { sampleEntrySummary, clearSampleEntries } from './clear-sample-entries.mjs';
-import { clearSampleEntriesPage } from './clear-sample-entries-page.mjs';
-import { bulkDeleteRoute } from './bulk-delete.mjs';
+import { activityReport } from '../activity-log/activity-report.mjs';
+import { deletedListPage, deletedViewPage, deletedPath } from '../activity-log/deleted-entries-page.mjs';
+import { bulkDeleteRoute, deleteReason } from './bulk-delete.mjs';
 import { entryRole } from './review-masters.mjs';
 import { createEntryStore } from './entry-store.mjs';
 import { registerPage,detailPage,approvalsPage,alertsPage,roleHomePage } from './entry-page.mjs';
@@ -94,7 +94,7 @@ export function registerEntries(app,masterDb,siteDb) {
   app.use('/entries',createEntriesRouter(siteDb??masterDb,options));
 }
 
-export function createEntriesRouter(db, { hosted = false, assigned = false, policyFor = () => entryPolicy(),siteFor,opening,mastersFor,calendarFor,approvalOptions,indentApproval,orderApproval,transferApprovers,otpApprovals = {},treasuryPeople = false,invoiceAi = createInvoiceAi(),stockCardAi = createStockCardAi(),readFleet } = {}) {
+export function createEntriesRouter(db, { hosted = false, assigned = false, policyFor = () => entryPolicy(),siteFor,opening,mastersFor,calendarFor,approvalOptions,indentApproval,orderApproval,transferApprovers,otpApprovals = {},treasuryPeople = false,activity,backupState = () => null,invoiceAi = createInvoiceAi(),stockCardAi = createStockCardAi(),readFleet } = {}) {
   // The Pulse usernames that approve an Inter Unit Transfer for a site; none when no list is kept.
   const approverLogins=site=>transferApprovers?.logins(site)??[];
   const paymentApproval=otpApprovals.payment, grnApproval=otpApprovals.grn, transferOtp=otpApprovals.transfer;
@@ -109,6 +109,8 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
   const allowedType = type => Object.hasOwn(byId,type)
     && (opening ? siteEntryTypes.includes(type) : !assigned || pilotEntry(type));
   const router=express.Router();
+  // Every step saved while this person's request runs carries their login.
+  router.use((req,_res,next)=>store.actingAs(req.dieselActor?.login,next));
   registerPaymentAdvice(router,{store,enabled:allowedType('E3')});
   const enforceVisibility = Boolean(assigned && opening);
   const treasuryDocs = ['E3','E21','E24'];
@@ -350,6 +352,24 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
   router.get('/inventory-opening',(req,res)=>res.send(inventoryOpeningPage(req.dieselActor,store.openings.list())));
   // Report Stock Movement Dump: every stock movement, filtered by company, item, date and doctype.
   router.get('/reports',(req,res)=>res.send(reportsPage(req.dieselActor)));
+  // The Activity Log and the Deleted Entries are for Diesel administrators alone.
+  const auditor=req=>req.dieselActor?.admin===true;
+  router.get('/report/activity-log',(req,res,next)=>{
+    if (!auditor(req)) return recordNotice(res,403,'The Activity Log was not opened: only a Diesel administrator may see it.');
+    try { res.send(dieselReportPage(req.dieselActor,activityReport,{today:new Date(Date.now()+19800000).toISOString().slice(0,10),store,activity},req.query)); } catch (error) { next(error); }
+  });
+  router.use('/deleted-entries',(req,res,next)=>auditor(req)?next():recordNotice(res,403,'Deleted Entries was not opened: only a Diesel administrator may see it.'));
+  const numbered=value=>{ const doc=typeof value==='string'&&/^[a-f0-9-]{36}$/.test(value)?store.entry(value):undefined; return doc?.number?formatIndentNumber(doc.number):value; };
+  router.get('/deleted-entries',(req,res)=>res.send(deletedListPage(req.dieselActor,store.deletedEntries(),{backup:backupState(),said:req.query.restored?'Restored as a draft: '+String(req.query.restored).slice(0,80)+'.':''})));
+  router.get('/deleted-entries/:seq',(req,res)=>{ const row=store.deletedEntry(Number(req.params.seq)); row?res.send(deletedViewPage(req.dieselActor,row,{named:numbered})):res.sendStatus(404); });
+  router.get('/deleted-entries/:seq/file/:id',(req,res)=>{ const file=store.deletedFile(Number(req.params.seq),req.params.id); file?res.attachment(file.name).type(file.mime).send(Buffer.from(file.bytes)):res.sendStatus(404); });
+  router.post('/deleted-entries/:seq/restore',express.urlencoded({extended:false,limit:'2kb'}),(req,res)=>{
+    const a=req.dieselActor, seq=Number(req.params.seq), row=store.deletedEntry(seq);
+    if (!row) return res.sendStatus(404);
+    if (req.body?.actor!==(a.actionContext??a.id)) return res.status(403).send(deletedViewPage(a,row,{named:numbered,error:'This page was opened under another site or role. Open it again.'}));
+    try { const doc=store.restoreDeleted(seq,a); res.redirect(303,deletedPath+'?restored='+encodeURIComponent((byId[doc.type]?.name??'Entry')+' '+(doc.number?formatIndentNumber(doc.number):'(draft)'))); }
+    catch (error) { res.status(422).send(deletedViewPage(a,store.deletedEntry(seq),{named:numbered,error:error.message})); }
+  });
   // The reports of diesel-reports/: one page for all, filled from the saved entries of the sites this person may open.
   router.get('/report/:id',async (req,res,next)=>{
     const report=reportById(req.params.id), a=req.dieselActor;
@@ -384,21 +404,6 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
   // Ledger of an account from the vouchers of the sites this person may open. It follows the Voucher register's rule:
   // where entries are assigned by role, only those who see vouchers may open it; everyone else who sees vouchers may.
   // The Ledger moved to Reports as the Account Ledger; old links open it with the same account and dates.
-  // Clear sample entries before going live: Diesel administrators only; a backup is saved first; masters stay.
-  const clearPage=(req,res,status,extra)=>res.status(status).send(shellPage('Clear sample entries',req.dieselActor,'','/entries/workspace',clearSampleEntriesPage(sampleEntrySummary(db),extra)));
-  const mayClear=req=>req.dieselActor?.admin===true||(!hosted&&!req.dieselActor?.hosted);
-  router.get('/admin/clear-sample-entries',(req,res)=>{
-    if (!mayClear(req)) return recordNotice(res,403,'Clear sample entries was not opened: only a Diesel administrator may clear entries. Ask the Diesel administrator to do it.');
-    clearPage(req,res,200);
-  });
-  router.post('/admin/clear-sample-entries',express.urlencoded({extended:false,limit:'2kb'}),(req,res)=>{
-    if (!mayClear(req)) return recordNotice(res,403,'Nothing was cleared: only a Diesel administrator may clear entries. Ask the Diesel administrator to do it.');
-    let done;
-    try { done=clearSampleEntries(db,{confirm:req.body?.confirm}); }
-    catch (error) { return clearPage(req,res,400,{error:error.message}); }
-    console.log('Diesel sample entries cleared by '+(req.dieselActor.login??req.dieselActor.name??'an administrator')+': '+done.removed.entries+' entries; backup '+done.backup);
-    clearPage(req,res,200,{done});
-  });
   router.get('/account-ledger',(req,res)=>{
     const actor=req.dieselActor;
     const every=reportViewer(actor);
@@ -914,7 +919,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     try {
       withApproval([doc],a);
       if (['E19','E20','E22'].includes(doc.type)) a.transferStock=store.transferStock(doc.id);
-      if (req.query.edit==='1'&&mayEditChargeable(req,doc,a)) { doc={...doc,editing:true}; a.chargeable=chargeableData(a,doc.id); }
+      if ((req.query.edit==='1'||doc.status==='Draft')&&mayEditChargeable(req,doc,a)) { doc={...doc,editing:true}; a.chargeable=chargeableData(a,doc.id); }
       if (doc.type==='E8') a.supplierBills=supplierBillChoices(a,site=>store.list(site),{recordId:doc.id,savedGrn:doc.data.grn,orderOf:store.entry});a.orderOf=store.entry;
       if (doc.type==='E9'&&doc.data.location!==undefined) a.freightTrips=freightAdviceChoices(a,site=>store.list(site),{recordId:doc.id});
       if (['E21','E24'].includes(doc.type)) a.voucherChoices=voucherChoices(a,site=>store.list(site));
@@ -1074,7 +1079,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     if (!doc) return res.status(404).json({error:'This debit note or freight advice is no longer there. It may already have been deleted. Refresh the list.'});
     try {
       const writer=paymentActor(actor,doc.site)??actor;
-      store.removeFreightAdvice(doc.id,writer,{admin:actor.admin===true});
+      store.removeFreightAdvice(doc.id,writer,{admin:actor.admin===true,reason:()=>deleteReason(req.body)});
       res.json({url:'/entries/type/E9'});
     } catch (e) { res.status(422).json({error:e.message}); }
   });
@@ -1095,7 +1100,7 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     const writer={...actor,site:where.site,...(actor.id===actor.site+'-'+actor.profile?{homeId:where.site+'-'+actor.profile}:{})};
     try {
       if (step==='delete') {
-        store.remove(req.params.id,writer,{admin:actor.admin===true});
+        store.remove(req.params.id,writer,{admin:actor.admin===true,reason:()=>deleteReason(req.body)});
         return res.json({url:'/entries/type/'+where.type,message:'Deleted.'});
       }
       const doc=store.read(req.params.id,where.site,writer);

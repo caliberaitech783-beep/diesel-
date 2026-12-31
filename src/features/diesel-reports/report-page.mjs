@@ -43,7 +43,7 @@ export function dieselReportPage(actor, report, source, query = {}) {
     if (column.type === 'doc') return row[column.id] ? `<a href="/entries/record/${esc(row[column.id])}">${esc(value)}</a>` : esc(value);
     return esc(value);
   };
-  const cls = (column, row) => [isNumber(column) ? 'r' : '', column.flag && row?.note ? 'dr-flag' : '', isNumber(column) && row && Number(row[column.key]) < 0 ? 'neg' : '', column.edge ? 'dr-edge' : ''].filter(Boolean).join(' ');
+  const cls = (column, row) => [isNumber(column) ? 'r' : '', column.flag && row?.note ? 'dr-flag' : '', isNumber(column) && row && Number(row[column.key]) < 0 ? 'neg' : '', column.edge ? 'dr-edge' : '', column.wrap ? 'dr-wrap' : ''].filter(Boolean).join(' ');
   // Columns under a shared heading (Morning, Evening, Full day) get a second heading row.
   const groups = []; for (const column of columns) { const last = groups.at(-1); if (column.group && last?.name === column.group) last.list.push(column); else groups.push({ name: column.group ?? '', list: [column] }); }
   for (const item of groups) if (item.name) item.list[0].edge = true;

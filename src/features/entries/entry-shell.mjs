@@ -13,7 +13,7 @@ export const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({
 export const option = (value, label, selected) =>
   `<option value="${esc(value)}"${selected ? ' selected' : ''}>${esc(label)}</option>`;
 const groups = ['Buy', 'Receive', 'Store and issue', 'Money', 'Control'];
-const sections = { workspace: 'Workspace', dashboard: 'Dashboard', 'stock-statement': 'Stock Statement', 'inventory-opening': 'Inventory opening', 'stock-movement-dump': 'Stock Movement Dump', reports: 'Reports', 'diesel-report': 'Report', 'payment-advice-report': 'Payment Advice Report', 'account-ledger': 'Account Ledger', ledger: 'Ledger', approvals: 'My approvals', alerts: 'My alerts', home: 'My work',
+const sections = { workspace: 'Workspace', dashboard: 'Dashboard', 'stock-statement': 'Stock Statement', 'inventory-opening': 'Inventory opening', 'stock-movement-dump': 'Stock Movement Dump', reports: 'Reports', 'diesel-report': 'Report', 'deleted-entries': 'Deleted Entries', 'payment-advice-report': 'Payment Advice Report', 'account-ledger': 'Account Ledger', ledger: 'Ledger', approvals: 'My approvals', alerts: 'My alerts', home: 'My work',
   'opening-stock': 'Opening stock' };
 
 // The page path, as the Diesel Department prototype shows it: Home › Diesel Workspace › BUY › Purchase Order.
@@ -35,6 +35,7 @@ export function crumbs(active, back, title = '') {
   else if (active === 'reports') steps.push(['Reports']);
   else if (active === 'payment-advice-report') steps.push(['Reports', '/entries/reports'], ['Payment Advice Report']);
   else if (active === 'diesel-report') steps.push(['Reports', '/entries/reports'], [title || 'Report']);
+  else if (active === 'deleted-entries') steps.push(['Reports', '/entries/reports'], ['Deleted Entries']);
   else if (active === 'account-ledger') steps.push(['Reports', '/entries/reports'], ['Account Ledger']);
   else if (active === 'ledger') steps.push(workspace, ['Ledger']);
   else if (active) steps.push([sections[active] ?? active]);
@@ -67,7 +68,7 @@ function navigation(active, actor) {
     <a class="nav-main" href="/entries/inventory-opening" ${active === 'inventory-opening' ? 'aria-current="page"' : ''}>${icons.stock}Inventory opening</a>
     ${masters ? `<a class="nav-main" href="/master-data">${icons.masters}Master Data</a>` : ''}
     ${masters && hosted ? `<a class="nav-main" href="/master-insights">${icons.control}Data overview</a>` : ''}
-    <a class="nav-main" href="/entries/reports" ${['reports', 'diesel-report', 'stock-movement-dump', 'payment-advice-report', 'account-ledger'].includes(active) ? 'aria-current="page"' : ''}>${icons.stock}Reports</a>
+    <a class="nav-main" href="/entries/reports" ${['reports', 'diesel-report', 'stock-movement-dump', 'payment-advice-report', 'account-ledger', 'deleted-entries'].includes(active) ? 'aria-current="page"' : ''}>${icons.stock}Reports</a>
     ${masters && hosted ? `
     <p class="rail-label">Approvers &amp; Telegram</p><a class="nav-home" href="/indent-approvers">Indent approvers</a><a class="nav-home" href="/po-approvers">PO approvers</a><a class="nav-home" href="/payment-approvers">Payment approvers</a><a class="nav-home" href="/grn-approvers">GRN approvers</a><a class="nav-home" href="/iut-approvers">IUT approvers</a><a class="nav-home" href="/summary-recipients">Summary recipients</a><a class="nav-home" href="/payment-groups">Payment groups</a>` : ''}`;
   const fullMenu = `${masters ? `<a class="nav-main" href="/master-data">${icons.masters}Master Data</a>` : ''}
@@ -175,6 +176,7 @@ function pageHtml(title, actor, active, back, body, heading, remoteApproval = fa
     ${active==='stock-statement' ? '<link rel="stylesheet" href="/entries/assets/stock-statement.css"><script type="module" src="/entries/assets/stock-statement.js"></script>' : ''}
     ${active==='inventory-opening' ? '<link rel="stylesheet" href="/entries/assets/inventory-opening.css"><script type="module" src="/entries/assets/inventory-opening.js"></script>' : ''}
     ${active==='account-ledger' ? '<link rel="stylesheet" href="/entries/assets/stock-movement-dump.css"><link rel="stylesheet" href="/entries/assets/account-ledger.css"><script type="module" src="/entries/assets/account-ledger.js"></script>' : ''}
+    ${active==='deleted-entries' ? '<link rel="stylesheet" href="/entries/assets/stock-movement-dump.css"><link rel="stylesheet" href="/entries/assets/diesel-report.css">' : ''}
     ${active==='diesel-report' ? '<link rel="stylesheet" href="/entries/assets/stock-movement-dump.css"><link rel="stylesheet" href="/entries/assets/diesel-report.css"><script type="module" src="/entries/assets/diesel-report.js"></script>' : ''}
     ${active==='reports' ? '<script type="module" src="/entries/assets/reports-search.js"></script><link rel="stylesheet" href="/entries/assets/stock-movement-dump.css"><link rel="stylesheet" href="/entries/assets/reports.css">' : ''}
     ${active==='payment-advice-report' ? '<link rel="stylesheet" href="/entries/assets/stock-movement-dump.css"><link rel="stylesheet" href="/entries/assets/payment-advice-report.css"><script type="module" src="/entries/assets/payment-advice-report.js"></script>' : ''}

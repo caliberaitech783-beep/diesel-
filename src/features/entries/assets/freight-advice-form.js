@@ -145,13 +145,15 @@ import { freightFigures } from './freight-advice-figures.js';
   const button = document.querySelector('[data-fa-delete]');
   button?.addEventListener('click', async () => {
     const number = document.querySelector('.record-number')?.textContent.trim() || 'this entry';
-    const sure = globalThis.confirmSave ? await globalThis.confirmSave('Delete ' + number + (document.querySelector('[data-fa-sheet]') ? ' and the freight voucher and debit note made for it' : '') + '? This cannot be undone')
-      : confirm('Delete ' + number + '? This cannot be undone.');
+    const sure = globalThis.confirmSave ? await globalThis.confirmSave('Delete ' + number + (document.querySelector('[data-fa-sheet]') ? ' and the freight voucher and debit note made for it' : '') + '')
+      : confirm('Delete ' + number + '?');
     if (!sure) return;
+    const reason = (prompt('Reason for deleting ' + number + ':') ?? '').trim();
+    if (reason.length < 3) return;
     button.disabled = true;
     try {
       const response = await fetch('/entries/freight-advice/' + encodeURIComponent(button.dataset.faDelete) + '/delete', { method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ actor: document.body.dataset.actor }) });
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ actor: document.body.dataset.actor, reason }) });
       const answer = await response.json().catch(() => ({}));
       if (!response.ok) throw Error(answer.error || 'The entry was not deleted. Refresh the page and try again.');
       location.href = answer.url;

@@ -60,7 +60,7 @@ test('the office corrects a wrong entry and it is posted, with the correction in
   who.as = supervisor; const again = await save({ litres: 80 }, made.id, { rev: doc.rev, reopen: true });
   assert.deepEqual([again.status, vouchers(), saved(made.id).postedBy], ['Pending posting', 0, undefined]);
   // A waiting entry can be deleted, and gives its litres back.
-  const removed = await post('/record/' + made.id + '/delete', {}); assert.equal(removed.code, 200, removed.error);
+  const removed = await post('/record/' + made.id + '/delete', { reason: 'Wrong entry' }); assert.equal(removed.code, 200, removed.error);
 });
 
 test('without the Edit right an office login’s entries wait too; what the office makes is posted at once', async t => {

@@ -42,6 +42,9 @@ import { masterRows } from './live-masters.mjs';
 const otherSiteStorage = code => masterRows('storage-location-master').some(row => String(row['Storage Loc Code'] ?? '') === code && row.Status !== 'Inactive');
 import { fuelIssueDefinition, isFuelIssueData, isFuelIssue, plate, inBooks, pendingPosting } from './fuel-issue-masters.mjs';
 
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { actionKind, entryChanges, numberOf, sectionOf } from '../activity-log/activity-report.mjs';
+
 const unpack = row => row && JSON.parse(row.document);
 const finalStates = ['Posted','Superseded'];
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
@@ -61,6 +64,23 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
   db.exec('CREATE TABLE IF NOT EXISTS entry_review_people(actor TEXT PRIMARY KEY,name TEXT NOT NULL)');
   // Each history step keeps the name of the person who did it (added later; older steps have none).
   if (!db.prepare('PRAGMA table_info(entry_review_history)').all().some(column=>column.name==='person')) db.exec('ALTER TABLE entry_review_history ADD COLUMN person TEXT');
+  // and the Pulse login that did it (from 31-12-2026), for the Activity Log.
+  if (!db.prepare('PRAGMA table_info(entry_review_history)').all().some(column=>column.name==='login')) db.exec('ALTER TABLE entry_review_history ADD COLUMN login TEXT');
+  db.exec('CREATE INDEX IF NOT EXISTS entry_review_history_doc ON entry_review_history(doc,seq); CREATE INDEX IF NOT EXISTS entry_review_history_stamp ON entry_review_history(stamp)');
+  // Every deleted entry, whole: the entry, its history and its files, with who deleted it, when and why. The delete and
+  // this copy are one step, so an entry is never gone without it, and the database refuses to remove a copy.
+  db.exec(`CREATE TABLE IF NOT EXISTS deleted_entries(seq INTEGER PRIMARY KEY AUTOINCREMENT,doc TEXT NOT NULL,type TEXT NOT NULL,number TEXT NOT NULL,site TEXT NOT NULL,day TEXT NOT NULL,deleted_by TEXT NOT NULL,login TEXT NOT NULL,at TEXT NOT NULL,
+      reason TEXT NOT NULL,document TEXT NOT NULL,history TEXT NOT NULL,restored_at TEXT,restored_by TEXT);
+    CREATE TABLE IF NOT EXISTS deleted_entry_files(seq INTEGER NOT NULL,id TEXT NOT NULL,name TEXT,mime TEXT,bytes BLOB,PRIMARY KEY(seq,id));
+    CREATE TRIGGER IF NOT EXISTS deleted_entries_kept BEFORE DELETE ON deleted_entries BEGIN SELECT RAISE(ABORT, 'A deleted entry is kept.'); END;
+    CREATE TRIGGER IF NOT EXISTS deleted_entry_files_kept BEFORE DELETE ON deleted_entry_files BEGIN SELECT RAISE(ABORT, 'A deleted entry is kept.'); END;`);
+  const acting=new AsyncLocalStorage();
+  function keepDeleted(doc,by,login,reason) {
+    const history=db.prepare('SELECT actor,action,stamp,snapshot,person,login FROM entry_review_history WHERE doc=? ORDER BY seq').all(doc.id);
+    const {seq}=db.prepare('INSERT INTO deleted_entries(doc,type,number,site,day,deleted_by,login,at,reason,document,history) VALUES(?,?,?,?,?,?,?,?,?,?,?) RETURNING seq')
+      .get(doc.id,doc.type,doc.number?formatIndentNumber(doc.number):'',String(doc.site??''),String(doc.day??''),String(by||'Pulse'),String(login??''),new Date().toISOString(),String(reason||'No reason given'),JSON.stringify(doc),JSON.stringify(history));
+    db.prepare('INSERT INTO deleted_entry_files(seq,id,name,mime,bytes) SELECT ?,id,name,mime,bytes FROM entry_review_files WHERE doc=?').run(seq,doc.id);
+  }
   // Every record, newest first, kept decoded in memory between requests. The database itself logs which records change
   // (a trigger on every insert, update and delete, rolled back with the change), so after a save only those records are
   // read again; reads with nothing changed cost nothing. Another connection writing the same file (PRAGMA data_version)
@@ -169,7 +189,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     doc.rev++; doc.updated=new Date().toISOString();
     const json=JSON.stringify(doc);
     db.prepare('INSERT INTO entry_review_docs VALUES(?,?) ON CONFLICT(id) DO UPDATE SET document=excluded.document').run(doc.id,json);
-    db.prepare('INSERT INTO entry_review_history(doc,actor,action,stamp,snapshot,person) VALUES(?,?,?,?,?,?)').run(doc.id,actor,action,doc.updated,json,person);
+    db.prepare('INSERT INTO entry_review_history(doc,actor,action,stamp,snapshot,person,login) VALUES(?,?,?,?,?,?,?)').run(doc.id,actor,action,doc.updated,json,person,actor==='Pulse'?null:acting.getStore()??null);
   }
   function assignNumber(doc) {
     if (doc.number) return;
@@ -981,8 +1001,8 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
   }
   const named = row => row.number ? 'the '+byId[row.type].name+' '+formatIndentNumber(row.number) : 'a draft '+byId[row.type].name;
   // A Delivery / Diversion Schedule is deleted outright, with its history, by the person who made it or a Diesel administrator.
-  // Its quantity goes back to the purchase order. The last number given out is given again to the next schedule.
-  function remove(id,actor,{admin=false}={}) {
+  // Its quantity goes back to the purchase order. Its number is never given out again.
+  function remove(id,actor,{admin=false,reason}={}) {
     db.exec('BEGIN IMMEDIATE');
     try {
       const doc=get(id);
@@ -990,16 +1010,12 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
       const name=doc.number?'The '+byId[doc.type].name+' '+formatIndentNumber(doc.number):'This draft '+byId[doc.type].name;
       const refusal=changeRefusal(doc,actor,{admin,verb:'deleted'});
       check(!refusal,refusal);
+      // The reason is asked for once it is known that the entry may be deleted.
+      if (typeof reason==='function') reason=reason();
+      const voucher=doc.result?.voucher;
       if (['E11','E25'].includes(doc.type)) releaseFuelIssue(doc,actor,byId[doc.type].name+' deleted');
       check(!db.prepare('SELECT 1 FROM entry_review_moves WHERE doc=?').get(id),name+' was not deleted because stock has been booked against it.');
-      if (doc.number) {
-        // The last number given out is given again to the next entry of the series.
-        const series=indentSeries(doc);
-        const last=db.prepare('SELECT n FROM entry_review_numbers WHERE site=? AND type=? AND year=?').get(series.scope,doc.type,series.year);
-        if (last && doc.number===series.label+'/'+String(last.n).padStart(5,'0')) {
-          db.prepare('UPDATE entry_review_numbers SET n=n-1 WHERE site=? AND type=? AND year=?').run(series.scope,doc.type,series.year);
-        }
-      }
+      keepDeleted(voucher?{...doc,result:{...doc.result,voucher}}:doc,personOf(actor)||actor.login||actor.id,actor.login,reason);
       if (doc.type==='E3') db.prepare('INSERT INTO payment_advice_deletions(doc,number,deleted_by,login,at,document) VALUES(?,?,?,?,?,?)')
         .run(id,doc.number??null,String(actor.requestedBy||actor.person?.name||actor.login||actor.id),actor.login??null,new Date().toISOString(),JSON.stringify(doc));
       for (const table of ['entry_review_history','entry_review_requests','entry_review_files']) db.prepare('DELETE FROM '+table+' WHERE doc=?').run(id);
@@ -1139,27 +1155,16 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     persist(doc,actor.id,'Payment details saved',personOf(actor));
     return doc;
   }
-  // A Freight Advice is deleted with the freight voucher and debit note Pulse made for it. Its numbers are given again
-  // when they were the last ones given out.
-  function deleteFreightAdvice(advice) {
+  // A Freight Advice is deleted with the freight voucher and debit note Pulse made for it. Its numbers are never
+  // given out again.
+  function deleteFreightAdvice(advice,actor={},reason='Deleted by Diesel') {
     const made=[advice.result?.voucher?.id,advice.result?.debitNote?.id].map(id=>id&&get(id))
       .filter(row=>row&&row.type==='E21'&&row.maker==='Pulse'&&row.data?.freightAdvice===advice.id);
-    const tail=row=>Number(String(row.number).match(/(\d+)$/)?.[1]);
-    // Where a number was counted. Working it out may fail for a site with no series; the entry is deleted anyway.
-    const scopes=row=>{
-      const list=[], attempt=work=>{ try { const found=work(); if (found?.scope&&found?.year) list.push(found); } catch { /* no such series */ } };
-      if (row.type==='E21') attempt(()=>indentSeries(row));
-      else {
-        if (siteFor) attempt(()=>siteDocumentSeries(row,siteConfig(row.type,row.site,row.day)));
-        attempt(()=>({scope:documentLocationCode(row.site),year:indentSeries(row).year}));
-      }
-      return list;
-    };
     const nested=db.isTransaction;
     db.exec(nested?'SAVEPOINT remove_advice':'BEGIN IMMEDIATE');
     try {
-      for (const row of [...made.sort((x,y)=>tail(y)-tail(x)),advice]) {
-        if (row.number) for (const {scope,year} of scopes(row)) db.prepare('UPDATE entry_review_numbers SET n=n-1 WHERE site=? AND type=? AND year=? AND n=?').run(scope,row.type,year,tail(row));
+      for (const row of [...made,advice]) {
+        keepDeleted(row,personOf(actor)||actor.login||actor.id,actor.login,row===advice?reason:'Deleted with '+formatIndentNumber(advice.number)+': '+reason);
         for (const table of ['entry_review_history','entry_review_requests','entry_review_files','entry_review_moves']) db.prepare('DELETE FROM '+table+' WHERE doc=?').run(row.id);
         db.prepare('DELETE FROM entry_review_docs WHERE id=?').run(row.id);
       }
@@ -1168,14 +1173,15 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     return made.map(row=>formatIndentNumber(row.number));
   }
   // Deleted from its page by the person who made it, or a Diesel administrator.
-  function removeFreightAdvice(id,actor,{admin=false}={}) {
+  function removeFreightAdvice(id,actor,{admin=false,reason}={}) {
     const doc=get(id);
     check(doc && doc.type==='E9','This entry is no longer there. It may already have been deleted. Refresh the list.');
     const kind=isFreightAdvice(doc)?'Freight Advice':'debit note';
     const name=doc.number?'The '+kind+' '+formatIndentNumber(doc.number):'This draft '+kind;
     check(admin || doc.maker===actor.id || madeByLogin(doc,actor),name+' was not deleted because only the person who made it, or a Diesel administrator, can delete it. Ask '+(doc.createdBy||'that person')+' or an administrator to delete it.');
     check(!closed(doc.site,doc.day),name+' was not deleted because the month of its date is closed. A closed month cannot be changed.');
-    return {doc,vouchers:deleteFreightAdvice(doc)};
+    if (typeof reason==='function') reason=reason();
+    return {doc,vouchers:deleteFreightAdvice(doc,actor,reason)};
   }
   // Test Freight Advices the owner asked to delete, removed once at start with their vouchers.
   function retireFreightAdvices(numbers) {
@@ -1224,6 +1230,60 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
   mergeBillTdsVouchers();
   rebuildPaymentVouchers();
   retireFreightAdvices(['CMLL/DNF/MOB/26-27/00001']);
+  function deletedEntry(seq) {
+    const row=Number.isSafeInteger(seq)&&db.prepare('SELECT seq,deleted_by AS deletedBy,login,at,reason,document,history,restored_at AS restoredAt,restored_by AS restoredBy FROM deleted_entries WHERE seq=?').get(seq);
+    if (!row) return undefined;
+    const {document,history,...rest}=row, doc=JSON.parse(document);
+    return {...rest,doc,keep:restoreRefusal(doc),files:db.prepare('SELECT id,name FROM deleted_entry_files WHERE seq=?').all(seq),
+      history:JSON.parse(history).map(step=>({stamp:step.stamp,action:step.action,name:step.person||knownName(step.actor)||roleName(step.actor)}))};
+  }
+  // What Pulse makes by itself is made again from the entry it belongs to, never brought back alone.
+  const restoreRefusal=doc=>doc.maker==='Pulse'||doc.result?.auto===true?'This was made by Pulse from another entry, so it is not restored by itself. Restore or save that entry again and Pulse makes it.':'';
+  // A deleted entry comes back as a draft with its number, history and files. It has no stock, voucher or approval until it is saved again.
+  function restoreDeleted(seq,actor) {
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const row=db.prepare('SELECT doc,document,history,restored_at FROM deleted_entries WHERE seq=?').get(seq);
+      check(row,'This deleted entry was not found.');
+      check(!row.restored_at,'It is already restored.');
+      const doc=JSON.parse(row.document), refusal=restoreRefusal(doc);
+      check(!refusal,refusal);
+      check(!get(row.doc),'This entry is already in Diesel.');
+      for (const key of ['postedBy','closed','decide','approval','reopened']) delete doc[key];
+      // A number given to another entry before numbers were kept is not used twice.
+      if (doc.number&&all().some(other=>other.number===doc.number)) doc.number='';
+      Object.assign(doc,{status:'Draft',stage:0,result:{}});
+      for (const step of JSON.parse(row.history)) db.prepare('INSERT INTO entry_review_history(doc,actor,action,stamp,snapshot,person,login) VALUES(?,?,?,?,?,?,?)').run(row.doc,step.actor,step.action,step.stamp,step.snapshot,step.person??null,step.login??null);
+      db.prepare('INSERT OR IGNORE INTO entry_review_files(id,doc,name,mime,bytes) SELECT id,?,name,mime,bytes FROM deleted_entry_files WHERE seq=?').run(row.doc,seq);
+      persist(doc,actor.id,'Restored as a draft from Deleted Entries',personOf(actor));
+      db.prepare('UPDATE deleted_entries SET restored_at=?,restored_by=? WHERE seq=?').run(new Date().toISOString(),personOf(actor)||actor.login||actor.id,seq);
+      db.exec('COMMIT');
+      return doc;
+    } catch(error) { db.exec('ROLLBACK'); throw error; }
+  }
+  // Every step of every entry between two stamps with what it changed, those of deleted entries, and the deletions.
+  function activityRows(from,to,most) {
+    const numbers=new Map(all().filter(row=>row.number).map(row=>[row.id,formatIndentNumber(row.number)])), linked=value=>numbers.get(value)??value, out=[];
+    const nameOf=step=>step.person||knownName(step.actor)||roleName(step.actor);
+    const line=(step,before,live)=>{ const now=JSON.parse(step.snapshot), kind=now.status==='Superseded'?'Superseded':actionKind(step.action,now.rev), changed=before&&kind!=='Created'?entryChanges(JSON.parse(before),now,linked):'';
+      out.push({at:step.stamp,person:nameOf(step),login:step.login??'',site:now.site,section:sectionOf(now.type),number:numberOf(now),doc:live?now.id:'',action:kind,detail:[step.action.replace(/ · Corrected: .*$/,''),changed].filter(Boolean).join(' · ')}); };
+    const earlier=db.prepare('SELECT snapshot FROM entry_review_history WHERE doc=? AND seq<? ORDER BY seq DESC LIMIT 1');
+    // A restored entry has its steps back in the history, so they are read there and not from the deleted copy.
+    for (const step of db.prepare('SELECT seq,doc,actor,action,stamp,snapshot,person,login FROM entry_review_history WHERE stamp>=? AND stamp<? ORDER BY seq DESC LIMIT ?').all(from,to,most)) line(step,earlier.get(step.doc,step.seq)?.snapshot,true);
+    const known=new Set();
+    for (const row of db.prepare('SELECT doc,type,number,site,deleted_by,login,at,reason,restored_at,CASE WHEN restored_at IS NULL AND at>=? THEN history END AS history FROM deleted_entries').all(from)) {
+      known.add(row.doc);
+      if (row.at>=from&&row.at<to) out.push({at:row.at,person:row.deleted_by,login:row.login,site:row.site,section:sectionOf(row.type),number:row.number||'Draft',doc:'',action:'Deleted',detail:'Reason: '+row.reason});
+      if (row.history) JSON.parse(row.history).forEach((step,at,steps)=>{ if (step.stamp>=from&&step.stamp<to) line(step,steps[at-1]?.snapshot,false); });
+    }
+    for (const row of db.prepare('SELECT doc,number,deleted_by,login,at,document FROM payment_advice_deletions WHERE at>=? AND at<?').all(from,to)) if (!known.has(row.doc)) {
+      const doc=JSON.parse(row.document); out.push({at:row.at,person:row.deleted_by,login:row.login??'',site:doc.site,section:sectionOf('E3'),number:numberOf(doc),doc:'',action:'Deleted',detail:'Deleted before reasons were asked'}); }
+    try {
+      for (const row of db.prepare('SELECT site,storage,snapshot,at,by FROM inventory_opening_history WHERE at>=? AND at<?').all(from,to)) { const now=row.snapshot&&JSON.parse(row.snapshot);
+        out.push({at:row.at,person:row.by||'—',login:'',site:row.site,section:'Inventory opening',number:row.storage,doc:'',action:now?'Edited':'Deleted',detail:now?'Opening '+[now.litres??now.qty??'',now.rate!==undefined?'@ '+now.rate:'',now.date??''].filter(Boolean).join(' '):'Opening removed'}); }
+    } catch { /* this workspace keeps no openings */ }
+    return out;
+  }
   const editRefusal=(id,actor,{admin=false}={})=>{ const doc=get(id); return doc?changeRefusal(doc,actor,{admin,verb:'edited'}):'This entry is no longer there.'; };
   return {read,write,remove,editRefusal,removeFreightAdvice,fresh,openIndent,definition,stockPicture,storageBalances,dayFor,postFuelIssue,approveIndent,closeIndent,mayCloseIndent,decideOrder,decideGrn,decidePayment,decideTransfer,savePayment,previewPayment,
     paymentReferences:(actor,query)=>paymentReferences(paymentContext(actor,query),all()),
@@ -1249,6 +1309,10 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
       return (found.find(row=>row.status!=='Superseded')??found[0])?.id;
     },
     entry:id=>{ const doc=get(id); return doc?structuredClone(doc):undefined; },
+    actingAs:(login,work)=>acting.run(login?String(login).trim().toLowerCase():null,work),
+    deletedEntries:()=>db.prepare('SELECT seq,doc,type,number,site,day,deleted_by AS deletedBy,login,at,reason,restored_at AS restoredAt,restored_by AS restoredBy FROM deleted_entries ORDER BY seq DESC').all(),
+    deletedEntry,restoreDeleted,activityRows,
+    deletedFile:(seq,id)=>db.prepare('SELECT name,mime,bytes FROM deleted_entry_files WHERE seq=? AND id=?').get(seq,id),
     deletedAdvices:()=>db.prepare('SELECT number,deleted_by AS deletedBy,login,at,document FROM payment_advice_deletions ORDER BY seq DESC').all().map(({document,...row})=>({...row,doc:JSON.parse(document)})),
     whereIs:id=>{ const doc=get(id); return doc?{site:doc.site,type:doc.type,status:doc.status,maker:doc.maker}:undefined; },
     currentShift:(site,now=new Date())=>calendarFor?.(site).shift(now)?.name,list:site=>copies(all().filter(r=>visible(r,site))),history:id=>
