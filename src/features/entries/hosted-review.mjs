@@ -12,6 +12,7 @@ import { createEntriesRouter } from './routes.mjs';
 import { createEntryStore } from './entry-store.mjs';
 import { clearFuelIssuesOnce } from './fuel-issue-cleanup.mjs';
 import { clearSiteOnce } from './site-cleanup.mjs';
+import { restoreOnce } from './restore-entries.mjs';
 import { refileOnce } from './entry-home.mjs';
 import { canonicalSite } from '../pulse-masters/site-names.mjs';
 import { roles, roleKey, sites } from './review-masters.mjs';
@@ -275,6 +276,10 @@ export function registerHostedReview(app, { directory, activity, publicOrigin, g
       if ([sharedTrial,'site-stock','assigned-pilot'].includes(owner)) {
         try { app.locals.siteCleanup={...app.locals.siteCleanup,[owner]:clearSiteOnce(db,router.store)}; }
         catch (error) { app.locals.siteCleanup={...app.locals.siteCleanup,[owner]:{failed:true}}; console.error('The site clean-up did not finish; nothing was deleted:',error); }
+      }
+      if (owner===sharedTrial) {
+        try { app.locals.entriesRestored=restoreOnce(db,router.store); }
+        catch (error) { app.locals.entriesRestored={failed:true}; console.error('The entries could not be restored:',error); }
       }
       routers.set(owner,router); opened.set(owner,db);
       server?.once('close',()=>{routers.delete(owner);opened.delete(owner);db.close();});
