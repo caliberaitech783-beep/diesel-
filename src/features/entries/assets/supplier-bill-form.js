@@ -21,6 +21,9 @@ import { billFigures, passFigures } from './supplier-bill-figures.js';
     const help = (control, html) => { const note = control.closest('.pb-field')?.querySelector('.pb-help'); if (note) note.innerHTML = html || '&nbsp;'; };
     const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
     const vendor = () => vendors[party.value.trim()] ?? Object.entries(vendors).find(([name]) => name.toLowerCase() === party.value.trim().toLowerCase())?.[1];
+    // The posting date goes back one day, or to an earlier receiving date.
+    const passDay = box('passDate'), received = box('day'), passFrom = () => { if (!passDay?.dataset.yesterday) return; const day = received?.value, yesterday = passDay.dataset.yesterday; passDay.min = day && day < yesterday ? day : yesterday; };
+    received?.addEventListener('change', passFrom); passFrom();
     const pending = () => bills.filter(bill => bill.party.toLowerCase() === party.value.trim().toLowerCase() && (!location.value || bill.location === location.value));
 
     // Company GSTIN is the GST No. of the chosen location in the Location Master.

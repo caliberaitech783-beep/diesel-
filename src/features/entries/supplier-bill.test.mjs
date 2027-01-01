@@ -5,6 +5,7 @@ import { billFigures, passFigures } from './assets/supplier-bill-figures.js';
 import { supplierBillFields, supplierBillHeading } from './supplier-bill-fields.mjs';
 import { supplierBillChoices, supplierBillWriter } from './supplier-bills.mjs';
 import { byId } from './catalog.mjs';
+import { firstPassDay } from './supplier-bill.mjs';
 import { businessDay } from './entry-rules.mjs';
 import { paymentReferences } from '../payment-advice/payment-references.mjs';
 
@@ -164,4 +165,14 @@ test('pending bills are listed newest bill date first, then newest GRN date', ()
   const made = [['A', '2020-12-26', '2026-12-30'], ['B', '2026-12-23', '2026-12-27'], ['C', '2026-12-28', '2026-12-29'], ['D', '2026-12-23', '2026-12-28'], ['E', '', '2026-12-28']]
     .map(([bill, refDocDate, on]) => ({ ...grn, id: 'grn-' + bill, day: on, data: { ...grn.data, refDocNo: bill, refDocDate } }));
   assert.deepEqual(supplierBillChoices(actor, () => [...made, order]).bills.map(row => row.bill), ['C', 'D', 'B', 'A', 'E']);
+});
+
+test('the Purchase Bill Posting Date goes one day back, or to an earlier receiving date, never before the bill', () => {
+  const back = n => new Date(Date.parse(day + 'T00:00:00Z') - n * 864e5).toISOString().slice(0, 10);
+  assert.equal(firstPassDay(day, day), back(1)); assert.equal(firstPassDay(back(4), day), back(4)); assert.equal(firstPassDay('2027-01-01', '2027-01-01'), '2026-12-31');
+  const older = { ...grn, data: { ...grn.data, refDocDate: back(5) } }, pass = (passDate, received = day, source = older) => accountsAndClose.E8({ ...values, billDate: source.data.refDocDate, passDate }, { doc: { id: 'bill-1', day: received }, all: [source, order], linked: () => source });
+  assert.doesNotThrow(() => pass(back(1))); assert.doesNotThrow(() => pass(back(3), back(3)));
+  assert.throws(() => pass(back(2)), /too old/); assert.throws(() => pass(back(-1)), /in the future/); assert.throws(() => pass(back(1), day, grn), /before the bill date/);
+  const html = supplierBillFields({ site: 'Jayant OC', businessDay: day }, { id: 'x', rev: 0, type: 'E8', day, site: 'Jayant OC', status: 'Draft', data: {}, result: {} }, byId.E8, []);
+  assert.match(html, new RegExp('name="passDate"[^>]*min="' + back(1) + '"[^>]*max="' + day + '"'));
 });

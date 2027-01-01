@@ -1,4 +1,5 @@
 // The Supplier bill match (E8) form, laid out as the Purchase Bill & Pass template: bill details, material and GRN, pass.
+import { firstPassDay } from './supplier-bill.mjs';
 import { entryDayMin } from './entry-rules.mjs';
 import { locations, locationName } from './site-locations.mjs';
 import { accountVendors } from './account-vendors.mjs';
@@ -84,7 +85,7 @@ export function supplierBillFields(actor, doc, meta, rows) {
         <input type="hidden" name="roundOff" value="${value('roundOff')}">
         <div class="pb-srow tot"><span>P.B. Amount</span><span></span><span></span><b data-pb="pb">0.00</b></div></div></div>`)}
     ${panel(3, 'Pass', '<span class="pb-sub">Passed on challan quantity</span>', `<div class="pb-split"><div class="pb-passgrid">
-      ${field('Purchase Bill Posting Date' + star, `<input name="passDate" type="date" data-pass-required="Select the pass date." min="${esc(doc.day)}" max="${esc(actor.businessDay ?? doc.day)}" value="${value('passDate')}">`)}
+      ${field('Purchase Bill Posting Date' + star, `<input name="passDate" type="date" data-pass-required="Select the pass date." min="${esc(firstPassDay(doc.day, actor.businessDay ?? doc.day))}" data-yesterday="${esc(firstPassDay('', actor.businessDay ?? doc.day))}" max="${esc(actor.businessDay ?? doc.day)}" value="${value('passDate')}">`)}
       ${field('TDS Nature' + star, `<select name="tdsNature" data-pass-required="Select the TDS nature." data-pb-tds><option value="">Select</option>${natureOptions.map(([label, rate]) => `<option value="${esc(label)}" data-rate="${esc(rate)}"${label === d.tdsNature ? ' selected' : ''}>${esc(label)}</option>`).join('')}</select>`)}
       ${field('Invoice Attachment' + star, `<label class="pb-drop${files.length ? ' has' : ''}" data-pb-drop><input type="file" name="invoiceFile" accept="image/png,image/jpeg,application/pdf" data-saved="${esc(JSON.stringify(files))}">⇪ <b data-pb="file">${esc(files.length ? files.map(file => file.name).join(', ') : 'Attach invoice')}</b></label>`, files.length && files[0].id ? `<a href="/entries/file/${esc(files[0].id)}">Open invoice</a>` : 'PDF, JPG, PNG · up to 5 MB')}
     </div><div class="pb-sbox">

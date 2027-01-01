@@ -611,7 +611,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     if (doc.type==='E4' && !doc.result.auto) retireOrderSchedule(doc);
     if (issueDoc(doc)) issueVoucher(doc);
     if (doc.type==='E9' && isFreightAdvice(doc)) freightVouchers(doc);
-    if (doc.type==='E8' && doc.data.location!==undefined) { const note=purchaseBillVouchers(doc); if (!doc.result.voucher) doc.result.voucherNote=note; }
+    if (doc.type==='E8' && doc.data.location!==undefined) { check(!doc.data.passDate||!closed(doc.site,doc.data.passDate),'The month of the Purchase Bill Posting Date is closed. Choose a later date.'); const note=purchaseBillVouchers(doc); if (!doc.result.voucher) doc.result.voucherNote=note; }
     if (doc.result.generateGRN) autoGrn(doc);
     if (doc.type==='E16') correct(doc);
   }
