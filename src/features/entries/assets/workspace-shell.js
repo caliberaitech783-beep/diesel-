@@ -627,12 +627,10 @@ if (entryForm) {
   });
 }
 
-// ---- Ctrl + A on a saved record or a module's list opens a new blank form (owner, 01-01-2027). In a box being typed in, or
-// with a window open over the page, it stays the browser's own Select all.
+// ---- Alt + A on a saved record or a module's list opens a new blank form (owner, 01-01-2027). Ctrl + A stays Select all.
 {
   let changed = false;
   document.querySelector('main form[data-rev]')?.addEventListener('input', () => { changed = true; });
-  const typing = target => target?.isContentEditable || Boolean(target?.closest?.('textarea, select, input:not([type=checkbox], [type=radio], [type=button], [type=submit])')) && !target.readOnly && !target.disabled;
   const starter = () => {
     const button = document.querySelector('[data-new-entry]');
     if (button || !location.pathname.startsWith('/entries/type/')) return button;
@@ -640,8 +638,8 @@ if (entryForm) {
     return links.length === 1 ? links[0] : null;
   };
   document.addEventListener('keydown', event => {
-    if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.repeat || event.key.toLowerCase() !== 'a' || event.defaultPrevented) return;
-    if (typing(event.target) || document.querySelector('dialog[open]')) return;
+    if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.repeat || event.code !== 'KeyA' || event.defaultPrevented) return;
+    if (document.querySelector('dialog[open]')) return;
     const start = starter();
     if (!start) return;
     event.preventDefault();

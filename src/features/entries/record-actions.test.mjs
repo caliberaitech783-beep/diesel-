@@ -36,8 +36,8 @@ test('every saved record has Edit / Delete in a small window; only the last stag
   const orderPage = await (await fetch(origin + '/entries/record/' + order.id, { headers: { Cookie: cookie } })).text();
   assert.match(orderPage, /data-record-actions-why>The Purchase order [^<]* was not changed because the Delivery \/ Diversion Schedule [^<]* was made from it/);
   assert.match(orderPage, /data-record-edit disabled>Edit/);
-  // A new blank form of the same module, by its button or Ctrl + A.
-  assert.match(orderPage, /action="\/entries\/start\/E2"><button class="page-tool" data-new-entry title="Start a new [^"]*\(Ctrl \+ A\)"/);
+  // A new blank form of the same module, by its button or Alt + A.
+  assert.match(orderPage, /action="\/entries\/start\/E2"><button class="page-tool" data-new-entry title="Start a new [^"]*\(Alt \+ A\)"/);
   const blank = await fetch(origin + '/entries/start/E2', { method: 'POST', redirect: 'manual', headers: { Origin: origin, Cookie: cookie } });
   assert.deepEqual([blank.status, blank.headers.get('location')], [303, '/entries/new/E2']);
   const refused = await post('/entries/record/' + order.id + '/delete', { actor: me, reason: 'Wrong entry' });
