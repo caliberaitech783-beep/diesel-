@@ -1,6 +1,6 @@
 // Payment Advice Report: every payment advice by status — open, waiting for approval, waiting for Treasury, released (paid)
 // and returned — with its amounts, TDS, payment details, who made, approved and paid it, and how long it has waited.
-import { multiSelect, picks, picked } from '../diesel-reports/report-choices.mjs';
+import { narrowBy, multiSelect, picks, picked } from '../diesel-reports/report-choices.mjs';
 import { page } from './entry-shell.mjs';
 import { istDateTime } from '../date-format/date-format.mjs';
 import { formatIndentNumber } from './indent-details.mjs';
@@ -60,8 +60,9 @@ export function paymentAdviceReportPage(actor, all, query = {}, { deleted = null
   const f = Object.fromEntries(keys.map(key => [key, ['company', 'party', 'status', 'mode', 'bank'].includes(key) ? picks(query[key]) : String(query[key] ?? '').trim()]));
   const shown = String(query.show ?? '') === '1';
   const base = adviceFilter(all, f, { ignoreStatus: true }), rows = shown ? adviceFilter(all, f) : [];
+  const rowsOfAll = all;
   const distinct = key => [...new Set(all.map(row => row[key]).filter(Boolean))].sort();
-  const select = (name, label, all, list, labels = {}) => `<label><span>${label}</span>${multiSelect(name, list.map(value => [value, labels[value] ?? value]), f[name], { placeholder: all + ' · type to search' })}</label>`;
+  const select = (name, label, all, list, labels = {}) => `<label><span>${label}</span>${multiSelect(name, list.map(value => [value, labels[value] ?? value]), f[name], { placeholder: all + ' · type to search', narrow: ['party', 'mode', 'bank'].includes(name) ? narrowBy('company', rowsOfAll, name, 'site') : undefined })}</label>`;
   const params = status => '?' + new URLSearchParams(Object.entries({ ...f, status, show: '1' }).flatMap(([k, v]) => [v].flat().filter(Boolean).map(one => [k, one]))).toString();
   const card = (status, label) => { const list = status ? base.filter(row => row.status === status) : base;
     return `<a class="par-card${shown && (status ? f.status.length === 1 && f.status[0] === status : !f.status.length) ? ' on' : ''}" href="${paymentAdviceReportPath}${params(status)}"><small>${esc(label)}</small><b>${list.length}</b><span>${short(list.reduce((s, row) => s + row.amount, 0))}</span></a>`; };

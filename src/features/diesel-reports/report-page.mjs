@@ -1,5 +1,6 @@
 // The page of any report: filters, summary cards, one table with its totals, Excel and print. Blank until Show report.
-import { multiSelect, picks, picked, pickWords } from './report-choices.mjs';
+import { canonicalSite } from '../pulse-masters/site-names.mjs';
+import { narrowBy, multiSelect, picks, picked, pickWords } from './report-choices.mjs';
 import { esc, page } from '../entries/entry-shell.mjs';
 import { reportAreas, reportPath } from './report-catalog.mjs';
 import { sum } from './report-sources.mjs';
@@ -34,8 +35,13 @@ export function dieselReportPage(actor, report, source, query = {}) {
   const f = reportFilters(report, query, source.today), all = report.build(source, f), shown = query.show === '1', rows = shown ? pickRows(report, all, f) : [];
   const path = reportPath(report.id), columns = report.columns, asOn = report.range === 'asOn', labelOf = key => columns.find(column => column.key === key)?.label ?? key;
   const option = (value, label, chosen) => `<option value="${esc(value)}"${value === chosen ? ' selected' : ''}>${esc(label)}</option>`;
-  const select = key => { const values = [...new Set(all.map(row => String(row[key] ?? '')).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
-    return `<label><span>${esc(labelOf(key))}</span>${multiSelect(key, values, f[key])}</label>`; };
+  // The other boxes follow the site box; in the Transfer Reconciliation the two places follow each other. The bowsers and
+  // tanks are those of the Storage Location Master, so one without an entry in these dates is listed as well.
+  const siteBox = ['site', 'location'].find(key => report.filters.includes(key)), pair = { fromPlace: 'toPlace', toPlace: 'fromPlace' };
+  const spelt = new Map(all.map(row => [canonicalSite(row[siteBox]), row[siteBox]])), master = (source.storages ?? []).map(row => [row.code + (row.name && !report.storageCodes ? ' - ' + row.name : ''), spelt.get(canonicalSite(row.loc)) ?? row.loc]);
+  const select = key => { const by = pair[key] ?? (siteBox && key !== siteBox ? siteBox : ''), more = key === 'storage' && siteBox ? master : [], narrow = by ? narrowBy(by, all, key, by, more) : undefined;
+    const values = [...new Set([...all.map(row => String(row[key] ?? '')), ...more.map(([value]) => value), ...(key === siteBox && report.filters.includes('storage') ? master.map(([, site]) => site) : [])].filter(Boolean))].sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
+    return `<label><span>${esc(labelOf(key))}</span>${multiSelect(key, values, f[key], { narrow })}</label>`; };
   const cell = (row, column) => {
     const value = row[column.key];
     if (value === null || value === undefined || value === '') return column.flag ? '' : '—';
