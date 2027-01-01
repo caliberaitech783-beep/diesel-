@@ -3,6 +3,7 @@ import { fillsAround, runFigures, runKeys } from './fuel-issue-rules.mjs';
 import { closeRefusal, indentBalance } from './indent-close.mjs';
 import { homeSite, homedTypes } from './entry-home.mjs';
 import { freightAdviceVouchers, isFreightAdvice } from './freight-advice.mjs';
+import { canonicalSite } from '../pulse-masters/site-names.mjs';
 import { referenceTexts } from './document-references.mjs';
 import { randomUUID } from 'node:crypto';
 import { paymentData } from './purchase-order-payment.mjs';
@@ -1173,6 +1174,44 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     } catch(error) { db.exec(nested?'ROLLBACK TO remove_advice':'ROLLBACK'); throw error; }
     return made.map(row=>formatIndentNumber(row.number));
   }
+  // Every entry of one site, in one step: all of it goes or none of it does. Each is copied to Deleted Entries first. An
+  // Inter Unit Transfer with the site on either side is included, and every voucher Diesel made goes only with the entry
+  // it was made for, so the ledger and the stock stay matched. An entry that one staying here was made from also stays.
+  function removeSite(site,{until,by,reason}) {
+    const key=canonicalSite(site), here=value=>Boolean(value)&&canonicalSite(value)===key;
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const rows=all(), index=new Map();
+      for (const row of rows) { index.set(row.id,row); if (row.number) index.set(formatIndentNumber(row.number),row); }
+      const pointsTo=new Map(rows.map(row=>[row.id,[...new Set([...referenceTexts(row.data),...(row.result?.sources??[])])].map(text=>index.get(text)).filter(other=>other&&other.id!==row.id)]));
+      const madeFor=row=>row.type==='E21'&&row.maker==='Pulse'?pointsTo.get(row.id):[];
+      const mine=new Set(rows.filter(row=>String(row.created)<=until&&(here(row.site)||(row.type==='E19'&&(here(row.data?.fromSite)||here(row.data?.toSite))))).map(row=>row.id));
+      const asked=new Set(mine);
+      for (let changed=true; changed;) {
+        changed=false;
+        for (const row of rows) {
+          const parents=madeFor(row);
+          // A voucher follows its entry, whichever site the voucher is booked at.
+          if (parents.length) { const goes=parents.every(parent=>mine.has(parent.id)); if (goes!==mine.has(row.id)) { if (goes) mine.add(row.id); else mine.delete(row.id); changed=true; } continue; }
+          if (!mine.has(row.id)&&row.status!=='Superseded') for (const used of pointsTo.get(row.id)) if (mine.delete(used.id)) changed=true;
+        }
+      }
+      const going=rows.filter(row=>mine.has(row.id)), fills=going.filter(row=>inBooks(row)&&isFuelIssue(row)), counts={};
+      for (const row of going) {
+        keepDeleted(row,by,'',reason);
+        for (const table of ['entry_review_history','entry_review_requests','entry_review_files','entry_review_moves']) db.prepare('DELETE FROM '+table+' WHERE doc=?').run(row.id);
+        db.prepare('DELETE FROM entry_review_docs WHERE id=?').run(row.id);
+        counts[row.type]=(counts[row.type]??0)+1;
+      }
+      if (fills.length) refreshNextFills(fills.map(placeOf),fills[0],{id:'Pulse',requestedBy:by});
+      const kept=rows.filter(row=>asked.has(row.id)&&!mine.has(row.id)).map(row=>({type:row.type,number:row.number?formatIndentNumber(row.number):''}));
+      // The opening stock goes only when nothing of the site is left that stands on it.
+      const first=kept.length?[]:openings.list().filter(row=>here(row.site));
+      for (const row of first) openings.remove(row.site,row.storage,{requestedBy:by});
+      db.exec('COMMIT');
+      return {deleted:going.length,counts,openings:first.length,kept};
+    } catch(error) { db.exec('ROLLBACK'); throw error; }
+  }
   // Deleted from its page by the person who made it, or a Diesel administrator.
   function removeFreightAdvice(id,actor,{admin=false,reason}={}) {
     const doc=get(id);
@@ -1286,7 +1325,7 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     return out;
   }
   const editRefusal=(id,actor,{admin=false}={})=>{ const doc=get(id); return doc?changeRefusal(doc,actor,{admin,verb:'edited'}):'This entry is no longer there.'; };
-  return {read,write,remove,editRefusal,removeFreightAdvice,fresh,openIndent,definition,stockPicture,storageBalances,dayFor,postFuelIssue,approveIndent,closeIndent,mayCloseIndent,decideOrder,decideGrn,decidePayment,decideTransfer,savePayment,previewPayment,
+  return {read,write,remove,editRefusal,removeFreightAdvice,removeSite,fresh,openIndent,definition,stockPicture,storageBalances,dayFor,postFuelIssue,approveIndent,closeIndent,mayCloseIndent,decideOrder,decideGrn,decidePayment,decideTransfer,savePayment,previewPayment,
     paymentReferences:(actor,query)=>paymentReferences(paymentContext(actor,query),all()),
     transferStock:exclude=>stockNow(exclude),
     // Every movement in or out of a storage, in date order, for the Stock Statement.
