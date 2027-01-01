@@ -31,10 +31,15 @@ test('every saved record has Edit / Delete in a small window; only the last stag
   // The last stage (the schedule) offers Edit and Delete; the purchase order it was made from says why it cannot.
   const page = await (await fetch(origin + '/entries/record/' + schedule, { headers: { Cookie: cookie } })).text();
   assert.match(page, /<div class="page-tools"><button type="button" class="page-tool" data-record-actions-open/);
+  assert.doesNotMatch(page, /data-new-entry/, 'a schedule is made from its purchase order');
   assert.match(page, /<dialog class="ds-actions record-actions" id="record-actions"[\s\S]*data-record-edit>Edit<\/button><button type="button" class="danger" data-record-delete>Delete/);
   const orderPage = await (await fetch(origin + '/entries/record/' + order.id, { headers: { Cookie: cookie } })).text();
   assert.match(orderPage, /data-record-actions-why>The Purchase order [^<]* was not changed because the Delivery \/ Diversion Schedule [^<]* was made from it/);
   assert.match(orderPage, /data-record-edit disabled>Edit/);
+  // A new blank form of the same module, by its button or Ctrl + A.
+  assert.match(orderPage, /action="\/entries\/start\/E2"><button class="page-tool" data-new-entry title="Start a new [^"]*\(Ctrl \+ A\)"/);
+  const blank = await fetch(origin + '/entries/start/E2', { method: 'POST', redirect: 'manual', headers: { Origin: origin, Cookie: cookie } });
+  assert.deepEqual([blank.status, blank.headers.get('location')], [303, '/entries/new/E2']);
   const refused = await post('/entries/record/' + order.id + '/delete', { actor: me, reason: 'Wrong entry' });
   assert.equal(refused.status, 422);
   assert.match((await refused.json()).error, /was made from it\. Delete that later entry first/);

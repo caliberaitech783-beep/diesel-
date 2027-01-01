@@ -1,6 +1,7 @@
 import { reportViewer } from '../diesel-reports/report-viewers.mjs';
 import { isChargeable } from './chargeable-issue.mjs';
 import { treasuryOnly, treasuryPage, treasuryPerson, treasuryWaiting, waitingPath } from '../payment-advice/treasury-people.mjs';
+import { newEntryTool } from './entry-actions.mjs';
 import { cardFingerprint, sameCard } from './fuel-card-duplicates.mjs';
 import { freightDebitNote } from './freight-debit-note.mjs';
 import { isFreightAdvice } from './freight-advice.mjs';
@@ -909,9 +910,11 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
       const change=why('changed'), tools=recordActionTools(doc, change&&why('deleted') ? change : '', Boolean(change));
       // An approved indent also gets Close indent, for the people who may close it and hold the Edit right in Pulse.
       const close=doc.type==='E1'&&indentCloseTools(doc,store.everyEntry(),store.mayCloseIndent(doc,a,closeRights(a))&&(!req.dieselRights||actionAllowed(req.dieselRights,partForUrl('/entries/type/E1'),'Edit')));
+      const fresh=byId[doc.type]?.maker&&allowedType(doc.type)&&!treasuryOnly(a)&&(!req.dieselRights||actionAllowed(req.dieselRights,partForUrl('/entries/type/'+doc.type),'Create'))?newEntryTool(a,byId[doc.type]):'';
       res.send=body=>{
         if (typeof body!=='string') return send(body);
         let page=body;
+        if (fresh) page=page.replace('<div class="page-tools">','<div class="page-tools">'+fresh);
         if (refs&&page.includes('<section id="offline-entries"')) page=page.replace('<section id="offline-entries"',refs+'<section id="offline-entries"');
         if (tools&&page.includes('<div class="page-tools">')) page=page.replace('<div class="page-tools">','<div class="page-tools">'+tools.button).replace('</body>',tools.window+'<script type="module" src="/entries/assets/record-actions.js"></script></body>');
         if (close&&page.includes('<div class="page-tools">')) page=page.replace('<div class="page-tools">','<div class="page-tools">'+close.button).replace('</body>',close.window+'<script type="module" src="/entries/assets/indent-close.js"></script></body>');
