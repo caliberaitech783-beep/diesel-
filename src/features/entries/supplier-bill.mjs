@@ -9,6 +9,9 @@ import { billFigures, passFigures } from './assets/supplier-bill-figures.js';
 const financialYear = day => Number(day.slice(0,4))-Number(day.slice(5,7)<'04');
 const shown = day => String(day ?? '').replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$3-$2-$1');
 
+// The Purchase Bill Posting Date can go one day back from today (owner, 01-01-2027), or to an earlier receiving date.
+export const firstPassDay = (received, today) => { const yesterday = new Date(Date.parse(today + 'T00:00:00Z') - 864e5).toISOString().slice(0, 10); return received && received < yesterday ? received : yesterday; };
+
 export function supplierBillPass(d, c) {
   const grn = c.linked('grn','E7'), bill = grnBill(grn, c.all, grn.site, c.doc.id), which = 'the GRN ' + formatIndentNumber(grn.number || '');
   const location = locationName(grn.site) || grn.site;
@@ -33,7 +36,9 @@ export function supplierBillPass(d, c) {
   check(!sameBill, 'Bill ' + d.bill + ' of ' + bill.party + ' is already passed in this financial year as ' + formatIndentNumber(sameBill?.number || '') + '.');
   // Passing needs the pass date, the TDS nature and the invoice.
   check(d.passDate, 'Select the pass date.');
-  check(d.passDate >= c.doc.day, 'The pass date ' + shown(d.passDate) + ' is before the receiving date ' + shown(c.doc.day) + '. Choose a pass date on or after it.');
+  const first = firstPassDay(c.doc.day, businessDay());
+  check(d.passDate >= first, 'The Purchase Bill Posting Date ' + shown(d.passDate) + ' is too old. Choose a date from ' + shown(first) + ' to today.');
+  check(d.passDate >= d.billDate, 'The Purchase Bill Posting Date ' + shown(d.passDate) + ' is before the bill date ' + shown(d.billDate) + '. Choose a date on or after the bill date.');
   check(d.passDate <= businessDay(), 'The pass date ' + shown(d.passDate) + ' is in the future. Choose today or an earlier date.');
   check(d.tdsNature, 'Select the TDS nature. Choose NO TDS where none is deducted.');
   // An invoice attached earlier on the GRN or its Material In is carried to the bill when none is attached here.
