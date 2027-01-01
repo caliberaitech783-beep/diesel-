@@ -11,7 +11,7 @@ const fuelIssueOnly = profile => {
 };
 // Site people the owner lets do the office's part of Vehicle fuel issue (scan, correct and post), each for one site only.
 // The Edit right in Pulse still decides; their other modules are not changed by this.
-const siteOffice = { upendra: 'Dhoptala OC (2nd)', akhileshsingh: 'Majri OC', rajukumarsingh: 'Majri OC',
+const siteOffice = { upendra: 'Dhoptala OC (2nd)', akhileshsingh: 'Majri OC', rajukumarsingh: 'Majri OC', sonukumarsharma: 'Majri OC',
   dineshsampatsahare: 'Gauri Pauni OC (2nd)', atulshrivastav: 'Gauri Pauni OC (2nd)', pramodanilraobokde: 'Gauri Pauni OC (2nd)', paragvijaytpoare: 'Gauri Pauni OC (2nd)' };
 const loginOf = profile => String(profile?.login ?? '').trim().toLowerCase();
 export const fuelOfficeSite = profile => Object.hasOwn(siteOffice, loginOf(profile)) ? siteOffice[loginOf(profile)] : undefined;
@@ -20,7 +20,7 @@ export const isSupervisor = (profile, employee) => !fuelOfficeSite(profile) && (
 // The directory rows this person is held to, or null when they are not held: not a supervisor, an administrator, or no
 // assigned site that Diesel knows.
 // People the owner holds to one site (26 December 2026), whatever their rights or designation.
-const heldSites = { gottapuravikumar: 'Sasti OC', rameshyadav: 'Sasti OC', rahuldubey: 'Sasti OC', akhileshsingh: 'Majri OC', rajukumarsingh: 'Majri OC' };
+const heldSites = { gottapuravikumar: 'Sasti OC', rameshyadav: 'Sasti OC', rahuldubey: 'Sasti OC', akhileshsingh: 'Majri OC', rajukumarsingh: 'Majri OC', sonukumarsharma: 'Majri OC' };
 export function siteLock(profile, directory, { admin = false, employee } = {}) {
   if (admin) return null;
   const fixed = Object.hasOwn(heldSites, loginOf(profile)) ? heldSites[loginOf(profile)] : '';

@@ -79,3 +79,10 @@ test('Upendra does the office’s part of fuel issues at Dhoptala alone; his oth
   assert.equal((await call('/entries/record/x/delete', { actor })).status !== 200, true);
   assert.match(await (await call('/entries/new/E19', undefined, roleKey('Site Store'))).text(), /Sasti OC/);
 });
+
+test('Sonu Kumar Sharma scans and posts fuel issues for Majri OC, and stays held to Majri OC', async () => {
+  const { fuelOfficeSite, isSupervisor, siteLock } = await import('./site-lock.mjs');
+  const profile = { login: 'SONUKUMARSHARMA', employeeSite: 'Majri OC' }, rows = [{ site: 'Sasti', name: 'Sasti OC' }, { site: 'Majri OC', name: 'Majri OC' }];
+  assert.equal(fuelOfficeSite(profile), 'Majri OC'); assert.equal(isSupervisor(profile, { designation: 'Supervisor' }), false);
+  assert.deepEqual(siteLock(profile, rows, { employee: { designation: 'Supervisor' } }).map(row => row.name), ['Majri OC']);
+});
