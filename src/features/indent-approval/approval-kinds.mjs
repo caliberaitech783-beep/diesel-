@@ -69,10 +69,15 @@ export const grnKind = {
   summary(doc) {
     const d = doc.data ?? {}, r = doc.result ?? {}, number = formatIndentNumber(doc.number || '');
     const received = r.received ?? r.litres ?? d.receivedQty ?? d.litres;
+    // Received against the dispatched (invoice) quantity: what the approver has to look at first (owner, 01-01-2027).
+    const invoiced = Number(r.invoiceLitres), difference = invoiced > 0 && Number(received) > 0 ? Math.round((Number(received) - invoiced) * 100) / 100 : null;
+    const gap = difference === null ? '' : difference < 0 ? 'Shortage: ' + litres(-difference) : difference > 0 ? 'Excess: ' + litres(difference) : 'Shortage / Excess: Nil';
+    const transporter = String(d.transporter ?? r.transporter ?? '').trim(), vehicle = String(d.vehicleNo ?? d.vehicle ?? r.vehicle ?? '').trim();
     const rows = [['GRN', number], ['Date', dmy(doc.day)], ['Site', d.location ?? doc.site], ['Supplier', r.supplier ?? d.supplier ?? ''], ['Invoice No', d.invoiceNo ?? d.refDocNo ?? ''],
-      ['Vehicle', d.vehicleNo ?? d.vehicle ?? ''], ['Received', litres(received)], ['Value', rupees(r.value ?? r.amount)], ['Saved by', doc.createdBy ?? '']];
+      ['Transporter', transporter], ['Vehicle', vehicle], ['Dispatched', invoiced > 0 ? litres(invoiced) : ''], ['Received', litres(received)], ...(gap ? [gap.split(': ')] : []), ['Value', rupees(r.value ?? r.amount)], ['Saved by', doc.createdBy ?? '']];
     return { number, rows, litres: Number(received) || null, caption: caption(['GRN ' + number, 'Site: ' + (d.location ?? doc.site), 'Supplier: ' + (r.supplier ?? d.supplier ?? ''),
-      Number(received) ? 'Received: ' + litres(received) : '', doc.createdBy && 'Saved by: ' + doc.createdBy]) };
+      transporter && 'Transporter: ' + transporter, vehicle && 'Vehicle No: ' + vehicle, invoiced > 0 && 'Dispatched: ' + litres(invoiced), Number(received) ? 'Received: ' + litres(received) : '', gap,
+      doc.createdBy && 'Saved by: ' + doc.createdBy]) };
   },
 };
 
