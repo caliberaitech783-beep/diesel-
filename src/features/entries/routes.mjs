@@ -347,7 +347,14 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
   };
   // The dashboard reads the saved entries of one site, or of every site this person may open.
   // Stock Statement (Stock Storage Management): a storage location's stock over a period, from every saved movement.
-  router.get('/stock-statement',(req,res)=>res.send(stockStatementPage(req.dieselActor,store.stockMovements())));
+  // A person held to some sites reads only those in the stock and payment reports too. null: every site.
+  const reportSites=actor=>{
+    if (actor.admin===true||reportViewer(actor)||!(actor.siteLock||actor.assignments)) return null;
+    const keys=new Set([...openSites(actor).flat(),actor.site].map(siteKey));
+    return site=>keys.has(siteKey(site));
+  };
+  const reportStock=actor=>{ const open=reportSites(actor)??(()=>true); return {movements:store.stockMovements().filter(move=>open(move.site)),storages:statementStorages().filter(row=>open(row.site))}; };
+  router.get('/stock-statement',(req,res)=>{ const {movements,storages}=reportStock(req.dieselActor); res.send(stockStatementPage(req.dieselActor,movements,storages)); });
   // Inventory opening: diesel in each storage location from the old software. Any Diesel user enters it; no approval.
   router.get('/inventory-opening',(req,res)=>res.send(inventoryOpeningPage(req.dieselActor,store.openings.list())));
   // Report Stock Movement Dump: every stock movement, filtered by company, item, date and doctype.
@@ -370,6 +377,8 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     try { const doc=store.restoreDeleted(seq,a); res.redirect(303,deletedPath+'?restored='+encodeURIComponent((byId[doc.type]?.name??'Entry')+' '+(doc.number?formatIndentNumber(doc.number):'(draft)'))); }
     catch (error) { res.status(422).send(deletedViewPage(a,store.deletedEntry(seq),{named:numbered,error:error.message})); }
   });
+  // The Treasury people work on the payment advices of every site.
+  const adviceDocs=actor=>{ const open=treasuryPeople&&treasuryPerson(actor)?null:reportSites(actor); return open?store.everyEntry().filter(doc=>doc.type!=='E3'||open(doc.site)):store.everyEntry(); };
   // The reports of diesel-reports/: one page for all, filled from the saved entries of the sites this person may open.
   router.get('/report/:id',async (req,res,next)=>{
     const report=reportById(req.params.id), a=req.dieselActor;
@@ -381,8 +390,8 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
       res.send(dieselReportPage(a,report,source,req.query));
     } catch (error) { next(error); }
   });
-  router.get('/payment-advice-report',(req,res)=>res.send(paymentAdviceReportPage(req.dieselActor,adviceRows(store.everyEntry()),req.query,{deleted:req.dieselActor.admin===true||reportViewer(req.dieselActor)?store.deletedAdvices():null})));
-  router.get('/stock-movement-dump',(req,res)=>res.send(stockMovementDumpPage(req.dieselActor,dumpRows(store.stockMovements(),store.everyEntry()),req.query)));
+  router.get('/payment-advice-report',(req,res)=>res.send(paymentAdviceReportPage(req.dieselActor,adviceRows(adviceDocs(req.dieselActor)),req.query,{deleted:req.dieselActor.admin===true||reportViewer(req.dieselActor)?store.deletedAdvices():null})));
+  router.get('/stock-movement-dump',(req,res)=>{ const {movements,storages}=reportStock(req.dieselActor); res.send(stockMovementDumpPage(req.dieselActor,dumpRows(movements,store.everyEntry()),req.query,storages)); });
   router.post('/inventory-opening',express.json({limit:'2mb'}),(req,res,next)=>{
     try {
       const today=req.dieselActor.businessDay??new Date(Date.now()+19800000).toISOString().slice(0,10), log=store.stockMovements();

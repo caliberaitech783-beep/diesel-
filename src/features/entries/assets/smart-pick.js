@@ -191,6 +191,20 @@ function smartMulti(select) {
   const label = select.closest('label'); if (label) label.htmlFor = input.id;
   for (const named of select.id ? document.querySelectorAll('label[for="' + CSS.escape(select.id) + '"]') : []) named.htmlFor = input.id;
   select.focus = () => input.focus(); select.addEventListener('change', sync); sync();
+  // A box that follows another (the bowsers of the ticked sites) lists only what belongs there; a tick that no longer
+  // belongs is taken off. Nothing ticked in the other box means every choice.
+  const leader = select.dataset.narrowBy ? select.form?.elements.namedItem(select.dataset.narrowBy) : null;
+  if (leader?.options) {
+    const narrow = () => {
+      const places = [...leader.selectedOptions].map(option => option.value).filter(Boolean); let lost = false;
+      for (const option of select.options) {
+        option.disabled = places.length > 0 && !(option.dataset.at ?? '').split('|').some(place => places.includes(place));
+        if (option.disabled && option.selected) { option.selected = false; lost = true; }
+      }
+      if (!list.hidden) open(); sync(); if (lost) tell();
+    };
+    leader.addEventListener('change', narrow); narrow();
+  }
   // Every choice ticked is sent as "all", so the address stays short.
   select.form?.addEventListener('submit', event => {
     const now = ticked().length, full = now > 0 && now === all().length;

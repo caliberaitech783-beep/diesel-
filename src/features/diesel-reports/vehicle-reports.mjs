@@ -70,7 +70,7 @@ export const vehicleReports = [
           hr: hrRun, lph: avgText('hr', hrRun, sum(hr, 'litres')), last: list.at(-1).date, note: blank ? blank + ' without a usable reading' : '' };
       }).sort((a, b) => b.litres - a.litres);
     } },
-  { id: 'issue-register', name: 'Diesel Issue Register', area: 'vehicle-fuel', range: 'day',
+  { id: 'issue-register', name: 'Diesel Issue Register', area: 'vehicle-fuel', range: 'day', storageCodes: true,
     about: 'Every issue to a vehicle by date, shift, bowser and driver, ready to print and file.',
     filters: ['site', 'shift', 'storage', 'vehicle', 'driver'], columns: [{ key: 'date', label: 'Date', type: 'date' }, { key: 'time', label: 'Time' }, { key: 'number', label: 'Entry No', type: 'doc', id: 'id' }, { key: 'site', label: 'Site' }, { key: 'shift', label: 'Shift' }, { key: 'storage', label: 'Bowser / tank' },
       { key: 'vehicle', label: 'Vehicle' }, { key: 'driver', label: 'Driver' }, { key: 'kmr', label: 'KMR', type: 'n' }, { key: 'hmr', label: 'HMR', type: 'n' }, { key: 'litres', label: 'Litres', type: 'n' }, { key: 'rate', label: 'Rate (₹/L)', type: 'n2' }, { key: 'value', label: 'Value (₹)', type: 'n2' }, { key: 'by', label: 'Made by' }, { key: 'remarks', label: 'Remarks' }],

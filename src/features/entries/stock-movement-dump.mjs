@@ -1,6 +1,6 @@
 // Report Stock Movement Dump: every movement in the stock book, one line each, filtered by company (location), item,
 // date and doctype, with the voucher Pulse made for its document. Downloads as Excel.
-import { multiSelect, picks, picked } from '../diesel-reports/report-choices.mjs';
+import { narrowBy, multiSelect, picks, picked } from '../diesel-reports/report-choices.mjs';
 import { page } from './entry-shell.mjs';
 import { statementStorages } from './stock-statement.mjs';
 import { formatIndentNumber } from './indent-details.mjs';
@@ -33,18 +33,19 @@ export function dumpRows(movements, docs, storages = statementStorages()) {
   }).sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.document).localeCompare(String(b.document)));
 }
 
-export function dumpFilter(rows, { company = '', item = '', from = '', to = '', doctype = '' } = {}) {
-  return rows.filter(row => picked(company, row.location) && picked(item, row.item) && (!from || row.date >= from) && (!to || row.date <= to) && picked(doctype, row.doctype));
+export function dumpFilter(rows, { company = '', storage = '', item = '', from = '', to = '', doctype = '' } = {}) {
+  return rows.filter(row => picked(company, row.location) && picked(storage, row.storage) && picked(item, row.item) && (!from || row.date >= from) && (!to || row.date <= to) && picked(doctype, row.doctype));
 }
 
 const dmy = iso => /^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso.split('-').reverse().join('-') : iso;
 const figure = (value, digits = 2) => Number(value).toLocaleString('en-IN', { minimumFractionDigits: digits, maximumFractionDigits: digits });
 
-export function stockMovementDumpPage(actor, all, query = {}) {
-  const filters = { company: picks(query.company), item: picks(query.item), from: String(query.from ?? ''), to: String(query.to ?? ''), doctype: picks(query.doctype) };
+export function stockMovementDumpPage(actor, all, query = {}, storages = statementStorages()) {
+  const filters = { company: picks(query.company), storage: picks(query.storage), item: picks(query.item), from: String(query.from ?? ''), to: String(query.to ?? ''), doctype: picks(query.doctype) };
   // Nothing is listed until Show report is pressed.
   const shown = String(query.show ?? '') === '1';
-  const rows = shown ? dumpFilter(all, filters) : [], companies = [...new Set(all.map(row => row.location))].sort();
+  const rows = shown ? dumpFilter(all, filters) : [], places = storages.map(row => [row.code + (row.name ? ' - ' + row.name : ''), row.loc]),
+    companies = [...new Set([...all.map(row => row.location), ...places.map(([, where]) => where)])].sort(), stores = [...new Set([...all.map(row => row.storage), ...places.map(([value]) => value)].filter(Boolean))].sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
   const totalQty = rows.reduce((sum, row) => sum + row.quantity, 0), totalAmount = rows.reduce((sum, row) => sum + row.amount, 0);
   const heading = `<header class="smd-head"><div><p class="smd-eyebrow">Reports · Stock</p><h1>Stock Movement Dump</h1>
     <p class="smd-sub">Every movement in the stock book: receipts, issues, transfers, adjustments and openings, with the voucher of each document.</p></div>
@@ -54,6 +55,7 @@ export function stockMovementDumpPage(actor, all, query = {}) {
 <form class="smd-panel smd-filters" method="get" action="${stockMovementDumpPath}"><h2>Filters</h2>
   <div class="smd-grid">
     <label><span>Company</span>${multiSelect('company', companies, filters.company)}</label>
+    <label><span>Storage Location</span>${multiSelect('storage', stores, filters.storage, { narrow: narrowBy('company', all, 'storage', 'location', places) })}</label>
     <label><span>Item</span>${multiSelect('item', [dumpItem], filters.item)}</label>
     <label><span>From Date</span><input type="date" name="from" value="${esc(filters.from)}"></label>
     <label><span>Doctype</span>${multiSelect('doctype', dumpDoctypes, filters.doctype)}</label>
