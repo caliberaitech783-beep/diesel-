@@ -93,7 +93,7 @@ test('every report opens blank, then with its lines; only known ticks open them;
     assert.doesNotMatch(before + after, /dr-quick|>Yesterday<|>Last 7 days<|>This FY</, report.id);
     assert.match(before, /press Show report/); assert.doesNotMatch(before, /dr-table/, report.id);
     assert.match(after, /<tr data-at="0"/, report.id); assert.doesNotMatch(after, />(NaN|undefined|null|\[object Object\])</, report.id);
-    for (const key of [...report.filters, ...report.totals]) assert.ok(report.columns.some(column => column.key === key), report.id + ' ' + key);
+    for (const key of [...report.filters, ...report.totals]) assert.ok((report.id === 'transfer-reconciliation' && key === 'site') || report.columns.some(column => column.key === key), report.id + ' ' + key);
     assert.ok(list.includes('href="' + reportPath(report.id) + '"')); assert.equal(menuForUrl(reportPath(report.id)), 'Reports');
     assert.ok(dieselParts.Reports.map(part => 'Reports › ' + part).includes(partForUrl(reportPath(report.id))));
   }

@@ -57,17 +57,17 @@ export const stockReports = [
     } },
   { id: 'transfer-reconciliation', name: 'Transfer Reconciliation', area: 'stock', range: 'month',
     about: 'Inter Unit and Internal Transfers: litres sent, received, still on the way, and differences.',
-    filters: ['kind', 'fromPlace', 'toPlace', 'status'], columns: [{ key: 'date', label: 'Date', type: 'date' }, { key: 'number', label: 'Transfer No', type: 'doc', id: 'id' }, { key: 'kind', label: 'Type' }, { key: 'fromPlace', label: 'From' }, { key: 'toPlace', label: 'To' }, { key: 'sent', label: 'Sent (L)', type: 'n' }, { key: 'received', label: 'Received (L)', type: 'n' }, { key: 'difference', label: 'Difference (L)', type: 'n' },
+    filters: ['site', 'kind', 'fromPlace', 'toPlace', 'status'], columns: [{ key: 'date', label: 'Date', type: 'date' }, { key: 'number', label: 'Transfer No', type: 'doc', id: 'id' }, { key: 'kind', label: 'Type' }, { key: 'fromPlace', label: 'From' }, { key: 'toPlace', label: 'To' }, { key: 'sent', label: 'Sent (L)', type: 'n' }, { key: 'received', label: 'Received (L)', type: 'n' }, { key: 'difference', label: 'Difference (L)', type: 'n' },
       { key: 'receivedOn', label: 'Received on', type: 'date' }, { key: 'transit', label: 'Days', type: 'n' }, { key: 'status', label: 'Status' }, { key: 'note', label: 'Note', flag: true }],
     totals: ['sent', 'received', 'difference'], cards: rows => [['Transfers', rows.length], ['Litres sent', sum(rows, 'sent'), 'L'], ['On the way', rows.filter(row => row.status === 'On the way').length], ['With a difference', rows.filter(row => num(row.difference)).length]],
     build(source, f) {
       const between = source.all('E19').filter(doc => !gone(doc.status) && [doc.site, doc.data?.toSite, doc.data?.fromSite].some(site => site && source.open(site))).map(doc => {
         const d = doc.data, sent = doc.result?.dispatch?.decision === 'approve' ? doc.result.dispatch : null, got = doc.status === 'Posted' ? doc.result?.receipt : null, received = got ? num(got.qty ?? sum(listOf(got.allocations), 'litres')) : null;
         const status = got ? 'Received' : sent ? 'On the way' : 'Requested', transit = sent ? Math.max(0, days(sent.date, got?.day ?? source.today)) : null;
-        return { id: doc.id, date: sent?.date ?? doc.day, number: no(doc), kind: 'Inter Unit Transfer', fromPlace: d.toSite ?? '', toPlace: d.fromSite ?? '', sent: sent ? num(sent.qty) : null, received, difference: got && sent ? r2(received - num(sent.qty)) : null, receivedOn: got?.day ?? '', transit, status,
+        return { id: doc.id, date: sent?.date ?? doc.day, number: no(doc), kind: 'Inter Unit Transfer', site: [d.toSite, d.fromSite].filter(Boolean).map(siteName), fromPlace: d.toSite ?? '', toPlace: d.fromSite ?? '', sent: sent ? num(sent.qty) : null, received, difference: got && sent ? r2(received - num(sent.qty)) : null, receivedOn: got?.day ?? '', transit, status,
           note: status === 'On the way' && transit > 2 ? 'On the way over 2 days' : got && received < num(sent?.qty) ? 'Received short' : '' };
       });
-      const inside = source.of('E20').filter(doc => doc.status === 'Posted').map(doc => ({ id: doc.id, date: doc.day, number: no(doc), kind: 'Internal Transfer', fromPlace: (doc.data.place ?? '') + ' · ' + (doc.data.fromStorage ?? ''), toPlace: listOf(doc.data.transfers).map(row => row.to).join(', '),
+      const inside = source.of('E20').filter(doc => doc.status === 'Posted').map(doc => ({ id: doc.id, date: doc.day, number: no(doc), kind: 'Internal Transfer', site: siteName(doc.data.place || doc.site), fromPlace: (doc.data.place ?? '') + ' · ' + (doc.data.fromStorage ?? ''), toPlace: listOf(doc.data.transfers).map(row => row.to).join(', '),
         sent: num(doc.result?.litres), received: num(doc.result?.litres), difference: 0, receivedOn: doc.day, transit: 0, status: 'Received', note: '' }));
       return [...between, ...inside].filter(row => within(row.date, f)).sort((a, b) => b.date.localeCompare(a.date) || b.number.localeCompare(a.number));
     } },

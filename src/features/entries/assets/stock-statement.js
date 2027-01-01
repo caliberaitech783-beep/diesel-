@@ -25,6 +25,8 @@ import { stockStatement } from './stock-statement-figures.js';
     const box = $('ss-cb-sto'), inp = $('ss-sto'), list = box.querySelector('.ss-cbl'), help = box.querySelector('.ss-help');
     let shown = [], at = -1;
     const locs = () => [...$('ss-loc').selectedOptions].map(o => o.value), atLoc = s => !locs().length || locs().includes(s.loc);
+    // The storage box stays closed until a location is ticked; a person with one location does not wait.
+    const hint = inp.placeholder, hold = () => { const wait = !locs().length && $('ss-loc').options.length > 1; inp.disabled = wait; inp.placeholder = wait ? 'Select location first' : hint; return wait; };
     const source = () => D.storages.filter(atLoc);
     const isPicked = s => picked.includes(s);
     const summary = () => picked.length === 0 ? '' : picked.length === 1 ? label(picked[0]) : picked.length + ' storage locations selected';
@@ -71,7 +73,8 @@ import { stockStatement } from './stock-statement-figures.js';
     const order = ['ss-loc', 'ss-from', 'ss-to', 'ss-sto'];
     for (const id of order.slice(0, 3)) $(id).addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $(order[order.indexOf(id) + 1]).focus(); } });
     // A new Location keeps only the ticked storages that are at it.
-    $('ss-loc').addEventListener('change', () => { picked = picked.filter(atLoc); inp.value = summary(); changed(); });
+    $('ss-loc').addEventListener('change', () => { picked = hold() ? [] : picked.filter(atLoc); inp.value = summary(); changed(); });
+    hold();
     for (const id of ['ss-from', 'ss-to']) $(id).addEventListener('change', draw);
     $('ss-view').addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return; view = b.dataset.v;
@@ -85,7 +88,7 @@ import { stockStatement } from './stock-statement-figures.js';
       if (from() && to() && from() > to()) return 'From Date must be on or before To Date';
       const need = [];
       if (!from() || !to()) need.push('enter From and To date');
-      if (!picked.length) need.push('select one or more storage locations');
+      if (!picked.length) need.push(inp.disabled ? 'select a location, then its storage locations' : 'select one or more storage locations');
       return need.join(' and ').replace(/^./, c => c.toUpperCase()) + ' to view stock';
     };
     const cells = r => `<td class="n sep q">${fmt(r.opening.qty)}</td><td class="n q">${fmt(r.stockIn.qty)}</td><td class="n q">${fmt(r.stockOut.qty)}</td><td class="n q cl">${fmt(r.closing.qty)}${r.low ? '<span class="ss-chip">Low</span>' : ''}</td>`

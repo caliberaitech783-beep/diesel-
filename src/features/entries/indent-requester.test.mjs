@@ -81,7 +81,9 @@ test('hosted indents resolve the submitting employee from Pulse Master and retai
   assert.doesNotMatch(namedRecord,/<summary>Site stock<\/summary>/,'the indent form shows no site stock');
   const unlinked=await (await request('/entries/new/E1?site=Jayant','c')).text();
   const unlinkedId=unlinked.match(/id="entry-form" data-id="([a-f0-9-]+)"/)[1];
-  const rejected=await request('/entries/record/'+unlinkedId,'c',{...body,actor:JSON.stringify(['unlinked','Jayant.entry-0'])});
-  assert.equal(rejected.status,422);
-  assert.match((await rejected.json()).error,/employee details from Pulse/);
+  const kept=await request('/entries/record/'+unlinkedId,'c',{...body,actor:JSON.stringify(['unlinked','Jayant.entry-0']),data:{litres:100,requiredBy:2,reason:'Operational demand',requestedBy:'Forged'}});
+  // No one employee matches this sign-in: the indent is saved under their Pulse name, never a name the page sent.
+  assert.equal(kept.status,200,await kept.clone().text());
+  const keptHtml=await (await request('/entries/record/'+unlinkedId,'c')).text();
+  assert.match(keptHtml,/<strong>unlinked<\/strong>/);assert.doesNotMatch(keptHtml,/Forged|FORGED/);
 });
