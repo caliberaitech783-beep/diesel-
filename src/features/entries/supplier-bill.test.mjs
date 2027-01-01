@@ -158,3 +158,10 @@ test('the purchase bill keeps VAT to the paisa; only the round off rounds', asyn
   assert.equal(bill.vat, 14912.97);
   assert.equal(bill.pb, Math.round(bill.base + bill.bed + bill.vat));
 });
+
+test('pending bills are listed newest bill date first, then newest GRN date', () => {
+  const actor = { site: 'Jayant OC', profile: 'accounts-executive', id: 'Jayant OC-accounts-executive', entrySites: [{ site: 'Jayant OC', name: 'Jayant OC' }] };
+  const made = [['A', '2020-12-26', '2026-12-30'], ['B', '2026-12-23', '2026-12-27'], ['C', '2026-12-28', '2026-12-29'], ['D', '2026-12-23', '2026-12-28'], ['E', '', '2026-12-28']]
+    .map(([bill, refDocDate, on]) => ({ ...grn, id: 'grn-' + bill, day: on, data: { ...grn.data, refDocNo: bill, refDocDate } }));
+  assert.deepEqual(supplierBillChoices(actor, () => [...made, order]).bills.map(row => row.bill), ['C', 'D', 'B', 'A', 'E']);
+});

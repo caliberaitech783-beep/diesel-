@@ -120,7 +120,8 @@ export function supplierBillChoices(actor, recordsOf, { recordId, savedGrn, orde
       drafts.push({ id: draft.id, party: draft.data?.party ?? '', bill: draft.data?.bill ?? '', day: draft.day, site: place.name });
     }
   }
-  bills.sort((first, second) => String(first.billDate).localeCompare(String(second.billDate)) || first.bill.localeCompare(second.bill));
+  // Newest bill date first (owner, 01-01-2027); bills of one date by their GRN date, newest first.
+  bills.sort((first, second) => String(second.billDate).localeCompare(String(first.billDate)) || String(second.day).localeCompare(String(first.day)) || first.bill.localeCompare(second.bill));
   return { bills, drafts };
 }
 
