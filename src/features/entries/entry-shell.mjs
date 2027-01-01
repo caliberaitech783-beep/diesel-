@@ -114,7 +114,7 @@ const pageHelp = {
       'Masters marked Pulse come from Pulse and are kept up to date from there.', 'Data overview lists records that need correcting, with a link to each one.']],
   home: ['The entries your role makes, and what is waiting for you today.', ['Pick an entry to start it.', 'Open My approvals or My alerts to clear what is waiting.']],
 };
-const everywhere = ['Ctrl + K searches every page, master and saved entry.', 'Enter moves to the next field; a new entry keeps what you type until you save it.',
+const everywhere = ['Ctrl + K searches every page, master and saved entry.', 'Ctrl + A on a saved entry or a list opens a new blank form of the same kind. While typing in a box it still selects the text.', 'Enter moves to the next field; a new entry keeps what you type until you save it.',
   'A saved record has a Print button that prints it without the menus.'];
 function helpDialog(active) {
   const entry = byId[active];
