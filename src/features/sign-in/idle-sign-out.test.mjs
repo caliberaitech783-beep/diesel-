@@ -26,9 +26,9 @@ test('a sign-in not used for 15 minutes has ended, and stays ended over a restar
 test('Diesel distinguishes automatic idle and new-tab locks from an explicit shared sign-out', async t => {
   t.mock.timers.enable({apis:['Date'], now:Date.now()});
   const calls = [], secret = 's'.repeat(43);
-  const app = createApp({ env: { WEBSITE_SITE_NAME: 'diesel', DIESEL_PUBLIC_ORIGIN: 'https://diesel.test', DIESEL_SSO_CLIENT_SECRET: secret, DIESEL_ALLOWED_PULSE_LOGINS: 'maker' },
+  const app = createApp({ env: { WEBSITE_SITE_NAME: 'diesel', DIESEL_PUBLIC_ORIGIN: 'https://diesel.test', DIESEL_SSO_CLIENT_SECRET: secret, DIESEL_ALLOWED_PULSE_LOGINS: 'surajmoon' },
     fetcher: async (url, options) => { const step = url.pathname.split('/').pop(), body = JSON.parse(options.body); calls.push([step, body]);
-      return step === 'validate' ? (calls.some(([name, sent]) => name === 'revoke' && sent.grant === body.grant) ? new Response('', { status: 401 }) : Response.json({ profile: { login: 'maker', name: 'Maker' } })) : new Response(null, { status: 204 }); } });
+      return step === 'validate' ? (calls.some(([name, sent]) => name === 'revoke' && sent.grant === body.grant) ? new Response('', { status: 401 }) : Response.json({ profile: { login: 'surajmoon', name: 'Suraj Moon' } })) : new Response(null, { status: 204 }); } });
   const server = app.listen(0, '127.0.0.1'); await once(server, 'listening'); t.after(() => new Promise(resolve => server.close(resolve)));
   const base = 'http://127.0.0.1:' + server.address().port;
   const call = (path, { method = 'GET', session = grant, tab = '', document = true } = {}) => fetch(base + path, { method, redirect: 'manual',
@@ -60,4 +60,24 @@ test('every page loads the sign-in guard first, with the idle limit', async () =
   assert.match(themeHead, /^<script src="\/theme\/assets\/tab-guard\.js" data-idle="15"><\/script>/);
   const guard = await readFile(new URL('../theme/assets/tab-guard.js', import.meta.url), 'utf8');
   for (const part of ['/api/sign-in/end', '/api/sign-in/active', 'sessionStorage', "end('tab')", "end('idle')"]) assert.ok(guard.includes(part), part);
+});
+
+test('the two locks are for the three payment advice people; nobody else is signed out by a new tab or by time', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  const revoked = [], logins = { v: 'VINODJAISWAL', h: 'himanshudomkundwar', s: 'surajmoon', o: 'suyogpatil' };
+  const app = createApp({ env: { WEBSITE_SITE_NAME: 'diesel', DIESEL_PUBLIC_ORIGIN: 'https://diesel.test', DIESEL_SSO_CLIENT_SECRET: 's'.repeat(43), DIESEL_ALLOWED_PULSE_LOGINS: '' },
+    fetcher: async (url, options) => { const body = JSON.parse(options.body); if (url.pathname.endsWith('/revoke')) { revoked.push(body.grant[0]); return new Response(null, { status: 204 }); }
+      return Response.json({ profile: { login: logins[body.grant[0]], name: 'P' } }); } });
+  const server = app.listen(0, '127.0.0.1'); await once(server, 'listening'); t.after(() => new Promise(resolve => server.close(resolve)));
+  const call = (path, who, { method = 'GET', tab = '' } = {}) => fetch('http://127.0.0.1:' + server.address().port + path, { method, redirect: 'manual',
+    headers: { Origin: 'https://diesel.test', 'Sec-Fetch-Dest': 'document', cookie: '__Host-diesel_session=' + who.repeat(43) + (tab ? '; __Host-diesel_tab=' + tab : '') } });
+  const cookies = response => response.headers.getSetCookie().join('\n'), out = response => /dieselSignIn=1/.test(response.headers.get('location') ?? '');
+  for (const who of ['v', 'h', 's']) assert.match(cookies(await call('/', who)), /__Host-diesel_tab=[\w-]{43}/, who);
+  // Anyone else gets no mark, and one from before is taken off, so the page's guard does nothing.
+  assert.doesNotMatch(cookies(await call('/', 'o')), /diesel_tab/); assert.match(cookies(await call('/', 'o', { tab: 't'.repeat(43) })), /__Host-diesel_tab=;/);
+  // A page left open from before still asks for the end: the person carries on.
+  const asked = await call('/api/sign-in/end', 'o', { method: 'POST' }); assert.equal(asked.status, 204); assert.doesNotMatch(cookies(asked), /diesel_session/); assert.deepEqual(revoked, []);
+  t.mock.timers.tick(3 * 3_600_000);
+  assert.equal(out(await call('/', 'o')), false); assert.deepEqual(revoked, []);
+  for (const who of ['v', 'h', 's']) assert.equal(out(await call('/', who)), true, who); assert.deepEqual(revoked, ['v', 'h', 's']);
 });

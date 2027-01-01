@@ -36,6 +36,7 @@ import { registerItemDirectoryRoutes } from '../masters/item-directory-routes.mj
 import { pulseProject } from '../masters/pulse-projects.mjs';
 import { DatabaseSync } from 'node:sqlite';
 import { fullAccessLogins } from './full-access.mjs';
+import { treasuryListed } from '../payment-advice/treasury-people.mjs';
 import { siteContextCookies } from '../entries/site-selection.mjs';
 import { assetFileOptions } from '../page-delivery/response-delivery.mjs';
 import {installDieselMenuAccess,hasDieselPolicy,dieselLanding} from '../application-access/menu-policy.mjs';
@@ -137,6 +138,8 @@ export function registerSignIn(app, { env, fetcher, itemSubmissions, entryReview
   // Idle and new-tab locks require a fresh Diesel login. Only the explicit
   // sign-out button should also close MIS and other Caliber One applications.
   const idle = createIdleWatch({ db: sharedMasterDb ?? siteMasterDb, later, ...(env.DIESEL_IDLE_MINUTES !== undefined ? { limit: Number(env.DIESEL_IDLE_MINUTES) * 60_000 } : {}) });
+  // Who the two locks are for (owner, 1 January 2027): Vinod Jaiswal, Himanshu Domkundwar and Suraj Moon, and nobody else.
+  const guarded = profile => treasuryListed(profile);
   const background = new Set(['/entries/pending.json']);
   const seenRequests = new WeakMap();
   const endedInPulse = new Set();
@@ -157,17 +160,23 @@ export function registerSignIn(app, { env, fetcher, itemSubmissions, entryReview
     if (!configured) return null;
     if (!isProof(grant)) return sessions.verify(request, grant);
     if (seenRequests.has(request)) return seenRequests.get(request);
-    const result = idle.expired(grant) ? endSignIn(grant).then(ended => {
-      if (!ended) throw new Error('Could not confirm the Diesel lock. Please retry.');
+    const lock = async () => {
+      if (!await endSignIn(grant)) throw new Error('Could not confirm the Diesel lock. Please retry.');
       return null;
-    }) : sessions.verify(request, grant);
+    };
+    const late = idle.expired(grant);
+    const result = idle.ended(grant) ? lock() : Promise.resolve(sessions.verify(request, grant)).then(verified => late && guarded(verified?.profile) ? lock() : verified);
     seenRequests.set(request, result);
-    if (!idle.expired(grant)) Promise.resolve(result).then(verified => {
+    if (!idle.ended(grant)) result.then(verified => {
       if (!verified?.profile?.login) return;
       if (!background.has(String(request.originalUrl ?? request.url ?? '').split('?')[0])) idle.touch(grant);
       // A sign-in from before the tab mark existed gets one on its next page.
       const response = request.res;
-      if (response && !response.headersSent && request.method === 'GET' && request.get?.('sec-fetch-dest') === 'document' && !isProof(readCookie(request, tabCookie))) markTab(response);
+      if (response && !response.headersSent && request.method === 'GET' && request.get?.('sec-fetch-dest') === 'document') {
+        const marked = isProof(readCookie(request, tabCookie));
+        // Without the mark the page's guard does nothing, so anyone else's old mark is taken off.
+        if (guarded(verified.profile)) { if (!marked) markTab(response); } else if (marked) clearTab(response);
+      }
     }).catch(() => { /* The caller reports it. */ });
     return result;
   }
@@ -181,7 +190,10 @@ export function registerSignIn(app, { env, fetcher, itemSubmissions, entryReview
   // chosen are kept, so the page asked for opens again after signing in.
   app.post('/api/sign-in/end', async (request, response) => {
     if (request.get('origin') !== publicUrl.origin) return response.sendStatus(403);
-    const grant = readCookie(request, sessionCookie), who = await whoIs(request);
+    const grant = readCookie(request, sessionCookie);
+    let who = null; try { who = (await verifySession(request))?.profile ?? null; } catch { /* The sign-in is ended below. */ }
+    // A page opened before the locks were limited still asks: only the mark goes, and the person carries on.
+    if (who && !guarded(who)) { clearTab(response); return response.sendStatus(204); }
     if (configured && isProof(grant) && !await endSignIn(grant)) return response.sendStatus(503);
     logSignIn(who, 'Signed out by Diesel (no use, or a new tab)');
     response.clearCookie(sessionCookie, options); clearTab(response);
@@ -397,7 +409,7 @@ export function registerSignIn(app, { env, fetcher, itemSubmissions, entryReview
       await pulse.request('revoke', { grant: result.grant });
       return page(response, 403, { message: denied });
     }
-    response.cookie(sessionCookie, result.grant, options); markTab(response);
+    response.cookie(sessionCookie, result.grant, options); if (guarded(verified.profile)) markTab(response); else clearTab(response);
     sessions.remember(result.grant, verified); idle.touch(result.grant); logSignIn(verified.profile, 'Signed in');
     // A fresh plain sign-in starts with no remembered site. Explicit workflow
     // destinations keep their existing context so deep links still reopen.

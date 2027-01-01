@@ -1,3 +1,4 @@
+// Only for the payment advice people of Treasury since 1 January 2027 (guarded, in routes.mjs); nobody else is timed out.
 // Owner, 26 December 2026: a sign-in ends after 15 minutes without use. Use is a page opened, something saved, or the
 // person typing, clicking or scrolling (the page says so about once a minute). The bell's own check does not count.
 // The time of last use is kept under a hash of the grant, so the count carries over a restart of Diesel.
@@ -32,6 +33,7 @@ export function createIdleWatch({ db, now = Date.now, limit = idleMinutes * 60_0
   };
   return {
     known: grant => Boolean(get(grant)),
+    ended: grant => get(grant)?.ended === true,
     expired(grant) { const row = get(grant); return Boolean(row) && (row.ended || (limit > 0 && now() - row.at > limit)); },
     touch(grant) {
       const row = get(grant) ?? keep(grant, { at: 0, ended: false, saved: -Infinity });
