@@ -139,11 +139,26 @@ function notify(bell, waiting) {
   const done = () => { card.hidden = true; bell.classList.remove('ringing'); remember(); };
   dismiss.addEventListener('click', done); open.addEventListener('click', remember);
 }
+// An indent of this person that nobody has approved yet: said every 30 minutes until it is decided. The card stays over
+// every page until OK is pressed, and the next 30 minutes are counted from there.
+function remindIndents(waiting) {
+  const key = 'diesel-indent-reminder:' + (waiting.who || ''), list = waiting.indents ?? [];
+  let card = document.querySelector('#indent-reminder'), last = 0;
+  try { last = Number(localStorage.getItem(key)) || 0; } catch { /* shown again on the next page */ }
+  if (!list.length || Date.now() - last < 30 * 60_000) { card?.remove(); return; }
+  if (!card) { card = make('div', { id: 'indent-reminder', className: 'indent-reminder' }); card.setAttribute('role', 'alertdialog'); card.setAttribute('aria-label', 'Indent not approved yet'); document.body.append(card); }
+  const shown = list.slice(0, 5), more = list.length - shown.length;
+  const numbers = shown.flatMap((row, index) => [index ? ', ' : '', make('a', { href: '/entries/record/' + encodeURIComponent(row.id), textContent: row.number || 'Indent' })]);
+  const text = make('p', {}); text.append(list.length === 1 ? 'Indent ' : 'Indents ', ...numbers, (more > 0 ? ' and ' + more + ' more' : '') + (list.length === 1 ? ' is' : ' are') + ' not approved yet. Please contact the approver' + (waiting.indentApprovers ? ': ' + waiting.indentApprovers : '') + '.');
+  const ok = make('button', { type: 'button', className: 'primary', textContent: 'OK' });
+  ok.addEventListener('click', () => { try { localStorage.setItem(key, String(Date.now())); } catch { /* as above */ } card.remove(); });
+  card.replaceChildren(make('strong', { textContent: 'Indent not approved yet' }), text, ok);
+}
 function setupBell(bell) {
   if (!bell) return;
   const check = () => fetch('/entries/pending.json', { headers: { Accept: 'application/json' } }).then(response => response.ok ? response.json() : null).then(waiting => {
     if (!waiting) return;
-    notify(bell, waiting);
+    notify(bell, waiting); remindIndents(waiting);
     bell.hidden = false;
     bell.querySelector('#pending-count').textContent = waiting.total ? String(waiting.total) : '';
     bell.title = waiting.total ? waiting.approvals + ' approvals to give · ' + waiting.returned + ' returned to you' + (waiting.transfers ? ' · ' + waiting.transfers + ' Inter Unit Transfer' + (waiting.transfers === 1 ? '' : 's') + ' waiting for you' : '') : 'Nothing is waiting for you';

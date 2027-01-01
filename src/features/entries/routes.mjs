@@ -2,6 +2,7 @@ import { reportViewer } from '../diesel-reports/report-viewers.mjs';
 import { isChargeable } from './chargeable-issue.mjs';
 import { treasuryOnly, treasuryPage, treasuryPerson, treasuryWaiting, waitingPath } from '../payment-advice/treasury-people.mjs';
 import { newEntryTool } from './entry-actions.mjs';
+import { approverNames, indentActions, indentClosed, waitingIndents } from './indent-hours.mjs';
 import { cardFingerprint, sameCard } from './fuel-card-duplicates.mjs';
 import { freightDebitNote } from './freight-debit-note.mjs';
 import { isFreightAdvice } from './freight-advice.mjs';
@@ -95,7 +96,7 @@ export function registerEntries(app,masterDb,siteDb) {
   app.use('/entries',createEntriesRouter(siteDb??masterDb,options));
 }
 
-export function createEntriesRouter(db, { hosted = false, assigned = false, policyFor = () => entryPolicy(),siteFor,opening,mastersFor,calendarFor,approvalOptions,indentApproval,orderApproval,transferApprovers,otpApprovals = {},treasuryPeople = false,activity,backupState = () => null,invoiceAi = createInvoiceAi(),stockCardAi = createStockCardAi(),readFleet } = {}) {
+export function createEntriesRouter(db, { clock = () => new Date(), hosted = false, assigned = false, policyFor = () => entryPolicy(),siteFor,opening,mastersFor,calendarFor,approvalOptions,indentApproval,orderApproval,transferApprovers,otpApprovals = {},treasuryPeople = false,activity,backupState = () => null,invoiceAi = createInvoiceAi(),stockCardAi = createStockCardAi(),readFleet } = {}) {
   // The Pulse usernames that approve an Inter Unit Transfer for a site; none when no list is kept.
   const approverLogins=site=>transferApprovers?.logins(site)??[];
   const paymentApproval=otpApprovals.payment, grnApproval=otpApprovals.grn, transferOtp=otpApprovals.transfer;
@@ -318,7 +319,8 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
       return res.set('Cache-Control','no-store').json({approvals:0,returned:0,drafts:0,transfers:0,fuel:0,payments:rows.length,total:rows.length,keys:{give:rows.map(doc=>doc.id+':'+doc.rev+':'+doc.status),back:[]},who});
     }
     const work=waitingFor(req.dieselActor), fuel=fuelOffice(req.dieselActor)&&mayPostFuel(req,req.dieselActor)?waitingFuel(req.dieselActor).length:0;
-    res.set('Cache-Control','no-store').json({...work,fuel,total:work.total+fuel,who});
+    const indents=indentApproval?.askedAt?waitingIndents(store.everyEntry(),req.dieselActor,indentApproval,clock()):[];
+    res.set('Cache-Control','no-store').json({...work,fuel,total:work.total+fuel,who,...(indents.length?{indents,indentApprovers:approverNames(indentApproval)}:{})});
   });
   // Search box: saved entries by number, supplier, vehicle or entry name, across the sites this person may open.
   // A module not ticked for this person in Pulse is left out of the search, the records lists, their counts and exports.
@@ -754,7 +756,9 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
       try {
         const doc=store.openIndent(a);
         doc.selectedSite=req.query.site===a.site?a.site:'';
-        return res.send(detailPage(a,doc,store.list(a.site),[],doc.selectedSite?store.stockPicture(a.site,doc.day):{},store.definition(t.id,a.site)));
+        const closed=indentClosed(a,clock()), html=detailPage(a,doc,store.list(a.site),[],doc.selectedSite?store.stockPicture(a.site,doc.day):{},store.definition(t.id,a.site));
+        // Outside the indent hours the form opens with the reason on it and nothing to save with.
+        return res.send(closed?html.replace(/<div class="context-bar">/,'<p class="indent-closed" role="alert">'+closed+'</p>$&').replace('<body ','<body data-indent-closed="1" '):html);
       }
       catch(error) { return res.status(422).send(error.message); }
     }
@@ -1218,6 +1222,10 @@ export function createEntriesRouter(db, { hosted = false, assigned = false, poli
     if (req.dieselRights && req.body.reopen===true && ['E11','E25'].includes(store.typeOf(req.params.id))) {
       const part=partForUrl('/entries/type/E11');
       if (part && !actionAllowed(req.dieselRights,part,'Edit')) return res.status(403).json({error:actionRefusal(part,'Edit')});
+    }
+    if (indentActions.has(req.body.action) && (store.typeOf(req.params.id)??req.body.type)==='E1') {
+      const closed=indentClosed(actor,clock());
+      if (closed) return res.status(422).json({error:closed});
     }
     if ((req.body.action==='Save indent'||(req.body.type==='E1'&&req.body.action==='Save draft')) && req.body.site!==actor.site) {
       return res.status(422).json({error:'Select a location before saving this indent.'});

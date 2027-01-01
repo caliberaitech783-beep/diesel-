@@ -293,6 +293,8 @@ export function createIndentApproval({ store, telegram, now = () => new Date().t
     decide,
     withdraw,
     decision: doc => decisionView(store.request(doc)),
+    // When a request still waiting was sent, else ''.
+    askedAt: doc => { const request = store.request(doc); return request?.status === 'pending' ? request.requested_at : ''; },
     // Resolves to false when this list has nothing to do with the update, so a list sharing the bot can take it.
     update: async update => {
       if (update?.callback_query) {
