@@ -689,9 +689,10 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
         // Who saved a payment advice last: they, too, type its OTP.
         if (doc.type==='E3'&&actor.login) doc.savedLogin=String(actor.login).trim().toLowerCase();
         if (doc.type==='E3'&&!doc.paymentPreparer) doc.paymentPreparer=actor.employee?{...actor.employee}:{name:String(actor.requestedBy??actor.name??actor.id).slice(0,200)};
-        if (doc.type==='E1' && !doc.requester) {
-          check(action==='Submit' || !actor.hosted || actor.employee,'Could not read your employee details from Pulse. Refresh the page and try again.');
+        // Who asked for the diesel: their Employee Master name and ID, or their signed-in Pulse name when no one employee matches.
+        if (doc.type==='E1' && !doc.requester && !doc.requestedBy) {
           if (actor.employee) doc.requester={empId:actor.employee.empId,name:actor.employee.name};
+          else if (actor.hosted) { const name=String(actor.requestedBy||actor.login||'').trim().slice(0,200); if (name) doc.requestedBy=name; }
         }
         // Once approved, an entry is final: nobody can change it, whichever entry it is.
         check(!(doc.status==='Posted' && doc.rev>0),'The '+byId[doc.type].name+(doc.number?' '+formatIndentNumber(doc.number):'')+' is approved and cannot be edited.');

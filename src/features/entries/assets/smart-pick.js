@@ -192,16 +192,20 @@ function smartMulti(select) {
   for (const named of select.id ? document.querySelectorAll('label[for="' + CSS.escape(select.id) + '"]') : []) named.htmlFor = input.id;
   select.focus = () => input.focus(); select.addEventListener('change', sync); sync();
   // A box that follows another (the bowsers of the ticked sites) lists only what belongs there; a tick that no longer
-  // belongs is taken off. Nothing ticked in the other box means every choice.
+  // belongs is taken off. Nothing ticked in the other box means every choice, or a closed box when it has data-waits.
   const leader = select.dataset.narrowBy ? select.form?.elements.namedItem(select.dataset.narrowBy) : null;
   if (leader?.options) {
+    const hint = input.placeholder; let first = true;
     const narrow = () => {
       const places = [...leader.selectedOptions].map(option => option.value).filter(Boolean); let lost = false;
+      // A person with one site only, and an older link that names a bowser without its site, do not wait.
+      const wait = Boolean(select.dataset.waits) && !places.length && leader.options.length > 1 && !(first && ticked().length); first = false;
+      input.disabled = wait; input.placeholder = wait ? select.dataset.waits : hint;
       for (const option of select.options) {
-        option.disabled = places.length > 0 && !(option.dataset.at ?? '').split('|').some(place => places.includes(place));
+        option.disabled = wait || places.length > 0 && !(option.dataset.at ?? '').split('|').some(place => places.includes(place));
         if (option.disabled && option.selected) { option.selected = false; lost = true; }
       }
-      if (!list.hidden) open(); sync(); if (lost) tell();
+      if (wait && !list.hidden) close(); else if (!list.hidden) open(); sync(); if (lost) tell();
     };
     leader.addEventListener('change', narrow); narrow();
   }

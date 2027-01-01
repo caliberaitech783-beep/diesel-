@@ -7,7 +7,7 @@ import { createEntryStore } from '../entries/entry-store.mjs';
 import { createEntriesRouter } from '../entries/routes.mjs';
 import { roleKey } from '../entries/review-masters.mjs';
 import { statementStorages } from '../entries/stock-statement.mjs';
-import { multiSelect, narrowBy } from './report-choices.mjs';
+import { multiSelect, narrowBy, picked } from './report-choices.mjs';
 import { dieselReportPage } from './report-page.mjs';
 import { reportById } from './report-catalog.mjs';
 import { reportSource } from './report-sources.mjs';
@@ -26,7 +26,15 @@ test('the bowser boxes of the reports hold every bowser of the Storage Location 
     for (const row of [sasti, majri]) assert.ok(stores[name(row)].split('|').includes(row.loc), id + ' ' + name(row));
     assert.ok('Sasti OC' in options(html, 'site')); assert.doesNotMatch(html.match(/<select name="site"[^>]*>/)[0], /narrow/);
   }
-  const transfer = dieselReportPage({ site: 'Jayant' }, reportById('transfer-reconciliation'), source, {}); assert.match(transfer, /name="fromPlace"[^>]*data-narrow-by="toPlace"/); assert.match(transfer, /name="toPlace"[^>]*data-narrow-by="fromPlace"/);
+  const transfer = dieselReportPage({ site: 'Jayant' }, reportById('transfer-reconciliation'), source, {});
+  for (const name of ['fromPlace', 'toPlace']) assert.match(transfer, new RegExp('name="' + name + '"[^>]*data-narrow-by="site" data-waits="Select site first"'));
+});
+
+test('a bowser box waits for its site, other boxes do not, and every site ticked comes back ticked', () => {
+  const source = reportSource({ docs: [], today }), html = dieselReportPage({ site: 'Jayant' }, reportById('issue-register'), source, { site: 'All' });
+  assert.match(html, /name="storage"[^>]*data-waits="Select site first"/); assert.doesNotMatch(html, /name="(vehicle|driver|shift)"[^>]*data-waits/);
+  const site = html.match(/<select name="site"[\s\S]*?<\/select>/)[0]; assert.match(site, /data-all="All"/); assert.doesNotMatch(site, /<option value="[^"]*">/, 'every site is ticked');
+  assert.ok(picked('All', 'Majri OC')); assert.ok(picked(['Majri OC'], ['Sasti OC', 'Majri OC'])); assert.ok(!picked(['Majri OC'], ['Sasti OC'])); assert.ok(!picked(['Majri OC'], 'Sasti OC'));
 });
 
 test('a person held to one site reads only it in the Stock Statement, the Stock Movement Dump and the Payment Advice Report', async t => {

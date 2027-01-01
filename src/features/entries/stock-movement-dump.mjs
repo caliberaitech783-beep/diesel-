@@ -1,6 +1,6 @@
 // Report Stock Movement Dump: every movement in the stock book, one line each, filtered by company (location), item,
 // date and doctype, with the voucher Pulse made for its document. Downloads as Excel.
-import { narrowBy, multiSelect, picks, picked } from '../diesel-reports/report-choices.mjs';
+import { everything, narrowBy, multiSelect, picks, picked } from '../diesel-reports/report-choices.mjs';
 import { page } from './entry-shell.mjs';
 import { statementStorages } from './stock-statement.mjs';
 import { formatIndentNumber } from './indent-details.mjs';
@@ -54,8 +54,8 @@ export function stockMovementDumpPage(actor, all, query = {}, storages = stateme
 <script type="application/json" id="smd-data">${json({ rows, filters })}</script>
 <form class="smd-panel smd-filters" method="get" action="${stockMovementDumpPath}"><h2>Filters</h2>
   <div class="smd-grid">
-    <label><span>Company</span>${multiSelect('company', companies, filters.company)}</label>
-    <label><span>Storage Location</span>${multiSelect('storage', stores, filters.storage, { narrow: narrowBy('company', all, 'storage', 'location', places) })}</label>
+    <label><span>Company</span>${multiSelect('company', companies, filters.company, { all: everything })}</label>
+    <label><span>Storage Location</span>${multiSelect('storage', stores, filters.storage, { narrow: { ...narrowBy('company', all, 'storage', 'location', places), waits: 'Select company first' } })}</label>
     <label><span>Item</span>${multiSelect('item', [dumpItem], filters.item)}</label>
     <label><span>From Date</span><input type="date" name="from" value="${esc(filters.from)}"></label>
     <label><span>Doctype</span>${multiSelect('doctype', dumpDoctypes, filters.doctype)}</label>
