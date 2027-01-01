@@ -936,18 +936,19 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     return changes.length?' · Corrected: '+changes.join(', '):'';
   };
   // The office posts a waiting fuel issue as it stands: it is checked again, and its voucher is made.
-  function postFuelIssue(id,actor,rev) {
+  // restored: a fuel issue brought back from Deleted Entries as a draft is posted again as it was, by the same checks.
+  function postFuelIssue(id,actor,rev,{restored=false}={}) {
     db.exec('BEGIN IMMEDIATE');
     try {
       const doc=get(id);
       check(doc && issueDoc(doc) && doc.site===actor.site,'This entry is no longer there. Refresh the page.');
-      check(doc.status===pendingPosting,doc.status==='Posted'?'It is already posted.':'It is not waiting to be posted. Refresh the page.');
+      check(doc.status===(restored?'Draft':pendingPosting),doc.status==='Posted'?'It is already posted.':'It is not waiting to be posted. Refresh the page.');
       check(Number(rev)===doc.rev,'It was changed after this page was opened. Refresh the page and check it again.');
       checkLocks(doc);
       doc.result=calculate(doc);
       doc.postedBy={by:personOf(actor)??'',at:new Date().toISOString()};
       finish(doc);
-      persist(doc,actor.id,'Posted',personOf(actor));
+      persist(doc,actor.id,restored?'Posted again after it was restored':'Posted',personOf(actor));
       if (isFuelIssue(doc)) refreshNextFills([placeOf(doc)],doc,actor);
       db.exec('COMMIT');
       return doc;

@@ -8,6 +8,7 @@ import { createEntryStore } from './entry-store.mjs';
 import { createEntriesRouter } from './routes.mjs';
 import { businessDay } from './entry-rules.mjs';
 import { roleKey } from './review-masters.mjs';
+import { postRestoredOnce } from './restore-entries.mjs';
 
 const day = businessDay(), profile = roleKey('Bowser operator'), at = 'Jayant-' + profile;
 const supervisor = { site: 'Jayant', profile, id: at, requestedBy: 'Ravi Supervisor', supervisor: true }, office = { site: 'Jayant', profile, id: at, requestedBy: 'Asha Office' };
@@ -87,4 +88,17 @@ test('the office posts and starts a correction in whatever role it is working in
   assert.equal(JSON.parse(await get('/pending.json')).fuel, 1);
   const done = await post('/fuel-issue/post', { actor: who.as.id, items: [{ id: made.id, rev: saved(made.id).rev }] });
   assert.deepEqual([done.code, done.posted], [200, [made.id]], done.error); assert.equal(saved(made.id).status, 'Posted');
+});
+
+test('restored fuel issues are posted again once, with the same date, figures, stock and voucher as before', async t => {
+  const { db, store, who, saved, save, vouchers } = await open(t); who.as = office;
+  const made = [await save({}), await save({ kmr: 1100, litres: 50, shift: 'Evening' })].map(row => saved(row.id)), stock = () => JSON.stringify(store.stockMovements().map(({ doc, qty, value, date, type }) => [doc, qty, value, date, type]).sort());
+  const before = stock(), figures = doc => { const { voucher, ...rest } = doc.result; return rest; };
+  for (const doc of made.toReversed()) store.remove(doc.id, office, { admin: true, reason: 'WRONG DATE' });
+  for (const row of store.deletedEntries()) if (row.type === 'E11') store.restoreDeleted(row.seq, office);
+  assert.equal(vouchers(), 0);
+  const plan = { key: 'x', numbers: made.map(doc => doc.number) }, run = () => postRestoredOnce(db, store, plan, () => {}), done = run();
+  assert.deepEqual([done.posted, done.failed, done.litres, done.days], [2, 0, 150, { [day]: 2 }]);
+  for (const was of made) { const now = saved(was.id); assert.deepEqual([now.status, now.day, now.number, now.data, figures(now)], ['Posted', was.day, was.number, was.data, figures(was)]); }
+  assert.equal(stock(), before); assert.equal(vouchers(), 2); assert.deepEqual(run(), done); assert.equal(vouchers(), 2);
 });
