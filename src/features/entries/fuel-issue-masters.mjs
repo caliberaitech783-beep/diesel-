@@ -152,7 +152,7 @@ export function shiftRow(doc) {
   return { id: doc.id, no: formatIndentNumber(doc.number), at: doc.created, time: d.time ?? '', loc: d.location, date: doc.day, shift: d.shift,
     veh: d.vehicle, drv: d.driver, kmr: d.kmr ?? null, hmr: d.hmr ?? null, run: run.join(' · '), avg: avg.join(' · '), qty: d.litres,
     rate: r.rate ?? null, amount: r.value ?? null, store: d.storage,
-    pending: doc.status === pendingPosting ? true : undefined, ov: d.override ? true : undefined, rm: d.remarks ?? '', source: d.source, scanned: d.source === 'Scan & Review' ? true : undefined, voucher: r.voucher ? { id: r.voucher.id, no: r.voucher.number } : null };
+    pending: doc.status === pendingPosting ? true : undefined, ov: d.override ? true : undefined, rm: [d.source !== 'Scan & Review' ? d.override : '', d.remarks].filter(Boolean).join(' · '), source: d.source, scanned: d.source === 'Scan & Review' ? true : undefined, voucher: r.voucher ? { id: r.voucher.id, no: r.voucher.number } : null };
 }
 
 // What is checked against the masters before an entry is saved, and the vehicle number as the Equipment Master writes it.

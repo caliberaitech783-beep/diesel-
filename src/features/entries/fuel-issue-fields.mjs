@@ -4,6 +4,9 @@ import { formatIndentNumber } from './indent-details.mjs';
 import { earliestEntryDay } from './entry-rules.mjs';
 import { fixedDocumentType } from './document-types.mjs';
 
+// The remarks Manual Entry offers (owner, 02-01-2027). One of them lets an entry be saved without a reading, or with one
+// that does not follow the last; it is kept on the entry as 'Accepted with reason', as Scan & Review does.
+export const manualReasons = ['No meter on this vehicle', 'Meter not working', 'Meter replaced / reset', 'Code to be added to Equipment Master', 'Confirmed with supervisor'];
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const json = value => JSON.stringify(value).replace(/</g, '\\u003c');
 const fmt = (value, digits = 2) => Number(value || 0).toLocaleString('en-IN', { minimumFractionDigits: digits, maximumFractionDigits: digits });
@@ -149,7 +152,8 @@ export function fuelIssuePage(actor, data) {
       <div class="field"><label for="m_rate">Rate (₹/L)</label><input id="m_rate" readonly tabindex="-1" placeholder="From GRN · FIFO"><span class="help" id="m_rateH">&nbsp;</span></div>
       <div class="field"><label for="m_amt">Amount (₹)</label><input id="m_amt" readonly tabindex="-1" placeholder="Qty × rate"><span class="help"></span></div>
       <div class="field"><label for="m_cmr">Closing Meter Reading</label><input id="m_cmr" type="number" inputmode="decimal" step="any" min="0" placeholder="Optional"><span class="help">&nbsp;</span></div>
-      <div class="field s2"><label for="m_rm">Remark</label><input id="m_rm" placeholder="Optional" maxlength="2000"><span class="help"></span></div>
+      <div class="field"><label for="m_why">Remark</label><select id="m_why"><option value="">Select if needed</option>${manualReasons.map(reason => `<option>${esc(reason)}</option>`).join('')}<option value="Other">Other – write remark</option></select><span class="help" id="m_whyH">&nbsp;</span></div>
+      <div class="field s2"><label for="m_rm">Write Remark</label><input id="m_rm" placeholder="Optional" maxlength="2000"><span class="help"></span></div>
       <div class="field s2 twice" id="m_twiceF" hidden><label for="m_twice">Reason for second filling${req}</label><select id="m_twice"><option value="">Select reason</option><option>Tank top-up after breakdown</option><option>Double shift on the same vehicle</option><option>Moved to another face or job</option><option>First filling was short</option><option>Confirmed with supervisor</option></select><span class="help" id="m_twiceH">&nbsp;</span></div>
     </div>
    </div>

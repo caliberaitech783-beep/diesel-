@@ -119,3 +119,12 @@ test('a supervisor needs no stock to send an entry; the office needs it to post'
   const second = await post('/fuel-issue/post', { items: [{ id: b.id, rev: saved(b.id).rev }] });
   assert.deepEqual([second.posted, stock(), vouchers()], [[b.id], 800, 2]); assert.equal(saved(b.id).result.rate, 95);
 });
+
+test('Manual Entry offers remarks; one lets an entry without a reading be saved and is shown to the office', async t => {
+  const { who, saved, get, save } = await open(t), form = await get('/new/E11');
+  for (const words of ['No meter on this vehicle', 'Meter not working', 'Meter replaced / reset', 'Code to be added to Equipment Master', 'Confirmed with supervisor', 'Other – write remark']) assert.ok(form.includes(words), words);
+  const plain = await save({ kmr: undefined }); assert.equal(plain.code, 422); assert.match(plain.error, /Enter the KMR or the HMR/);
+  const made = await save({ kmr: undefined, override: 'No meter on this vehicle', flags: 'Enter KMR or HMR' }); assert.equal(made.code, 200, made.error);
+  assert.equal(made.entry.rm, 'No meter on this vehicle'); assert.equal(saved(made.id).data.override, 'No meter on this vehicle');
+  who.as = office; assert.match(await get('/fuel-issue/pending'), /Accepted: No meter on this vehicle/);
+});
