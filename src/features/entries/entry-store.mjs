@@ -585,8 +585,9 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     const { amendOf: _of, amendReason: _why, ...data }=doc.data, { amendment, approvals, ...result }=doc.result;
     order.amendments=[...(order.amendments??[]),{no:amendment.no,number:formatIndentNumber(doc.number),amendment:doc.id,reason:amendment.reason,at:now,by:doc.createdBy??doc.maker,
       before:{data:order.data,result:order.result},after:{value:result.value,litres:result.litres}}];
-    order.data={...data}; order.result={...result,approvals:order.result.approvals??approvals,amended:{no:amendment.no,at:now,amendment:doc.id,number:formatIndentNumber(doc.number)}};
+    order.data={...data}; order.result={...result,approvals:order.result.approvals??approvals,...(order.result.schedule?{schedule:order.result.schedule}:{}),amended:{no:amendment.no,at:now,amendment:doc.id,number:formatIndentNumber(doc.number)}};
     order.amendmentNo=amendment.no;
+    amendSchedule(order);
     persist(order,doc.createdBy??doc.maker,'Amended by '+formatIndentNumber(doc.number)+(amendment.reason?' · '+amendment.reason:''));
     doc.status='Superseded'; doc.result={...doc.result,appliedTo:{id:order.id,number:formatIndentNumber(order.number)}};
   }
@@ -1083,6 +1084,22 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
     persist(doc,'Pulse','Delivery / Diversion Schedule made on approval of '+formatIndentNumber(po.number));
     po.result.schedule={id:doc.id,number:formatIndentNumber(doc.number)};
   }
+  // An amended order's Delivery / Diversion Schedule takes the new quantity, vehicle, transporter and delivery date, keeping
+  // its number and any diversion. One already received by Material In stays as it was; an order without one gets it.
+  function amendSchedule(po) {
+    const no=Number(po.amendmentNo)||0, inUse=row=>!['Draft','Returned','Superseded'].includes(row.status), rows=all();
+    const schedules=rows.filter(row=>row.type==='E4'&&row.data?.po===po.id&&inUse(row));
+    if (!schedules.length) { delete po.result.schedule; orderSchedule(po); }
+    for (const row of schedules.filter(row=>row.result?.auto)) {
+      po.result.schedule={id:row.id,number:formatIndentNumber(row.number)};
+      if (rows.some(item=>item.type==='E18'&&item.data?.ds===row.id&&inUse(item))) continue;
+      const doc=get(row.id), made=scheduleFromOrder(po), { deliveryLocation: _to, orderSite: _home, ...data }=made.data, { litres, supplier, vehicle }=made.result;
+      const before=JSON.stringify([doc.data,doc.result]);
+      doc.data={...doc.data,...data}; doc.result={...doc.result,litres,supplier,vehicle};
+      if (JSON.stringify([doc.data,doc.result])!==before) persist(doc,'Pulse','Updated from amendment A'+no+' of '+formatIndentNumber(po.number));
+    }
+    po.result.scheduleAmendment=no;
+  }
   // A schedule typed for a PO replaces Pulse's schedule of that PO, unless something was already received against it.
   function retireOrderSchedule(typed) {
     for (const auto of all().filter(row=>row.type==='E4'&&row.result?.auto&&row.data?.po===typed.data.po&&row.status==='Posted')) {
@@ -1263,8 +1280,19 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
       } catch (error) { try { db.exec('ROLLBACK'); } catch { /* nothing open */ } console.error('Diesel could not make the Delivery / Diversion Schedule of '+(po.number??po.id)+':',error?.message??error); }
     }
   }
+  // Orders amended before their schedules followed the amendment (02-01-2027) are put right once.
+  function backfillAmendedSchedules() {
+    for (const row of all().filter(row=>row.type==='E2'&&row.status==='Posted'&&Number(row.amendmentNo)>0&&row.result?.scheduleAmendment!==Number(row.amendmentNo))) {
+      try {
+        db.exec('BEGIN IMMEDIATE');
+        const po=get(row.id); amendSchedule(po); persist(po,'Pulse','Delivery / Diversion Schedule '+(po.result.schedule?.number??'')+' checked against amendment A'+po.amendmentNo);
+        db.exec('COMMIT');
+      } catch (error) { try { db.exec('ROLLBACK'); } catch { /* nothing open */ } console.error('Diesel could not update the Delivery / Diversion Schedule of '+(row.number??row.id)+':',error?.message??error); }
+    }
+  }
   learnNames();
   backfillSchedules();
+  backfillAmendedSchedules();
   backfillGrnVouchers();
   backfillBillVouchers();
   backfillIssueVouchers();

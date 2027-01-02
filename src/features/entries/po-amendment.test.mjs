@@ -8,6 +8,10 @@ import { businessDay } from './entry-rules.mjs';
 import { byId } from './catalog.mjs';
 import { detailPage } from './entry-page.mjs';
 import { supplierBillChoices } from './supplier-bills.mjs';
+import { createEntriesRouter } from './routes.mjs';
+import { documentReferences } from './document-references.mjs';
+import { once } from 'node:events';
+import express from 'express';
 
 const day = businessDay(), site = 'Jayant', SUP = 'SANDEEP GASOLENES';
 const who = role => ({ site, profile: roleKey(role), id: site + '-' + roleKey(role), requestedBy: role, name: role, businessDay: day });
@@ -22,7 +26,7 @@ function setup(t) {
   const orderData = { indent: indent.id, type: 'Bulk', supplier: SUP, depot: review.depot, basis: 'Ex-depot', freightBy: 'Outsourced', transporter: SUP, vehicleNo: 'MH34BZ4428', kl: 10, litres: 10000, rateBefore: 90, rateAfter: 90, terms: 'Credit', freightRate: 4.25, rateBreakup };
   const po = approve(store.write(randomUUID(), who('Procurement Executive'), { type: 'E2', action: 'Submit', day, rev: 0, data: orderData }));
   const amend = (data, id = randomUUID()) => store.write(id, who('Procurement Executive'), { type: 'E2', action: 'Submit', day, rev: 0, data: { ...Object.fromEntries(Object.entries(po.data).map(([k, v]) => [k, v && typeof v === 'object' ? JSON.stringify(v) : v])), ...data, amendOf: po.id } });
-  return { store, approve, po, orderData, amend };
+  return { db, store, approve, po, orderData, amend };
 }
 
 test('Amend PO: the amendment goes for approval like an order, then the order takes the amended details, keeping its number and history', t => {
@@ -95,4 +99,35 @@ test('the PO quick view shows its Basic rate and Landed rate', async t => {
   const { store, po } = setup(t);
   const facts = Object.fromEntries(quickView(po, store.list(site)).facts);
   assert.deepEqual([facts['Basic rate'], facts['Landed rate']], ['₹ 80.00 / L', '₹ 90.00 / L']);
+});
+
+const schedulesOf = (store, po) => store.list(site).filter(row => row.type === 'E4' && row.data.po === po.id);
+test('an amended order lists once with its A mark, and its schedule takes the new details', async t => {
+  const { db, store, approve, po, amend } = setup(t), before = schedulesOf(store, po); assert.equal(before.length, 1);
+  store.routeSchedule(before[0].id, who('Procurement Executive'), 'Dudhichua OC');
+  const waiting = amend({ kl: 12, litres: 12000, vehicleNo: 'MH34BZ9999', amendReason: 'New tanker' });
+  const app = express(); app.use((req, _res, next) => { req.dieselActor = { ...who('Procurement Executive') }; next(); }); app.use('/entries', createEntriesRouter(db, {}));
+  const server = app.listen(0, '127.0.0.1'); await once(server, 'listening'); t.after(() => new Promise(done => server.close(done)));
+  const list = async () => (await (await fetch('http://127.0.0.1:' + server.address().port + '/entries/type/E2')).text());
+  assert.equal((await list()).match(/<tr data-record=/g).length, 2, 'an amendment waiting for approval lists on its own');
+  approve(store.entry(waiting.id));
+  const page = await list(); assert.equal(page.match(/<tr data-record=/g).length, 1); assert.match(page, /class="po-amended-tag"[^>]*>A1</); assert.match(page, /Total · 1 record /);
+  const [after, ...more] = schedulesOf(store, po); assert.equal(more.length, 0);
+  assert.deepEqual([after.id, after.number, after.data.litres, after.result.litres, after.data.vehicleNo, after.result.vehicle, after.data.deliveryLocation], [before[0].id, before[0].number, 12000, 12000, 'MH34BZ9999', 'MH34BZ9999', 'Dudhichua OC']);
+  assert.equal(store.entry(po.id).result.schedule.id, after.id);
+  assert.match(documentReferences(store.entry(waiting.id), store.list(site)), /Delivery \/ Diversion Schedule/);
+});
+
+test('orders amended earlier are put right once: a missing schedule is made, one already received stays', t => {
+  const { db, store, approve, po, amend } = setup(t), set = (id, edit) => { const doc = store.entry(id); edit(doc); db.prepare('UPDATE entry_review_docs SET document=? WHERE id=?').run(JSON.stringify(doc), id); };
+  approve(amend({ kl: 12, litres: 12000, amendReason: 'More' })); const [schedule] = schedulesOf(store, po);
+  const again = () => set(po.id, doc => { delete doc.result.scheduleAmendment; delete doc.result.schedule; });
+  again(); set(schedule.id, doc => { doc.data.litres = doc.result.litres = 10000; });
+  let next = createEntryStore(db); assert.equal(schedulesOf(next, po)[0].result.litres, 12000);
+  again(); set(schedule.id, doc => { doc.data.litres = doc.result.litres = 10000; });
+  db.prepare('INSERT INTO entry_review_docs VALUES(?,?)').run('gate', JSON.stringify({ id: 'gate', type: 'E18', site, status: 'Posted', number: 'X', day, created: day, maker: 'm', rev: 1, data: { ds: schedule.id }, result: {} }));
+  next = createEntryStore(db); assert.equal(schedulesOf(next, po)[0].result.litres, 10000, 'already received');
+  db.prepare("DELETE FROM entry_review_docs WHERE id IN ('gate',?)").run(schedule.id); again();
+  next = createEntryStore(db); const made = schedulesOf(next, po); assert.equal(made.length, 1); assert.equal(made[0].result.litres, 12000);
+  const rev = next.entry(po.id).rev; assert.equal(createEntryStore(db).entry(po.id).rev, rev, 'only once');
 });
