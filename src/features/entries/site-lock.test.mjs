@@ -86,3 +86,28 @@ test('Sonu Kumar Sharma scans and posts fuel issues for Majri OC, and stays held
   assert.equal(fuelOfficeSite(profile), 'Majri OC'); assert.equal(isSupervisor(profile, { designation: 'Supervisor' }), false);
   assert.deepEqual(siteLock(profile, rows, { employee: { designation: 'Supervisor' } }).map(row => row.name), ['Majri OC']);
 });
+
+test('Sonu Kumar Sharma gets every tab of Vehicle fuel issue without the Edit tick in Pulse; nobody else does', async t => {
+  const { actionAllowed, apiMenus } = await import('../application-access/menu-policy.mjs');
+  const fuel = 'All entries › Vehicle fuel issue', indent = 'All entries › Diesel indent', ticks = ['All entries', fuel, fuel + ' › Create', indent, indent + ' › Create'];
+  const person = (login, list = ticks) => ({ login, name: login, dieselAccess: true, dieselDesktopAccess: list, dieselMobileAccess: list, employeeSite: 'Majri OC' });
+  const may = (profile, part, action) => actionAllowed(apiMenus(profile), part, action);
+  assert.deepEqual([may(person('SONUKUMARSHARMA'), fuel, 'Edit'), may(person('SONUKUMARSHARMA'), fuel, 'Delete'), may(person('SONUKUMARSHARMA'), indent, 'Edit')], [true, false, false]);
+  assert.equal(may(person('AKHILESHSINGH'), fuel, 'Edit'), false);
+  assert.equal(may(person('SONUKUMARSHARMA', ['All entries', indent, indent + ' › Create']), fuel, 'Edit'), false, 'not without the module');
+  assert.equal(may(person('SONUKUMARSHARMA', ['All entries', fuel]), fuel, 'Create'), true, 'an older account keeps its actions');
+  let profile = person('SONUKUMARSHARMA');
+  const dir = await mkdtemp(join(tmpdir(), 'diesel-sonu-')), db = openHostedMasterDatabase(join(dir, 'masters.sqlite'));
+  createPulseMasterStore(db).replace({ site: entrySites.map(row => ({ name: row.name })), region: [], equipment: [], employee: [], driver: [] }, new Date().toISOString());
+  const app = createApp({ env: { WEBSITE_SITE_NAME: 'diesel', DIESEL_PUBLIC_ORIGIN: 'https://diesel.test', DIESEL_SSO_CLIENT_SECRET: 's'.repeat(43) }, sharedMasterDb: db, siteMasterDb: db, entryReviewDirectory: join(dir, 'entries'),
+    fetcher: async url => url.pathname?.endsWith('/masters') ? new Response('', { status: 503 }) : Response.json({ profile, breakdowns: [] }) });
+  const server = app.listen(0, '127.0.0.1'); await once(server, 'listening');
+  t.after(async () => { await new Promise(resolve => server.close(resolve)); db.close(); await rm(dir, { recursive: true, force: true }); });
+  const call = (path, session) => fetch('http://127.0.0.1:' + server.address().port + path, { redirect: 'manual',
+    headers: { Origin: 'https://diesel.test', cookie: '__Host-diesel_session=' + session.repeat(43) + '; __Host-diesel_stock_assignment=' + encodeURIComponent('Majri OC.' + roleKey('Bowser operator')) } });
+  const page = await (await call('/entries/new/E11', 'a')).text(), form = JSON.parse(page.match(/id="fir-data">([\s\S]*?)<\/script>/)[1]);
+  assert.deepEqual([form.locations, form.mayPost], [['Majri OC'], true]); assert.doesNotMatch(page, /id="pages" role="tablist" hidden/);
+  for (const path of ['/entries/fuel-issue/pending', '/entries/fuel-issue/cards']) assert.equal((await call(path, 'a')).status, 200, path);
+  profile = person('AKHILESHSINGH');
+  assert.equal((await call('/entries/fuel-issue/pending', 'b')).status, 403);
+});
