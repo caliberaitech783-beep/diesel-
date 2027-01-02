@@ -101,12 +101,20 @@ const selection = raw => {
   }
   return list;
 };
+// The people the owner gave the Edit right of Vehicle fuel issue here (2 January 2027): it opens Scan & Review, Pending for
+// Posting and the posted cards. Their site stays the one in entries/site-lock.mjs, and the module must be theirs in Pulse.
+const fuelEditLogins = ['sonukumarsharma'], fuelIssuePart = partKey('All entries', 'Vehicle fuel issue');
+const withFuelEdit = (profile, list) => {
+  if (!fuelEditLogins.includes(String(profile.login ?? '').trim().toLowerCase()) || !partAllowed(list, fuelIssuePart)) return list;
+  // A list with no action keys already has every action; one key added to it would take the others away.
+  return actionAllowed(list, fuelIssuePart, 'Edit') ? list : [...list, fuelIssuePart + ' › Edit'];
+};
 export function permittedMenus(profile, view) {
   if (!hasDieselPolicy(profile)) return [...dieselMenus];
   if (profile.dieselAccess !== true) return [];
   // The Treasury people see Payment advice and the vouchers, and never make, edit or delete one, whatever is ticked for them.
   if (treasuryListed(profile)) return [...treasuryMenus];
-  const chosen = selection(profile[view === 'mobile' ? 'dieselMobileAccess' : 'dieselDesktopAccess']);
+  const chosen = withFuelEdit(profile, selection(profile[view === 'mobile' ? 'dieselMobileAccess' : 'dieselDesktopAccess']));
   // The people who see every report have the Reports menu with all its parts, ticked or not.
   const ticked = reportViewer(profile) ? [...new Set([...chosen, 'Reports', ...dieselParts.Reports.map(part => partKey('Reports', part))])] : chosen;
   // The people the owner gave full access may create, edit and delete in every module they can open, ticked or not.
