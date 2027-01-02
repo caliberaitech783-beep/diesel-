@@ -1,0 +1,85 @@
+/* Diesel on a phone (up to 700px wide). Loaded last on every entry page, so it has the final word there; wider screens are
+   not touched. */
+@media (max-width: 700px) {
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  /* A box with smaller letters makes an iPhone zoom in when it is tapped. */
+  main :is(input:not([type=checkbox], [type=radio], [type=range], [type=hidden]), select, textarea) { font-size: 16px !important; }
+
+  /* Top bar: one row. The switch keeps its own size. */
+  .masthead { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; min-height: 56px; padding: 8px 12px; }
+  .masthead .brand { flex: 1 1 auto; min-width: 0; overflow: hidden; gap: 6px; white-space: nowrap; }
+  .masthead .brand img { flex: none; width: 28px; height: 28px; }
+  .masthead .brand span { font-size: clamp(13px, calc(13px + (100vw - 360px) * .13), 17px); }
+  .masthead .brand em { display: none; }
+  .masthead .tools { display: flex; flex: none; flex-wrap: nowrap; align-items: center; gap: 4px; margin: 0; }
+  .masthead .theme-toggle:not([hidden]) { flex: none; width: auto; }
+
+  /* Under it: menu, back and the page's tools in one row; where you are on a single line below. */
+  .context-bar { display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: center; gap: 8px; min-height: 0; padding-block: 10px; }
+  .context-bar .crumb { display: contents; }
+  .context-bar :is(#rail-show, #go-back) { min-height: 38px; margin: 0; padding: 4px 12px; }
+  .context-bar .crumb-path { grid-row: 2; grid-column: 1 / -1; display: flex; flex-wrap: nowrap; align-items: center; min-width: 0; overflow-x: auto; white-space: nowrap; scrollbar-width: none; font-size: 13px; }
+  .context-bar .crumb-path::-webkit-scrollbar { display: none; }
+  .context-bar .page-tools { grid-row: 1; grid-column: 3; display: flex; flex-wrap: nowrap; gap: 6px; min-width: 0; margin: 0 !important; overflow-x: auto; scrollbar-width: none; justify-content: flex-start; }
+  .context-bar .page-tools::-webkit-scrollbar { display: none; }
+  .context-bar .page-tools > * { flex: none; min-height: 38px; white-space: nowrap; }
+  /* A saved record has more tools: they take their own row. */
+  .context-bar:has(.page-tools > :nth-child(3)) .page-tools { grid-row: 3; grid-column: 1 / -1; }
+  .context-bar:not(:has(.page-tools > :nth-child(3))) .page-tools { justify-content: flex-end; }
+
+  /* Number, created on and created by: the number has its own full row, so it is never cut. */
+  .doc-strip, .fir .docs { display: grid; grid-template-columns: 1fr 1fr; width: 100%; margin-left: 0; }
+  .doc-strip > div, .fir .docs > * { min-width: 0; }
+  .doc-strip > div:first-child, .fir .docs > :first-child { grid-column: 1 / -1; border-right: 0; border-bottom: 1px solid var(--border, #dbe3ec); }
+  .doc-strip > div:last-child:nth-child(even) { grid-column: 1 / -1; }
+  .doc-strip :is(b, small), .fir .docs :is(b, small) { white-space: normal; overflow-wrap: anywhere; }
+
+  /* All entries: the counts side by side, what they are made of inside the card. */
+  .counts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .counts .count-card { min-width: 0; }
+  .counts .count-card > :not(a:first-child) { display: none; }
+
+  /* Filters: equal boxes in two columns. */
+  .register-panel .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; gap: 10px; margin: 0 12px 12px; padding: 12px; }
+  .register-panel .filters :is(input:not([type=hidden], [type=checkbox]), select, .ticks, .ticks-button, .dmy-box) { width: 100%; min-width: 0; }
+  .register-panel .filters :is(input:not([type=hidden], [type=checkbox]), select, .ticks-button) { height: 44px; min-height: 44px; }
+  .register-panel .filters .dmy-box input { padding-inline: 10px 30px; font-size: 15px !important; }
+  .register-panel .filters :is(button[type=submit], .search-field) { grid-column: 1 / -1; }
+
+  /* Lists: one card for each record, every value under the name of its column. */
+  .register-panel .scroll { max-height: none; }
+  .scroll tr.m-card { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 10px 14px; padding: 14px 12px; }
+  .scroll tr.m-card[hidden] { display: none; }
+  .scroll tr.m-card > td { grid-area: auto; display: block; min-width: 0; padding: 0; color: var(--ink); font-size: 14px; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+  .scroll tr.m-card > td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 2px; color: var(--muted); font-size: 11.5px; font-weight: 600; text-align: left; }
+  .scroll tr.m-card > td:empty { display: none; }
+  .scroll tr.m-card > td:is(.doc-number, .row-actions) { grid-column: 1 / -1; }
+  .scroll tr.m-card > td.doc-number { order: -1; font-size: 15px; font-weight: 600; }
+  .scroll tr.m-card > td.doc-number::before { display: none; }
+  .scroll tr.m-card > td.row-actions { display: flex; flex-wrap: wrap; gap: 8px; order: 9; }
+  .scroll tr.m-card > td.row-actions::before { display: none; }
+  .scroll tr.m-card > td.row-actions > * { flex: 1 1 0; display: inline-flex; align-items: center; justify-content: center; min-height: 40px; margin: 0; }
+  .scroll tr.m-card > td.pick { display: none; }
+  .scroll .register-table tfoot { display: block; }
+  .scroll .register-table tfoot tr { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; padding: 12px; background: var(--readonly-bg); }
+  .scroll .register-table tfoot :is(th, td) { padding: 0; border: 0; background: transparent; text-align: left; }
+  .scroll .register-table tfoot td:empty { display: none; }
+
+  /* Vehicle fuel issue: the four tabs, two to a row. */
+  .fir .pages:not([hidden]), .fp-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: 100%; height: auto; }
+  .fir .pages > *, .fp-tabs :is(a, button) { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 46px; height: auto; padding: 6px 8px; font-size: 14px; line-height: 1.25; text-align: center; white-space: normal; }
+  .fir .panel-foot { gap: 8px; padding-inline: 12px; }
+  .fir .panel-foot .btn { flex: 1 1 auto; width: auto; min-width: max-content; min-height: 46px; padding-inline: 10px; font-size: 14.5px; }
+  .fir #manFoot > .foot-note { flex: 1 0 100%; } .fir #manFoot > .grow { display: none; }
+  .fir .seg { height: 48px; } .fir .seg button { min-height: 0; height: 100%; }
+
+  /* Wide tables inside a form move sideways in their own box; the page itself never does. */
+  .pb-split { grid-template-columns: minmax(0, 1fr); padding-inline: 12px; }
+  .grn-two { grid-template-columns: minmax(0, 1fr); } .grn-tbl-foot { flex-wrap: wrap; }
+  .vch-sec, .dn-panel, .grn-panel, .pb-split > *, .grn-two > *, .dn-grid > *, .vch-grid > * { min-width: 0; }
+  :is(.vch-grid, .dn-grid) { grid-template-columns: minmax(0, 1fr); }
+  :is(.vch-grid, .dn-grid) > * { grid-column: 1 / -1 !important; }
+  :is(.vch-table, .dn-tbl, .sj .table-wrap, .pb-table, .grn-table, .tr-table, .doc-ref-table, .order-table) { position: relative; max-width: 100%; overflow-x: auto; }
+  .vch-table table { min-width: 860px; } .dn-tbl > table:not(.dn-vch) { min-width: 720px; }
+  .sj table { min-width: 720px; }
+}

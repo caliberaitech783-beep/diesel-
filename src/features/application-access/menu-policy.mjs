@@ -109,12 +109,20 @@ const withFuelEdit = (profile, list) => {
   // A list with no action keys already has every action; one key added to it would take the others away.
   return actionAllowed(list, fuelIssuePart, 'Edit') ? list : [...list, fuelIssuePart + ' › Edit'];
 };
+// These people see on a phone every menu ticked for them in Pulse for the computer too (owner, 2 January 2027). No page is
+// added: the server already opens what is ticked for either view, and only the links were missing on the phone.
+const phoneAsComputer = ['tangillkalyan'];
+const ticksOf = (profile, view) => {
+  const desktop = profile.dieselDesktopAccess, mobile = profile.dieselMobileAccess;
+  if (view !== 'mobile') return desktop;
+  return phoneAsComputer.includes(String(profile.login ?? '').trim().toLowerCase()) ? [...(Array.isArray(mobile) ? mobile : []), ...(Array.isArray(desktop) ? desktop : [])] : mobile;
+};
 export function permittedMenus(profile, view) {
   if (!hasDieselPolicy(profile)) return [...dieselMenus];
   if (profile.dieselAccess !== true) return [];
   // The Treasury people see Payment advice and the vouchers, and never make, edit or delete one, whatever is ticked for them.
   if (treasuryListed(profile)) return [...treasuryMenus];
-  const chosen = withFuelEdit(profile, selection(profile[view === 'mobile' ? 'dieselMobileAccess' : 'dieselDesktopAccess']));
+  const chosen = withFuelEdit(profile, selection(ticksOf(profile, view)));
   // The people who see every report have the Reports menu with all its parts, ticked or not.
   const ticked = reportViewer(profile) ? [...new Set([...chosen, 'Reports', ...dieselParts.Reports.map(part => partKey('Reports', part))])] : chosen;
   // The people the owner gave full access may create, edit and delete in every module they can open, ticked or not.

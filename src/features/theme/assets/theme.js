@@ -3,6 +3,8 @@
   const root = document.documentElement;
   // Dashboard and Workspace reopen their menu; entry pages start collapsed.
   // Apply the page default before styles load, even when storage is blocked.
+  // On a phone the open menu covers the whole first screen, so a page that was opened looked as if it had not: it starts closed.
+  if (root.dataset.menuDefault === 'shown' && globalThis.matchMedia?.('(max-width: 700px)').matches) root.dataset.menuDefault = 'hidden';
   if (root.dataset.menuDefault) root.dataset.menu = root.dataset.menuDefault;
   try {
     if (localStorage.getItem(key) === 'dark') root.dataset.theme = 'dark';

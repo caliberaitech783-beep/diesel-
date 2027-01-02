@@ -75,3 +75,9 @@ html[data-theme=dark] .sum-notice { background: #16392a; } html[data-theme=dark]
 .approvers .invite button, .approvers .invite-wa { min-height: 34px; padding: 6px 10px; font-size: 13px; }
 .approvers .invite-wa { display: inline-flex; align-items: center; border-radius: 6px; background: #1a7f4b; color: #fff; font-weight: 600; text-decoration: none; }
 .approvers .bot-link { font-weight: 600; }
+
+/* On a phone a wide table moves sideways in its own box, and the boxes are big enough to tap. */
+@media (max-width: 700px) {
+  main table { display: block; max-width: 100%; overflow-x: auto; }
+  main :is(input:not([type=checkbox], [type=radio], [type=hidden]), select) { min-height: 42px; max-width: 100%; padding: 8px 10px; font-size: 16px; }
+}

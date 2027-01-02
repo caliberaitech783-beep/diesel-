@@ -148,3 +148,14 @@ test('a sign-in opens the Dashboard whatever was ticked first in Pulse; without 
   assert.equal(landing('All entries'), '/entries');
   assert.equal(landing(), undefined);
 });
+
+test('TANGILLKALYAN sees on the phone what is ticked for him for the computer, and no new right comes with it', async () => {
+  const { permittedMenus, apiMenus } = await import('./menu-policy.mjs');
+  const fuel = 'All entries › Vehicle fuel issue', ticks = ['Workspace', 'All entries', fuel, fuel + ' › Create'];
+  const person = (login, mobile = []) => ({ login, dieselAccess: true, dieselDesktopAccess: ticks, dieselMobileAccess: mobile });
+  assert.deepEqual(permittedMenus(person('TANGILLKALYAN'), 'mobile'), ticks);
+  assert.deepEqual(permittedMenus(person('TANGILLKALYAN', ['Dashboard']), 'mobile'), ['Dashboard', ...ticks]);
+  assert.deepEqual(apiMenus(person('TANGILLKALYAN')).sort(), apiMenus(person('someone')).sort(), 'the server opens the same pages as before');
+  assert.deepEqual(permittedMenus(person('someone'), 'mobile'), [], 'others follow their own phone ticks');
+  assert.deepEqual(permittedMenus({ ...person('TANGILLKALYAN'), dieselAccess: false }, 'mobile'), []);
+});
