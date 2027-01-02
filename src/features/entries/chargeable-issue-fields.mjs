@@ -21,8 +21,8 @@ export function chargeableFields(actor, doc, meta, rows, { editable = false } = 
   const field = (label, control, required = true, wide = '') => `<div class="field${wide}"><label>${label}${required ? star : ''}</label>${control}<span class="help"></span></div>`;
   const waiting = doc.status === 'Pending posting', saved = !editable && Array.isArray(r.lots);
   const difference = Number(r.difference) || 0;
-  return `<div class="sj ci" data-ci${editable ? '' : ' data-no-comma'} data-stores="${esc(JSON.stringify(stores))}" data-storage="${esc(d.storage ?? '')}">
-    ${waiting ? '<p class="ci-note" role="status"><b>Pending for posting.</b> The litres are held in the storage. The voucher is made when the office posts it from <a href="/entries/fuel-issue/pending">Pending for Posting</a>.</p>' : ''}
+  return `<div class="sj ci" data-ci${editable ? '' : ' data-no-comma'}${editable && actor.chargeable?.waits ? ' data-waits' : ''} data-stores="${esc(JSON.stringify(stores))}" data-storage="${esc(d.storage ?? '')}">
+    ${waiting ? '<p class="ci-note" role="status"><b>Pending for posting.</b> The stock is taken and the voucher is made when the office posts it from <a href="/entries/fuel-issue/pending">Pending for Posting</a>.</p>' : ''}
     <section class="msec"><div class="mh"><i>1</i>Entry Details</div><div class="fgrid">
       ${field('Location', `<select name="location" required data-ci-location${lock}>${options(locations, d.location, 'Select')}</select>`)}
       ${field('Posting Date', editable ? `<input name="day" type="date" required min="${entryDayMin(today, doc)}" max="${today}" value="${esc(doc.day)}">` : `<input value="${esc(dmy(doc.day))}" disabled>`)}
@@ -38,7 +38,7 @@ export function chargeableFields(actor, doc, meta, rows, { editable = false } = 
       ${field('Item', `<input value="${esc(review.item)}" disabled>`, false)}
       ${field('Diesel Qty (L)', `<input name="litres" type="number" step="0.01" min="0" required placeholder="0.00" data-ci-litres value="${esc(d.litres ?? '')}"${lock}>`)}
       ${field('Rate (₹/L)', `<input name="rate" type="number" step="0.01" min="0" required placeholder="0.00" data-ci-rate value="${esc(editable || d.rate === undefined ? d.rate ?? '' : Number(d.rate).toFixed(2))}"${lock}>`)}
-      ${field('Amount charged (₹)', `<div class="amt-ro" data-ci-amount>${saved ? fmt(r.amount) : '0.00'}</div>`, false)}
+      ${field('Amount charged (₹)', `<div class="amt-ro" data-ci-amount>${!editable && r.amount !== undefined ? fmt(r.amount) : '0.00'}</div>`, false)}
       ${field('Our cost, FIFO (₹)', `<div class="amt-ro" data-ci-cost>${saved ? fmt(r.value) : '0.00'}</div>`, false)}
       ${field('Difference to ' + fuelConsumptionAccount + ' (₹)', `<div class="amt-ro" data-ci-difference>${saved ? fmt(Math.abs(difference)) + (difference > 0 ? ' Cr' : difference < 0 ? ' Dr' : '') : '0.00'}</div>`, false)}
       ${field('Remark', `<input name="remarks" maxlength="2000" placeholder="Optional" value="${esc(d.remarks ?? '')}"${lock}>`, false)}

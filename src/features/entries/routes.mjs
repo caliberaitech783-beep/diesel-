@@ -780,7 +780,7 @@ export function createEntriesRouter(db, { clock = () => new Date(), hosted = fal
     }
     // The transfers show the stock lots of each storage location.
     if (['E19','E20','E22'].includes(t.id)) a.transferStock=store.transferStock();
-    if (t.id==='E25') a.chargeable=chargeableData(a);
+    if (t.id==='E25') a.chargeable={...chargeableData(a),waits:!mayPostFuel(req,a)};
     // A new purchase order shows a site only after the person has picked it on the form.
     if (t.id==='E2') blank.selectedSite=req.query.site===a.site?a.site:'';
     // A supplier bill offers the pending GRN bills of every site this person passes bills for.
@@ -936,7 +936,7 @@ export function createEntriesRouter(db, { clock = () => new Date(), hosted = fal
     try {
       withApproval([doc],a);
       if (['E19','E20','E22'].includes(doc.type)) a.transferStock=store.transferStock(doc.id);
-      if ((req.query.edit==='1'||doc.status==='Draft')&&mayEditChargeable(req,doc,a)) { doc={...doc,editing:true}; a.chargeable=chargeableData(a,doc.id); }
+      if ((req.query.edit==='1'||doc.status==='Draft')&&mayEditChargeable(req,doc,a)) { doc={...doc,editing:true}; a.chargeable={...chargeableData(a,doc.id),waits:!mayPostFuel(req,a)}; }
       if (doc.type==='E8') a.supplierBills=supplierBillChoices(a,site=>store.list(site),{recordId:doc.id,savedGrn:doc.data.grn,orderOf:store.entry});a.orderOf=store.entry;
       if (doc.type==='E9'&&doc.data.location!==undefined) a.freightTrips=freightAdviceChoices(a,site=>store.list(site),{recordId:doc.id});
       if (['E21','E24'].includes(doc.type)) a.voucherChoices=voucherChoices(a,site=>store.list(site));

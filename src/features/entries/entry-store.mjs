@@ -722,7 +722,8 @@ export function createEntryStore(db, { policyFor = (_, day) => entryPolicy(undef
           if (doc.type==='E1' && config && !doc.indentItem) doc.indentItem={...config.item};
           if (doc.type==='E3') checkPaymentSites(doc,actor);
           if (doc.type==='E2'&&doc.data.amendOf) amendmentNumber(doc);
-          doc.result=calculate(doc);
+          if (body.hold===true && issueDoc(doc)) doc.waits=true;
+          doc.result=calculate(doc); delete doc.waits;
           // A GRN puts into a storage location no more than it can take: its capacity less the diesel already in it.
           if (doc.type==='E7'&&body.action!=='Save draft') {
             const room=storageRoom(doc.data.receivingSite??doc.site,all(),doc.id);

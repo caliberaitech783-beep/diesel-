@@ -68,14 +68,16 @@ test('refused: a transporter not in the Account Master, more than the stock, a m
   assert.equal((await save({}, undefined, { action: 'Save draft' })).code, 422); assert.equal(vouchers().length, 0);
 });
 
-test('a supervisor’s chargeable issue waits with its litres held, and its voucher is made when the office posts it', async t => {
+test('a supervisor’s chargeable issue waits without asking for stock; posting it needs the stock and makes the voucher', async t => {
   const { who, saved, post, get, save, vouchers } = await open(t); who.as = supervisor;
   const made = await save({}, undefined, { hold: false }); assert.deepEqual([made.code, saved(made.id).status, vouchers().length], [200, 'Pending posting', 0], made.error);
-  assert.equal((await save({ litres: 950 })).code, 422, 'held litres are not issued twice');
+  const over = await save({ litres: 950 }); assert.equal(over.code, 200, over.error); assert.equal(saved(over.id).result.lots, undefined); assert.equal(saved(over.id).result.amount > 0, true);
+  assert.match(await get('/new/E25'), / data-waits/);
   assert.equal((await post('/fuel-issue/post', { items: [{ id: made.id, rev: 1 }] })).code, 403);
   who.as = office; const list = await get('/fuel-issue/pending'); assert.match(list, /Chargeable · /);
   const done = await post('/fuel-issue/post', { items: [{ id: made.id, rev: saved(made.id).rev }] });
   assert.deepEqual([done.posted, saved(made.id).status, saved(made.id).postedBy.by, vouchers().length], [[made.id], 'Posted', 'Asha Office', 1]);
+  const refused = await post('/fuel-issue/post', { items: [{ id: over.id, rev: saved(over.id).rev }] }); assert.match(refused.kept[0].reason, /Not enough stock in B13/); assert.equal(saved(over.id).status, 'Pending posting');
 });
 
 test('an edit replaces the voucher and the stock taken; a delete gives the litres back and takes the voucher out', async t => {
