@@ -111,3 +111,33 @@ test('Sonu Kumar Sharma gets every tab of Vehicle fuel issue without the Edit ti
   profile = person('AKHILESHSINGH');
   assert.equal((await call('/entries/fuel-issue/pending', 'b')).status, 403);
 });
+
+test('four people scan and post fuel issues for the sites assigned to them in Pulse, and for no other', async t => {
+  const fuel = 'All entries › Vehicle fuel issue', supervisorOnly = ['Workspace', 'All entries', fuel, fuel + ' › Create'];
+  const person = (login, rest) => ({ login, name: login, dieselAccess: true, dieselDesktopAccess: supervisorOnly, dieselMobileAccess: supervisorOnly, ...rest });
+  for (const login of ['SHUBHAMPANDEY', 'ABHISHEKCHATURVEDI', 'MAHESHWARSETHI', 'SANJAYKUMARSHARMA']) {
+    const one = person(login, { pulseSites: ['Jayant OC'] });
+    assert.equal(fuelOfficeSite(one), 'Jayant OC', login); assert.equal(isSupervisor(one), false); assert.deepEqual(names(siteLock(one, entrySites)), ['Jayant OC']);
+    assert.equal(fuelOfficeSite(person(login, { employeeSite: 'Sasti OB' })), 'Sasti OC', 'else the Employee Master');
+    assert.deepEqual(fuelOfficeSite(person(login, { pulseSites: ['Dudhichua OC', 'Dudhichua East OC'] })), ['Dudhichua OC', 'Dudhichua East OC']);
+    const none = person(login, { pulseSites: [], employeeSite: 'Head office' });
+    assert.equal(fuelOfficeSite(none), undefined); assert.equal(isSupervisor(none), true, 'without a site nothing opens');
+  }
+  let profile = person('SHUBHAMPANDEY', { pulseSites: ['Dudhichua OC', 'Dudhichua East OC'] });
+  const dir = await mkdtemp(join(tmpdir(), 'diesel-four-')), db = openHostedMasterDatabase(join(dir, 'masters.sqlite'));
+  createPulseMasterStore(db).replace({ site: entrySites.map(row => ({ name: row.name })), region: [], equipment: [], employee: [], driver: [] }, new Date().toISOString());
+  const app = createApp({ env: { WEBSITE_SITE_NAME: 'diesel', DIESEL_PUBLIC_ORIGIN: 'https://diesel.test', DIESEL_SSO_CLIENT_SECRET: 's'.repeat(43) }, sharedMasterDb: db, siteMasterDb: db, entryReviewDirectory: join(dir, 'entries'),
+    fetcher: async url => url.pathname?.endsWith('/masters') ? new Response('', { status: 503 }) : Response.json({ profile, breakdowns: [] }) });
+  const server = app.listen(0, '127.0.0.1'); await once(server, 'listening');
+  t.after(async () => { await new Promise(resolve => server.close(resolve)); db.close(); await rm(dir, { recursive: true, force: true }); });
+  const call = (path, session, body) => fetch('http://127.0.0.1:' + server.address().port + path, { redirect: 'manual', method: body ? 'POST' : 'GET', body: body && JSON.stringify(body),
+    headers: { Origin: 'https://diesel.test', ...(body ? { 'Content-Type': 'application/json' } : {}), cookie: '__Host-diesel_session=' + session.repeat(43) + '; __Host-diesel_stock_assignment=' + encodeURIComponent('Sasti.' + roleKey('Bowser operator')) } });
+  const page = await (await call('/entries/new/E11', 'a')).text(), form = JSON.parse(page.match(/id="fir-data">([\s\S]*?)<\/script>/)[1]);
+  assert.deepEqual([[...form.locations].sort(), form.mayPost], [['Dudhichua East OC', 'Dudhichua OC'], true]); assert.doesNotMatch(page, /id="pages" role="tablist" hidden/);
+  for (const path of ['/entries/fuel-issue/pending', '/entries/fuel-issue/cards']) assert.equal((await call(path, 'a')).status, 200, path);
+  const actor = page.match(/id="fir" data-actor="([^"]+)"/)[1];
+  const other = await call('/entries/record/' + crypto.randomUUID(), 'a', { actor, type: 'E11', action: 'Submit', rev: 0, day: form.today, data: { source: 'Manual Entry', location: 'Sasti OC', shift: 'Morning', vehicle: 'V1', storage: 'T27', litres: 10, kmr: 1, time: '06:00' } });
+  assert.equal(other.status, 422); assert.match((await other.json()).error, /Sasti OC is not one of your locations/);
+  profile = person('SHUBHAMPANDEY', { pulseSites: [] });
+  assert.equal((await call('/entries/fuel-issue/pending', 'b')).status, 403);
+});
