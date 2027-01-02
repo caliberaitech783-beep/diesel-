@@ -552,8 +552,12 @@ renderDocs();
 let mStore = null, mShift = '', mLastNo = null;
 // A saved entry opened with Edit: the form is filled with it, and nothing changes until it is saved.
 const EDIT = D.edit ?? null;
-// A vehicle once accepted though it is not in the Equipment Master stays accepted while it is not changed.
-const accepted = () => Boolean(EDIT?.data.override) && plate($('m_veh').value) === plate(EDIT.data.vehicle);
+// The remark chosen for this entry: one from the list, or what was written for Other. It lets a reading that is missing or
+// out of order be saved; the vehicle itself is let through only by a remark that is not about its meter.
+const whyOther = () => $('m_why').value === 'Other', reasonOf = () => whyOther() ? $('m_rm').value.trim() : $('m_why').value;
+const aboutMeter = ['No meter on this vehicle', 'Meter not working', 'Meter replaced / reset'];
+function setWhy(value) { const s = $('m_why'); if (s.value === value) return; s.value = value; s.dispatchEvent(new Event('change', { bubbles: true })); }
+let excused = [];
 const V = () => findVeh($('m_veh').value);
 const RD = () => ({ kmr: num($('m_kmr').value), hmr: num($('m_hmr').value) });
 function inShift(e) { return e.loc === $('m_loc').value && e.date === $('m_date').value && e.shift === mShift; }
@@ -655,7 +659,10 @@ function onVehicle() {
   calc();
 }
 ['m_kmr', 'm_hmr'].forEach(k => $(k).addEventListener('input', () => { clr($('m_kmr')); clr($('m_hmr')); calc(); }));
-$('m_veh').addEventListener('input', onVehicle);
+// Another vehicle: the remark chosen for the last one does not carry over.
+$('m_veh').addEventListener('input', () => { setWhy(''); onVehicle(); });
+$('m_why').addEventListener('change', () => { ['m_veh', 'm_kmr', 'm_hmr', 'm_rm'].forEach(k => clr($(k))); $('m_whyH').innerHTML = '&nbsp;'; $('m_rm').placeholder = whyOther() ? 'Write the remark' : 'Optional'; if (whyOther() && document.activeElement?.closest?.('.field')?.contains($('m_why'))) $('m_rm').focus(); });
+$('m_rm').addEventListener('input', () => clr($('m_rm')));
 $('m_drv').addEventListener('input', () => { delete $('m_drv').dataset.auto; delete $('m_drv').dataset.id; clr($('m_drv')); driverNote(); });
 $('m_drv').addEventListener('change', () => nameFromId($('m_drv')));
 // A driver the Driver Master links to another vehicle is allowed, with a warning.
@@ -758,18 +765,23 @@ $('m_loc').addEventListener('change', () => { clr($('m_loc'));
 /* ----- validation & save ----- */
 function clr(el) { const f = el.closest('.field'); if (f && f.classList.contains('bad')) { f.classList.remove('bad'); const h = f.querySelector('.help'); if (h && h.dataset.orig != null) { h.innerHTML = h.dataset.orig; delete h.dataset.orig; } } }
 function bad(el, msg) { const f = el.closest('.field'); f.classList.add('bad'); const h = f.querySelector('.help'); if (h.dataset.orig == null) h.dataset.orig = h.innerHTML; h.textContent = msg; }
-function validate() { const er = [], v = V(), q = num($('m_qty').value);
+function validate() { const er = [], open = [], v = V(), q = num($('m_qty').value);
   if (!$('m_loc').value) er.push([$('m_loc'), 'Select location']);
   if (!$('m_date').value) er.push([$('m_date'), 'Select date']);
   else if ($('m_date').value > D.today || $('m_date').value < D.earliest) er.push([$('m_date'), 'Date from ' + dmy(D.earliest) + ' to ' + dmy(D.today)]);
   if (!mShift) er.push([$('m_shift'), 'Select shift']);
   if (!$('m_doc').value) er.push([$('m_doc'), 'Select document type']);
-  if (!$('m_veh').value.trim()) er.push([$('m_veh'), 'Enter vehicle']); else if (accepted()) { /* accepted before */ } else if (!v) er.push([$('m_veh'), 'Not in Equipment Master']); 
-  else if ($('m_loc').value && !atLoc(v, $('m_loc').value)) er.push([$('m_veh'), v.loc ? 'At ' + v.loc + ', not ' + $('m_loc').value : 'No Current location in Equipment Master']);
+  if (!$('m_veh').value.trim()) er.push([$('m_veh'), 'Enter vehicle']); else if (!v) open.push([$('m_veh'), 'Not in Equipment Master']);
+  else if ($('m_loc').value && !atLoc(v, $('m_loc').value)) open.push([$('m_veh'), v.loc ? 'At ' + v.loc + ', not ' + $('m_loc').value : 'No Current location in Equipment Master']);
   { const r = RD(), { last: L, next: N } = v ? around(v.no, $('m_date').value) : { last: {}, next: {} };
-    if (!accepted() && isNaN(r.kmr) && isNaN(r.hmr)) er.push([$('m_kmr'), 'Enter KMR or HMR']);
-    ['kmr', 'hmr'].forEach(k => { if (!isNaN(r[k]) && r[k] < 0) er.push([$('m_' + k), 'Cannot be negative']); else if (!accepted() && !isNaN(r[k]) && L[k] != null && r[k] <= L[k]) er.push([$('m_' + k), `Must be above last (${fmt(L[k], 1)})`]);
-      else if (!accepted() && !isNaN(r[k]) && over(N, k, r[k])) er.push([$('m_' + k), `Must be below next (${fmt(N[k], 1)} on ${dmy(N[k + 'At'])})`]); }); }
+    if (isNaN(r.kmr) && isNaN(r.hmr)) open.push([$('m_kmr'), 'Enter KMR or HMR']);
+    ['kmr', 'hmr'].forEach(k => { if (!isNaN(r[k]) && r[k] < 0) er.push([$('m_' + k), 'Cannot be negative']); else if (!isNaN(r[k]) && L[k] != null && r[k] <= L[k]) open.push([$('m_' + k), `Must be above last (${fmt(L[k], 1)})`]);
+      else if (!isNaN(r[k]) && over(N, k, r[k])) open.push([$('m_' + k), `Must be below next (${fmt(N[k], 1)} on ${dmy(N[k + 'At'])})`]); }); }
+  // What a remark can excuse is asked for here; with one chosen it is saved with the entry instead.
+  const why = reasonOf(), passes = ([el]) => Boolean(why) && !(el.id === 'm_veh' && aboutMeter.includes(why));
+  if (whyOther() && !why) er.push([$('m_rm'), 'Write the remark']);
+  const left = open.filter(item => !passes(item)); er.push(...left); excused = open.filter(passes).map(([el, text]) => (el.id === 'm_kmr' && !/KMR/.test(text) ? 'KMR: ' : el.id === 'm_hmr' ? 'HMR: ' : '') + text);
+  if (left.length) $('m_whyH').innerHTML = '<span class="warn">' + (left.some(([el]) => el.id === 'm_veh') ? 'Correct it or choose a remark' : 'Or choose a remark here') + '</span>';
   if (!mStore) er.push([$('m_sto'), 'Select bowser / tank']);
   else if ($('m_loc').value && mStore.at !== $('m_loc').value) er.push([$('m_sto'), `Not at ${$('m_loc').value}`]);
   if (!$('m_twiceF').hidden && !$('m_twice').value) er.push([$('m_twice'), 'Choose the reason for a second filling']);
@@ -785,9 +797,13 @@ async function mSave(andNew) {
   if (er.length) { er.forEach(([el, m]) => bad(el, m)); toast(er.map(x => x[1]).join(' · ')); er[0][0].focus(); return; }
   const v = V() ?? { no: $('m_veh').value.trim() }, r = RD(), q = num($('m_qty').value), sto = mStore;
   // An edited entry keeps what this form does not show: its stock card, serial number, time and review notes.
-  const { kmr, hmr, remarks, closingMeter, secondFillReason, ...kept } = EDIT?.data ?? {};
+  const { kmr, hmr, remarks, closingMeter, secondFillReason, override, ...kept } = EDIT?.data ?? {};
   const data = { ...kept, source: EDIT?.data.source ?? 'Manual Entry', documentType: $('m_doc').value, location: $('m_loc').value, shift: mShift, vehicle: v.no, driver: $('m_drv').value.trim(), storage: sto.code, litres: q, time: EDIT ? EDIT.data.time : clock() };
-  if (!isNaN(r.kmr)) data.kmr = r.kmr; if (!isNaN(r.hmr)) data.hmr = r.hmr; if ($('m_rm').value.trim()) data.remarks = $('m_rm').value.trim();
+  if (!isNaN(r.kmr)) data.kmr = r.kmr; if (!isNaN(r.hmr)) data.hmr = r.hmr; 
+  // A remark that excused something is the entry's reason; one chosen with nothing wrong is only its remark.
+  { const why = reasonOf(), text = whyOther() ? '' : $('m_rm').value.trim();
+    if (why && excused.length) { data.override = why; if (data.source === 'Manual Entry') data.flags = excused.join(' · '); } else if (data.source === 'Manual Entry') delete data.flags;
+    const remark = [why && !excused.length ? why : '', text].filter(Boolean).join(' · '); if (remark) data.remarks = remark; }
   { const cmr = num($('m_cmr').value); if (!isNaN(cmr)) data.closingMeter = cmr; }
   if (!$('m_twiceF').hidden && $('m_twice').value) data.secondFillReason = $('m_twice').value;
   if (globalThis.confirmSave && !(await globalThis.confirmSave(`${EDIT?.pending && D.mayPost ? 'Post' : D.mayPost === false ? 'Send for posting' : 'Save'} ${lit(q)} L to ${v.no}?`))) return;
@@ -809,7 +825,7 @@ async function mSave(andNew) {
   finally { saving = false; ['mSave', 'mSaveNew'].forEach(id => $(id).disabled = false); refreshStock(); }
 }
 function mClear(keepHead) { ['m_veh', 'm_drv', 'm_kmr', 'm_hmr', 'm_qty', 'm_cmr', 'm_rm', 'm_rate', 'm_amt'].forEach(k => $(k).value = ''); delete $('m_drv').dataset.auto;
-  document.querySelectorAll('#manPage .field.bad').forEach(f => clr(f.querySelector('input,select,.seg'))); $('m_twice').value = '';
+  document.querySelectorAll('#manPage .field.bad').forEach(f => clr(f.querySelector('input,select,.seg'))); $('m_twice').value = ''; setWhy('');
   if (!keepHead) { pickSto(null); mLastNo = null; mDocs(); } else showSto();
   onVehicle(); }
 // A vehicle already filled in this shift: the reason box appears, naming the earlier filling.
@@ -850,7 +866,9 @@ if (EDIT) {
   root.classList.add('editing');
   $('m_loc').value = d.location ?? ''; $('m_date').value = EDIT.day; if (d.shift) setShift(d.shift);
   set('m_veh', d.vehicle); set('m_drv', d.driver); set('m_kmr', d.kmr); set('m_hmr', d.hmr); set('m_qty', d.litres); set('m_cmr', d.closingMeter); set('m_rm', d.remarks);
-  pickSto(storesAt(d.location).find(s => s.code === d.storage) ?? null); onVehicle(); set('m_drv', d.driver); driverNote(); calc(); renderList(); mDocs();
+  pickSto(storesAt(d.location).find(s => s.code === d.storage) ?? null); onVehicle();
+  if (d.override) { if (![...$('m_why').options].some(option => option.value === d.override)) $('m_why').append(new Option(d.override, d.override)); setWhy(d.override); }
+  set('m_drv', d.driver); driverNote(); calc(); renderList(); mDocs();
   $('mSave').textContent = EDIT.pending && D.mayPost ? 'Save & Post' : 'Save changes'; $('mSave').classList.add('primary');
   $('mClear').textContent = 'Cancel'; $('mClear').onclick = () => location.assign('/entries/record/' + EDIT.id);
 }
