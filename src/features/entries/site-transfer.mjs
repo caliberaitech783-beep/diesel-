@@ -143,7 +143,7 @@ export function siteTransferStep({ doc, actor, body, action, all, files, today, 
     const taken = takeLots(lots, qty);
     doc.result.dispatch = { decision: 'approve', qty, value: taken.value, rate: taken.rate, lots: taken.taken, storage, date: body.dispatchDate,
       employee: text(body.dispatchEmployee, 'the Employee who dispatches'), vehicleType: body.vehicleType, vehicleNo: text(body.vehicleNo, 'the Vehicle No.', 40).toUpperCase(),
-      driver: text(body.driverName, 'the Driver Name'), loadingAt: moment(body.loadingAt, 'the Loading Date & Time'), challanNo: formatIndentNumber(doc.number) + '-TC', by, at: now.toISOString() };
+      driver: String(body.driverName ?? '').trim() && text(body.driverName, 'a Driver Name of up to 200 letters'), loadingAt: moment(body.loadingAt, 'the Loading Date & Time'), challanNo: formatIndentNumber(doc.number) + '-TC', by, at: now.toISOString() };
     doc.status = 'In transit';
     return 'Approved and dispatched · ' + litres(qty) + ' · ' + doc.result.dispatch.vehicleNo;
   }

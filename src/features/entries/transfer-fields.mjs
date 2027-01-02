@@ -113,7 +113,7 @@ export function siteTransferFields(actor, doc, meta, rows, { editable = false } 
         ${field('Employee', person('dispatchEmployee', '', crew, 'data-tr-crew="to"'), true, ' data-tr-when="approve"')}
         ${field('Vehicle Type', `<select name="vehicleType">${choices(vehicleTypes, vehicleTypes[0])}</select>`, true, ' data-tr-when="approve"')}
         ${field('Vehicle No.', '<input name="vehicleNo" placeholder="e.g. T04" maxlength="40">', true, ' data-tr-when="approve"')}
-        ${field('Driver Name', '<input name="driverName" placeholder="Driver name" maxlength="200">', true, ' data-tr-when="approve"')}
+        ${field('Driver Name', '<input name="driverName" placeholder="Optional" maxlength="200">', false, ' data-tr-when="approve"')}
         ${field('Loading Date &amp; Time', '<input name="loadingAt" type="datetime-local" data-tr-now>', true, ' data-tr-when="approve"')}
         ${field('Storage Location', `<select name="dispatchStorage" data-tr-store>${places.length === 1 ? '' : '<option value="">Select storage location</option>'}${places.map(place => `<option value="${esc(place.code)}">${esc(place.name)} · ${fmt(available(place.lots))} L</option>`).join('')}</select>`, true, ' data-tr-when="approve"')}
       </div><div class="tr-lotbox" data-tr-when="approve" data-tr-stores="${esc(JSON.stringify(places))}"><div class="tr-lbl">Stock taken</div>${lotTable([], 'Select a storage location')}<p class="tr-note" data-tr-stock-note></p></div></div>`);
@@ -129,7 +129,7 @@ export function siteTransferFields(actor, doc, meta, rows, { editable = false } 
 
   let receive = '';
   if (sent?.decision === 'approve') {
-    const carry = `<p class="tr-notice"><b>From dispatch:</b> ${fmt(sent.qty, 0)} L from ${esc(giver)} (${esc(sent.storage)}) · Vehicle <b>${esc(sent.vehicleNo)}</b> · Driver ${esc(sent.driver)} · Loaded ${dmy(sent.loadingAt)} ${esc(sent.loadingAt.slice(11, 16))}</p>`;
+    const carry = `<p class="tr-notice"><b>From dispatch:</b> ${fmt(sent.qty, 0)} L from ${esc(giver)} (${esc(sent.storage)}) · Vehicle <b>${esc(sent.vehicleNo)}</b> ${sent.driver ? '· Driver ' + esc(sent.driver) + ' ' : ''}· Loaded ${dmy(sent.loadingAt)} ${esc(sent.loadingAt.slice(11, 16))}</p>`;
     if (mayReceive) {
       const places = stores(stock, receiver), option = `<option value="">Select storage location</option>${places.map(place => `<option value="${esc(place.code)}">${esc(place.name)}</option>`).join('')}`;
       const row = `<tr><td class="idx"></td><td><select data-tr-alloc-store>${option}</select></td><td><input data-tr-alloc-qty type="number" min="0" step="0.01" placeholder="0.00"></td><td class="del"><button type="button" data-tr-del aria-label="Delete this row">×</button></td></tr>`;

@@ -52,7 +52,12 @@ test('a Inter Unit Transfer goes from request to dispatch to receipt, moving its
   assert.throws(() => entries.write(id, sender, { action: 'Dispatch transfer', rev: doc.rev, ...dispatch, dispatchStorage: 'JCS 2' }), /Not enough stock at JCS 2 \(Jayant OC\): 5,000 L is to be dispatched but 0 L is available/);
   assert.throws(() => entries.write(id, { ...store('Majri OC'), assignments: [{ site: 'Majri OC', profile: roleKey('Site Store') }] }, { action: 'Dispatch transfer', rev: doc.rev, ...dispatch }), /unavailable for this site/);
   assert.throws(() => entries.write(id, sender, { action: 'Post receipt', rev: doc.rev, receivedQty: '5000' }), /is requested, so a receipt cannot be posted now/);
-  doc = entries.write(id, sender, { action: 'Dispatch transfer', rev: doc.rev, ...dispatch });
+  // The driver's name is optional (owner, 02-01-2027); the vehicle number is not.
+  assert.throws(() => entries.write(id, sender, { action: 'Dispatch transfer', rev: doc.rev, ...dispatch, vehicleNo: '' }), /Enter the Vehicle No/);
+  assert.match(detailPage({ ...sender, transferStock: entries.transferStock(id) }, doc, entries.list('Jayant'), [], null), /<span>Driver Name<\/span><input name="driverName"/);
+  doc = entries.write(id, sender, { action: 'Dispatch transfer', rev: doc.rev, ...dispatch, driverName: ' ' });
+  assert.equal(doc.result.dispatch.driver, '');
+  assert.doesNotMatch(detailPage({ ...asker, transferStock: entries.transferStock(id) }, doc, entries.list('Dudhichua OC'), [], null), /· Driver/);
   assert.equal(doc.status, 'In transit');
   assert.deepEqual(doc.result.dispatch.lots.map(lot => [lot.ref, lot.take, lot.rate]), [['CMLL/GRN/JOC/26-27/00001', 3000, 92], ['CMLL/GRN/JOC/26-27/00002', 2000, 94]]);
   assert.equal(doc.result.dispatch.value, 464000);
