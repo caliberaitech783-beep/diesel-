@@ -91,7 +91,7 @@ export function dashboardFigures(rows, { from, to, group = '' }, { movements = [
   const inPeriod = saved.filter(row => row.day >= from && row.day <= to);
   const of = (...types) => inPeriod.filter(row => types.includes(row.type));
   const posted = (...types) => of(...types).filter(row => row.status === 'Posted');
-  const grns = posted('E7'), issues = posted('E11', 'E25'), orders = of('E2').filter(row => row.status !== 'Rejected'), bills = posted('E8');
+  const grns = posted('E7'), issues = posted('E11', 'E25'), orders = of('E2').filter(row => row.status !== 'Rejected' && !row.data?.amendOf), bills = posted('E8');
   const received = total(grns, row => row.result?.accepted), issued = total(issues, litresOf);
   const invoiced = total(grns, row => row.result?.invoiceLitres), shortage = total(grns, row => row.result?.shortage);
   const receivedValue = total(grns, row => row.result?.value);

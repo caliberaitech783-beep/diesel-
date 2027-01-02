@@ -37,7 +37,9 @@ export function relatedDocuments(doc, all) {
   const up = [doc];
   while (up.length) for (const other of pointsTo.get(up.shift().id) ?? refsOf(doc)) if (other.id !== doc.id && !found.has(other.id)) { found.set(other.id, other); up.push(other); }
   // Later documents: what refers to this one, and what refers to those.
-  const down = [doc];
+  // An amendment belongs to its order, so what was made from the order is shown on the amendment too.
+  const amended = doc.type === 'E2' && doc.data?.amendOf ? byKey.get(doc.data.amendOf) : null;
+  const down = amended ? [doc, amended] : [doc];
   while (down.length) {
     const from = down.shift();
     for (const row of all) if (row.id !== doc.id && !found.has(row.id) && (row.number || row.status !== 'Draft') && (pointsTo.get(row.id) ?? []).some(other => other.id === from.id)) { found.set(row.id, row); down.push(row); }

@@ -346,7 +346,8 @@ export function createEntriesRouter(db, { clock = () => new Date(), hosted = fal
       const have=new Set(found.map(doc=>doc.id));
       for (const doc of store.everyEntry()) if (treasuryDocs.includes(doc.type)&&!have.has(doc.id)) found.push(doc);
     }
-    return withApproval(found,actor);
+    // An approved amendment is part of its order, which lists once with its A1 mark; one still waiting lists on its own.
+    return withApproval(found.filter(doc=>!(doc.type==='E2'&&doc.data?.amendOf&&doc.status==='Superseded')),actor);
   };
   // The dashboard reads the saved entries of one site, or of every site this person may open.
   // Stock Statement (Stock Storage Management): a storage location's stock over a period, from every saved movement.
