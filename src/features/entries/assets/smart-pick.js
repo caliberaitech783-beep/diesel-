@@ -41,6 +41,9 @@ function mark(label, query) {
 }
 
 function build(source, { read, choose, current, fixed }) {
+  // data-typed: a name that is in no list may be typed too (the purchase order's transporter). It is offered as the last row.
+  const longest = Number(source.dataset.typed) || 0, tidy = () => input.value.trim().replace(/\s+/g, ' ').toUpperCase();
+  const typedOption = () => { const name = tidy(); return longest && name.length >= 3 && name.length <= longest && /\p{L}/u.test(name) && !read().some(option => norm(option.label) === norm(name)) ? { value: name, label: name, extra: '', typed: true } : null; };
   const id = 'smart-pick-' + (++uid);
   const wrap = document.createElement('div'); wrap.className = 'smart-pick';
   const input = document.createElement('input');
@@ -66,7 +69,8 @@ function build(source, { read, choose, current, fixed }) {
     shown.slice(0, 80).forEach((option, index) => {
       const item = document.createElement('li'); item.setAttribute('role', 'option'); item.id = id + '-' + index;
       item.setAttribute('aria-selected', String(index === active));
-      item.append(mark(option.label, input.value));
+      item.append(option.typed ? Object.assign(document.createElement('b'), { textContent: 'Use “' + option.label + '”' }) : mark(option.label, input.value));
+      if (option.typed) item.append(Object.assign(document.createElement('small'), { textContent: 'Not in the list: use the name as typed' }));
       if (option.extra) { const small = document.createElement('small'); small.textContent = option.extra; item.append(small); }
       item.addEventListener('mousedown', event => { event.preventDefault(); pick(option); });
       list.append(item);
@@ -78,6 +82,7 @@ function build(source, { read, choose, current, fixed }) {
   const search = all => {
     const query = input.value === (current()?.label ?? '\u0000') ? '' : input.value;
     shown = read().map(option => ({ option, rank: score(option, query) })).filter(row => row.rank).sort((a, b) => b.rank - a.rank).map(row => row.option);
+    const own = query ? typedOption() : null; if (own) shown = [...shown.slice(0, 79), own];
     active = shown.length ? 0 : -1;
     if (all) active = Math.max(0, shown.findIndex(option => option.value === current()?.value));
     list.hidden = false; input.setAttribute('aria-expanded', 'true'); paint(); float(list, wrap);
@@ -96,11 +101,22 @@ function build(source, { read, choose, current, fixed }) {
     else if (event.key === 'Escape' && !list.hidden) { event.preventDefault(); close(); sync(); }
   });
   input.addEventListener('blur', () => setTimeout(() => {
-    if (list.hidden) return;
+    // × gives the focus back at once: typing has started again, so nothing is settled yet.
+    if (list.hidden || document.activeElement === input) return;
     // A typed name that matches one choice exactly is taken; anything else goes back to the current choice.
-    const typed = norm(input.value), exact = read().find(option => norm(option.label) === typed || norm(option.value) === typed);
-    if (exact) pick(exact); else { close(); sync(); }
+    settle();
   }, 120));
+  const settle = () => {
+    const typed = norm(input.value), exact = read().find(option => norm(option.label) === typed || norm(option.value) === typed);
+    // A name that matches nothing in the list is kept as typed; part of a listed name still asks for a choice.
+    const own = !exact && shown.length === 1 && shown[0].typed ? typedOption() : null;
+    if (exact || own) pick(exact ?? own); else { close(); sync(); }
+  };
+  if (longest) {
+    // The form checks this box as soon as the next one is pressed, so a typed name is taken before that.
+    addEventListener('pointerdown', event => { if (!list.hidden && !wrap.contains(event.target)) settle(); }, true);
+    input.addEventListener('keydown', event => { if (event.key === 'Tab' && !list.hidden) settle(); });
+  }
   clear.addEventListener('click', () => { pick(null); input.focus(); });
   return { wrap, sync };
 }
@@ -113,7 +129,9 @@ function smartSelect(select) {
   const ui = build(select, {
     read,
     current: () => { const option = select.selectedOptions[0]; return option && option.value ? { value: option.value, label: option.textContent.trim() } : null; },
-    choose: value => { if (select.value === value) return; select.value = value; select.dispatchEvent(new Event('input', { bubbles: true })); select.dispatchEvent(new Event('change', { bubbles: true })); },
+    choose: value => { if (select.value === value) return;
+      if (value && select.dataset.typed && ![...select.options].some(option => option.value === value)) select.append(new Option(value, value));
+      select.value = value; select.dispatchEvent(new Event('input', { bubbles: true })); select.dispatchEvent(new Event('change', { bubbles: true })); },
     fixed: () => select.disabled || select.classList.contains('is-fixed') || select.getAttribute('aria-readonly') === 'true',
   });
   select.classList.add('smart-pick-source'); select.tabIndex = -1; select.setAttribute('aria-hidden', 'true'); select.inert = true;

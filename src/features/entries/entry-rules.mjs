@@ -20,6 +20,16 @@ export function businessDay(now = new Date()) {
 }
 export function dayBefore(day, days = 1) { return new Date(Date.parse(day)-days*86400000).toISOString().slice(0,10); }
 const positiveFields = new Set(['litres','sent','received','acceptedQty','amount','rate','rateBefore','rateAfter','total','advanceAmount','invoiceQty']);
+// A name that may be picked from its list or typed by hand (the transporter of a purchase order, which its schedule and GRN
+// then carry). One that is in the list, however it is typed, is the listed one; any other is kept in capitals, as the masters are.
+function typedName(field,value) {
+  const fold = text => String(text).trim().replace(/\s+/g,' ').toUpperCase(), name = fold(value);
+  const listed = field.options?.find(option => option === value) ?? field.options?.find(option => fold(option) === name);
+  if (listed !== undefined) return listed;
+  requireValue(name.length >= 3 && name.length <= 120 && /\p{L}/u.test(name),'Type the full name of the ' + field.label.toLowerCase() + ' (3 to 120 letters), or pick it from the list.');
+  return name;
+}
+
 export function validateFields(type,input) {
   const data = {};
   for (const field of type.fields) {
@@ -55,8 +65,8 @@ export function validateFields(type,input) {
       if (field.max!==undefined) requireValue(Number(value)<=field.max,field.label+' must be at most '+field.max+'.');
       data[field.key] = Number(value);
     } else {
-      const selected = field.oldOptions?.get(value) ?? value;
-      if (field.options) requireValue(field.options.includes(selected),'Choose a listed ' + field.label + '.');
+      const selected = field.oldOptions?.get(value) ?? (field.typed ? typedName(field,value) : value);
+      if (field.options && !field.typed) requireValue(field.options.includes(selected),'Choose a listed ' + field.label + '.');
       if (field.type === 'date') requireValue(validDate(value),'Choose a valid date for ' + field.label + '.');
       if (field.type === 'month') requireValue(/^\d{4}-(0[1-9]|1[0-2])$/.test(value),'Choose a valid month.');
       data[field.key] = selected;

@@ -708,3 +708,14 @@ test('a GRN storage line can take no more than the storage capacity less the die
   const room = storageRoom('Jayant', []);
   for (const [, place] of room) assert.ok(place.room === null || place.room === place.capacity, 'an empty storage can take its whole capacity');
 });
+
+test('a purchase order with a typed transporter saves, is approved and its edit form and schedule show the name',t=>{
+  const {submit,approve,order,store}=setup(t);
+  const po=approve(submit('E2',{...order,transporter:'New Shree Roadlines'}));
+  assert.deepEqual([po.status,po.data.transporter,po.result.shortageParty],['Posted','NEW SHREE ROADLINES','NEW SHREE ROADLINES']);
+  const draft=submit('E2',{...order,litres:1000,deliveries:undefined,advanceAmount:undefined,transporter:'NEW SHREE ROADLINES'},'Save draft');
+  const maker=actor(byId.E2.maker), name=/<option value="NEW SHREE ROADLINES" selected>/;
+  assert.match(detailPage(maker,draft,store.list('Jayant'),[],null,store.definition('E2','Jayant')),name);
+  const dispatcher=actor(byId.E4.maker), schedule=store.fresh('E4',dispatcher);
+  assert.match(detailPage(dispatcher,schedule,store.list('Jayant'),[],null,store.definition('E4','Jayant')),/<option value="NEW SHREE ROADLINES">/);
+});
