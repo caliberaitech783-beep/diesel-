@@ -26,13 +26,12 @@ async function open(t, options = {}) {
   return { db, store, who, saved, post, get, save, vouchers: () => store.everyEntry().filter(row => row.type === 'E21' && row.status === 'Posted').length, form: async () => JSON.parse((await get('/new/E11')).match(/id="fir-data">([\s\S]*?)<\/script>/)[1]) };
 }
 
-test('a supervisor’s entry waits with its litres and reading held; the office posts it and the voucher is made', async t => {
+test('a supervisor’s entry waits with its reading, without taking stock; the office posts it and the voucher is made', async t => {
   const { who, saved, post, get, save, vouchers, form } = await open(t);
   const first = await save({}, undefined, { hold: false }), second = await save({ kmr: 1100, litres: 50, shift: 'Evening' });
   assert.deepEqual([first.code, first.status, saved(first.id).status, first.entry.pending], [200, 'Pending posting', 'Pending posting', true], 'the page cannot ask for posting');
   assert.equal(vouchers(), 0); assert.equal(saved(second.id).result.runKm, 100, 'the next entry reads on from the waiting one');
-  const page = await form(); assert.deepEqual([page.storages['Jayant OC'].find(row => row.code === 'B13').stock, page.waiting, page.mayPost], [850, 2, false]);
-  assert.equal((await save({ kmr: 1200, litres: 900 })).code, 422, 'held litres are not issued twice');
+  const page = await form(); assert.deepEqual([page.storages['Jayant OC'].find(row => row.code === 'B13').stock, page.waiting, page.mayPost], [1000, 2, false]);
   // The supervisor works in Manual Entry alone: the other tabs are hidden and their pages refused.
   assert.match(await get('/new/E11'), /id="pages" role="tablist" hidden/);
   for (const path of ['/fuel-issue/pending', '/fuel-issue/cards', '/fuel-issue/card/x', '/fuel-issue/card/x.pdf', '/fuel-issue/card/x/scan/0']) assert.match(await get(path), /Manual Entry only/, path);
@@ -101,4 +100,22 @@ test('restored fuel issues are posted again once, with the same date, figures, s
   assert.deepEqual([done.posted, done.failed, done.litres, done.days], [2, 0, 150, { [day]: 2 }]);
   for (const was of made) { const now = saved(was.id); assert.deepEqual([now.status, now.day, now.number, now.data, figures(now)], ['Posted', was.day, was.number, was.data, figures(was)]); }
   assert.equal(stock(), before); assert.equal(vouchers(), 2); assert.deepEqual(run(), done); assert.equal(vouchers(), 2);
+});
+
+test('a supervisor needs no stock to send an entry; the office needs it to post', async t => {
+  const { db, who, saved, post, get, save, store, vouchers } = await open(t), stock = () => store.stockMovements().reduce((sum, move) => sum + move.qty, 0);
+  const a = await save({ litres: 900 }), b = await save({ kmr: 1100, litres: 300, shift: 'Evening' }), c = await save({ kmr: 1200, litres: 5000, shift: 'Evening' });
+  for (const made of [a, b, c]) { assert.equal(made.code, 200, made.error); const doc = saved(made.id); assert.deepEqual([doc.status, doc.waits, doc.result.lots, doc.result.rate], ['Pending posting', undefined, undefined, undefined]); }
+  assert.equal(stock(), 1000, 'nothing is taken while they wait'); assert.match(await get('/record/' + b.id), /The stock is taken and the voucher is made when the office posts it/);
+  who.as = office;
+  assert.equal((await save({ kmr: 1300, litres: 1001 })).code, 422, 'the office’s own entry needs its stock at once');
+  assert.match(await get('/fuel-issue/pending'), /Not enough stock in B13 \(100 L left\)/);
+  const items = () => [a, b].map(({ id }) => ({ id, rev: saved(id).rev })), first = await post('/fuel-issue/post', { items: items() });
+  assert.deepEqual(first.posted, [a.id]); assert.match(first.kept[0].reason, /Not enough stock in B13: 300 L is to be issued but 100 L is available/);
+  assert.deepEqual([saved(b.id).status, stock(), vouchers()], ['Pending posting', 100, 1]);
+  // More diesel comes in: now it posts.
+  const grn = JSON.parse(db.prepare("SELECT document FROM entry_review_docs WHERE id='grn'").get().document);
+  db.prepare('INSERT INTO entry_review_docs VALUES(?,?)').run('grn2', JSON.stringify({ ...grn, id: 'grn2', number: 'CMLL/GRN/JOC/26-27/00002' }));
+  const second = await post('/fuel-issue/post', { items: [{ id: b.id, rev: saved(b.id).rev }] });
+  assert.deepEqual([second.posted, stock(), vouchers()], [[b.id], 800, 2]); assert.equal(saved(b.id).result.rate, 95);
 });

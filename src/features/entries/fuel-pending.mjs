@@ -1,7 +1,8 @@
-// Pending for Posting: vehicle fuel issues a supervisor made, waiting for the office to check, correct and post them. The
-// diesel has left the bowser already, so a waiting entry holds its litres and its readings; its voucher is made on posting.
+// Pending for Posting: vehicle fuel issues a supervisor made, waiting for the office to check, correct and post them. A
+// waiting entry keeps its readings, but asks for and takes stock only when it is posted, when its voucher is made too.
 import { formatIndentNumber } from './indent-details.mjs';
 import { pendingPosting, findVehicle } from './fuel-issue-masters.mjs';
+import { transferStock, lotsAt, available } from './transfer-stock.mjs';
 import { fuelFills } from '../diesel-reports/fuel-fills.mjs';
 import { reportSource } from '../diesel-reports/report-sources.mjs';
 
@@ -15,8 +16,15 @@ export function pendingRows(docs, { sites, vehicles = [], today }) {
   const waiting = docs.filter(doc => ['E11', 'E25'].includes(doc.type) && doc.status === pendingPosting && sites.includes(doc.site));
   if (!waiting.length) return [];
   const fills = new Map(fuelFills(reportSource({ docs, sites, vehicles, today, storages: [] })).map(fill => [fill.id, fill]));
+  // Posted oldest first, each takes what the ones before it leave in the storage.
+  const stock = transferStock(docs), left = new Map(), short = new Map();
+  for (const doc of [...waiting].sort((a, b) => String(a.day).localeCompare(String(b.day)) || String(a.created).localeCompare(String(b.created)))) {
+    const at = doc.data.location ?? doc.site, key = at + '|' + doc.data.storage, has = left.get(key) ?? available(lotsAt(stock, at, doc.data.storage)), litres = Number(doc.data.litres) || 0;
+    if (litres > has) short.set(doc.id, 'Not enough stock in ' + doc.data.storage + ' (' + fmt(has, 2) + ' L left)'); else left.set(key, has - litres);
+  }
   return waiting.map(doc => {
     const d = doc.data, r = doc.result ?? {}, fill = fills.get(doc.id) ?? {}, cap = findVehicle(vehicles, d.vehicle)?.cap, had = r.lastKmr !== undefined || r.lastHmr !== undefined, checks = [];
+    if (short.has(doc.id)) checks.push(short.get(doc.id));
     // A chargeable issue has no meter: the office checks the transporter and the market rate.
     if (doc.type === 'E25') checks.push('Chargeable · ' + d.party + ' @ ₹' + fmt(d.rate, 2));
     else if (d.kmr === undefined && d.hmr === undefined) checks.push('No reading');

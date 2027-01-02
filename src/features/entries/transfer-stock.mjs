@@ -157,13 +157,13 @@ export function transferStock(all, { exclude, log } = {}) {
       }
     }]);
     // A Vehicle fuel issue made on the Diesel Issue Register form takes its lots out of the storage it was issued from.
-    // One waiting to be posted has taken its diesel already, so it holds it here too.
-    if (doc.type === 'E11' && ['Posted', 'Pending posting'].includes(doc.status) && doc.data?.storage && Array.isArray(doc.result?.lots)) events.push([doc.day, stamp, () => {
-      remove(siteKey(doc.data.location), String(doc.data.storage), doc.result.lots, { date: doc.day, type: 'Diesel Issue', doc: formatIndentNumber(doc.number) + (doc.status === 'Posted' ? '' : ' (pending)'), party: doc.data.vehicle ?? '' });
+    // One waiting to be posted takes nothing until the office posts it.
+    if (doc.type === 'E11' && doc.status === 'Posted' && doc.data?.storage && Array.isArray(doc.result?.lots)) events.push([doc.day, stamp, () => {
+      remove(siteKey(doc.data.location), String(doc.data.storage), doc.result.lots, { date: doc.day, type: 'Diesel Issue', doc: formatIndentNumber(doc.number), party: doc.data.vehicle ?? '' });
     }]);
-    // Diesel charged to an outside transporter leaves its storage the same way, posted or waiting to be.
-    if (doc.type === 'E25' && ['Posted', 'Pending posting'].includes(doc.status) && Array.isArray(doc.result?.lots)) events.push([doc.day, stamp, () => {
-      remove(siteKey(doc.data.location), String(doc.data.storage), doc.result.lots, { date: doc.day, type: 'Chargeable Issue', doc: formatIndentNumber(doc.number) + (doc.status === 'Posted' ? '' : ' (pending)'), party: [doc.data.party, doc.data.vehicle].filter(Boolean).join(' · ') });
+    // Diesel charged to an outside transporter leaves its storage the same way.
+    if (doc.type === 'E25' && doc.status === 'Posted' && Array.isArray(doc.result?.lots)) events.push([doc.day, stamp, () => {
+      remove(siteKey(doc.data.location), String(doc.data.storage), doc.result.lots, { date: doc.day, type: 'Chargeable Issue', doc: formatIndentNumber(doc.number), party: [doc.data.party, doc.data.vehicle].filter(Boolean).join(' · ') });
     }]);
     // To Site gives the diesel and From Site, which asked for it, receives it.
     const sent = doc.type === 'E19' && doc.result?.dispatch?.decision === 'approve' ? doc.result.dispatch : null;

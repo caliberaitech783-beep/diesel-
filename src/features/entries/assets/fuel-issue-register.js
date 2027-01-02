@@ -775,7 +775,8 @@ function validate() { const er = [], v = V(), q = num($('m_qty').value);
   if (!$('m_twiceF').hidden && !$('m_twice').value) er.push([$('m_twice'), 'Choose the reason for a second filling']);
   { const cmr = num($('m_cmr').value); if ($('m_cmr').value.trim() && (isNaN(cmr) || cmr < 0)) er.push([$('m_cmr'), 'Enter a reading of zero or more, or leave it empty']); }
   if (isNaN(q) || q <= 0) er.push([$('m_qty'), 'Enter diesel quantity']);
-  else if (mStore && q > mStore.stock) er.push([$('m_qty'), `Only ${fmt(mStore.stock, 1)} L in ${mStore.code}`]);
+  // A supervisor's entry waits for the office, which needs the stock when it posts it.
+  else if (D.mayPost !== false && mStore && q > mStore.stock) er.push([$('m_qty'), `Only ${fmt(mStore.stock, 1)} L in ${mStore.code}`]);
   return er; }
 let saving = false;
 async function mSave(andNew) {
@@ -796,7 +797,7 @@ async function mSave(andNew) {
     const done = await withBreakdownOtp(otp => send('/entries/record/' + id, { ...body, ...otp }), v.no);
     if (EDIT) { location.assign(EDIT.pending && D.mayPost !== false ? '/entries/fuel-issue/pending' : done.url); return; }
     const e = done.entry;
-    sto.stock = +(sto.stock - q).toFixed(2); takeFifo(sto, q);
+    if (!e.pending) { sto.stock = +(sto.stock - q).toFixed(2); takeFifo(sto, q); }
     if (e.pending) $('fpCount').textContent = Number($('fpCount').textContent) + 1;
     ENTRIES.unshift(e); mLastNo = { no: e.no, at: stamp(e.at), voucher: e.voucher }; renderList(e.no); mDocs();
     // Saved quietly: the entry appears at the top of Entries This Shift, with no pop-up.

@@ -17,7 +17,7 @@ if (root && place && !place.disabled) {
     for (const lot of from?.lots ?? []) { const take = Math.min(left, lot.qty); cost += take * lot.rate; left -= take; if (!(left > 0)) break; }
     const short = Boolean(from) && qty > from.stock + 0.0005, priced = Boolean(from) && qty > 0 && !short, difference = money(amount - money(cost));
     storage.closest('.field').querySelector('.help').textContent = from ? 'In stock: ' + fmt(from.stock) + ' L' : '';
-    litres.setCustomValidity(short ? 'Not enough stock in ' + from.code + ': only ' + fmt(from.stock) + ' L is available.' : '');
+    litres.setCustomValidity(short && root.dataset.waits === undefined ? 'Not enough stock in ' + from.code + ': only ' + fmt(from.stock) + ' L is available.' : '');
     q('amount').textContent = fmt(amount); q('cost').textContent = priced ? fmt(money(cost)) : '0.00';
     q('difference').textContent = priced && amount > 0 ? fmt(Math.abs(difference)) + (difference > 0 ? ' Cr' : difference < 0 ? ' Dr' : '') : '0.00';
     note.hidden = !(priced && amount > 0 && difference < 0);

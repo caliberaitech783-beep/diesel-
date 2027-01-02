@@ -49,8 +49,9 @@ export function fuelIssueRules(d, c) {
       + ', recorded on ' + dmy(next.day) + ' in ' + formatIndentNumber(next.number) + '. Check the reading. If the later one is wrong, correct it first.');
   }
   // Stock in a storage location is what GRNs and transfers put into it, less what has been issued from it.
-  const lots = lotsAt(transferStock(c.all, { exclude: doc.id }), d.location, d.storage), stock = available(lots);
-  check(d.litres <= stock, 'Not enough stock in ' + d.storage + ': ' + litres(d.litres) + ' is to be issued but ' + litres(stock) + ' is available. '
+  // A supervisor's entry only waits for the office: its stock is asked for, and taken, when it is posted (owner, 02-01-2027).
+  const lots = doc.waits ? [] : lotsAt(transferStock(c.all, { exclude: doc.id }), d.location, d.storage), stock = available(lots);
+  check(doc.waits || d.litres <= stock, 'Not enough stock in ' + d.storage + ': ' + litres(d.litres) + ' is to be issued but ' + litres(stock) + ' is available. '
     + 'Stock here is what GRNs and transfers put into this storage, less what has been issued from it.');
   // A second filling of the same vehicle in the same shift and date needs a reason; it is kept and shown for review.
   // A shift's stock card (Scan & Review) posts its whole sheet at once, so its second fillings are marked for review.
@@ -66,10 +67,10 @@ export function fuelIssueRules(d, c) {
       secondFill = { reason, earlier: formatIndentNumber(first.number), earlierLitres: first.data.litres, count: before.length + 1 };
     }
   }
-  const taken = takeLots(lots, d.litres);
+  const taken = doc.waits ? null : takeLots(lots, d.litres);
   return {
-    litres: d.litres, location: d.location, storage: d.storage, vehicle: d.vehicle, lots: taken.taken, value: taken.value, rate: taken.rate,
-    stockBefore: stock, stockAfter: round(stock - d.litres),
+    litres: d.litres, location: d.location, storage: d.storage, vehicle: d.vehicle,
+    ...(taken ? { lots: taken.taken, value: taken.value, rate: taken.rate, stockBefore: stock, stockAfter: round(stock - d.litres) } : {}),
     ...runFigures(d, earlier),
     ...(secondFill ? { secondFill } : {}),
     approvals: [],
