@@ -99,8 +99,11 @@ export function peopleById(...lists) {
 export const driverNames = drivers => [...new Set((drivers ?? []).map(driver => clean(driver?.name)).filter(Boolean))].sort((a, b) => a.localeCompare(b));
 
 // The locations the person may choose, by their names.
-// A person held to one site for fuel issues (fuelSite) has that one alone.
-export const fuelSiteOpen = (actor, site) => !actor.fuelSite || canonicalSite(entrySites.find(row => row.site === site)?.name ?? site) === canonicalSite(actor.fuelSite);
+// A person held to one site for fuel issues (fuelSite) has that one alone; a list of sites, those alone.
+export const fuelSiteOpen = (actor, site) => {
+  const name = canonicalSite(entrySites.find(row => row.site === site)?.name ?? site);
+  return !actor.fuelSite || [actor.fuelSite].flat().some(own => canonicalSite(own) === name);
+};
 export const fuelLocations = actor => entrySiteDirectory(actor).map(row => row.name).filter(name => fuelSiteOpen(actor, name));
 
 // Storage locations of a location, from the Storage Location Master, with the stock in each.

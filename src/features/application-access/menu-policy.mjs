@@ -103,7 +103,7 @@ const selection = raw => {
 };
 // The people the owner gave the Edit right of Vehicle fuel issue here (2 January 2027): it opens Scan & Review, Pending for
 // Posting and the posted cards. Their site stays the one in entries/site-lock.mjs, and the module must be theirs in Pulse.
-const fuelEditLogins = ['sonukumarsharma'], fuelIssuePart = partKey('All entries', 'Vehicle fuel issue');
+const fuelEditLogins = ['sonukumarsharma', 'shubhampandey', 'abhishekchaturvedi', 'maheshwarsethi', 'sanjaykumarsharma'], fuelIssuePart = partKey('All entries', 'Vehicle fuel issue');
 const withFuelEdit = (profile, list) => {
   if (!fuelEditLogins.includes(String(profile.login ?? '').trim().toLowerCase()) || !partAllowed(list, fuelIssuePart)) return list;
   // A list with no action keys already has every action; one key added to it would take the others away.
