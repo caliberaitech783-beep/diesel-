@@ -75,14 +75,19 @@ export function createTreasuryNotices(db) {
     forget(doc, step, stamp, login) { db.prepare('DELETE FROM treasury_notices_sent WHERE doc_id=? AND step=? AND stamp=? AND login=?').run(String(doc), step, String(stamp), login); },
   };
 }
-// The notice for the step an advice waits on.
-export function treasuryNotice(doc, link) {
+// The notice for the step an advice waits on. follow: the person who pays is told earlier, when the advice is approved,
+// whom to ask for the Treasury approval (owner, 02-01-2027).
+const plainName = value => String(value ?? '').replace(/\s*\([^)]*\)\s*$/, '').trim();
+export function treasuryNotice(doc, link, { follow = false } = {}) {
   const r = doc.result ?? {}, d = doc.data ?? {}, step = treasuryStep(doc), plan = r.treasuryPlan ?? {};
-  return [step === 'approve' ? '🔔 Payment advice waiting for your Treasury approval' : '🔔 Payment approved by Treasury: ready for you to release',
-    'Advice: ' + formatIndentNumber(doc.number || '') + (r.onAccount ? ' (on account)' : ''), 'Vendor: ' + (r.supplier ?? d.party ?? ''), 'Net to pay: ' + rupees(r.net ?? r.amount),
-    'Location: ' + (d.location ?? doc.site), r.paymentApprovedBy && 'Approved by: ' + r.paymentApprovedBy,
-    step === 'pay' && 'Treasury approval: ' + (r.treasuryApprovedBy ?? '') + (plan.mode ? ' · ' + plan.mode : '') + (plan.bank ? ' from ' + plan.bank : ''),
-    step === 'approve' ? 'Open Diesel to choose the payment mode and bank and approve:' : 'Open Diesel to save the payment:', link].filter(Boolean).join('\n').slice(0, 1000);
+  const about = ['Advice: ' + formatIndentNumber(doc.number || '') + (r.onAccount ? ' (on account)' : ''), 'Vendor: ' + (r.supplier ?? d.party ?? ''), 'Net to pay: ' + rupees(r.net ?? r.amount), 'Location: ' + (d.location ?? doc.site)];
+  if (step === 'approve' && follow) return ['✅ Payment advice approved' + (plainName(r.paymentApprovedBy) ? ' by ' + plainName(r.paymentApprovedBy) : ''), ...about, '',
+    'Next step: please ask ' + Object.values(treasuryApprovers).reverse().join(' or ') + ' to give the Treasury approval. You do not have to do anything in Diesel yet.'].join('\n').slice(0, 1000);
+  if (step === 'pay') return ['🔔 Your turn: payment advice ready for you', (plainName(r.treasuryApprovedBy) || 'Treasury') + ' has given the Treasury approval.', ...about,
+    plan.mode || plan.bank ? 'Payment: ' + [plan.mode, plan.bank && 'from ' + plan.bank].filter(Boolean).join(' ') : null, '',
+    'Next step: open Diesel, give the final approval and save the payment:', link].filter(line => line !== null).join('\n').slice(0, 1000);
+  return ['🔔 Payment advice waiting for your Treasury approval', ...about, r.paymentApprovedBy && 'Approved by: ' + r.paymentApprovedBy,
+    'Open Diesel to choose the payment mode and bank and approve:', link].filter(Boolean).join('\n').slice(0, 1000);
 }
 
 export function registerPaymentGroups(app, { db, getProfile, isAdmin, startSignIn, publicOrigin, telegram, contactChat = () => null, now = () => new Date().toISOString() }) {
@@ -91,12 +96,14 @@ export function registerPaymentGroups(app, { db, getProfile, isAdmin, startSignI
   async function waiting(doc) {
     const step = treasuryStep(doc), telegramBot = telegram?.();
     if (!step || !telegramBot) return 0;
-    const stamp = (step === 'approve' ? doc.result?.bankFileAt : doc.result?.treasuryApprovedAt) ?? '', text = treasuryNotice(doc, publicOrigin + '/entries/record/' + doc.id);
+    const stamp = (step === 'approve' ? doc.result?.bankFileAt : doc.result?.treasuryApprovedAt) ?? '', link = publicOrigin + '/entries/record/' + doc.id;
+    const people = [...Object.keys(step === 'approve' ? treasuryApprovers : paymentReleasers).map(login => [login, step, treasuryNotice(doc, link)]),
+      ...(step === 'approve' ? Object.keys(paymentReleasers).map(login => [login, 'follow', treasuryNotice(doc, link, { follow: true })]) : [])];
     let told = 0;
-    for (const login of Object.keys(step === 'approve' ? treasuryApprovers : paymentReleasers)) {
+    for (const [login, kind, text] of people) {
       const phone = notices.phoneOf(login), chat = phone && contactChat(phone);
-      if (!chat || !notices.first(doc.id, step, stamp, login, now())) continue;
-      try { await telegramBot.send('sendMessage', { chat_id: chat, text }); told += 1; } catch { notices.forget(doc.id, step, stamp, login); }
+      if (!chat || !notices.first(doc.id, kind, stamp, login, now())) continue;
+      try { await telegramBot.send('sendMessage', { chat_id: chat, text }); told += 1; } catch { notices.forget(doc.id, kind, stamp, login); }
     }
     return told;
   }

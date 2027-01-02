@@ -16,18 +16,20 @@ test('the Treasury people are told on Telegram when an advice reaches their step
   groups.notices.set('vinodjaiswal', '+91 90000 00001', 'Admin', 'now'); groups.notices.set('himanshudomkundwar', '9000000002', 'Admin', 'now'); groups.notices.set('surajmoon', '9000000003', 'Admin', 'now');
   assert.throws(() => groups.notices.set('someone', '9000000009', 'Admin', 'now'), /Treasury people/); assert.throws(() => groups.notices.set('surajmoon', '123', 'Admin', 'now'), /10-digit/);
   assert.ok(groups.listed('9000000001')); assert.equal(groups.listed('9000000009'), false);
-  // Vinod is linked, Himanshu has not shared his number with the bot, and Suraj Moon is not told before the Treasury approval.
-  assert.equal(await groups.waiting(waiting), 1);
-  assert.deepEqual(sent.map(row => row.slice(0, 2)), [['sendMessage', 'c-vinod']]);
+  // Vinod is linked, Himanshu has not shared his number with the bot, and Suraj Moon is told whom to ask.
+  assert.equal(await groups.waiting(waiting), 2);
+  assert.deepEqual(sent.map(row => row.slice(0, 2)), [['sendMessage', 'c-vinod'], ['sendMessage', 'c-suraj']]);
+  assert.match(sent[1][2], /^✅ Payment advice approved by Akshay Dixit\nAdvice: .*00007\nVendor: ABC Fuels\nNet to pay: ₹ 990\.00\nLocation: CMPL Chandrapur\n\nNext step: please ask Himanshu Domkundwar or Vinod Jaiswal to give the Treasury approval\. You do not have to do anything in Diesel yet\.$/);
+  assert.match(treasuryNotice(advice('Awaiting Treasury', { paymentApprovedBy: 'Naresh Pittalwar (in Diesel)' }), 'x', { follow: true }), /approved by Naresh Pittalwar\n/);
   assert.match(sent[0][2], /waiting for your Treasury approval\nAdvice: .*00007\nVendor: ABC Fuels\nNet to pay: ₹ 990\.00\nLocation: CMPL Chandrapur\nApproved by: Akshay Dixit\n.*\nhttps:\/\/diesel\.test\/entries\/record\/a1$/);
   assert.equal(await groups.waiting(waiting), 0, 'the same step is not told twice');
   chats[9000000002] = 'c-himanshu';
   assert.equal(await groups.waiting(waiting), 1, 'one who links later is still told'); assert.equal(sent.at(-1)[1], 'c-himanshu');
   const approved = advice('Awaiting payment', { treasuryApprovedBy: 'Vinod Jaiswal', treasuryApprovedAt: '2026-12-29T09:00:00.000Z', treasuryPlan: { mode: 'NEFT', bank: 'HDFC CA' } });
   assert.equal(await groups.waiting(approved), 1); assert.equal(sent.at(-1)[1], 'c-suraj');
-  assert.match(sent.at(-1)[2], /ready for you to release[\s\S]*Treasury approval: Vinod Jaiswal · NEFT from HDFC CA\nOpen Diesel to save the payment:/);
+  assert.match(sent.at(-1)[2], /^🔔 Your turn: payment advice ready for you\nVinod Jaiswal has given the Treasury approval\.\n[\s\S]*Payment: NEFT from HDFC CA\n\nNext step: open Diesel, give the final approval and save the payment:\nhttps:/);
   // Sent back and approved again: a new approval is told again. A paid advice tells nobody.
-  assert.equal(await groups.waiting(advice('Awaiting Treasury', { bankFileAt: '2026-12-30T08:00:00.000Z' })), 2);
+  assert.equal(await groups.waiting(advice('Awaiting Treasury', { bankFileAt: '2026-12-30T08:00:00.000Z' })), 3);
   assert.equal(await groups.waiting(advice('Posted')), 0);
   assert.equal(treasuryNotice(approved, 'x').includes('UTR'), false);
 });
