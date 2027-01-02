@@ -76,3 +76,21 @@ test('entry menu defaults preserve the selected theme and master-page preference
   assert.equal(root.dataset.menu,'hidden');
   assert.equal(root.dataset.theme,'dark');
 });
+
+test('on a phone Dashboard and Workspace start with the menu closed, so the page itself is seen',()=>{
+  const start=(matches,menuDefault)=>{ const root={dataset:{menuDefault}};
+    runInNewContext(theme,{document:{documentElement:root,addEventListener(){}},localStorage:{getItem:()=>null},matchMedia:query=>({matches:matches&&query==='(max-width: 700px)'})});
+    return [root.dataset.menu,root.dataset.menuDefault]; };
+  assert.deepEqual(start(true,'shown'),['hidden','hidden']);
+  assert.deepEqual(start(false,'shown'),['shown','shown']);
+  assert.deepEqual(start(true,'hidden'),['hidden','hidden']);
+});
+
+test('every entry page loads the phone styles last',()=>{
+  const html=page('Test',actor,'E11','/entries/workspace','');
+  const sheets=[...html.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map(match=>match[1]);
+  assert.equal(sheets.at(-1),'/entries/assets/mobile.css');
+  assert.match(html,/src="\/entries\/assets\/mobile-cards\.js"/);
+  const css=readFileSync(new URL('./assets/mobile.css',import.meta.url),'utf8').replace(/\/\*[\s\S]*?\*\//g,'').trim();
+  assert.ok(css.startsWith('@media (max-width: 700px) {')&&css.endsWith('}')&&css.split('@media').length===2,'wider screens are not touched');
+});

@@ -866,7 +866,7 @@ export function createEntriesRouter(db, { clock = () => new Date(), hosted = fal
     } catch (e) { res.status(422).json({error:e.message}); }
   });
   // A record that does not open says why, in words, instead of a bare Not Found.
-  const recordNotice=(res,status,message)=>res.status(status).type('html').send('<!doctype html><meta charset="utf-8"><title>Record not opened</title><link rel="stylesheet" href="/theme/assets/fonts.css"><style>body{font:14px var(--font);margin:48px auto;max-width:640px;padding:0 20px;color:#1f2937}a{color:#4c1d95}</style><h1 style="font-size:20px">This record did not open</h1><p>'+String(message).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c])+'</p><p><a href="/entries/">← Back to Diesel entries</a></p>');
+  const recordNotice=(res,status,message)=>res.status(status).type('html').send('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Record not opened</title><link rel="stylesheet" href="/theme/assets/fonts.css"><style>body{font:14px var(--font);margin:48px auto;max-width:640px;padding:0 20px;color:#1f2937}a{color:#4c1d95}</style><h1 style="font-size:20px">This record did not open</h1><p>'+String(message).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c])+'</p><p><a href="/entries/">← Back to Diesel entries</a></p>');
   // Double-clicking a document number anywhere opens its document: the number is looked up and the record opened,
   // with the record's own access checks.
   router.get('/open',(req,res)=>{
