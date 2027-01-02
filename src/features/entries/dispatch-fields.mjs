@@ -1,5 +1,6 @@
 // The Delivery / Diversion Schedule (E4) form: schedule information and delivery details, against an approved purchase order
 // of the chosen location. A schedule is never made without one.
+import { withTypedCarriers } from './freight-modes.mjs';
 import { entryDayMin } from './entry-rules.mjs';
 import { deliveryScheduleSites, scheduleLocation } from './delivery-schedule-orders.mjs';
 import { formatIndentNumber } from './indent-details.mjs';
@@ -31,6 +32,8 @@ export function dispatchFields(actor, doc, meta, rows) {
   const selectedLocation=d.location??(doc.rev?scheduleLocation(doc.site):'');
   const order=rows.find(row=>row.id===d.po);
   const plain = key => field(key).options.map(value => [value, value]);
+  // The Account Master's names, and any typed by hand on a purchase order.
+  const carriers = withTypedCarriers(plain('transporter'), rows, d.transporter);
   const numbered = formatIndentNumber(doc.number ?? '');
   return `<div class="ds-shell order-dispatch"><div class="ds-top"><strong>${doc.rev ? 'Delivery / Diversion Schedule' : 'New Delivery / Diversion Schedule'}</strong></div><div class="ds-body">
     <section class="ds-section"><h2 class="ds-head">Schedule Information</h2><div class="order-grid three">
@@ -52,7 +55,7 @@ export function dispatchFields(actor, doc, meta, rows) {
       <label><span>DSL Quantity (L)${star}</span><input name="litres" type="number" data-required="true" min="0.01" step="0.01" inputmode="decimal" placeholder="Enter quantity in litres" value="${esc(d.litres ?? '')}"><small class="ds-helper" data-dispatch-balance></small></label>
       <label><span>Vehicle No.${star}</span><input name="vehicleNo" type="text" data-required="true" maxlength="13" autocomplete="off" autocapitalize="characters" list="dispatch-vehicles" placeholder="Select or enter vehicle number" value="${esc(d.vehicleNo ?? '')}">
         <datalist id="dispatch-vehicles">${dispatchVehicles().map(number => `<option value="${esc(number)}">`).join('')}</datalist></label>
-      ${select('transporter', 'Transporter', plain('transporter'), 'Select transporter')}
+      ${select('transporter', 'Transporter', carriers, 'Select transporter')}
     </div></section></div></div>`;
 }
 

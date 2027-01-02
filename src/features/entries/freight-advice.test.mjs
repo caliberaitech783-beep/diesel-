@@ -52,6 +52,8 @@ test('passing checks every trip against its GRN and works the advice out from th
   assert.throws(() => freightAdvicePass(advice([{ grn: 'g3', billRate: 4 }]), context()), /carried by OTHER LOGISTICS, not ASHOK ROADWAYS/);
   assert.throws(() => freightAdvicePass(advice([{ grn: 'g1', billRate: 4 }, { grn: 'g1', billRate: 4 }]), context()), /twice/);
   assert.throws(() => freightAdvicePass(advice([]), context()), /Press Get Record/);
+  const typed = rows.map(row => row.id === 'g1' ? { ...row, data: { ...row.data, transporter: 'TYPED BY HAND ROADLINES' } } : row);
+  assert.throws(() => freightAdvicePass(advice([{ grn: 'g1', billRate: 4 }], { party: 'TYPED BY HAND ROADLINES' }), context(typed)), /is not in the Account Master/);
   const passed = { id: 'p1', type: 'E9', site: 'Jayant', status: 'Posted', number: 'FA1', data: { party: 'ASHOK ROADWAYS', bill: 'AR/P/0442/26-27', billDate: '2026-11-30', trips: [{ grn: 'g2' }] }, result: {} };
   assert.throws(() => freightAdvicePass(advice([{ grn: 'g1', billRate: 4 }]), context([...rows, passed])), /already passed in this financial year/);
   assert.throws(() => freightAdvicePass(advice([{ grn: 'g2', billRate: 4 }], { bill: 'NEW' }), context([...rows, passed])), /already on another freight advice/);

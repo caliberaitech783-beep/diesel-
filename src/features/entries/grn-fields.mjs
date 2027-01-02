@@ -1,5 +1,5 @@
 // The GRN & Department Inspection (E7) form: goods receipt, tanker inspection and storage in one page.
-import { freightChoices } from './freight-modes.mjs';
+import { freightChoices, withTypedCarriers } from './freight-modes.mjs';
 import { entryDayMin } from './entry-rules.mjs';
 import { sourceChoices } from './entry-choices.mjs';
 import { formatIndentNumber } from './indent-details.mjs';
@@ -100,7 +100,7 @@ export function grnFields(actor, doc, meta, rows) {
         `<option value="${esc(row.id)}" data-rate="${esc(orderLandedRate(row))}"${row.id === d.po ? ' selected' : ''}>${esc(formatIndentNumber(row.number))}</option>`).join('')}${d.po && !sourceChoices(field('po'), doc, rows, actor).some(row => row.id === d.po) ? `<option value="${esc(d.po)}" selected>${esc(numberOf(d.po))}</option>` : ''}</select></label></div>
       <p class="grn-fetch-note" data-grn-fetch-note role="status" hidden></p>`)}
     ${panel('02', 'Supplier &amp; Vehicle Details', 'Supplier, tanker and unloading information', `<div class="grn-grid">
-      ${select('supplier', 'Party Name', 'Select party / vendor', { required: true })}${select('transporter', 'Transporter Name', 'Select transporter', { required: true })}
+      ${select('supplier', 'Party Name', 'Select party / vendor', { required: true })}${select('transporter', 'Transporter Name', 'Select transporter', { required: true, choices: withTypedCarriers(field('transporter').options.map(name => [name, field('transporter').optionLabels?.get(name) ?? name]), rows, d.transporter) })}
       ${input('vehicleNo', 'Vehicle No.', 'e.g. MH34BZ4428', { required: true, attrs: 'maxlength="13" autocomplete="off" autocapitalize="characters"' })}
       ${input('driverName', 'Driver Name', 'Driver name', { required: true, attrs: 'maxlength="120" autocomplete="off"' })}
       ${input('lrNo', 'LR No.', 'LR number', { required: true, attrs: 'maxlength="100" autocomplete="off"' })}${input('lrDate', 'LR Date', '', { required: true, type: 'date' })}

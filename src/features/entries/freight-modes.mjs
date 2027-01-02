@@ -21,3 +21,9 @@ export const freightChoices = saved => [...freightTypes, ...(saved && !freightTy
 export const freightTypeName = data => data?.basis === 'Delivered' ? 'FOR (Delivered)'
   : data?.basis === 'Ex-depot' ? 'To Pay (' + (data.freightBy || 'Outsourced') + ')'
   : data?.basis === 'To Bill' ? 'To Bill' : data?.basis ?? '';
+// The choices of a Transporter box that follows a purchase order: the listed names, those typed by hand on the orders
+// (they are in no master), and the one saved on this entry.
+export const withTypedCarriers = (choices, rows, saved) => {
+  const typed = [...(rows ?? []).filter(row => row.type === 'E2').map(row => row.data?.transporter), saved].map(name => String(name ?? '').trim());
+  return [...choices, ...[...new Set(typed)].filter(name => name && name !== inHouseTransporter.code && !choices.some(([value]) => value === name)).map(name => [name, name])];
+};

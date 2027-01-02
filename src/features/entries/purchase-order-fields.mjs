@@ -54,6 +54,8 @@ export function purchaseOrderFields(actor, doc, meta, rows) {
     const f = field(key), value = d[key] ?? (doc.rev ? f.default : undefined) ?? '';
     // `offer` narrows what a new order offers; a value saved earlier stays selectable on that order.
     const options = f.options.filter(v => !offer || offer.includes(v) || v === value).map(v => [v, labels?.[v] ?? f.optionLabels?.get(v) ?? v]);
+    // A name typed by hand is in no list; it still shows on its order.
+    if (f.typed && value && !options.some(([v]) => v === value)) options.push([value, value]);
     const only = Boolean(doc.rev) && !value && required && options.length === 1;
     return `<label><span>${esc(label)}${required ? star : ''}</span><select name="${key}"${required ? ' data-required="true"' : ''} ${attrs}><option value=""${value || only ? '' : ' selected'}>Select…</option>${
       options.map(([v, n]) => `<option value="${esc(v)}"${v === value || only ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`;
@@ -188,7 +190,7 @@ export function purchaseOrderFields(actor, doc, meta, rows) {
     <div class="po-commercial">
     ${card('freight', 'Freight &amp; Logistics', `<div class="order-grid two">${field('depot').options ? '' : `<input type="hidden" name="depot" value="${esc(d.depot === review.depot ? '' : d.depot ?? '')}">`}
       ${freightTypeBox()}
-      ${select('transporter', 'Transporter Name', { required: true, offer: transporterOffer })}
+      ${select('transporter', 'Transporter Name', { required: true, offer: transporterOffer, attrs: 'data-smart data-typed="120" data-smart-placeholder="Pick or type the transporter name"' })}
       <label><span>Vehicle No.${star}</span><input name="vehicleNo" type="text" data-required="true" maxlength="20" autocomplete="off" list="order-vehicle-list" placeholder="Type or pick vehicle no." value="${esc(d.vehicleNo ?? '')}" data-vehicles="${esc(JSON.stringify(vehicles))}">
         <datalist id="order-vehicle-list"></datalist><small class="po-field-note">Shows the selected transporter’s vehicles</small></label>
       ${input('freightRate', 'Freight Rate (₹/L)')}

@@ -5,6 +5,7 @@ import { requireValue as check, businessDay } from './entry-rules.mjs';
 import { formatIndentNumber } from './indent-details.mjs';
 import { locationName } from './site-locations.mjs';
 import { accountVendor } from './account-vendors.mjs';
+import { inHouseTransporter } from './freight-modes.mjs';
 import { grirFreightAccount } from './grn-voucher.mjs';
 import { tdsAccount, priceDifferenceAccount } from './bill-vouchers.mjs';
 import { storeSite } from './branch-vouchers.mjs';
@@ -114,6 +115,8 @@ export function freightAdvicePass(d, c) {
   const f = freightFigures(checked, d);
   check(f.total.net >= 0, 'The TDS and shortage deduction (₹ ' + money(f.total.tds + f.total.shortageDed) + ') are more than the gross freight (₹ ' + f.total.gross + '). Check the rates and tolerances.');
   const vendor = accountVendor(d.party);
+  // A purchase order may name a transporter typed by hand. His bill is money owed to him, so he needs an account first.
+  check(vendor || [inHouseTransporter.code, inHouseTransporter.name].includes(d.party), d.party + ' is not in the Account Master, so this bill cannot be passed to an account. Add the account with exactly this name and Vendor Type TRANSPORTER, then pass the bill.');
   return { party: d.party, pan: vendor?.pan ?? '', location, trips: checked.map((trip, index) => ({ ...trip, ...f.rows[index] })),
     chalanQty: f.total.chalan, reachedQty: f.total.reached, passQty: f.total.pass, shortageQty: f.total.dedQty,
     billed: f.total.billed, freight: f.total.passAmt, freightDed: f.total.freightDed, gst: f.total.gst, gstMode: f.mode.code, reverseCharge: Boolean(f.mode.reverse),
